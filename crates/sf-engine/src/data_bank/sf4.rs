@@ -4,7 +4,13 @@ use crate::era::EraFamily::Sf4;
 use crate::era_fight::sf4::{BACKDASH, DASH, FOCUS, FOCUS_CHARGE, RYUSOKYAKU};
 use TournamentFighter::{Adon, Gen, Ken, Ryu, Sagat};
 
-pub(super) fn build(rom: &[u8], region: &mut Region, fighter: TournamentFighter) {
+/// `evil` gives Evil Ryu's drawings in his playtests (BC8, #34).
+pub(super) fn build(
+    rom: &[u8],
+    region: &mut Region,
+    fighter: TournamentFighter,
+    evil: Option<&Catalogue>,
+) {
     let (windup, strike, retract, aliases): (_, _, _, &[(u8, u8)]) = match fighter {
         Ryu => (
             0x0af0,
@@ -72,7 +78,7 @@ pub(super) fn build(rom: &[u8], region: &mut Region, fighter: TournamentFighter)
     write_dash(rom, region, fighter, DASH, 4);
     write_dash(rom, region, fighter, BACKDASH, -4);
     match fighter {
-        Ryu => write_evil_ryu_moves(rom, region),
+        Ryu => write_evil_ryu_moves(rom, region, evil),
         Adon => write_jaguar_avalanche(rom, region),
         _ => {}
     }
@@ -96,7 +102,7 @@ fn hit_entry(rom: &[u8], region: &mut Region, source: u32, damage: u8) -> u32 {
     region.put(&entry)
 }
 
-fn write_evil_ryu_moves(rom: &[u8], region: &mut Region) {
+fn write_evil_ryu_moves(rom: &[u8], region: &mut Region, evil: Option<&Catalogue>) {
     // SFIII's builder has already installed the normal ROM air hurricane
     // in the SFII family for the shoto profiles that share it.
     let air_tatsu = crate::era_fight::sf3::AIR_TATSU;
@@ -106,7 +112,7 @@ fn write_evil_ryu_moves(rom: &[u8], region: &mut Region) {
         bind_era_header(region, Sf4, air_tatsu, address);
     }
 
-    let (stream, first) = write_ryusokyaku(rom, region, &|_, pose| pose);
+    let (stream, first) = write_ryusokyaku(rom, region, &|name, pose| drawn_pose(evil, name, pose));
     install(region, RYUSOKYAKU, first, stream);
 }
 
@@ -117,7 +123,7 @@ pub(super) const LAND: u32 = 0x00d5e;
 
 /// The Ryusokyaku's five strength variants and its first frame. `art`
 /// gives each 1987 pose a drawing to show in its place, by the name
-/// [`super::sf5::KAGE_ART`] gives it (Kage's, BC8 #34); the identity keeps
+/// [`super::KAGE_ART`] and [`super::EVIL_RYU_ART`] give it (BC8, #34); the identity keeps
 /// the 1987 poses.
 pub(super) fn write_ryusokyaku(
     rom: &[u8],

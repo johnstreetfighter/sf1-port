@@ -25,7 +25,7 @@
 use std::collections::BTreeSet;
 
 use sf_engine::box_audit::{fighter_moves, walk_stream, FrameRecord};
-use sf_engine::data_bank::{kage_frame_pose, KAGE_ART, KAGE_CATALOGUE};
+use sf_engine::data_bank::{art_frame_pose, ArtFrame, KAGE_ART, KAGE_CATALOGUE};
 use sf_engine::roster::TournamentFighter;
 use sf_video::art::{Catalogue, Grid, Pens, Pose, Source, MAX_ENTRIES};
 use sf_video::art_pack::decode_png;
@@ -331,17 +331,30 @@ fn put_grid(
     grid
 }
 
-/// His own-move drawings in `bank` from `row`, each centred on the 1987
-/// frame it stands in for in `rom`: the `kage` catalogue his moves read.
-fn own_moves(rom: &[u8], bank: &mut SpriteBank, row: &mut usize) -> Catalogue {
+/// A Bonus Challenger's drawings, by name, with each one's top-left from
+/// his centre on the ground line (facing right).
+pub(crate) type Drawings<'a> = &'a [(&'a str, [i16; 2], &'a [u8])];
+
+/// The catalogue `fighter`, of `drawings` placed in `bank` from `row` as
+/// `art` names them, each centred on the 1987 frame it stands in for in
+/// `rom` (Ryu's throw grab from his catalogue among `catalogues`).
+pub(crate) fn drawn_catalogue(
+    rom: &[u8],
+    catalogues: &[Catalogue],
+    bank: &mut SpriteBank,
+    row: &mut usize,
+    fighter: &str,
+    art: &[(&str, &str, ArtFrame)],
+    drawings: Drawings,
+) -> Catalogue {
     let mut poses = Vec::new();
-    for (name, drawing, at) in KAGE_ART {
-        let &(_, anchor, png) = OWN_MOVES
+    for &(name, drawing, at) in art {
+        let &(_, anchor, png) = drawings
             .iter()
             .find(|(n, _, _)| *n == drawing)
-            .expect("every drawing KAGE_ART names");
-        let pens = decode_png(png).expect("Kage's poses are indexed PNGs");
-        let base = kage_frame_pose(rom, at);
+            .expect("every drawing the art table names");
+        let pens = decode_png(png).expect("the drawings are indexed PNGs");
+        let base = art_frame_pose(rom, catalogues, at);
         let (w, h) = (base.width(), base.height());
         let at = (i32::from(anchor[0] - base.anchor[0]), i32::from(anchor[1] - base.anchor[1]));
         let (grid, margin, tiles) = lay_out(&pens, at, (w, h));
@@ -355,7 +368,7 @@ fn own_moves(rom: &[u8], bank: &mut SpriteBank, row: &mut usize) -> Catalogue {
             note: format!("{drawing}, centred on the 1987 frame it stands in for"),
         });
     }
-    Catalogue { fighter: KAGE_CATALOGUE.to_owned(), poses, moves: Vec::new() }
+    Catalogue { fighter: fighter.to_owned(), poses, moves: Vec::new() }
 }
 
 /// Put Kage's poses in `bank` above its own tiles, and point Ryu's frames in
@@ -394,6 +407,7 @@ pub(crate) fn apply(rom: &mut [u8], bank: &mut SpriteBank) -> Report {
             report.records += 1;
         }
     }
-    report.catalogue = Some(own_moves(rom, bank, &mut row));
+    report.catalogue =
+        Some(drawn_catalogue(rom, &[], bank, &mut row, KAGE_CATALOGUE, &KAGE_ART, &OWN_MOVES));
     report
 }

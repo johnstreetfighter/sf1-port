@@ -283,9 +283,65 @@ mod alpha_thailand;
 mod evil_ryu_alpha2;
 mod evil_ryu_alpha3;
 mod sf3;
+mod evil_ryu_art;
 mod sf4;
 mod sf5;
-pub use sf5::{kage_frame_pose, KageFrame, KAGE_ART, KAGE_CATALOGUE};
+pub use evil_ryu_art::{EVIL_RYU_ART, EVIL_RYU_CATALOGUE};
+pub use sf5::{KAGE_ART, KAGE_CATALOGUE};
+
+/// The 1987 frame a Bonus Challenger drawing stands in for (BC8, #34): a
+/// stream record, the active frame of one of Ryu's table moves, or the grab
+/// that starts Ryu's throw.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ArtFrame {
+    Record(u32),
+    Strike(u8),
+    ThrowGrab,
+}
+
+/// The geometry of the 1987 frame a drawing stands in for, in `rom`, with
+/// the fighters' `catalogues` (Ryu's throw grab comes from his).
+pub fn art_frame_pose(rom: &[u8], catalogues: &[Catalogue], at: ArtFrame) -> PoseGeom {
+    let ryu = TournamentFighter::Ryu;
+    match at {
+        ArtFrame::Record(address) => rom_pose(rom, address),
+        ArtFrame::Strike(id) => sf5::strike_geom(rom, id),
+        ArtFrame::ThrowGrab => {
+            let palette = rom_w(rom, ryu.move_table() + 0x30 + 2) & 0x3ff;
+            catalogues
+                .iter()
+                .find(|c| c.fighter == "ryu")
+                .and_then(|c| catalogue_pose(c, "grab", palette).ok())
+                .unwrap_or_else(|| shoto_rom_grab(rom, ryu))
+        }
+    }
+}
+
+/// `pose` with the drawing `art` gives `name` in its place: the drawing's
+/// grid, centred where the pose's was, and the pose's boxes about it. A
+/// pose the catalogue lacks stays as it is.
+fn drawn_pose(art: Option<&Catalogue>, name: &str, pose: (PoseGeom, [u8; 16])) -> (PoseGeom, [u8; 16]) {
+    let Some(drawn) = art.and_then(|catalogue| catalogue.pose(name)) else {
+        return pose;
+    };
+    let geom = PoseGeom {
+        code: drawn.grid.code,
+        attr: pose.0.attr & !0x400 | if drawn.grid.large { 0x400 } else { 0 },
+        rows: drawn.grid.rows,
+        cols: drawn.grid.cols,
+        anchor: drawn.anchor,
+    };
+    (geom, rebase_boxes(pose.1, &pose.0, &geom))
+}
+
+/// Evil Ryu's drawings outside his move streams (BC8, #34): his demon's own
+/// throw, and bank copies of the 1987 records the engine loads itself.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+struct EvilRyuArt {
+    demon_throw: Option<ThrowEntry>,
+    /// Each 1987 record and the bank record that draws him in its place.
+    frames: Vec<(u32, u32)>,
+}
 pub(crate) use sf5::{
     KAGE_ASHURA_AIR_BACK, KAGE_ASHURA_AIR_FORWARD, KAGE_ASHURA_BACK, KAGE_ASHURA_FORWARD,
     KAGE_HADOKEN, KAGE_KUREKIJIN, KAGE_MISOGI, KAGE_RYUSOKYAKU, KAGE_SEKIEIKEN, KAGE_SHAKUNETSU,
@@ -447,6 +503,8 @@ pub struct DataBank {
     bytes: Vec<u8>,
     tables: Vec<TournamentFighter>,
     throws: [Option<ThrowEntry>; 12],
+    /// Evil Ryu's drawings, in his playtests only.
+    evil_ryu: Option<EvilRyuArt>,
     /// Lines for the game's log: what was built, and what was not and why.
     notes: Vec<String>,
 }
@@ -456,7 +514,7 @@ impl DataBank {
     /// Build notes are local diagnostics and do not identify the bank.
     pub(crate) fn encode_compatibility(&self, out: &mut crate::canonical::CanonicalHasher) {
         use crate::canonical::Canonical;
-        let Self { bytes, tables, throws, notes: _ } = self;
+        let Self { bytes, tables, throws, evil_ryu, notes: _ } = self;
         out.tag("data-bank-compatibility/v1");
         bytes.encode(out);
         tables.encode(out);
@@ -469,6 +527,19 @@ impl DataBank {
                     thrown_header.encode(out);
                     back_turned_poses.encode(out);
                 }
+            }
+        }
+        // Only the Evil Ryu playtests have these: other banks hash as before.
+        if let Some(EvilRyuArt { demon_throw, frames }) = evil_ryu {
+            out.tag("evil-ryu-art/v1");
+            if let Some(ThrowEntry { throw_header, thrown_header, back_turned_poses }) = demon_throw {
+                throw_header.encode(out);
+                thrown_header.encode(out);
+                back_turned_poses.encode(out);
+            }
+            for (rom, bank) in frames {
+                rom.encode(out);
+                bank.encode(out);
             }
         }
     }
@@ -607,6 +678,19 @@ impl DataBank {
         self.era_move_header(TournamentFighter::Ryu, EraFamily::SfZ, slot)
     }
 
+    /// The throw Evil Ryu's Raging Demon grabs with, when his playtest gives
+    /// his drawings: Ryu's, with the Shun Goku Satsu grab (BC8, #34).
+    pub fn evil_ryu_demon_throw(&self) -> Option<ThrowEntry> {
+        self.evil_ryu.as_ref()?.demon_throw
+    }
+
+    /// The record that draws Evil Ryu in place of the 1987 record at `rom`
+    /// when his playtest gives his drawings (BC8, #34); `rom` otherwise.
+    pub fn evil_ryu_frame(&self, rom: u32) -> u32 {
+        let frames = self.evil_ryu.as_ref().map_or(&[][..], |art| &art.frames[..]);
+        frames.iter().find(|&&(at, _)| at == rom).map_or(rom, |&(_, bank)| bank)
+    }
+
     /// The Alpha Tomoe Nage headers for Evil Ryu and the Sagat victim.
     pub fn evil_ryu_kick_throw(&self) -> Option<(u32, u32)> {
         use crate::combo::throw::{THROWN_MOVE, THROW_MOVE};
@@ -658,6 +742,11 @@ impl DataBank {
         for (idx, fighter) in TournamentFighter::ALL.into_iter().enumerate() {
             let slug = fighter.name().to_ascii_lowercase();
             let catalogue = catalogues.iter().find(|c| c.fighter == slug);
+            // Evil Ryu's playtests play on Ryu's table, with his drawings.
+            let evil = catalogues
+                .iter()
+                .find(|c| c.fighter == EVIL_RYU_CATALOGUE)
+                .filter(|_| fighter == TournamentFighter::Ryu);
             let Some(builder) = fighter_builder(fighter) else {
                 let mut region = new_slot(fighter);
                 if rom.len() >= 0x40000 {
@@ -665,9 +754,9 @@ impl DataBank {
                     write_alpha_counter(rom, &mut region, fighter);
                     write_alpha_custom(rom, &mut region, fighter);
                     build_shoto_alpha_supers(rom, &mut region, fighter);
-                    write_alpha_shoto_overhead(rom, &mut region, fighter);
+                    write_alpha_shoto_overhead(rom, &mut region, fighter, evil);
                     sf3::build(rom, &mut region, fighter);
-                    sf4::build(rom, &mut region, fighter);
+                    sf4::build(rom, &mut region, fighter, evil);
                     // No 1987 player table here, so no catalogue art; Ryu's
                     // table carries Kage's moves, with Kage's own drawings
                     // when the Kage playtest gives them (BC8, #34).
@@ -679,8 +768,10 @@ impl DataBank {
                     sf6::build(rom, &mut region, fighter);
                 }
                 let entry = match catalogue {
-                    Some(cat) => build_throws(rom, &mut region, fighter, cat).ok(),
-                    None if rom.len() >= 0x40000 => Some(build_shoto_rom_throws(rom, &mut region, fighter)),
+                    Some(cat) => build_throws(rom, &mut region, fighter, cat, &|pose| pose).ok(),
+                    None if rom.len() >= 0x40000 => {
+                        Some(build_shoto_rom_throws(rom, &mut region, fighter, &|pose| pose))
+                    }
                     None => None,
                 };
                 if fighter == TournamentFighter::Ryu && rom.len() >= 0x40000 {
@@ -711,11 +802,17 @@ impl DataBank {
                     st_ken_shoryuken::build(rom, &mut region);
                     st_ken_throws::build(rom, &mut region);
                 }
+                let evil_ryu = evil
+                    .filter(|_| rom.len() >= 0x40000)
+                    .map(|evil| evil_ryu_art::write(rom, &mut region, evil, catalogue));
                 if rom.len() >= 0x40000 || entry.is_some() {
                     match fits(region) {
                         Ok(region) => {
                             put_slot(&mut bank, fighter, &region.bytes);
                             bank.throws[idx] = entry;
+                            if evil_ryu.is_some() {
+                                bank.evil_ryu = evil_ryu;
+                            }
                         }
                         Err(why) => bank.notes.push(format!("{} has no extended moves: {why}", fighter.name())),
                     }
@@ -729,7 +826,7 @@ impl DataBank {
             let built = builder(rom, catalogue)
                 .and_then(|region| validate_specials(&region).map(|()| region))
                 .and_then(|mut region| {
-                    let entry = build_throws(rom, &mut region, fighter, catalogue)?;
+                    let entry = build_throws(rom, &mut region, fighter, catalogue, &|pose| pose)?;
                     write_alpha_counter(rom, &mut region, fighter);
                     write_alpha_custom(rom, &mut region, fighter);
                     match fighter {
@@ -746,7 +843,7 @@ impl DataBank {
                         }
                         _ => {}
                     }
-                    sf4::build(rom, &mut region, fighter);
+                    sf4::build(rom, &mut region, fighter, None);
                     sf5::build(rom, &mut region, fighter, Some(catalogue))?;
                     sf6::build(rom, &mut region, fighter);
                     what_if::build(rom, &mut region, fighter);
@@ -1451,11 +1548,14 @@ fn write_throw_pair(
 
 /// Build `fighter`'s `"throw"` and `"thrown"` / `"get-up"` streams and headers
 /// from his approved `catalogue` (SP19, `#263`).
+/// `grab` gives the grab that starts the throw its drawing (the Raging
+/// Demon's own grab, BC8 #34); the identity keeps his.
 fn build_throws(
     rom: &[u8],
     region: &mut Region,
     fighter: TournamentFighter,
     catalogue: &Catalogue,
+    grab: &dyn Fn(PoseGeom) -> PoseGeom,
 ) -> Result<ThrowEntry, String> {
     let palette = rom_w(rom, fighter.move_table() + 0x30 + 2) & 0x3ff;
     let find_move = |name: &str| {
@@ -1474,7 +1574,8 @@ fn build_throws(
     let mut throw_poses = Vec::with_capacity(throw_mv.poses.len());
     let mut back_turned_poses = 0u64;
     for (index, (name, &dur)) in throw_mv.poses.iter().zip(&throw_mv.timing).enumerate() {
-        throw_poses.push((catalogue_pose(catalogue, name, palette)?, dur as u8));
+        let pose = catalogue_pose(catalogue, name, palette)?;
+        throw_poses.push((if name == "grab" { grab(pose) } else { pose }, dur as u8));
         // These specific approved pictures already contain the turn away
         // from the original opponent. A shared ROM pose keeps its ordinary
         // orientation when used outside this catalogue throw stream.
@@ -1514,7 +1615,12 @@ fn build_throws(
 
 /// ROM-only fallback throw and thrown streams for Ryu and Ken when no art-pack
 /// catalogue was given (`GameSession::new` without `with_player_tables`).
-fn build_shoto_rom_throws(rom: &[u8], region: &mut Region, fighter: TournamentFighter) -> ThrowEntry {
+fn build_shoto_rom_throws(
+    rom: &[u8],
+    region: &mut Region,
+    fighter: TournamentFighter,
+    grab: &dyn Fn(PoseGeom) -> PoseGeom,
+) -> ThrowEntry {
     let palette = rom_w(rom, fighter.move_table() + 0x30 + 2) & 0x3ff;
     let base: u16 = if fighter == TournamentFighter::Ken { 0x0800 } else { 0x0000 };
     let pose = |code: u16, large: bool, rows: u8, cols: u8, anchor: [i16; 2]| PoseGeom {
@@ -1529,7 +1635,7 @@ fn build_shoto_rom_throws(rom: &[u8], region: &mut Region, fighter: TournamentFi
     let rising = pose(0x0480, true, 1, 1, [-32, -64]);
     let lying = pose(0x0484, true, 0, 3, [-64, -32]);
     let grabbed = pose(0x00c0, true, 2, 1, [-32, -96]);
-    let grab = pose(0x042a, true, 2, 2, [-32, -96]);
+    let grab = grab(shoto_rom_grab(rom, fighter));
     let thrown_1 = pose(0x0480, true, 1, 1, [-32, -96]);
     let thrown_2 = pose(0x0480, true, 1, 1, [-32, -112]);
     write_throw_pair(
@@ -1539,6 +1645,13 @@ fn build_shoto_rom_throws(rom: &[u8], region: &mut Region, fighter: TournamentFi
         &[(rising, 12), (crouch, 10)],
         0,
     )
+}
+
+/// The grab that starts Ryu's or Ken's ROM-only fallback throw.
+fn shoto_rom_grab(rom: &[u8], fighter: TournamentFighter) -> PoseGeom {
+    let palette = rom_w(rom, fighter.move_table() + 0x30 + 2) & 0x3ff;
+    let base: u16 = if fighter == TournamentFighter::Ken { 0x0800 } else { 0x0000 };
+    PoseGeom { code: base + 0x042a, attr: palette | 0x400, rows: 2, cols: 2, anchor: [-32, -96] }
 }
 
 /// What a fighter's jump attacks are made from.
@@ -2113,26 +2226,34 @@ fn write_shippu_jinraikyaku(rom: &[u8], region: &mut Region, hit: u32, finish: u
 /// Reuse each Alpha fighter's own 1987 ground attack poses for his counter.
 /// Its active frame points at a banked hit entry in the same format as the
 /// ROM's, so the native collision handler can use the existing reactions.
-fn write_alpha_shoto_overhead(rom: &[u8], region: &mut Region, fighter: TournamentFighter) {
+/// `art` gives Evil Ryu's Zugaihasatsu drawings in his playtests (BC8, #34).
+fn write_alpha_shoto_overhead(
+    rom: &[u8],
+    region: &mut Region,
+    fighter: TournamentFighter,
+    art: Option<&Catalogue>,
+) {
     let [windup, strike, retract] = match fighter {
-        TournamentFighter::Ryu => [0x0af0, 0x0b30, 0x0b50],
+        TournamentFighter::Ryu => evil_ryu_art::COLLARBONE,
         TournamentFighter::Ken => [0x2f40, 0x2f80, 0x2f60],
         _ => return,
     };
     let [ready, active, recovery] = [windup, strike, retract].map(|at| rom_pose(rom, at));
     let mut boxes = rom_boxes(rom, strike);
     boxes[12..16].copy_from_slice(&[2, 24, 21, 30]);
+    let (ready, windup_boxes) = drawn_pose(art, "zugaihasatsu-1@windup", (ready, rom_boxes(rom, windup)));
+    let (active, boxes) = drawn_pose(art, "zugaihasatsu-2@strike", (active, boxes));
     let entry = region.put(&std::array::from_fn::<_, 8, _>(|i| rom_b(rom, 0x45c88 + i as u32)));
     let (origin, shift) = ground_origin_record(region, ready, active);
     let stream = region.here();
     let mut s = Stream::new(region, ready, ready.top_on_ground());
-    s.travel(ready, ready.top_on_ground(), 4, (0, 2), rom_boxes(rom, windup), 0, 0);
+    s.travel(ready, ready.top_on_ground(), 4, (0, 2), windup_boxes, 0, 0);
     s.change_origin(origin, shift);
     s.call(routine::SOUND, 0xa2);
     s.hold(active, active.top_on_ground(), 5, boxes, 0x80, entry);
     s.hold(recovery, recovery.top_on_ground(), 12, rom_boxes(rom, retract), 0, 0);
     s.end();
-    let first = still(ready, 11, rom_boxes(rom, windup));
+    let first = still(ready, 11, windup_boxes);
     let slot = 0x1c;
     let h = header(&first.bytes(), ready.top_on_ground(), 0xc2, slot, [0; 3], stream);
     put_header(region, region.base, slot, &h);
