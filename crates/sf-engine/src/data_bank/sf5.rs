@@ -13,21 +13,13 @@ type Pose = (PoseGeom, [u8; 16]);
 /// (BC8, #34), given to [`DataBank::build`] beside the fighters'.
 pub const KAGE_CATALOGUE: &str = "kage";
 
-/// The 1987 frame a Kage drawing stands in for: a stream record, or the
-/// active frame of one of Ryu's table moves.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum KageFrame {
-    Record(u32),
-    Strike(u8),
-}
-
 /// Kage's own drawings in his SF5 moves (BC8, #34): the catalogue pose's
 /// name, the drawing, and the 1987 frame it stands in for. The playtest
 /// lays each drawing on a grid with the same centre as that frame's, so
 /// the frame's boxes, steps and placement stay as they are; only the
 /// drawing changes. A pose the catalogue lacks keeps the 1987 frame.
-pub const KAGE_ART: [(&str, &str, KageFrame); 18] = {
-    use KageFrame::{Record, Strike};
+pub const KAGE_ART: [(&str, &str, ArtFrame); 18] = {
+    use ArtFrame::{Record, Strike};
     [
         ("senha-1@gather", "senha-1", Record(GATHER)),
         ("senha-2@punch", "senha-2", Strike(0x10)),
@@ -57,30 +49,9 @@ const SEKIEIKEN: [u32; 7] = [0x078c, 0x07cc, 0x07ec, 0x080c, 0x166c, 0x168c, 0x0
 /// Misogi's rise, chamber, strike and landing.
 const MISOGI: [u32; 4] = [0x1220, 0x166c, 0x168c, 0x0858];
 
-/// The geometry of the 1987 frame a Kage drawing stands in for, in `rom`.
-pub fn kage_frame_pose(rom: &[u8], at: KageFrame) -> PoseGeom {
-    match at {
-        KageFrame::Record(address) => rom_pose(rom, address),
-        KageFrame::Strike(id) => {
-            strike_pose(rom, Ryu.move_table() + u32::from(id) * MOVE_HEADER_SIZE).0
-        }
-    }
-}
-
-/// `pose` with the drawing `kage` gives `name` in its place: the drawing's
-/// grid, centred where the pose's was, and the pose's boxes about it.
-fn kage_art(kage: Option<&Catalogue>, name: &str, pose: Pose) -> Pose {
-    let Some(drawn) = kage.and_then(|catalogue| catalogue.pose(name)) else {
-        return pose;
-    };
-    let geom = PoseGeom {
-        code: drawn.grid.code,
-        attr: pose.0.attr & !0x400 | if drawn.grid.large { 0x400 } else { 0 },
-        rows: drawn.grid.rows,
-        cols: drawn.grid.cols,
-        anchor: drawn.anchor,
-    };
-    (geom, rebase_boxes(pose.1, &pose.0, &geom))
+/// The active frame of Ryu's table move `id`.
+pub(super) fn strike_geom(rom: &[u8], id: u8) -> PoseGeom {
+    strike_pose(rom, Ryu.move_table() + u32::from(id) * MOVE_HEADER_SIZE).0
 }
 
 const KAGE_SENHA: u8 = SKILL_ONE;
@@ -326,7 +297,7 @@ fn write_kage(
     punch: Pose,
     kage: Option<&Catalogue>,
 ) {
-    let art = |name: &str, pose: Pose| kage_art(kage, name, pose);
+    let art = |name: &str, pose: Pose| drawn_pose(kage, name, pose);
     let gather = frame(rom, GATHER);
     let glide = frame(rom, GLIDE);
     let mut senha_punch = punch;

@@ -384,7 +384,7 @@ pub(crate) fn build(rom: &[u8], catalogue: &Catalogue, host: TournamentFighter) 
             note: String::new(),
         });
     }
-    let throw = build_throws(rom, &mut region, host, &with_get_up)?;
+    let throw = build_throws(rom, &mut region, host, &with_get_up, &|pose| pose)?;
     let reactions = build_reactions(rom, &mut region, host, &pose)?;
     // His dizzy: the stun styles' sway shows this frame in place of a hit
     // reaction's, from his stance, standing on the ground.

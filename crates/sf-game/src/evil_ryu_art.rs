@@ -1,6 +1,8 @@
 //! ROM-derived appearances for Evil Ryu and the private Kage fights.
 
 use sf_engine::config::EvilRyuPlaytest;
+use sf_engine::data_bank::{EVIL_RYU_ART, EVIL_RYU_CATALOGUE};
+use sf_video::art::Catalogue;
 use sf_video::background_bank::{BackgroundBank, LayerView, MapLayer, MAP_ROWS};
 use sf_video::busts::BLOCK_TILES;
 use sf_video::decode::decode_sprite_tile;
@@ -157,6 +159,75 @@ pub(crate) fn apply(assets: &mut Assets, profile: EvilRyuPlaytest) {
 /// copy of `bank` (the art pack's poses, when it loaded), with the
 /// playtest's program ROM pointing at them. Evil Ryu's profiles change
 /// nothing and keep `bank`.
+/// Evil Ryu's Satsui drawings (`art/pending-evil-ryu/evil-ryu.json`), in
+/// his pens: each one's name, its top-left from his centre on the ground
+/// line (facing right), and the drawing.
+pub(crate) const SATSUI_FRAMES: [(&str, [i16; 2], &[u8]); 7] = [
+    (
+        "zugaihasatsu-1",
+        [-33, -96],
+        include_bytes!("../../../assets/sf1-port-art/evil-ryu/zugaihasatsu-1.png"),
+    ),
+    (
+        "zugaihasatsu-2",
+        [-38, -78],
+        include_bytes!("../../../assets/sf1-port-art/evil-ryu/zugaihasatsu-2.png"),
+    ),
+    (
+        "ryusokyaku-1",
+        [-28, -104],
+        include_bytes!("../../../assets/sf1-port-art/evil-ryu/ryusokyaku-1.png"),
+    ),
+    (
+        "ryusokyaku-2",
+        [-41, -77],
+        include_bytes!("../../../assets/sf1-port-art/evil-ryu/ryusokyaku-2.png"),
+    ),
+    (
+        "ashura-senku",
+        [-26, -109],
+        include_bytes!("../../../assets/sf1-port-art/evil-ryu/ashura-senku.png"),
+    ),
+    (
+        "sgs-grab",
+        [-44, -87],
+        include_bytes!("../../../assets/sf1-port-art/evil-ryu/sgs-grab.png"),
+    ),
+    (
+        "sgs-finish",
+        [-25, -96],
+        include_bytes!("../../../assets/sf1-port-art/evil-ryu/sgs-finish.png"),
+    ),
+];
+
+/// Evil Ryu's Satsui drawings in his moves (BC8, #34), for his playtests
+/// other than Kage's: placed in a copy of `bank`, and the `evil-ryu`
+/// catalogue the data bank reads ([`sf_engine::data_bank::EVIL_RYU_ART`]).
+/// `catalogues` gives Ryu's throw grab, which his demon's grab replaces.
+pub(crate) fn apply_evil_ryu_frames(
+    assets: &Assets,
+    bank: Option<&SpriteBank>,
+    catalogues: &[Catalogue],
+    profile: EvilRyuPlaytest,
+) -> Option<(SpriteBank, Catalogue)> {
+    if profile.is_kage() {
+        return None;
+    }
+    let mut bank = bank.cloned().unwrap_or_default();
+    // Start on a whole 32-tile group past the bank's tiles.
+    let mut row = bank.tiles().div_ceil(32) * 2;
+    let catalogue = crate::kage_frames::drawn_catalogue(
+        &assets.maincpu,
+        catalogues,
+        &mut bank,
+        &mut row,
+        EVIL_RYU_CATALOGUE,
+        &EVIL_RYU_ART,
+        &SATSUI_FRAMES,
+    );
+    Some((bank, catalogue))
+}
+
 pub(crate) fn apply_kage_frames(
     assets: &mut Assets,
     bank: Option<&SpriteBank>,

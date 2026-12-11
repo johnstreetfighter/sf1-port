@@ -443,8 +443,10 @@ fn try_raging_demon(fight: &mut Fight, assets: &Assets) -> Option<DemonOutcome> 
         }
         let ryu_object = fighter_object(fight, P1_STRUCT);
         let lit = frame.argb.iter().filter(|&&pixel| pixel != 0xff000000).take(1_001).count() > 1_000;
+        // The raised-knee glide, or his Satsui drawing of it (BC8, #34).
+        let glide = fight.machine().data_bank().map_or(0x00e20, |bank| bank.evil_ryu_frame(0x00e20));
         if evil_ryu.move_id == demon_move && approach.is_none()
-            && u32::from_be_bytes(ryu_object[0x2c..0x30].try_into().unwrap()) == 0x00e40
+            && u32::from_be_bytes(ryu_object[0x2c..0x30].try_into().unwrap()) == glide + 0x20
         {
             assert!(lit, "the raised-knee approach is visible");
             assert_eq!(ryu_object[0xf] & 8, 0, "the Demon approach can be interrupted");
@@ -478,10 +480,13 @@ fn try_raging_demon(fight: &mut Fight, assets: &Assets) -> Option<DemonOutcome> 
             }
             assert_super_gauge(fight, &frame, 0);
             assert_eq!(evil_ryu.move_id, RYU_VICTORY_MOVE, "Evil Ryu holds his victory pose at reveal");
+            // The native final victory pose, or his Satsui drawing of it.
+            let victory = fight.machine().data_bank()
+                .map_or(RYU_VICTORY_NEXT_FRAME, |bank| bank.evil_ryu_frame(RYU_VICTORY_NEXT_FRAME - 0x20) + 0x20);
             assert_eq!(
                 u32::from_be_bytes(ryu_object[0x2c..0x30].try_into().unwrap()),
-                RYU_VICTORY_NEXT_FRAME,
-                "the reveal uses the native final victory pose",
+                victory,
+                "the reveal uses the final victory pose",
             );
             assert_eq!(sagat.move_id, THROWN_MOVE, "Sagat is still down at reveal");
             assert_eq!(
@@ -651,11 +656,18 @@ fn boot_spike_with(profile: EvilRyuPlaytest, kage_frames: bool) -> (GameSession,
     let kage = if kage_frames { evil_ryu_art::apply_kage_frames(&mut assets, Some(&art.bank), profile) } else { None };
     let mut catalogues = art.catalogues.clone();
     catalogues.extend(kage.as_ref().and_then(|(_, report)| report.catalogue.clone()));
+    let evil = if kage_frames {
+        evil_ryu_art::apply_evil_ryu_frames(&assets, Some(&art.bank), &catalogues, profile)
+    } else {
+        None
+    };
+    catalogues.extend(evil.as_ref().map(|(_, catalogue)| catalogue.clone()));
+    let sprites = evil.as_ref().map(|(bank, _)| bank).or(kage.as_ref().map(|(bank, _)| bank));
     let mut config = MatchConfig::definitive();
     config.evil_ryu_playtest = Some(profile);
     let mut session = GameSession::new(assets, config)
         .with_satsui_art(satsui_body, satsui_fire)
-        .with_sprite_bank(kage.as_ref().map_or(&art.bank, |(bank, _)| bank))
+        .with_sprite_bank(sprites.unwrap_or(&art.bank))
         .with_player_tables(&catalogues)
         .with_background_bank(bank);
     session.start_evil_ryu_playtest();
