@@ -12,6 +12,12 @@
 //! hand in his pens, such as Birdie's chain: it costs nothing and is recorded
 //! with the ROM pose and what was drawn. The pixels stay in the art pack.
 //!
+//! Nano Banana 3 calls on OpenArt (BC9, 2026-12-11) are recorded the same
+//! way with `"unit": "openart-credits"`: their cost is in OpenArt credits,
+//! which the maintainer approves round by round, so they never count against
+//! the PixelLab cap. Their references may be uploads (a design sheet, a
+//! composite of ROM stances) named by what they show.
+//!
 //! The plan is 2,000 generations a month, resetting on the 27th. The
 //! project first kept to 90% of each month's (design, the builder's call
 //! 4); the maintainer lifted that to the whole allowance on 2026-11-07, so the
@@ -59,8 +65,11 @@ pub struct Call {
     pub move_: String,
     pub tool: String,
     pub job: String,
-    /// Generations spent.
+    /// What it cost, in `unit`.
     pub cost: u32,
+    /// PixelLab generations (the default) or OpenArt credits.
+    #[serde(default)]
+    pub unit: Unit,
     pub canvas: [u32; 2],
     pub seed: u32,
     /// The colours it was held to.
@@ -76,6 +85,17 @@ pub struct Call {
     pub note: String,
 }
 
+/// What a call's cost is counted in.
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+pub enum Unit {
+    /// PixelLab generations, held to the monthly cap.
+    #[default]
+    Generations,
+    /// OpenArt credits, approved per round and outside the cap.
+    OpenartCredits,
+}
+
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Reference {
@@ -87,6 +107,10 @@ pub struct Reference {
     /// Or an earlier candidate, `<job>#<index>`.
     #[serde(default)]
     pub candidate: Option<String>,
+    /// Or an uploaded picture (OpenArt calls), named by its upload id and
+    /// what it shows.
+    #[serde(default)]
+    pub upload: Option<String>,
     pub usage: String,
     #[serde(default)]
     pub note: String,
@@ -182,7 +206,7 @@ impl Ledger {
     /// Generations spent on each move.
     pub fn by_move(&self) -> BTreeMap<String, u32> {
         let mut out = BTreeMap::new();
-        for c in &self.calls {
+        for c in self.calls.iter().filter(|c| c.unit == Unit::Generations) {
             *out.entry(c.move_.clone()).or_default() += c.cost;
         }
         out
@@ -209,10 +233,20 @@ pub fn cycle(at: &str) -> Result<String, String> {
     Ok(format!("{year:04}-{month:02}-{RESET_DAY}"))
 }
 
-/// Generations spent in each month of the plan, over every ledger.
+/// OpenArt credits spent on each move.
+pub fn credits_by_move(l: &Ledger) -> BTreeMap<String, u32> {
+    let mut out = BTreeMap::new();
+    for c in l.calls.iter().filter(|c| c.unit == Unit::OpenartCredits) {
+        *out.entry(c.move_.clone()).or_default() += c.cost;
+    }
+    out
+}
+
+/// Generations spent in each month of the plan, over every ledger. OpenArt
+/// calls are not counted: they are outside the PixelLab plan.
 pub fn by_cycle(ledgers: &[Ledger]) -> Result<BTreeMap<String, u32>, String> {
     let mut out = BTreeMap::new();
-    for c in ledgers.iter().flat_map(|l| &l.calls) {
+    for c in ledgers.iter().flat_map(|l| &l.calls).filter(|c| c.unit == Unit::Generations) {
         *out.entry(cycle(&c.at)?).or_default() += c.cost;
     }
     Ok(out)
@@ -248,8 +282,12 @@ pub fn check(ledgers: &[Ledger]) -> Result<(), String> {
             if c.cost == 0 || c.prompt.is_empty() || c.palette.is_empty() || c.references.is_empty() {
                 return Err(format!("{at}: its cost, prompt, palette and references must all be recorded"));
             }
-            if let Some(r) = c.references.iter().find(|r| r.rom.is_some() == r.candidate.is_some()) {
-                return Err(format!("{at}: a reference ({}) must be a ROM pose or a candidate", r.usage));
+            let kinds = |r: &Reference| r.rom.is_some() as u8 + r.candidate.is_some() as u8 + r.upload.is_some() as u8;
+            if let Some(r) = c.references.iter().find(|r| kinds(r) != 1) {
+                return Err(format!("{at}: a reference ({}) must be a ROM pose or a candidate, or name an upload", r.usage));
+            }
+            if c.unit == Unit::Generations && c.references.iter().any(|r| r.upload.is_some()) {
+                return Err(format!("{at}: only OpenArt calls name uploads; a PixelLab call's references are ROM poses or candidates"));
             }
             if let Some(k) = c.kept.iter().find(|k| k.candidate >= c.candidates) {
                 return Err(format!("{at}: candidate {} kept, but it returned {}", k.candidate, c.candidates));

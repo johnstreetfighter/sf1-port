@@ -1,0 +1,22 @@
+{
+  "fighter": "bison",
+  "host": "sagat",
+  "note": "BC9 test round, 2026-12-11: his 15 pens from Nano Banana 3's idle and fierce punch (grid-recovered): 6 reds, 3 skin tones and 6 neutrals (outline, boots, greys, glove white), each group by k-means, snapped to 12-bit.",
+  "pens": [
+    "#440011",
+    "#221122",
+    "#550022",
+    "#771122",
+    "#333344",
+    "#881122",
+    "#662233",
+    "#aa1133",
+    "#774422",
+    "#555555",
+    "#bb7744",
+    "#888888",
+    "#aaaabb",
+    "#ddaa77",
+    "#dddddd"
+  ]
+}

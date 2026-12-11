@@ -1,0 +1,1222 @@
+{
+  "fighter": "bison",
+  "calls": [
+    {
+      "at": "2026-12-11T06:00:00Z",
+      "move": "design",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "0R9XXjMOdHzmiNllNg7Q",
+      "cost": 90,
+      "unit": "openart-credits",
+      "canvas": [
+        1344,
+        756
+      ],
+      "seed": 0,
+      "palette": [
+        "#440011",
+        "#221122",
+        "#550022",
+        "#771122",
+        "#333344",
+        "#881122",
+        "#662233",
+        "#aa1133",
+        "#774422",
+        "#555555",
+        "#bb7744",
+        "#888888",
+        "#aaaabb",
+        "#ddaa77",
+        "#dddddd"
+      ],
+      "references": [
+        {
+          "upload": "KROd6xRt6YbgfTUdtIU4: ROM stances of Ryu, Mike and Sagat side by side",
+          "usage": "the 1987 style",
+          "note": ""
+        }
+      ],
+      "prompt": "Summary (exact text in OpenArt's history under this job): three design sheets of Alpha-era M. Bison in 1987 arcade pixel art: stance, side views, bust, cape.",
+      "candidates": 3,
+      "kept": [],
+      "note": "Sheet 1 chosen (the maintainer). Seeds are not exposed by OpenArt; seed 0 means none."
+    },
+    {
+      "at": "2026-12-11T06:30:00Z",
+      "move": "stance",
+      "tool": "PixelLab edit_image_pro_flash",
+      "job": "588f4c61",
+      "cost": 6,
+      "canvas": [
+        128,
+        128
+      ],
+      "seed": 0,
+      "palette": [
+        "#440011",
+        "#221122",
+        "#550022",
+        "#771122",
+        "#333344",
+        "#881122",
+        "#662233",
+        "#aa1133",
+        "#774422",
+        "#555555",
+        "#bb7744",
+        "#888888",
+        "#aaaabb",
+        "#ddaa77",
+        "#dddddd"
+      ],
+      "references": [
+        {
+          "candidate": "0R9XXjMOdHzmiNllNg7Q#0",
+          "usage": "his design",
+          "note": "design sheet 1, an OpenArt candidate"
+        }
+      ],
+      "prompt": "Redraw his idle from design sheet 1 as 1987 arcade pixel art at game size.",
+      "candidates": 1,
+      "kept": [],
+      "note": "Rejected by the maintainer: not good enough beside the design. Job ids are the first 8 characters PixelLab gave; the exact prompt was not kept."
+    },
+    {
+      "at": "2026-12-11T06:30:00Z",
+      "move": "stance",
+      "tool": "PixelLab edit_image_pro_flash",
+      "job": "29f4b339",
+      "cost": 6,
+      "canvas": [
+        128,
+        128
+      ],
+      "seed": 0,
+      "palette": [
+        "#440011",
+        "#221122",
+        "#550022",
+        "#771122",
+        "#333344",
+        "#881122",
+        "#662233",
+        "#aa1133",
+        "#774422",
+        "#555555",
+        "#bb7744",
+        "#888888",
+        "#aaaabb",
+        "#ddaa77",
+        "#dddddd"
+      ],
+      "references": [
+        {
+          "candidate": "0R9XXjMOdHzmiNllNg7Q#0",
+          "usage": "his design",
+          "note": "design sheet 1, an OpenArt candidate"
+        }
+      ],
+      "prompt": "Redraw his idle from design sheet 1 as 1987 arcade pixel art at game size.",
+      "candidates": 1,
+      "kept": [],
+      "note": "Rejected by the maintainer: not good enough beside the design. Job ids are the first 8 characters PixelLab gave; the exact prompt was not kept."
+    },
+    {
+      "at": "2026-12-11T06:30:00Z",
+      "move": "stance",
+      "tool": "PixelLab edit_image_pro_flash",
+      "job": "90a95893",
+      "cost": 6,
+      "canvas": [
+        128,
+        128
+      ],
+      "seed": 0,
+      "palette": [
+        "#440011",
+        "#221122",
+        "#550022",
+        "#771122",
+        "#333344",
+        "#881122",
+        "#662233",
+        "#aa1133",
+        "#774422",
+        "#555555",
+        "#bb7744",
+        "#888888",
+        "#aaaabb",
+        "#ddaa77",
+        "#dddddd"
+      ],
+      "references": [
+        {
+          "candidate": "0R9XXjMOdHzmiNllNg7Q#0",
+          "usage": "his design",
+          "note": "design sheet 1, an OpenArt candidate"
+        }
+      ],
+      "prompt": "Redraw his idle from design sheet 1 as 1987 arcade pixel art at game size.",
+      "candidates": 1,
+      "kept": [],
+      "note": "Rejected by the maintainer: not good enough beside the design. Job ids are the first 8 characters PixelLab gave; the exact prompt was not kept."
+    },
+    {
+      "at": "2026-12-11T06:30:00Z",
+      "move": "stance",
+      "tool": "PixelLab edit_image_pro_flash",
+      "job": "51543026",
+      "cost": 6,
+      "canvas": [
+        128,
+        128
+      ],
+      "seed": 0,
+      "palette": [
+        "#440011",
+        "#221122",
+        "#550022",
+        "#771122",
+        "#333344",
+        "#881122",
+        "#662233",
+        "#aa1133",
+        "#774422",
+        "#555555",
+        "#bb7744",
+        "#888888",
+        "#aaaabb",
+        "#ddaa77",
+        "#dddddd"
+      ],
+      "references": [
+        {
+          "candidate": "0R9XXjMOdHzmiNllNg7Q#0",
+          "usage": "his design",
+          "note": "design sheet 1, an OpenArt candidate"
+        }
+      ],
+      "prompt": "Redraw his idle from design sheet 1 as 1987 arcade pixel art at game size.",
+      "candidates": 1,
+      "kept": [],
+      "note": "Rejected by the maintainer: not good enough beside the design. Job ids are the first 8 characters PixelLab gave; the exact prompt was not kept."
+    },
+    {
+      "at": "2026-12-11T07:00:00Z",
+      "move": "fierce punch",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "2QEL8PrHrzAKNwMvapGs",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1344,
+        756
+      ],
+      "seed": 0,
+      "palette": [
+        "#440011",
+        "#221122",
+        "#550022",
+        "#771122",
+        "#333344",
+        "#881122",
+        "#662233",
+        "#aa1133",
+        "#774422",
+        "#555555",
+        "#bb7744",
+        "#888888",
+        "#aaaabb",
+        "#ddaa77",
+        "#dddddd"
+      ],
+      "references": [
+        {
+          "upload": "0R9XXjMOdHzmiNllNg7Q#0: design sheet 1",
+          "usage": "his design",
+          "note": ""
+        },
+        {
+          "upload": "KROd6xRt6YbgfTUdtIU4: ROM stances of Ryu, Mike and Sagat side by side",
+          "usage": "the 1987 style",
+          "note": ""
+        }
+      ],
+      "prompt": "Summary (exact text in OpenArt's history under this job): his stance beside a standing fierce punch, same pixel size as the sheet.",
+      "candidates": 2,
+      "kept": [
+        {
+          "candidate": 1,
+          "pose": "stance",
+          "crc32": "dc9dd732",
+          "touch_ups": [
+            "Recovered from its 5.25-pixel grid (one colour per cell), mapped to his pens.",
+            "Holes filled: specks of his grey shading that the background cut took for the grey background, where enclosed by his outline (holes of 40 pixels or fewer), recoloured from the same cells (the maintainer saw them on the review page)."
+          ]
+        },
+        {
+          "candidate": 1,
+          "pose": "fierce-punch",
+          "crc32": "31064b17",
+          "touch_ups": [
+            "Recovered from its 5.25-pixel grid (one colour per cell), mapped to his pens.",
+            "Holes filled: specks of his grey shading that the background cut took for the grey background, where enclosed by his outline (holes of 40 pixels or fewer), recoloured from the same cells (the maintainer saw them on the review page)."
+          ]
+        }
+      ],
+      "note": ""
+    },
+    {
+      "at": "2026-12-11T08:00:00Z",
+      "move": "psycho crusher",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "X6Ko0hCMQiyLDd1L6mKb",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1344,
+        756
+      ],
+      "seed": 0,
+      "palette": [
+        "#440011",
+        "#221122",
+        "#550022",
+        "#771122",
+        "#333344",
+        "#881122",
+        "#662233",
+        "#aa1133",
+        "#774422",
+        "#555555",
+        "#bb7744",
+        "#888888",
+        "#aaaabb",
+        "#ddaa77",
+        "#dddddd"
+      ],
+      "references": [
+        {
+          "upload": "RUNOyvCq0OwlIKsLeFPx: his stance and fierce punch (fierce-punch round, candidate 2)",
+          "usage": "his design, colours and pixel size",
+          "note": ""
+        },
+        {
+          "upload": "KROd6xRt6YbgfTUdtIU4: ROM stances of Ryu, Mike and Sagat side by side",
+          "usage": "the 1987 style",
+          "note": ""
+        }
+      ],
+      "prompt": "Summary (exact text in OpenArt's history under this job): stance, Psycho Crusher wind-up and torpedo.",
+      "candidates": 2,
+      "kept": [
+        {
+          "candidate": 0,
+          "pose": "crusher-windup",
+          "crc32": "76486339",
+          "touch_ups": [
+            "Recovered from its 5.25-pixel grid (one colour per cell), mapped to his pens.",
+            "Removed the next figure's boot pieces at its right edge.",
+            "Holes filled: specks of his grey shading that the background cut took for the grey background, where enclosed by his outline (holes of 40 pixels or fewer), recoloured from the same cells (the maintainer saw them on the review page)."
+          ]
+        }
+      ],
+      "note": "The torpedo shrank to about 70%; retried."
+    },
+    {
+      "at": "2026-12-11T08:30:00Z",
+      "move": "psycho crusher",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "eeKsTFXv66ZI3rECyJc4",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1344,
+        756
+      ],
+      "seed": 0,
+      "palette": [
+        "#440011",
+        "#221122",
+        "#550022",
+        "#771122",
+        "#333344",
+        "#881122",
+        "#662233",
+        "#aa1133",
+        "#774422",
+        "#555555",
+        "#bb7744",
+        "#888888",
+        "#aaaabb",
+        "#ddaa77",
+        "#dddddd"
+      ],
+      "references": [
+        {
+          "upload": "RUNOyvCq0OwlIKsLeFPx: his stance and fierce punch (fierce-punch round, candidate 2)",
+          "usage": "his design, colours and pixel size",
+          "note": ""
+        },
+        {
+          "upload": "KROd6xRt6YbgfTUdtIU4: ROM stances of Ryu, Mike and Sagat side by side",
+          "usage": "the 1987 style",
+          "note": ""
+        }
+      ],
+      "prompt": "Summary (exact text in OpenArt's history under this job): torpedo retry with head, torso and boots pinned to the standing size; lead hand a claw, the other bracing the extended arm (the maintainer).",
+      "candidates": 2,
+      "kept": [
+        {
+          "candidate": 1,
+          "pose": "crusher-torpedo",
+          "crc32": "a11f5b38",
+          "touch_ups": [
+            "Recovered from its 5.25-pixel grid (one colour per cell), mapped to his pens.",
+            "Holes filled: specks of his grey shading that the background cut took for the grey background, where enclosed by his outline (holes of 40 pixels or fewer), recoloured from the same cells (the maintainer saw them on the review page)."
+          ]
+        }
+      ],
+      "note": ""
+    },
+    {
+      "at": "2026-12-11T09:00:00Z",
+      "move": "walk",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "mEN231EgDYVbmG8ZSZJi",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1344,
+        756
+      ],
+      "seed": 0,
+      "palette": [
+        "#440011",
+        "#221122",
+        "#550022",
+        "#771122",
+        "#333344",
+        "#881122",
+        "#662233",
+        "#aa1133",
+        "#774422",
+        "#555555",
+        "#bb7744",
+        "#888888",
+        "#aaaabb",
+        "#ddaa77",
+        "#dddddd"
+      ],
+      "references": [
+        {
+          "upload": "RUNOyvCq0OwlIKsLeFPx: his stance and fierce punch (fierce-punch round, candidate 2)",
+          "usage": "his design, colours and pixel size",
+          "note": ""
+        },
+        {
+          "upload": "KROd6xRt6YbgfTUdtIU4: ROM stances of Ryu, Mike and Sagat side by side",
+          "usage": "the 1987 style",
+          "note": ""
+        }
+      ],
+      "prompt": "Tier A round 1: stance, walk frames 1 and 2.",
+      "candidates": 2,
+      "kept": [
+        {
+          "candidate": 0,
+          "pose": "walk-1",
+          "crc32": "6f5b7249",
+          "touch_ups": [
+            "Recovered from its 5.25-pixel grid (one colour per cell), mapped to his pens.",
+            "Holes filled: specks of his grey shading that the background cut took for the grey background, where enclosed by his outline (holes of 40 pixels or fewer), recoloured from the same cells (the maintainer saw them on the review page)."
+          ]
+        },
+        {
+          "candidate": 0,
+          "pose": "walk-2",
+          "crc32": "47c7acc0",
+          "touch_ups": [
+            "Recovered from its 5.25-pixel grid (one colour per cell), mapped to his pens.",
+            "Holes filled: specks of his grey shading that the background cut took for the grey background, where enclosed by his outline (holes of 40 pixels or fewer), recoloured from the same cells (the maintainer saw them on the review page)."
+          ]
+        }
+      ],
+      "note": ""
+    },
+    {
+      "at": "2026-12-11T09:00:00Z",
+      "move": "walk",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "VEQuVefHihfYW0ndufor",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1344,
+        756
+      ],
+      "seed": 0,
+      "palette": [
+        "#440011",
+        "#221122",
+        "#550022",
+        "#771122",
+        "#333344",
+        "#881122",
+        "#662233",
+        "#aa1133",
+        "#774422",
+        "#555555",
+        "#bb7744",
+        "#888888",
+        "#aaaabb",
+        "#ddaa77",
+        "#dddddd"
+      ],
+      "references": [
+        {
+          "upload": "RUNOyvCq0OwlIKsLeFPx: his stance and fierce punch (fierce-punch round, candidate 2)",
+          "usage": "his design, colours and pixel size",
+          "note": ""
+        },
+        {
+          "upload": "KROd6xRt6YbgfTUdtIU4: ROM stances of Ryu, Mike and Sagat side by side",
+          "usage": "the 1987 style",
+          "note": ""
+        }
+      ],
+      "prompt": "Tier A round 1: stance, walk frames 3 and 4.",
+      "candidates": 2,
+      "kept": [
+        {
+          "candidate": 0,
+          "pose": "walk-3",
+          "crc32": "ea6def98",
+          "touch_ups": [
+            "Recovered from its 5.25-pixel grid (one colour per cell), mapped to his pens.",
+            "Holes filled: specks of his grey shading that the background cut took for the grey background, where enclosed by his outline (holes of 40 pixels or fewer), recoloured from the same cells (the maintainer saw them on the review page)."
+          ]
+        },
+        {
+          "candidate": 0,
+          "pose": "walk-4",
+          "crc32": "814db6c9",
+          "touch_ups": [
+            "Recovered from its 5.25-pixel grid (one colour per cell), mapped to his pens.",
+            "Holes filled: specks of his grey shading that the background cut took for the grey background, where enclosed by his outline (holes of 40 pixels or fewer), recoloured from the same cells (the maintainer saw them on the review page)."
+          ]
+        }
+      ],
+      "note": ""
+    },
+    {
+      "at": "2026-12-11T09:00:00Z",
+      "move": "crouch",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "IAMdVmMVkEOTwhmCr5hF",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1344,
+        756
+      ],
+      "seed": 0,
+      "palette": [
+        "#440011",
+        "#221122",
+        "#550022",
+        "#771122",
+        "#333344",
+        "#881122",
+        "#662233",
+        "#aa1133",
+        "#774422",
+        "#555555",
+        "#bb7744",
+        "#888888",
+        "#aaaabb",
+        "#ddaa77",
+        "#dddddd"
+      ],
+      "references": [
+        {
+          "upload": "RUNOyvCq0OwlIKsLeFPx: his stance and fierce punch (fierce-punch round, candidate 2)",
+          "usage": "his design, colours and pixel size",
+          "note": ""
+        },
+        {
+          "upload": "KROd6xRt6YbgfTUdtIU4: ROM stances of Ryu, Mike and Sagat side by side",
+          "usage": "the 1987 style",
+          "note": ""
+        }
+      ],
+      "prompt": "Tier A round 1: stance, crouch, crouching block.",
+      "candidates": 2,
+      "kept": [],
+      "note": "Both too tall (88 px, 82% of his height); redone lower."
+    },
+    {
+      "at": "2026-12-11T09:00:00Z",
+      "move": "block",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "zJucwCENBQCRS72mtmdf",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1344,
+        756
+      ],
+      "seed": 0,
+      "palette": [
+        "#440011",
+        "#221122",
+        "#550022",
+        "#771122",
+        "#333344",
+        "#881122",
+        "#662233",
+        "#aa1133",
+        "#774422",
+        "#555555",
+        "#bb7744",
+        "#888888",
+        "#aaaabb",
+        "#ddaa77",
+        "#dddddd"
+      ],
+      "references": [
+        {
+          "upload": "RUNOyvCq0OwlIKsLeFPx: his stance and fierce punch (fierce-punch round, candidate 2)",
+          "usage": "his design, colours and pixel size",
+          "note": ""
+        },
+        {
+          "upload": "KROd6xRt6YbgfTUdtIU4: ROM stances of Ryu, Mike and Sagat side by side",
+          "usage": "the 1987 style",
+          "note": ""
+        }
+      ],
+      "prompt": "Tier A round 1: stance, standing block.",
+      "candidates": 2,
+      "kept": [
+        {
+          "candidate": 0,
+          "pose": "block",
+          "crc32": "0c8c4bda",
+          "touch_ups": [
+            "Recovered from its 5.25-pixel grid (one colour per cell), mapped to his pens.",
+            "Holes filled: specks of his grey shading that the background cut took for the grey background, where enclosed by his outline (holes of 40 pixels or fewer), recoloured from the same cells (the maintainer saw them on the review page)."
+          ]
+        }
+      ],
+      "note": ""
+    },
+    {
+      "at": "2026-12-11T09:30:00Z",
+      "move": "crouch",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "oUwxH5aDeeHtXWRiYjZD",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1344,
+        756
+      ],
+      "seed": 0,
+      "palette": [
+        "#440011",
+        "#221122",
+        "#550022",
+        "#771122",
+        "#333344",
+        "#881122",
+        "#662233",
+        "#aa1133",
+        "#774422",
+        "#555555",
+        "#bb7744",
+        "#888888",
+        "#aaaabb",
+        "#ddaa77",
+        "#dddddd"
+      ],
+      "references": [
+        {
+          "upload": "RUNOyvCq0OwlIKsLeFPx: his stance and fierce punch (fierce-punch round, candidate 2)",
+          "usage": "his design, colours and pixel size",
+          "note": ""
+        },
+        {
+          "upload": "KROd6xRt6YbgfTUdtIU4: ROM stances of Ryu, Mike and Sagat side by side",
+          "usage": "the 1987 style",
+          "note": ""
+        }
+      ],
+      "prompt": "Deep crouch redo: cap at about 70% of his standing height, and crouching block.",
+      "candidates": 2,
+      "kept": [
+        {
+          "candidate": 0,
+          "pose": "crouch",
+          "crc32": "c5c5bf8c",
+          "touch_ups": [
+            "Recovered from its 5.25-pixel grid (one colour per cell), mapped to his pens.",
+            "Holes filled: specks of his grey shading that the background cut took for the grey background, where enclosed by his outline (holes of 40 pixels or fewer), recoloured from the same cells (the maintainer saw them on the review page)."
+          ]
+        },
+        {
+          "candidate": 0,
+          "pose": "crouch-block",
+          "crc32": "8c07510e",
+          "touch_ups": [
+            "Recovered from its 5.25-pixel grid (one colour per cell), mapped to his pens.",
+            "Holes filled: specks of his grey shading that the background cut took for the grey background, where enclosed by his outline (holes of 40 pixels or fewer), recoloured from the same cells (the maintainer saw them on the review page)."
+          ]
+        }
+      ],
+      "note": "Still about 80% of his height; accepted as a compromise (art-upgrades.md)."
+    },
+    {
+      "at": "2026-12-11T10:00:00Z",
+      "move": "stage: Shadaloo Temple",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "jyA2QFObIV6ddWV8x8nc",
+      "cost": 140,
+      "unit": "openart-credits",
+      "canvas": [
+        6122,
+        2624
+      ],
+      "seed": 0,
+      "palette": [
+        "none: fitted after recovery to 16 palette rows per layer"
+      ],
+      "references": [
+        {
+          "upload": "RUNOyvCq0OwlIKsLeFPx: his stance and fierce punch (fierce-punch round, candidate 2)",
+          "usage": "his design, colours and pixel size",
+          "note": ""
+        },
+        {
+          "upload": "KROd6xRt6YbgfTUdtIU4: ROM stances of Ryu, Mike and Sagat side by side",
+          "usage": "the 1987 style",
+          "note": ""
+        },
+        {
+          "upload": "xb3iAYOeyAnvuD8KigDA: the 1987 Sagat stage, a fight frame",
+          "usage": "the 1987 stage style",
+          "note": ""
+        }
+      ],
+      "prompt": "Shadaloo Temple at dusk: Bangkok skyline behind, winged-skull altar, bell pagoda, torches and banners in front (BC10 #36).",
+      "candidates": 2,
+      "kept": [],
+      "note": "Concept 1 chosen. Stage art, recorded in its owner's ledger; no pose kept."
+    },
+    {
+      "at": "2026-12-11T10:30:00Z",
+      "move": "stage: Shadaloo Temple",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "NUeqHzaBiJsS2dUXKB4Q",
+      "cost": 140,
+      "unit": "openart-credits",
+      "canvas": [
+        6122,
+        2624
+      ],
+      "seed": 0,
+      "palette": [
+        "none: fitted after recovery to 16 palette rows per layer"
+      ],
+      "references": [
+        {
+          "upload": "HQituDfsDRzsujB3RkDo: concept 1 recovered",
+          "usage": "the scene to widen",
+          "note": ""
+        }
+      ],
+      "prompt": "Zoom out on concept 1 to reach the 768-column foreground.",
+      "candidates": 2,
+      "kept": [],
+      "note": "Candidate 1 chosen (703 columns)."
+    },
+    {
+      "at": "2026-12-11T11:00:00Z",
+      "move": "stage: Shadaloo Temple",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "25qGuMmvKT8XzrKVeaIs",
+      "cost": 70,
+      "unit": "openart-credits",
+      "canvas": [
+        6122,
+        2624
+      ],
+      "seed": 0,
+      "palette": [
+        "none: fitted after recovery to 16 palette rows per layer"
+      ],
+      "references": [
+        {
+          "upload": "TnmMcmeidUe7M3PyEXqI: the widened stage recovered",
+          "usage": "the scene",
+          "note": ""
+        }
+      ],
+      "prompt": "The same scene with the sky and skyline replaced by flat magenta: the foreground layer.",
+      "candidates": 1,
+      "kept": [],
+      "note": ""
+    },
+    {
+      "at": "2026-12-11T11:00:00Z",
+      "move": "stage: Shadaloo Temple",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "f2j5I8oYJvvVIlzckYaV",
+      "cost": 70,
+      "unit": "openart-credits",
+      "canvas": [
+        6122,
+        2624
+      ],
+      "seed": 0,
+      "palette": [
+        "none: fitted after recovery to 16 palette rows per layer"
+      ],
+      "references": [
+        {
+          "upload": "TnmMcmeidUe7M3PyEXqI: the widened stage recovered",
+          "usage": "the scene",
+          "note": ""
+        }
+      ],
+      "prompt": "Only the sky and skyline, looping: the background layer.",
+      "candidates": 1,
+      "kept": [],
+      "note": ""
+    },
+    {
+      "at": "2026-12-11T13:00:00Z",
+      "move": "jump",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "vDRrBTQeBYVxPsGBU250",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1344,
+        756
+      ],
+      "seed": 0,
+      "palette": [
+        "#440011",
+        "#221122",
+        "#550022",
+        "#771122",
+        "#333344",
+        "#881122",
+        "#662233",
+        "#aa1133",
+        "#774422",
+        "#555555",
+        "#bb7744",
+        "#888888",
+        "#aaaabb",
+        "#ddaa77",
+        "#dddddd"
+      ],
+      "references": [
+        {
+          "upload": "RUNOyvCq0OwlIKsLeFPx: his stance and fierce punch (fierce-punch round, candidate 2)",
+          "usage": "his design, colours and pixel size",
+          "note": ""
+        },
+        {
+          "upload": "KROd6xRt6YbgfTUdtIU4: ROM stances of Ryu, Mike and Sagat side by side",
+          "usage": "the 1987 style",
+          "note": ""
+        }
+      ],
+      "prompt": "Tier A round 2: stance, jump rising, jump tuck.",
+      "candidates": 2,
+      "kept": [
+        {
+          "candidate": 0,
+          "pose": "jump-up",
+          "crc32": "06b6633b",
+          "touch_ups": [
+            "Recovered from its 5.25-pixel grid (one colour per cell), mapped to his pens.",
+            "Holes filled: specks of his grey shading that the background cut took for the grey background, where enclosed by his outline (holes of 40 pixels or fewer), recoloured from the same cells (the maintainer saw them on the review page)."
+          ]
+        },
+        {
+          "candidate": 0,
+          "pose": "jump-tuck",
+          "crc32": "06fed61d",
+          "touch_ups": [
+            "Recovered from its 5.25-pixel grid (one colour per cell), mapped to his pens.",
+            "Holes filled: specks of his grey shading that the background cut took for the grey background, where enclosed by his outline (holes of 40 pixels or fewer), recoloured from the same cells (the maintainer saw them on the review page)."
+          ]
+        }
+      ],
+      "note": "Picked by the maintainer, 2026-12-11."
+    },
+    {
+      "at": "2026-12-11T13:00:00Z",
+      "move": "standing punches",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "11FT75U6nXwGOPWlKUEg",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1344,
+        756
+      ],
+      "seed": 0,
+      "palette": [
+        "#440011",
+        "#221122",
+        "#550022",
+        "#771122",
+        "#333344",
+        "#881122",
+        "#662233",
+        "#aa1133",
+        "#774422",
+        "#555555",
+        "#bb7744",
+        "#888888",
+        "#aaaabb",
+        "#ddaa77",
+        "#dddddd"
+      ],
+      "references": [
+        {
+          "upload": "RUNOyvCq0OwlIKsLeFPx: his stance and fierce punch (fierce-punch round, candidate 2)",
+          "usage": "his design, colours and pixel size",
+          "note": ""
+        },
+        {
+          "upload": "KROd6xRt6YbgfTUdtIU4: ROM stances of Ryu, Mike and Sagat side by side",
+          "usage": "the 1987 style",
+          "note": ""
+        }
+      ],
+      "prompt": "Tier A round 2: stance, standing jab, standing strong.",
+      "candidates": 2,
+      "kept": [
+        {
+          "candidate": 0,
+          "pose": "jab",
+          "crc32": "a840aec6",
+          "touch_ups": [
+            "Recovered from its 5.25-pixel grid (one colour per cell), mapped to his pens.",
+            "Holes filled: specks of his grey shading that the background cut took for the grey background, where enclosed by his outline (holes of 40 pixels or fewer), recoloured from the same cells (the maintainer saw them on the review page)."
+          ]
+        },
+        {
+          "candidate": 0,
+          "pose": "strong-punch",
+          "crc32": "3bdbc691",
+          "touch_ups": [
+            "Recovered from its 5.25-pixel grid (one colour per cell), mapped to his pens.",
+            "Holes filled: specks of his grey shading that the background cut took for the grey background, where enclosed by his outline (holes of 40 pixels or fewer), recoloured from the same cells (the maintainer saw them on the review page)."
+          ]
+        }
+      ],
+      "note": "Picked by the maintainer, 2026-12-11."
+    },
+    {
+      "at": "2026-12-11T13:00:00Z",
+      "move": "standing kicks",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "lG8WhzeFP4ynfuZGumKt",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1344,
+        756
+      ],
+      "seed": 0,
+      "palette": [
+        "#440011",
+        "#221122",
+        "#550022",
+        "#771122",
+        "#333344",
+        "#881122",
+        "#662233",
+        "#aa1133",
+        "#774422",
+        "#555555",
+        "#bb7744",
+        "#888888",
+        "#aaaabb",
+        "#ddaa77",
+        "#dddddd"
+      ],
+      "references": [
+        {
+          "upload": "RUNOyvCq0OwlIKsLeFPx: his stance and fierce punch (fierce-punch round, candidate 2)",
+          "usage": "his design, colours and pixel size",
+          "note": ""
+        },
+        {
+          "upload": "KROd6xRt6YbgfTUdtIU4: ROM stances of Ryu, Mike and Sagat side by side",
+          "usage": "the 1987 style",
+          "note": ""
+        }
+      ],
+      "prompt": "Tier A round 2: stance, standing short, standing forward.",
+      "candidates": 2,
+      "kept": [
+        {
+          "candidate": 1,
+          "pose": "short-kick",
+          "crc32": "f7d21798",
+          "touch_ups": [
+            "Recovered from its 5.25-pixel grid (one colour per cell), mapped to his pens.",
+            "Holes filled: specks of his grey shading that the background cut took for the grey background, where enclosed by his outline (holes of 40 pixels or fewer), recoloured from the same cells (the maintainer saw them on the review page)."
+          ],
+          "note": "Replaced by the short-kick redo (fQxu7MhzIdb9hD9pkTpk): the maintainer found the short kick leaned back."
+        },
+        {
+          "candidate": 1,
+          "pose": "forward-kick",
+          "crc32": "01a7d5d5",
+          "touch_ups": [
+            "Recovered from its 5.25-pixel grid (one colour per cell), mapped to his pens.",
+            "Holes filled: specks of his grey shading that the background cut took for the grey background, where enclosed by his outline (holes of 40 pixels or fewer), recoloured from the same cells (the maintainer saw them on the review page)."
+          ],
+          "note": "Replaced by the short-kick redo (fQxu7MhzIdb9hD9pkTpk): the maintainer found the short kick leaned back."
+        }
+      ],
+      "note": "Picked by the maintainer, 2026-12-11."
+    },
+    {
+      "at": "2026-12-11T13:00:00Z",
+      "move": "roundhouse",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "c5ia2GXlBMC88Gs8G51Q",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1344,
+        756
+      ],
+      "seed": 0,
+      "palette": [
+        "#440011",
+        "#221122",
+        "#550022",
+        "#771122",
+        "#333344",
+        "#881122",
+        "#662233",
+        "#aa1133",
+        "#774422",
+        "#555555",
+        "#bb7744",
+        "#888888",
+        "#aaaabb",
+        "#ddaa77",
+        "#dddddd"
+      ],
+      "references": [
+        {
+          "upload": "RUNOyvCq0OwlIKsLeFPx: his stance and fierce punch (fierce-punch round, candidate 2)",
+          "usage": "his design, colours and pixel size",
+          "note": ""
+        },
+        {
+          "upload": "KROd6xRt6YbgfTUdtIU4: ROM stances of Ryu, Mike and Sagat side by side",
+          "usage": "the 1987 style",
+          "note": ""
+        }
+      ],
+      "prompt": "Tier A round 2: stance, roundhouse chamber, roundhouse kick.",
+      "candidates": 2,
+      "kept": [
+        {
+          "candidate": 0,
+          "pose": "roundhouse-chamber",
+          "crc32": "714abb03",
+          "touch_ups": [
+            "Recovered from its 5.25-pixel grid (one colour per cell), mapped to his pens.",
+            "Holes filled: specks of his grey shading that the background cut took for the grey background, where enclosed by his outline (holes of 40 pixels or fewer), recoloured from the same cells (the maintainer saw them on the review page)."
+          ]
+        },
+        {
+          "candidate": 0,
+          "pose": "roundhouse",
+          "crc32": "5fbe698e",
+          "touch_ups": [
+            "Recovered from its 5.25-pixel grid (one colour per cell), mapped to his pens.",
+            "Holes filled: specks of his grey shading that the background cut took for the grey background, where enclosed by his outline (holes of 40 pixels or fewer), recoloured from the same cells (the maintainer saw them on the review page)."
+          ]
+        }
+      ],
+      "note": "Picked by the maintainer, 2026-12-11."
+    },
+    {
+      "at": "2026-12-11T13:00:00Z",
+      "move": "jumping attacks",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "J2gI07YYpeijNNPkx4Un",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1344,
+        756
+      ],
+      "seed": 0,
+      "palette": [
+        "#440011",
+        "#221122",
+        "#550022",
+        "#771122",
+        "#333344",
+        "#881122",
+        "#662233",
+        "#aa1133",
+        "#774422",
+        "#555555",
+        "#bb7744",
+        "#888888",
+        "#aaaabb",
+        "#ddaa77",
+        "#dddddd"
+      ],
+      "references": [
+        {
+          "upload": "RUNOyvCq0OwlIKsLeFPx: his stance and fierce punch (fierce-punch round, candidate 2)",
+          "usage": "his design, colours and pixel size",
+          "note": ""
+        },
+        {
+          "upload": "KROd6xRt6YbgfTUdtIU4: ROM stances of Ryu, Mike and Sagat side by side",
+          "usage": "the 1987 style",
+          "note": ""
+        }
+      ],
+      "prompt": "Tier A round 2: stance, jumping punch, jumping kick.",
+      "candidates": 2,
+      "kept": [
+        {
+          "candidate": 0,
+          "pose": "jumping-punch",
+          "crc32": "b1cea9c5",
+          "touch_ups": [
+            "Recovered from its 5.25-pixel grid (one colour per cell), mapped to his pens.",
+            "Holes filled: specks of his grey shading that the background cut took for the grey background, where enclosed by his outline (holes of 40 pixels or fewer), recoloured from the same cells (the maintainer saw them on the review page)."
+          ]
+        },
+        {
+          "candidate": 1,
+          "pose": "jumping-kick",
+          "crc32": "a964a18a",
+          "touch_ups": [
+            "Recovered from its 5.25-pixel grid (one colour per cell), mapped to his pens.",
+            "Holes filled: specks of his grey shading that the background cut took for the grey background, where enclosed by his outline (holes of 40 pixels or fewer), recoloured from the same cells (the maintainer saw them on the review page)."
+          ]
+        }
+      ],
+      "note": "Picked by the maintainer, 2026-12-11."
+    },
+    {
+      "at": "2026-12-11T13:00:00Z",
+      "move": "psycho crusher flame",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "i3KHmVo2eK2j2w2bZniK",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1493,
+        640
+      ],
+      "seed": 0,
+      "palette": [
+        "#552299",
+        "#8833dd",
+        "#aa33dd",
+        "#cc77ee",
+        "#ddaaff",
+        "#eeccee",
+        "#eeddff"
+      ],
+      "references": [
+        {
+          "upload": "wMINW1Zx5O9Fwe7aBbKJ: his packed torpedo on grey",
+          "usage": "the figure to wrap",
+          "note": ""
+        }
+      ],
+      "prompt": "The torpedo unchanged with a purple Psycho Power flame around him, at most 5 shades, crisp pixels.",
+      "candidates": 2,
+      "kept": [],
+      "note": "Both candidates approved by the maintainer as the flame's two flicker frames (an overlay move effect, its own 7 pens); not packed yet: move effects have no Bonus Challenger path."
+    },
+    {
+      "at": "2026-12-11T20:00:00Z",
+      "move": "standing kicks",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "fQxu7MhzIdb9hD9pkTpk",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1344,
+        756
+      ],
+      "seed": 0,
+      "palette": [
+        "#440011",
+        "#221122",
+        "#550022",
+        "#771122",
+        "#333344",
+        "#881122",
+        "#662233",
+        "#aa1133",
+        "#774422",
+        "#555555",
+        "#bb7744",
+        "#888888",
+        "#aaaabb",
+        "#ddaa77",
+        "#dddddd"
+      ],
+      "references": [
+        {
+          "upload": "RUNOyvCq0OwlIKsLeFPx: his stance and fierce punch (fierce-punch round, candidate 2)",
+          "usage": "his design, colours and pixel size",
+          "note": ""
+        },
+        {
+          "upload": "KROd6xRt6YbgfTUdtIU4: ROM stances of Ryu, Mike and Sagat side by side",
+          "usage": "the 1987 style",
+          "note": ""
+        }
+      ],
+      "prompt": "Short kick redo: stance, and a quick snap kick leaning slightly forward into it, lead leg straight out at knee height, toe pointed, standing leg bent, fists up.",
+      "candidates": 2,
+      "kept": [
+        {
+          "candidate": 1,
+          "pose": "short-kick",
+          "crc32": "27e9a2ea",
+          "touch_ups": [
+            "Recovered from its 5.25-pixel grid (one colour per cell), mapped to his pens; small enclosed holes filled."
+          ]
+        },
+        {
+          "candidate": 0,
+          "pose": "forward-kick",
+          "crc32": "a9555391",
+          "touch_ups": [
+            "Recovered from its 5.25-pixel grid (one colour per cell), mapped to his pens; small enclosed holes filled."
+          ]
+        }
+      ],
+      "note": "Picked by the maintainer: candidate 2 as the short kick, candidate 1 as the forward kick."
+    }
+  ]
+}

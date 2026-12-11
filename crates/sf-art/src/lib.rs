@@ -3,6 +3,7 @@
 //! generated pictures into the art pack; the generation ledger; and the
 //! mirror palettes' review page (spec #246, SP16).
 
+pub mod bonus;
 pub mod frame;
 pub mod ledger;
 pub mod pack;

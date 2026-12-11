@@ -1,0 +1,436 @@
+{
+  "fighter": "bison",
+  "poses": [
+    {
+      "name": "stance",
+      "pack": {
+        "crc32": "dc9dd732"
+      },
+      "anchor": [
+        -34,
+        -107
+      ],
+      "note": "His idle: the stance beside the fierce punch (candidate 2). Nano Banana 3 (OpenArt, Project 1987), recovered from its 5.25-pixel grid and mapped to his pens in art/bonus/bison.json."
+    },
+    {
+      "name": "fierce-punch",
+      "pack": {
+        "crc32": "31064b17"
+      },
+      "anchor": [
+        -34,
+        -103
+      ],
+      "note": "Standing fierce punch, candidate 2; anchored on his body, not the reach. Nano Banana 3 (OpenArt, Project 1987), recovered from its 5.25-pixel grid and mapped to his pens in art/bonus/bison.json."
+    },
+    {
+      "name": "crusher-windup",
+      "pack": {
+        "crc32": "76486339"
+      },
+      "anchor": [
+        -40,
+        -90
+      ],
+      "note": "Psycho Crusher wind-up (Crusher image 1); stray boot pieces from the next figure removed. Nano Banana 3 (OpenArt, Project 1987), recovered from its 5.25-pixel grid and mapped to his pens in art/bonus/bison.json."
+    },
+    {
+      "name": "crusher-torpedo",
+      "pack": {
+        "crc32": "a11f5b38"
+      },
+      "anchor": [
+        -76,
+        -80
+      ],
+      "note": "Psycho Crusher torpedo, retry candidate 2: claw lead hand braced by the other. Flies 34 pixels off the floor; the flame is a move effect still to come. Nano Banana 3 (OpenArt, Project 1987), recovered from its 5.25-pixel grid and mapped to his pens in art/bonus/bison.json."
+    },
+    {
+      "name": "walk-1",
+      "pack": {
+        "crc32": "6f5b7249"
+      },
+      "anchor": [
+        -37,
+        -110
+      ],
+      "note": "Walk frame 1, set 1 (Tier A round 1). Nano Banana 3 (OpenArt, Project 1987), recovered from its 5.25-pixel grid and mapped to his pens in art/bonus/bison.json."
+    },
+    {
+      "name": "walk-2",
+      "pack": {
+        "crc32": "47c7acc0"
+      },
+      "anchor": [
+        -30,
+        -113
+      ],
+      "note": "Walk frame 2, set 1. Nano Banana 3 (OpenArt, Project 1987), recovered from its 5.25-pixel grid and mapped to his pens in art/bonus/bison.json."
+    },
+    {
+      "name": "walk-3",
+      "pack": {
+        "crc32": "ea6def98"
+      },
+      "anchor": [
+        -30,
+        -111
+      ],
+      "note": "Walk frame 3, set 1. Nano Banana 3 (OpenArt, Project 1987), recovered from its 5.25-pixel grid and mapped to his pens in art/bonus/bison.json."
+    },
+    {
+      "name": "walk-4",
+      "pack": {
+        "crc32": "814db6c9"
+      },
+      "anchor": [
+        -36,
+        -110
+      ],
+      "note": "Walk frame 4, set 1. Nano Banana 3 (OpenArt, Project 1987), recovered from its 5.25-pixel grid and mapped to his pens in art/bonus/bison.json."
+    },
+    {
+      "name": "block",
+      "pack": {
+        "crc32": "0c8c4bda"
+      },
+      "anchor": [
+        -34,
+        -106
+      ],
+      "note": "Standing block, candidate 1. Nano Banana 3 (OpenArt, Project 1987), recovered from its 5.25-pixel grid and mapped to his pens in art/bonus/bison.json."
+    },
+    {
+      "name": "crouch",
+      "pack": {
+        "crc32": "c5c5bf8c"
+      },
+      "anchor": [
+        -34,
+        -86
+      ],
+      "note": "Crouch, deep redo 1: 86 pixels, about 80% of his height (ROM crouches are about 70%; listed as a compromise). Nano Banana 3 (OpenArt, Project 1987), recovered from its 5.25-pixel grid and mapped to his pens in art/bonus/bison.json."
+    },
+    {
+      "name": "crouch-block",
+      "pack": {
+        "crc32": "8c07510e"
+      },
+      "anchor": [
+        -34,
+        -83
+      ],
+      "note": "Crouching block, deep redo 1. Nano Banana 3 (OpenArt, Project 1987), recovered from its 5.25-pixel grid and mapped to his pens in art/bonus/bison.json."
+    },
+    {
+      "name": "jump-up",
+      "pack": {
+        "crc32": "06b6633b"
+      },
+      "anchor": [
+        -30,
+        -133
+      ],
+      "note": "Jump rising, Tier A round 2 candidate 1; shown 20 pixels up. Nano Banana 3 (OpenArt, Project 1987), recovered from its 5.25-pixel grid and mapped to his pens in art/bonus/bison.json."
+    },
+    {
+      "name": "jump-tuck",
+      "pack": {
+        "crc32": "06fed61d"
+      },
+      "anchor": [
+        -27,
+        -122
+      ],
+      "note": "Jump tuck, candidate 1; shown 50 pixels up. Nano Banana 3 (OpenArt, Project 1987), recovered from its 5.25-pixel grid and mapped to his pens in art/bonus/bison.json."
+    },
+    {
+      "name": "jab",
+      "pack": {
+        "crc32": "a840aec6"
+      },
+      "anchor": [
+        -34,
+        -107
+      ],
+      "note": "Standing jab, candidate 1; anchored on his body. Nano Banana 3 (OpenArt, Project 1987), recovered from its 5.25-pixel grid and mapped to his pens in art/bonus/bison.json."
+    },
+    {
+      "name": "strong-punch",
+      "pack": {
+        "crc32": "3bdbc691"
+      },
+      "anchor": [
+        -40,
+        -103
+      ],
+      "note": "Standing strong punch, candidate 1; anchored on his body. Nano Banana 3 (OpenArt, Project 1987), recovered from its 5.25-pixel grid and mapped to his pens in art/bonus/bison.json."
+    },
+    {
+      "name": "short-kick",
+      "pack": {
+        "crc32": "27e9a2ea"
+      },
+      "anchor": [
+        -34,
+        -104
+      ],
+      "note": "Standing short kick, redo candidate 2 (leaning into it). Nano Banana 3 (OpenArt, Project 1987), recovered from its 5.25-pixel grid and mapped to his pens in art/bonus/bison.json."
+    },
+    {
+      "name": "forward-kick",
+      "pack": {
+        "crc32": "a9555391"
+      },
+      "anchor": [
+        -34,
+        -107
+      ],
+      "note": "Standing forward kick: the short-kick redo's candidate 1, kicking at thigh height. Nano Banana 3 (OpenArt, Project 1987), recovered from its 5.25-pixel grid and mapped to his pens in art/bonus/bison.json."
+    },
+    {
+      "name": "roundhouse-chamber",
+      "pack": {
+        "crc32": "714abb03"
+      },
+      "anchor": [
+        -31,
+        -113
+      ],
+      "note": "Roundhouse chamber, candidate 1. Nano Banana 3 (OpenArt, Project 1987), recovered from its 5.25-pixel grid and mapped to his pens in art/bonus/bison.json."
+    },
+    {
+      "name": "roundhouse",
+      "pack": {
+        "crc32": "5fbe698e"
+      },
+      "anchor": [
+        -34,
+        -109
+      ],
+      "note": "Roundhouse kick, candidate 1. Nano Banana 3 (OpenArt, Project 1987), recovered from its 5.25-pixel grid and mapped to his pens in art/bonus/bison.json."
+    },
+    {
+      "name": "jumping-punch",
+      "pack": {
+        "crc32": "b1cea9c5"
+      },
+      "anchor": [
+        -39,
+        -133
+      ],
+      "note": "Jumping punch, candidate 1; shown 40 pixels up. Nano Banana 3 (OpenArt, Project 1987), recovered from its 5.25-pixel grid and mapped to his pens in art/bonus/bison.json."
+    },
+    {
+      "name": "jumping-kick",
+      "pack": {
+        "crc32": "a964a18a"
+      },
+      "anchor": [
+        -43,
+        -129
+      ],
+      "note": "Jumping kick, candidate 2; shown 45 pixels up. Nano Banana 3 (OpenArt, Project 1987), recovered from its 5.25-pixel grid and mapped to his pens in art/bonus/bison.json."
+    }
+  ],
+  "moves": [
+    {
+      "name": "stance",
+      "poses": [
+        "stance"
+      ],
+      "timing": [
+        60
+      ],
+      "note": "His idle."
+    },
+    {
+      "name": "walk",
+      "poses": [
+        "walk-4",
+        "walk-3",
+        "walk-2",
+        "walk-1"
+      ],
+      "timing": [
+        8,
+        8,
+        8,
+        8
+      ],
+      "note": "Forward walk, set 1, played in reverse of how it was drawn (4-3-2-1, the maintainer): drawn in order it read as walking backwards."
+    },
+    {
+      "name": "fierce punch",
+      "poses": [
+        "stance",
+        "fierce-punch",
+        "stance"
+      ],
+      "timing": [
+        6,
+        14,
+        12
+      ],
+      "note": "Standing fierce punch."
+    },
+    {
+      "name": "block",
+      "poses": [
+        "block"
+      ],
+      "timing": [
+        60
+      ],
+      "note": "Standing block."
+    },
+    {
+      "name": "crouch",
+      "poses": [
+        "stance",
+        "crouch"
+      ],
+      "timing": [
+        40,
+        60
+      ],
+      "note": "Crouch, from his stance."
+    },
+    {
+      "name": "crouching block",
+      "poses": [
+        "crouch-block"
+      ],
+      "timing": [
+        60
+      ],
+      "note": "Crouching block."
+    },
+    {
+      "name": "psycho crusher",
+      "poses": [
+        "crusher-windup",
+        "crusher-torpedo",
+        "stance"
+      ],
+      "timing": [
+        18,
+        40,
+        12
+      ],
+      "note": "Wind-up and torpedo; no flame yet."
+    },
+    {
+      "name": "jump",
+      "poses": [
+        "jump-up",
+        "jump-tuck",
+        "jump-up"
+      ],
+      "timing": [
+        10,
+        20,
+        10
+      ],
+      "note": "Neutral jump."
+    },
+    {
+      "name": "jab",
+      "poses": [
+        "stance",
+        "jab",
+        "stance"
+      ],
+      "timing": [
+        4,
+        8,
+        6
+      ],
+      "note": "Standing jab."
+    },
+    {
+      "name": "strong punch",
+      "poses": [
+        "stance",
+        "strong-punch",
+        "stance"
+      ],
+      "timing": [
+        5,
+        10,
+        8
+      ],
+      "note": "Standing strong."
+    },
+    {
+      "name": "short kick",
+      "poses": [
+        "stance",
+        "short-kick",
+        "stance"
+      ],
+      "timing": [
+        4,
+        8,
+        6
+      ],
+      "note": "Standing short."
+    },
+    {
+      "name": "forward kick",
+      "poses": [
+        "stance",
+        "forward-kick",
+        "stance"
+      ],
+      "timing": [
+        6,
+        12,
+        10
+      ],
+      "note": "Standing forward."
+    },
+    {
+      "name": "roundhouse",
+      "poses": [
+        "stance",
+        "roundhouse-chamber",
+        "roundhouse",
+        "roundhouse-chamber",
+        "stance"
+      ],
+      "timing": [
+        5,
+        6,
+        14,
+        8,
+        6
+      ],
+      "note": "Standing roundhouse."
+    },
+    {
+      "name": "jumping punch",
+      "poses": [
+        "jump-tuck",
+        "jumping-punch"
+      ],
+      "timing": [
+        10,
+        30
+      ],
+      "note": "Jumping punch."
+    },
+    {
+      "name": "jumping kick",
+      "poses": [
+        "jump-tuck",
+        "jumping-kick"
+      ],
+      "timing": [
+        10,
+        30
+      ],
+      "note": "Jumping kick."
+    }
+  ]
+}

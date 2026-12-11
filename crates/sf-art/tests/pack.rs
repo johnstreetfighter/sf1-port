@@ -224,3 +224,29 @@ fn a_drawn_pose_must_name_its_rom_pose_and_what_was_drawn() {
     let silent = ledger::check(&[ledger("0x26a0", "")]).unwrap_err();
     assert!(silent.contains("what was drawn"), "{silent}");
 }
+
+#[test]
+fn openart_calls_name_uploads_and_stay_outside_the_cap() {
+    let ledger = |calls: &str| -> Ledger { serde_json::from_str(&format!(r#"{{ "fighter": "bison", "calls": [{calls}] }}"#)).unwrap() };
+    let call = |unit: &str, cost: u32, reference: &str| {
+        format!(
+            r##"{{ "at": "2026-12-11T00:00:00Z", "move": "m", "tool": "OpenArt nano-banana-3", "job": "j", "cost": {cost}, {unit}
+                 "canvas": [1344, 756], "seed": 0, "palette": ["#000000"], "references": [{reference}], "prompt": "p", "candidates": 2 }}"##
+        )
+    };
+    let upload = r#"{ "upload": "RUNOyvCq0OwlIKsLeFPx: his stance and fierce punch", "usage": "design" }"#;
+    let openart = r#""unit": "openart-credits","#;
+    // 3,000 credits in a month is not 3,000 generations.
+    let big = ledger(&call(openart, 3_000, upload));
+    ledger::check(std::slice::from_ref(&big)).unwrap();
+    assert!(ledger::by_cycle(&[big.clone()]).unwrap().is_empty());
+    assert_eq!(ledger::credits_by_move(&big)["m"], 3_000);
+    assert!(big.by_move().is_empty());
+    // A PixelLab call may not name an upload.
+    let pixellab = ledger(&call("", 5, upload));
+    assert!(ledger::check(&[pixellab]).unwrap_err().contains("only OpenArt calls name uploads"));
+    // A reference is one kind, never two.
+    let both = r#"{ "upload": "x", "candidate": "j#0", "usage": "u" }"#;
+    assert!(ledger::check(&[ledger(&call(openart, 30, both))]).unwrap_err().contains("must be a ROM pose or a candidate"));
+}
+

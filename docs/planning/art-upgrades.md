@@ -157,3 +157,13 @@ The coach's fixes and the strip's second line (spec #226, ticket #232).
 | --- | --- | --- | --- |
 | Arrow in `MISSED ↘` | ML2's six-pixel made arrow, drawn in the call-out gold's body pen with the font's one-pixel shadow, so it reads thinner and a little smaller than the letters beside it. | The ROM-bevelled arrows listed under Move list inputs, at the letters' full height. | Listed by the builder, 2026-11-06 (ML6) |
 | The player's inputs line | The player's last inputs in the strip's initials (`D DF F P`), in the whitest ROM pen under the grey or gold input to do. No timing is drawn: a slow input and a fast one look alike (the fix says which). | Drawn arrows and button chips in the chosen notation, with a gap between steps that shows the time they took. | Listed by the builder, 2026-11-06 (ML6) |
+
+## Bonus Challengers
+
+M. Bison's frames and stage (BC9 #35, BC10 #36), drawn by Nano Banana 3 and recovered from its pixel grid. Each entry names the element, what ships now and the better version.
+
+| Element | What ships now | Better later | Approved |
+| --- | --- | --- | --- |
+| M. Bison crouch and crouching block | 86 and 83 pixels tall, about 80% of his 107-pixel stance; the ROM fighters crouch to about 70%. Two rounds asked for lower and Nano Banana 3 kept his wide squat. His crouching hurtbox can sit lower than the art. | A crouch at about 75 pixels: knees deeper, or one knee near the floor, redrawn by hand from these frames or in a later round. | the maintainer's pick, 2026-12-11 (BC9) |
+| Shadaloo Temple foreground, left edge | Its first 33 columns are a repeated stretch of plain balustrade and floor, added to reach the 768 columns a fight shows. A faint step in the floor shows where it joins, with the camera at the left end only. | Those columns drawn as part of the scene (another statue or the courtyard's corner). | Listed by the builder, 2026-12-11 (BC10 art) |
+| Shadaloo Temple floor | The flagstones recede to a vanishing point in the middle of the stage, where the 1987 stages' floors are flatter. | A flatter floor with level courses of stone. | Listed by the builder, 2026-12-11 (BC10 art) |

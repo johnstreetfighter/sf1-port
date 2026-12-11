@@ -15,6 +15,7 @@ use sf_video::art_review::Review;
 use sf_video::render::{render_frame, Frame, HEIGHT, WIDTH};
 use sf_video::romset::Assets;
 
+use crate::bonus::Bonus;
 use crate::frame::fight_frame;
 
 /// Everything the page serves, rendered up front.
@@ -64,12 +65,33 @@ impl Site {
     /// Render every pose of `fighter`'s catalogue into a real fight frame,
     /// both facings, and load his review file (pending for anything new).
     pub fn build(rom: &Assets, art: &Art, fighter: TournamentFighter, review_path: PathBuf) -> Result<Site, String> {
-        let name = fighter.name().to_ascii_lowercase();
-        let catalogue = art.catalogue(&name).ok_or_else(|| format!("no recipes for {name}"))?.clone();
+        Site::build_for(rom, art, &fighter.name().to_ascii_lowercase(), fighter, None, review_path)
+    }
+
+    /// [`Site::build`] for a Bonus Challenger (BC9): his catalogue drawn in
+    /// his own pens, standing in his host's place in the host's fight.
+    pub fn build_bonus(rom: &Assets, art: &Art, bonus: &Bonus, review_path: PathBuf) -> Result<Site, String> {
+        Site::build_for(rom, art, &bonus.name, bonus.host, Some(bonus), review_path)
+    }
+
+    fn build_for(
+        rom: &Assets,
+        art: &Art,
+        name: &str,
+        fighter: TournamentFighter,
+        bonus: Option<&Bonus>,
+        review_path: PathBuf,
+    ) -> Result<Site, String> {
+        let catalogue = art.catalogue(name).ok_or_else(|| format!("no recipes for {name}"))?.clone();
         let banked = rom.with_sprite_bank(&art.bank);
-        let ff = fight_frame(rom, fighter, opponent(fighter))?;
+        let mut ff = fight_frame(rom, fighter, opponent(fighter))?;
         let mut files = BTreeMap::new();
+        // The ROM picture is the fighter's own, or for a Bonus Challenger his
+        // host's, in the host's own colours: a size and style reference.
         files.insert("rom.bmp".to_owned(), bmp(&render_frame(&banked, &ff.scene)));
+        if let Some(b) = bonus {
+            b.paint(&mut ff.scene.paletteram, ff.palette);
+        }
         for pose in &catalogue.poses {
             for (left, suffix) in [(false, ""), (true, "-left")] {
                 let frame = render_frame(&banked, &ff.with_pose(pose, left));

@@ -25,6 +25,9 @@
 //!   what his recipe and the generation ledger need. It is cropped to its
 //!   opaque pixels unless `--canvas keep`, for a drawing on a ROM pose's
 //!   grid whose centre must stay put (ES12).
+//! - A **Bonus Challenger** (BC9: M. Bison) has no ROM art or palette. For
+//!   `review` and `pack` his name reads `art/bonus/<name>.json`: his 15 pens,
+//!   and the ROM fighter whose place he takes on the review page.
 //! - `budget` totals the generation ledgers: each move's spend, and each
 //!   month's against the cap.
 //!
@@ -35,6 +38,7 @@
 use std::net::TcpListener;
 use std::path::{Path, PathBuf};
 
+use sf_art::bonus::Bonus;
 use sf_art::ledger::{self, Ledger};
 use sf_art::pack::{default_anchor, fighter_colours, hex, reduce, reduce_canvas, reference, stance_pens, Rgba};
 use sf_art::palette_site::PaletteSite;
@@ -109,6 +113,14 @@ fn main() {
         let name = positional.get(1).unwrap_or_else(|| usage());
         TournamentFighter::from_name(name).unwrap_or_else(|e| fail(e))
     };
+    // A ROM fighter, or a Bonus Challenger with his file in art/bonus (BC9).
+    let who = || {
+        let name = positional.get(1).unwrap_or_else(|| usage());
+        match TournamentFighter::from_name(name) {
+            Ok(f) => Who::Rom(f),
+            Err(_) => Who::Bonus(Bonus::load(&repo().join("art"), name).unwrap_or_else(|e| fail(e))),
+        }
+    };
     let rom = || {
         let manifest = repo().join("tools/reference/rom-manifest.json");
         sf_video::romset::load_assets(&roms, &manifest).unwrap_or_else(|e| fail(e))
@@ -117,7 +129,7 @@ fn main() {
         Some(&"review") => {
             let recipes = flag(&args, "--recipes").unwrap_or_else(|| "recipes".to_owned());
             let review_file = flag(&args, "--review").map(PathBuf::from);
-            review(&rom(), fighter(), &pack_dir, flag(&args, "--port").unwrap_or_else(|| "8787".to_owned()), &recipes, review_file)
+            review(&rom(), who(), &pack_dir, flag(&args, "--port").unwrap_or_else(|| "8787".to_owned()), &recipes, review_file)
         }
         Some(&"palettes") => palettes(&rom(), &pack_dir, flag(&args, "--port").unwrap_or_else(|| "8788".to_owned()), flag(&args, "--dump")),
         Some(&"palette") => {
@@ -143,13 +155,28 @@ fn main() {
         Some(&"pack") => {
             let (Some(pose), Some(picture)) = (positional.get(2), positional.get(3)) else { usage() };
             let keep = flag(&args, "--canvas").as_deref() == Some("keep");
-            pack(&rom(), fighter(), pose, Path::new(picture), &pack_dir, keep);
+            pack(&rom(), who(), pose, Path::new(picture), &pack_dir, keep);
         }
         _ => usage(),
     }
 }
 
-fn review(rom: &Assets, fighter: TournamentFighter, pack_dir: &Path, port: String, recipes_dir: &str, review_file: Option<PathBuf>) {
+/// Whose art a command works on.
+enum Who {
+    Rom(TournamentFighter),
+    Bonus(Bonus),
+}
+
+impl Who {
+    fn name(&self) -> String {
+        match self {
+            Who::Rom(f) => f.name().to_ascii_lowercase(),
+            Who::Bonus(b) => b.name.clone(),
+        }
+    }
+}
+
+fn review(rom: &Assets, who: Who, pack_dir: &Path, port: String, recipes_dir: &str, review_file: Option<PathBuf>) {
     let recipes = texts(recipes_dir);
     let refs: Vec<&str> = recipes.iter().map(String::as_str).collect();
     let pack = ArtPack::open(pack_dir);
@@ -162,9 +189,13 @@ fn review(rom: &Assets, fighter: TournamentFighter, pack_dir: &Path, port: Strin
     for (who, why) in &art.kept {
         println!("{who} cannot be shown: {why}");
     }
-    let name = fighter.name().to_ascii_lowercase();
+    let name = who.name();
     let review_path = review_file.unwrap_or_else(|| repo().join("art/review").join(format!("{name}.json")));
-    let site = Site::build(rom, &art, fighter, review_path).unwrap_or_else(|e| fail(e));
+    let site = match &who {
+        Who::Rom(f) => Site::build(rom, &art, *f, review_path),
+        Who::Bonus(b) => Site::build_bonus(rom, &art, b, review_path),
+    }
+    .unwrap_or_else(|e| fail(e));
     let listener = TcpListener::bind(format!("127.0.0.1:{port}")).expect("a free local port");
     println!("review page for {name}: http://127.0.0.1:{port}/");
     site.serve(listener);
@@ -204,13 +235,17 @@ fn palettes(rom: &Assets, pack_dir: &Path, port: String, dump: Option<String>) {
     serve(site, listener);
 }
 
-fn pack(rom: &Assets, fighter: TournamentFighter, pose: &str, picture: &Path, pack_dir: &Path, keep_canvas: bool) {
-    let colours = fighter_colours(rom, fighter).unwrap_or_else(|e| fail(e));
+fn pack(rom: &Assets, who: Who, pose: &str, picture: &Path, pack_dir: &Path, keep_canvas: bool) {
+    let (colours, drawn) = match &who {
+        Who::Rom(f) => (fighter_colours(rom, *f).unwrap_or_else(|e| fail(e)), stance_pens(rom, *f)),
+        // His pens are his file's; none share a colour, so none needs a tie-break.
+        Who::Bonus(b) => (b.colours, [0; 16]),
+    };
     let bytes = std::fs::read(picture).unwrap_or_else(|e| fail(format!("{}: {e}", picture.display())));
     let rgba = Rgba::read_png(&bytes).unwrap_or_else(|e| fail(format!("{}: {e}", picture.display())));
     let reduce = if keep_canvas { reduce_canvas } else { reduce };
-    let reduced = reduce(&rgba, &colours, &stance_pens(rom, fighter)).unwrap_or_else(|e| fail(e));
-    let name = fighter.name().to_ascii_lowercase();
+    let reduced = reduce(&rgba, &colours, &drawn).unwrap_or_else(|e| fail(e));
+    let name = who.name();
     let crc = write_pose(pack_dir, &name, pose, &reduced.pens, &colours).unwrap_or_else(|e| fail(e));
     // Read it back as the game will, so a pose that does not load is never
     // reported as packed.
@@ -231,6 +266,9 @@ fn budget() {
     for l in &ledgers {
         for (m, spent) in l.by_move() {
             println!("{} {m}: {spent} generations", l.fighter);
+        }
+        for (m, spent) in ledger::credits_by_move(l) {
+            println!("{} {m}: {spent} OpenArt credits", l.fighter);
         }
     }
     for (month, spent) in ledger::by_cycle(&ledgers).unwrap_or_else(|e| fail(e)) {

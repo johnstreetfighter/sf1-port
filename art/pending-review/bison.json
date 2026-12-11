@@ -1,0 +1,152 @@
+{
+  "fighter": "bison",
+  "poses": {
+    "block": {
+      "origin": "generated",
+      "crc32": "0c8c4bda",
+      "verdict": "approved",
+      "rejections": 1,
+      "next": "none"
+    },
+    "crouch": {
+      "origin": "generated",
+      "crc32": "c5c5bf8c",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "crouch-block": {
+      "origin": "generated",
+      "crc32": "8c07510e",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "crusher-torpedo": {
+      "origin": "generated",
+      "crc32": "a11f5b38",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "crusher-windup": {
+      "origin": "generated",
+      "crc32": "76486339",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "fierce-punch": {
+      "origin": "generated",
+      "crc32": "31064b17",
+      "verdict": "approved",
+      "rejections": 1,
+      "next": "none"
+    },
+    "forward-kick": {
+      "origin": "generated",
+      "crc32": "a9555391",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "jab": {
+      "origin": "generated",
+      "crc32": "a840aec6",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "jump-tuck": {
+      "origin": "generated",
+      "crc32": "06fed61d",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "jump-up": {
+      "origin": "generated",
+      "crc32": "06b6633b",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "jumping-kick": {
+      "origin": "generated",
+      "crc32": "a964a18a",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "jumping-punch": {
+      "origin": "generated",
+      "crc32": "b1cea9c5",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "roundhouse": {
+      "origin": "generated",
+      "crc32": "5fbe698e",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "roundhouse-chamber": {
+      "origin": "generated",
+      "crc32": "714abb03",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "short-kick": {
+      "origin": "generated",
+      "crc32": "27e9a2ea",
+      "verdict": "approved",
+      "rejections": 1,
+      "next": "none"
+    },
+    "stance": {
+      "origin": "generated",
+      "crc32": "dc9dd732",
+      "verdict": "approved",
+      "rejections": 1,
+      "next": "none"
+    },
+    "strong-punch": {
+      "origin": "generated",
+      "crc32": "3bdbc691",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "walk-1": {
+      "origin": "generated",
+      "crc32": "6f5b7249",
+      "verdict": "approved",
+      "rejections": 1,
+      "next": "none"
+    },
+    "walk-2": {
+      "origin": "generated",
+      "crc32": "47c7acc0",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "walk-3": {
+      "origin": "generated",
+      "crc32": "ea6def98",
+      "verdict": "approved",
+      "rejections": 1,
+      "next": "none"
+    },
+    "walk-4": {
+      "origin": "generated",
+      "crc32": "814db6c9",
+      "verdict": "approved",
+      "rejections": 1,
+      "next": "none"
+    }
+  }
+}
