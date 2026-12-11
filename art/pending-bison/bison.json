@@ -4,10 +4,10 @@
     {
       "name": "stance",
       "pack": {
-        "crc32": "dc9dd732"
+        "crc32": "023035c5"
       },
       "anchor": [
-        -34,
+        -35,
         -107
       ],
       "note": "His idle: the stance beside the fierce punch (candidate 2). Nano Banana 3 (OpenArt, Project 1987), recovered from its 5.25-pixel grid and mapped to his pens in art/bonus/bison.json."
@@ -15,7 +15,7 @@
     {
       "name": "fierce-punch",
       "pack": {
-        "crc32": "31064b17"
+        "crc32": "5867f013"
       },
       "anchor": [
         -34,
@@ -26,7 +26,7 @@
     {
       "name": "crusher-windup",
       "pack": {
-        "crc32": "76486339"
+        "crc32": "8b7724f2"
       },
       "anchor": [
         -40,
@@ -37,7 +37,7 @@
     {
       "name": "crusher-torpedo",
       "pack": {
-        "crc32": "a11f5b38"
+        "crc32": "6578e41d"
       },
       "anchor": [
         -76,
@@ -48,7 +48,7 @@
     {
       "name": "walk-1",
       "pack": {
-        "crc32": "6f5b7249"
+        "crc32": "98df0f99"
       },
       "anchor": [
         -37,
@@ -59,7 +59,7 @@
     {
       "name": "walk-2",
       "pack": {
-        "crc32": "47c7acc0"
+        "crc32": "9eb2f219"
       },
       "anchor": [
         -30,
@@ -70,7 +70,7 @@
     {
       "name": "walk-3",
       "pack": {
-        "crc32": "ea6def98"
+        "crc32": "1c51cc40"
       },
       "anchor": [
         -30,
@@ -81,7 +81,7 @@
     {
       "name": "walk-4",
       "pack": {
-        "crc32": "814db6c9"
+        "crc32": "55fa2e3f"
       },
       "anchor": [
         -36,
@@ -92,7 +92,7 @@
     {
       "name": "block",
       "pack": {
-        "crc32": "0c8c4bda"
+        "crc32": "3d77f49d"
       },
       "anchor": [
         -34,
@@ -103,7 +103,7 @@
     {
       "name": "crouch",
       "pack": {
-        "crc32": "c5c5bf8c"
+        "crc32": "de31854c"
       },
       "anchor": [
         -34,
@@ -114,7 +114,7 @@
     {
       "name": "crouch-block",
       "pack": {
-        "crc32": "8c07510e"
+        "crc32": "026ed426"
       },
       "anchor": [
         -34,
@@ -125,7 +125,7 @@
     {
       "name": "jump-up",
       "pack": {
-        "crc32": "06b6633b"
+        "crc32": "ce38b423"
       },
       "anchor": [
         -30,
@@ -136,7 +136,7 @@
     {
       "name": "jump-tuck",
       "pack": {
-        "crc32": "06fed61d"
+        "crc32": "5052f5a6"
       },
       "anchor": [
         -27,
@@ -147,7 +147,7 @@
     {
       "name": "jab",
       "pack": {
-        "crc32": "a840aec6"
+        "crc32": "8e64844c"
       },
       "anchor": [
         -34,
@@ -158,7 +158,7 @@
     {
       "name": "strong-punch",
       "pack": {
-        "crc32": "3bdbc691"
+        "crc32": "f7fdf907"
       },
       "anchor": [
         -40,
@@ -169,7 +169,7 @@
     {
       "name": "short-kick",
       "pack": {
-        "crc32": "27e9a2ea"
+        "crc32": "b3244542"
       },
       "anchor": [
         -34,
@@ -180,7 +180,7 @@
     {
       "name": "forward-kick",
       "pack": {
-        "crc32": "a9555391"
+        "crc32": "eea3ab48"
       },
       "anchor": [
         -34,
@@ -191,7 +191,7 @@
     {
       "name": "roundhouse-chamber",
       "pack": {
-        "crc32": "714abb03"
+        "crc32": "fd5064cf"
       },
       "anchor": [
         -31,
@@ -202,7 +202,7 @@
     {
       "name": "roundhouse",
       "pack": {
-        "crc32": "5fbe698e"
+        "crc32": "8c7aa291"
       },
       "anchor": [
         -34,
@@ -213,7 +213,7 @@
     {
       "name": "jumping-punch",
       "pack": {
-        "crc32": "b1cea9c5"
+        "crc32": "82ee0814"
       },
       "anchor": [
         -39,
@@ -224,13 +224,222 @@
     {
       "name": "jumping-kick",
       "pack": {
-        "crc32": "a964a18a"
+        "crc32": "176d9faa"
       },
       "anchor": [
         -43,
         -129
       ],
       "note": "Jumping kick, candidate 2; shown 45 pixels up. Nano Banana 3 (OpenArt, Project 1987), recovered from its 5.25-pixel grid and mapped to his pens in art/bonus/bison.json."
+    },
+    {
+      "name": "crouch-jab",
+      "pack": {
+        "crc32": "a5408ca6"
+      },
+      "anchor": [
+        -35,
+        -92
+      ],
+      "note": "Crouching jab, redo candidate 2. Nano Banana 3 (OpenArt, Project 1987), recovered from its 5.25-pixel grid and mapped to his pens in art/bonus/bison.json."
+    },
+    {
+      "name": "crouch-strong",
+      "pack": {
+        "crc32": "d7113805"
+      },
+      "anchor": [
+        -34,
+        -93
+      ],
+      "note": "Crouching strong, redo candidate 2. Nano Banana 3 (OpenArt, Project 1987), recovered from its 5.25-pixel grid and mapped to his pens in art/bonus/bison.json."
+    },
+    {
+      "name": "crouch-fierce",
+      "pack": {
+        "crc32": "c0a0526e"
+      },
+      "anchor": [
+        -34,
+        -110
+      ],
+      "note": "Crouching fierce (uppercut), redo candidate 2. Nano Banana 3 (OpenArt, Project 1987), recovered from its 5.25-pixel grid and mapped to his pens in art/bonus/bison.json."
+    },
+    {
+      "name": "crouch-short",
+      "pack": {
+        "crc32": "5df48089"
+      },
+      "anchor": [
+        -34,
+        -81
+      ],
+      "note": "Crouching short, redo candidate 2. Nano Banana 3 (OpenArt, Project 1987), recovered from its 5.25-pixel grid and mapped to his pens in art/bonus/bison.json."
+    },
+    {
+      "name": "crouch-forward",
+      "pack": {
+        "crc32": "f197d808"
+      },
+      "anchor": [
+        -34,
+        -78
+      ],
+      "note": "Crouching forward, redo candidate 2. Nano Banana 3 (OpenArt, Project 1987), recovered from its 5.25-pixel grid and mapped to his pens in art/bonus/bison.json."
+    },
+    {
+      "name": "sweep-start",
+      "pack": {
+        "crc32": "b509b8bc"
+      },
+      "anchor": [
+        -34,
+        -68
+      ],
+      "note": "Sweep start, candidate 2 of the sweep image. Nano Banana 3 (OpenArt, Project 1987), recovered from its 5.25-pixel grid and mapped to his pens in art/bonus/bison.json."
+    },
+    {
+      "name": "sweep",
+      "pack": {
+        "crc32": "702268e5"
+      },
+      "anchor": [
+        -34,
+        -67
+      ],
+      "note": "Sweep at full reach, candidate 2 of the sweep image. Nano Banana 3 (OpenArt, Project 1987), recovered from its 5.25-pixel grid and mapped to his pens in art/bonus/bison.json."
+    },
+    {
+      "name": "psycho-axe-windup",
+      "pack": {
+        "crc32": "e739b255"
+      },
+      "anchor": [
+        -34,
+        -118
+      ],
+      "note": "Psycho Axe wind-up, redo candidate 1 (the same arm raised as chops). Nano Banana 3 (OpenArt, Project 1987), recovered from its 5.25-pixel grid and mapped to his pens in art/bonus/bison.json."
+    },
+    {
+      "name": "psycho-axe",
+      "pack": {
+        "crc32": "d8c2ce24"
+      },
+      "anchor": [
+        -34,
+        -102
+      ],
+      "note": "Psycho Axe chop, redo candidate 1. Nano Banana 3 (OpenArt, Project 1987), recovered from its 5.25-pixel grid and mapped to his pens in art/bonus/bison.json."
+    },
+    {
+      "name": "hit-high",
+      "pack": {
+        "crc32": "9abddef7"
+      },
+      "anchor": [
+        -34,
+        -107
+      ],
+      "note": "Standing hit high, candidate 1. Nano Banana 3 (OpenArt, Project 1987), recovered from its 5.25-pixel grid and mapped to his pens in art/bonus/bison.json."
+    },
+    {
+      "name": "hit-low",
+      "pack": {
+        "crc32": "623997fb"
+      },
+      "anchor": [
+        -34,
+        -96
+      ],
+      "note": "Standing hit low, hit-low redo candidate 1. Nano Banana 3 (OpenArt, Project 1987), recovered from its 5.25-pixel grid and mapped to his pens in art/bonus/bison.json."
+    },
+    {
+      "name": "crouch-hit",
+      "pack": {
+        "crc32": "342416a4"
+      },
+      "anchor": [
+        -34,
+        -81
+      ],
+      "note": "Crouching hit, candidate 1. Nano Banana 3 (OpenArt, Project 1987), recovered from its 5.25-pixel grid and mapped to his pens in art/bonus/bison.json."
+    },
+    {
+      "name": "fall",
+      "pack": {
+        "crc32": "23c56de4"
+      },
+      "anchor": [
+        -49,
+        -64
+      ],
+      "note": "Knocked down, falling; redo candidate 2, enlarged 15% to his size (Nano Banana 3 drew him small when flat). Nano Banana 3 (OpenArt, Project 1987), recovered from its 5.25-pixel grid and mapped to his pens in art/bonus/bison.json."
+    },
+    {
+      "name": "lying",
+      "pack": {
+        "crc32": "d91bd818"
+      },
+      "anchor": [
+        -55,
+        -26
+      ],
+      "note": "Lying, redo candidate 2, enlarged 9% to his size (Nano Banana 3 drew him small when flat). Nano Banana 3 (OpenArt, Project 1987), recovered from its 5.25-pixel grid and mapped to his pens in art/bonus/bison.json."
+    },
+    {
+      "name": "get-up-1",
+      "pack": {
+        "crc32": "28c5c23e"
+      },
+      "anchor": [
+        -46,
+        -62
+      ],
+      "note": "Getting up, sitting, candidate 1. Nano Banana 3 (OpenArt, Project 1987), recovered from its 5.25-pixel grid and mapped to his pens in art/bonus/bison.json."
+    },
+    {
+      "name": "get-up-2",
+      "pack": {
+        "crc32": "844afa08"
+      },
+      "anchor": [
+        -31,
+        -84
+      ],
+      "note": "Getting up, on one knee, candidate 1. Nano Banana 3 (OpenArt, Project 1987), recovered from its 5.25-pixel grid and mapped to his pens in art/bonus/bison.json."
+    },
+    {
+      "name": "throw-grab",
+      "pack": {
+        "crc32": "6e33710e"
+      },
+      "anchor": [
+        -34,
+        -104
+      ],
+      "note": "Throw, grab, candidate 2. Nano Banana 3 (OpenArt, Project 1987), recovered from its 5.25-pixel grid and mapped to his pens in art/bonus/bison.json."
+    },
+    {
+      "name": "throw-toss",
+      "pack": {
+        "crc32": "7ce23b0f"
+      },
+      "anchor": [
+        -34,
+        -113
+      ],
+      "note": "Throw, toss, hit-low redo candidate 1. Nano Banana 3 (OpenArt, Project 1987), recovered from its 5.25-pixel grid and mapped to his pens in art/bonus/bison.json."
+    },
+    {
+      "name": "jumping-heavy-kick",
+      "pack": {
+        "crc32": "3f25625f"
+      },
+      "anchor": [
+        -50,
+        -140
+      ],
+      "note": "Jumping heavy kick, candidate 1; shown 45 pixels up. Nano Banana 3 (OpenArt, Project 1987), recovered from its 5.25-pixel grid and mapped to his pens in art/bonus/bison.json."
     }
   ],
   "moves": [
@@ -431,6 +640,190 @@
         30
       ],
       "note": "Jumping kick."
+    },
+    {
+      "name": "crouching jab",
+      "poses": [
+        "crouch",
+        "crouch-jab",
+        "crouch"
+      ],
+      "timing": [
+        4,
+        8,
+        6
+      ],
+      "note": "Crouching jab."
+    },
+    {
+      "name": "crouching strong",
+      "poses": [
+        "crouch",
+        "crouch-strong",
+        "crouch"
+      ],
+      "timing": [
+        5,
+        10,
+        6
+      ],
+      "note": "Crouching strong."
+    },
+    {
+      "name": "crouching fierce",
+      "poses": [
+        "crouch",
+        "crouch-fierce",
+        "crouch"
+      ],
+      "timing": [
+        5,
+        14,
+        8
+      ],
+      "note": "Crouching fierce."
+    },
+    {
+      "name": "crouching short",
+      "poses": [
+        "crouch",
+        "crouch-short",
+        "crouch"
+      ],
+      "timing": [
+        4,
+        8,
+        6
+      ],
+      "note": "Crouching short."
+    },
+    {
+      "name": "crouching forward",
+      "poses": [
+        "crouch",
+        "crouch-forward",
+        "crouch"
+      ],
+      "timing": [
+        5,
+        10,
+        6
+      ],
+      "note": "Crouching forward."
+    },
+    {
+      "name": "sweep",
+      "poses": [
+        "crouch",
+        "sweep-start",
+        "sweep",
+        "sweep-start",
+        "crouch"
+      ],
+      "timing": [
+        5,
+        6,
+        14,
+        8,
+        6
+      ],
+      "note": "Sweep."
+    },
+    {
+      "name": "Psycho Axe",
+      "poses": [
+        "stance",
+        "psycho-axe-windup",
+        "psycho-axe",
+        "stance"
+      ],
+      "timing": [
+        6,
+        8,
+        16,
+        8
+      ],
+      "note": "Psycho Axe."
+    },
+    {
+      "name": "hit high",
+      "poses": [
+        "hit-high",
+        "stance"
+      ],
+      "timing": [
+        16,
+        6
+      ],
+      "note": "Hit high."
+    },
+    {
+      "name": "hit low",
+      "poses": [
+        "hit-low",
+        "stance"
+      ],
+      "timing": [
+        16,
+        6
+      ],
+      "note": "Hit low."
+    },
+    {
+      "name": "crouching hit",
+      "poses": [
+        "crouch-hit",
+        "crouch"
+      ],
+      "timing": [
+        16,
+        6
+      ],
+      "note": "Crouching hit."
+    },
+    {
+      "name": "knockdown",
+      "poses": [
+        "fall",
+        "lying",
+        "get-up-1",
+        "get-up-2",
+        "stance"
+      ],
+      "timing": [
+        20,
+        40,
+        10,
+        10,
+        6
+      ],
+      "note": "Knockdown."
+    },
+    {
+      "name": "throw",
+      "poses": [
+        "throw-grab",
+        "throw-toss",
+        "stance"
+      ],
+      "timing": [
+        8,
+        16,
+        8
+      ],
+      "note": "Throw."
+    },
+    {
+      "name": "jumping heavy kick",
+      "poses": [
+        "jump-tuck",
+        "jumping-heavy-kick"
+      ],
+      "timing": [
+        10,
+        30
+      ],
+      "note": "Jumping heavy kick."
     }
   ]
 }

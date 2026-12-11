@@ -249,19 +249,21 @@
         {
           "candidate": 1,
           "pose": "stance",
-          "crc32": "dc9dd732",
+          "crc32": "023035c5",
           "touch_ups": [
             "Recovered from its 5.25-pixel grid (one colour per cell), mapped to his pens.",
-            "Holes filled: specks of his grey shading that the background cut took for the grey background, where enclosed by his outline (holes of 40 pixels or fewer), recoloured from the same cells (the maintainer saw them on the review page)."
+            "Holes filled: specks of his grey shading that the background cut took for the grey background, where enclosed by his outline (holes of 40 pixels or fewer), recoloured from the same cells (the maintainer saw them on the review page).",
+            "Edge pixels restored: shading only faintly unlike the flat grey background (glove and boot edges) is kept where it touches his body (the maintainer saw see-through edges on the crouching strong)."
           ]
         },
         {
           "candidate": 1,
           "pose": "fierce-punch",
-          "crc32": "31064b17",
+          "crc32": "5867f013",
           "touch_ups": [
             "Recovered from its 5.25-pixel grid (one colour per cell), mapped to his pens.",
-            "Holes filled: specks of his grey shading that the background cut took for the grey background, where enclosed by his outline (holes of 40 pixels or fewer), recoloured from the same cells (the maintainer saw them on the review page)."
+            "Holes filled: specks of his grey shading that the background cut took for the grey background, where enclosed by his outline (holes of 40 pixels or fewer), recoloured from the same cells (the maintainer saw them on the review page).",
+            "Edge pixels restored: shading only faintly unlike the flat grey background (glove and boot edges) is kept where it touches his body (the maintainer saw see-through edges on the crouching strong)."
           ]
         }
       ],
@@ -314,11 +316,12 @@
         {
           "candidate": 0,
           "pose": "crusher-windup",
-          "crc32": "76486339",
+          "crc32": "8b7724f2",
           "touch_ups": [
             "Recovered from its 5.25-pixel grid (one colour per cell), mapped to his pens.",
             "Removed the next figure's boot pieces at its right edge.",
-            "Holes filled: specks of his grey shading that the background cut took for the grey background, where enclosed by his outline (holes of 40 pixels or fewer), recoloured from the same cells (the maintainer saw them on the review page)."
+            "Holes filled: specks of his grey shading that the background cut took for the grey background, where enclosed by his outline (holes of 40 pixels or fewer), recoloured from the same cells (the maintainer saw them on the review page).",
+            "Edge pixels restored: shading only faintly unlike the flat grey background (glove and boot edges) is kept where it touches his body (the maintainer saw see-through edges on the crouching strong)."
           ]
         }
       ],
@@ -371,10 +374,11 @@
         {
           "candidate": 1,
           "pose": "crusher-torpedo",
-          "crc32": "a11f5b38",
+          "crc32": "6578e41d",
           "touch_ups": [
             "Recovered from its 5.25-pixel grid (one colour per cell), mapped to his pens.",
-            "Holes filled: specks of his grey shading that the background cut took for the grey background, where enclosed by his outline (holes of 40 pixels or fewer), recoloured from the same cells (the maintainer saw them on the review page)."
+            "Holes filled: specks of his grey shading that the background cut took for the grey background, where enclosed by his outline (holes of 40 pixels or fewer), recoloured from the same cells (the maintainer saw them on the review page).",
+            "Edge pixels restored: shading only faintly unlike the flat grey background (glove and boot edges) is kept where it touches his body (the maintainer saw see-through edges on the crouching strong)."
           ]
         }
       ],
@@ -427,19 +431,21 @@
         {
           "candidate": 0,
           "pose": "walk-1",
-          "crc32": "6f5b7249",
+          "crc32": "98df0f99",
           "touch_ups": [
             "Recovered from its 5.25-pixel grid (one colour per cell), mapped to his pens.",
-            "Holes filled: specks of his grey shading that the background cut took for the grey background, where enclosed by his outline (holes of 40 pixels or fewer), recoloured from the same cells (the maintainer saw them on the review page)."
+            "Holes filled: specks of his grey shading that the background cut took for the grey background, where enclosed by his outline (holes of 40 pixels or fewer), recoloured from the same cells (the maintainer saw them on the review page).",
+            "Edge pixels restored: shading only faintly unlike the flat grey background (glove and boot edges) is kept where it touches his body (the maintainer saw see-through edges on the crouching strong)."
           ]
         },
         {
           "candidate": 0,
           "pose": "walk-2",
-          "crc32": "47c7acc0",
+          "crc32": "9eb2f219",
           "touch_ups": [
             "Recovered from its 5.25-pixel grid (one colour per cell), mapped to his pens.",
-            "Holes filled: specks of his grey shading that the background cut took for the grey background, where enclosed by his outline (holes of 40 pixels or fewer), recoloured from the same cells (the maintainer saw them on the review page)."
+            "Holes filled: specks of his grey shading that the background cut took for the grey background, where enclosed by his outline (holes of 40 pixels or fewer), recoloured from the same cells (the maintainer saw them on the review page).",
+            "Edge pixels restored: shading only faintly unlike the flat grey background (glove and boot edges) is kept where it touches his body (the maintainer saw see-through edges on the crouching strong)."
           ]
         }
       ],
@@ -492,19 +498,21 @@
         {
           "candidate": 0,
           "pose": "walk-3",
-          "crc32": "ea6def98",
+          "crc32": "1c51cc40",
           "touch_ups": [
             "Recovered from its 5.25-pixel grid (one colour per cell), mapped to his pens.",
-            "Holes filled: specks of his grey shading that the background cut took for the grey background, where enclosed by his outline (holes of 40 pixels or fewer), recoloured from the same cells (the maintainer saw them on the review page)."
+            "Holes filled: specks of his grey shading that the background cut took for the grey background, where enclosed by his outline (holes of 40 pixels or fewer), recoloured from the same cells (the maintainer saw them on the review page).",
+            "Edge pixels restored: shading only faintly unlike the flat grey background (glove and boot edges) is kept where it touches his body (the maintainer saw see-through edges on the crouching strong)."
           ]
         },
         {
           "candidate": 0,
           "pose": "walk-4",
-          "crc32": "814db6c9",
+          "crc32": "55fa2e3f",
           "touch_ups": [
             "Recovered from its 5.25-pixel grid (one colour per cell), mapped to his pens.",
-            "Holes filled: specks of his grey shading that the background cut took for the grey background, where enclosed by his outline (holes of 40 pixels or fewer), recoloured from the same cells (the maintainer saw them on the review page)."
+            "Holes filled: specks of his grey shading that the background cut took for the grey background, where enclosed by his outline (holes of 40 pixels or fewer), recoloured from the same cells (the maintainer saw them on the review page).",
+            "Edge pixels restored: shading only faintly unlike the flat grey background (glove and boot edges) is kept where it touches his body (the maintainer saw see-through edges on the crouching strong)."
           ]
         }
       ],
@@ -603,10 +611,11 @@
         {
           "candidate": 0,
           "pose": "block",
-          "crc32": "0c8c4bda",
+          "crc32": "3d77f49d",
           "touch_ups": [
             "Recovered from its 5.25-pixel grid (one colour per cell), mapped to his pens.",
-            "Holes filled: specks of his grey shading that the background cut took for the grey background, where enclosed by his outline (holes of 40 pixels or fewer), recoloured from the same cells (the maintainer saw them on the review page)."
+            "Holes filled: specks of his grey shading that the background cut took for the grey background, where enclosed by his outline (holes of 40 pixels or fewer), recoloured from the same cells (the maintainer saw them on the review page).",
+            "Edge pixels restored: shading only faintly unlike the flat grey background (glove and boot edges) is kept where it touches his body (the maintainer saw see-through edges on the crouching strong)."
           ]
         }
       ],
@@ -659,19 +668,21 @@
         {
           "candidate": 0,
           "pose": "crouch",
-          "crc32": "c5c5bf8c",
+          "crc32": "de31854c",
           "touch_ups": [
             "Recovered from its 5.25-pixel grid (one colour per cell), mapped to his pens.",
-            "Holes filled: specks of his grey shading that the background cut took for the grey background, where enclosed by his outline (holes of 40 pixels or fewer), recoloured from the same cells (the maintainer saw them on the review page)."
+            "Holes filled: specks of his grey shading that the background cut took for the grey background, where enclosed by his outline (holes of 40 pixels or fewer), recoloured from the same cells (the maintainer saw them on the review page).",
+            "Edge pixels restored: shading only faintly unlike the flat grey background (glove and boot edges) is kept where it touches his body (the maintainer saw see-through edges on the crouching strong)."
           ]
         },
         {
           "candidate": 0,
           "pose": "crouch-block",
-          "crc32": "8c07510e",
+          "crc32": "026ed426",
           "touch_ups": [
             "Recovered from its 5.25-pixel grid (one colour per cell), mapped to his pens.",
-            "Holes filled: specks of his grey shading that the background cut took for the grey background, where enclosed by his outline (holes of 40 pixels or fewer), recoloured from the same cells (the maintainer saw them on the review page)."
+            "Holes filled: specks of his grey shading that the background cut took for the grey background, where enclosed by his outline (holes of 40 pixels or fewer), recoloured from the same cells (the maintainer saw them on the review page).",
+            "Edge pixels restored: shading only faintly unlike the flat grey background (glove and boot edges) is kept where it touches his body (the maintainer saw see-through edges on the crouching strong)."
           ]
         }
       ],
@@ -842,19 +853,21 @@
         {
           "candidate": 0,
           "pose": "jump-up",
-          "crc32": "06b6633b",
+          "crc32": "ce38b423",
           "touch_ups": [
             "Recovered from its 5.25-pixel grid (one colour per cell), mapped to his pens.",
-            "Holes filled: specks of his grey shading that the background cut took for the grey background, where enclosed by his outline (holes of 40 pixels or fewer), recoloured from the same cells (the maintainer saw them on the review page)."
+            "Holes filled: specks of his grey shading that the background cut took for the grey background, where enclosed by his outline (holes of 40 pixels or fewer), recoloured from the same cells (the maintainer saw them on the review page).",
+            "Edge pixels restored: shading only faintly unlike the flat grey background (glove and boot edges) is kept where it touches his body (the maintainer saw see-through edges on the crouching strong)."
           ]
         },
         {
           "candidate": 0,
           "pose": "jump-tuck",
-          "crc32": "06fed61d",
+          "crc32": "5052f5a6",
           "touch_ups": [
             "Recovered from its 5.25-pixel grid (one colour per cell), mapped to his pens.",
-            "Holes filled: specks of his grey shading that the background cut took for the grey background, where enclosed by his outline (holes of 40 pixels or fewer), recoloured from the same cells (the maintainer saw them on the review page)."
+            "Holes filled: specks of his grey shading that the background cut took for the grey background, where enclosed by his outline (holes of 40 pixels or fewer), recoloured from the same cells (the maintainer saw them on the review page).",
+            "Edge pixels restored: shading only faintly unlike the flat grey background (glove and boot edges) is kept where it touches his body (the maintainer saw see-through edges on the crouching strong)."
           ]
         }
       ],
@@ -907,19 +920,21 @@
         {
           "candidate": 0,
           "pose": "jab",
-          "crc32": "a840aec6",
+          "crc32": "8e64844c",
           "touch_ups": [
             "Recovered from its 5.25-pixel grid (one colour per cell), mapped to his pens.",
-            "Holes filled: specks of his grey shading that the background cut took for the grey background, where enclosed by his outline (holes of 40 pixels or fewer), recoloured from the same cells (the maintainer saw them on the review page)."
+            "Holes filled: specks of his grey shading that the background cut took for the grey background, where enclosed by his outline (holes of 40 pixels or fewer), recoloured from the same cells (the maintainer saw them on the review page).",
+            "Edge pixels restored: shading only faintly unlike the flat grey background (glove and boot edges) is kept where it touches his body (the maintainer saw see-through edges on the crouching strong)."
           ]
         },
         {
           "candidate": 0,
           "pose": "strong-punch",
-          "crc32": "3bdbc691",
+          "crc32": "f7fdf907",
           "touch_ups": [
             "Recovered from its 5.25-pixel grid (one colour per cell), mapped to his pens.",
-            "Holes filled: specks of his grey shading that the background cut took for the grey background, where enclosed by his outline (holes of 40 pixels or fewer), recoloured from the same cells (the maintainer saw them on the review page)."
+            "Holes filled: specks of his grey shading that the background cut took for the grey background, where enclosed by his outline (holes of 40 pixels or fewer), recoloured from the same cells (the maintainer saw them on the review page).",
+            "Edge pixels restored: shading only faintly unlike the flat grey background (glove and boot edges) is kept where it touches his body (the maintainer saw see-through edges on the crouching strong)."
           ]
         }
       ],
@@ -1039,19 +1054,21 @@
         {
           "candidate": 0,
           "pose": "roundhouse-chamber",
-          "crc32": "714abb03",
+          "crc32": "fd5064cf",
           "touch_ups": [
             "Recovered from its 5.25-pixel grid (one colour per cell), mapped to his pens.",
-            "Holes filled: specks of his grey shading that the background cut took for the grey background, where enclosed by his outline (holes of 40 pixels or fewer), recoloured from the same cells (the maintainer saw them on the review page)."
+            "Holes filled: specks of his grey shading that the background cut took for the grey background, where enclosed by his outline (holes of 40 pixels or fewer), recoloured from the same cells (the maintainer saw them on the review page).",
+            "Edge pixels restored: shading only faintly unlike the flat grey background (glove and boot edges) is kept where it touches his body (the maintainer saw see-through edges on the crouching strong)."
           ]
         },
         {
           "candidate": 0,
           "pose": "roundhouse",
-          "crc32": "5fbe698e",
+          "crc32": "8c7aa291",
           "touch_ups": [
             "Recovered from its 5.25-pixel grid (one colour per cell), mapped to his pens.",
-            "Holes filled: specks of his grey shading that the background cut took for the grey background, where enclosed by his outline (holes of 40 pixels or fewer), recoloured from the same cells (the maintainer saw them on the review page)."
+            "Holes filled: specks of his grey shading that the background cut took for the grey background, where enclosed by his outline (holes of 40 pixels or fewer), recoloured from the same cells (the maintainer saw them on the review page).",
+            "Edge pixels restored: shading only faintly unlike the flat grey background (glove and boot edges) is kept where it touches his body (the maintainer saw see-through edges on the crouching strong)."
           ]
         }
       ],
@@ -1104,19 +1121,21 @@
         {
           "candidate": 0,
           "pose": "jumping-punch",
-          "crc32": "b1cea9c5",
+          "crc32": "82ee0814",
           "touch_ups": [
             "Recovered from its 5.25-pixel grid (one colour per cell), mapped to his pens.",
-            "Holes filled: specks of his grey shading that the background cut took for the grey background, where enclosed by his outline (holes of 40 pixels or fewer), recoloured from the same cells (the maintainer saw them on the review page)."
+            "Holes filled: specks of his grey shading that the background cut took for the grey background, where enclosed by his outline (holes of 40 pixels or fewer), recoloured from the same cells (the maintainer saw them on the review page).",
+            "Edge pixels restored: shading only faintly unlike the flat grey background (glove and boot edges) is kept where it touches his body (the maintainer saw see-through edges on the crouching strong)."
           ]
         },
         {
           "candidate": 1,
           "pose": "jumping-kick",
-          "crc32": "a964a18a",
+          "crc32": "176d9faa",
           "touch_ups": [
             "Recovered from its 5.25-pixel grid (one colour per cell), mapped to his pens.",
-            "Holes filled: specks of his grey shading that the background cut took for the grey background, where enclosed by his outline (holes of 40 pixels or fewer), recoloured from the same cells (the maintainer saw them on the review page)."
+            "Holes filled: specks of his grey shading that the background cut took for the grey background, where enclosed by his outline (holes of 40 pixels or fewer), recoloured from the same cells (the maintainer saw them on the review page).",
+            "Edge pixels restored: shading only faintly unlike the flat grey background (glove and boot edges) is kept where it touches his body (the maintainer saw see-through edges on the crouching strong)."
           ]
         }
       ],
@@ -1202,21 +1221,948 @@
         {
           "candidate": 1,
           "pose": "short-kick",
-          "crc32": "27e9a2ea",
+          "crc32": "b3244542",
           "touch_ups": [
-            "Recovered from its 5.25-pixel grid (one colour per cell), mapped to his pens; small enclosed holes filled."
+            "Recovered from its 5.25-pixel grid (one colour per cell), mapped to his pens; small enclosed holes filled.",
+            "Edge pixels restored: shading only faintly unlike the flat grey background (glove and boot edges) is kept where it touches his body (the maintainer saw see-through edges on the crouching strong)."
           ]
         },
         {
           "candidate": 0,
           "pose": "forward-kick",
-          "crc32": "a9555391",
+          "crc32": "eea3ab48",
           "touch_ups": [
-            "Recovered from its 5.25-pixel grid (one colour per cell), mapped to his pens; small enclosed holes filled."
+            "Recovered from its 5.25-pixel grid (one colour per cell), mapped to his pens; small enclosed holes filled.",
+            "Edge pixels restored: shading only faintly unlike the flat grey background (glove and boot edges) is kept where it touches his body (the maintainer saw see-through edges on the crouching strong)."
           ]
         }
       ],
       "note": "Picked by the maintainer: candidate 2 as the short kick, candidate 1 as the forward kick."
+    },
+    {
+      "at": "2026-12-11T22:00:00Z",
+      "move": "crouching punches",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "mYVFaorcqp93PDU88pdV",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1344,
+        756
+      ],
+      "seed": 0,
+      "palette": [
+        "#440011",
+        "#221122",
+        "#550022",
+        "#771122",
+        "#333344",
+        "#881122",
+        "#662233",
+        "#aa1133",
+        "#774422",
+        "#555555",
+        "#bb7744",
+        "#888888",
+        "#aaaabb",
+        "#ddaa77",
+        "#dddddd"
+      ],
+      "references": [
+        {
+          "upload": "RUNOyvCq0OwlIKsLeFPx: his stance and fierce punch (fierce-punch round, candidate 2)",
+          "usage": "his design, colours and pixel size",
+          "note": ""
+        },
+        {
+          "upload": "KROd6xRt6YbgfTUdtIU4: ROM stances of Ryu, Mike and Sagat side by side",
+          "usage": "the 1987 style",
+          "note": ""
+        }
+      ],
+      "prompt": "Crouch, crouching jab, strong, fierce (no standing figure).",
+      "candidates": 2,
+      "kept": [],
+      "note": "Not kept: both candidates drew him about 10% small (no standing figure to hold his size)."
+    },
+    {
+      "at": "2026-12-11T22:00:00Z",
+      "move": "crouching kicks",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "7J9EpVfjIM4qmfRSlaNi",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1344,
+        756
+      ],
+      "seed": 0,
+      "palette": [
+        "#440011",
+        "#221122",
+        "#550022",
+        "#771122",
+        "#333344",
+        "#881122",
+        "#662233",
+        "#aa1133",
+        "#774422",
+        "#555555",
+        "#bb7744",
+        "#888888",
+        "#aaaabb",
+        "#ddaa77",
+        "#dddddd"
+      ],
+      "references": [
+        {
+          "upload": "RUNOyvCq0OwlIKsLeFPx: his stance and fierce punch (fierce-punch round, candidate 2)",
+          "usage": "his design, colours and pixel size",
+          "note": ""
+        },
+        {
+          "upload": "KROd6xRt6YbgfTUdtIU4: ROM stances of Ryu, Mike and Sagat side by side",
+          "usage": "the 1987 style",
+          "note": ""
+        }
+      ],
+      "prompt": "Crouch, crouching short, forward, sweep (no standing figure).",
+      "candidates": 2,
+      "kept": [],
+      "note": "Not kept: drawn small (0.88 and 0.66 of his size)."
+    },
+    {
+      "at": "2026-12-11T22:00:00Z",
+      "move": "Psycho Axe",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "ro4i0onaa6fpjIil727p",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1344,
+        756
+      ],
+      "seed": 0,
+      "palette": [
+        "#440011",
+        "#221122",
+        "#550022",
+        "#771122",
+        "#333344",
+        "#881122",
+        "#662233",
+        "#aa1133",
+        "#774422",
+        "#555555",
+        "#bb7744",
+        "#888888",
+        "#aaaabb",
+        "#ddaa77",
+        "#dddddd"
+      ],
+      "references": [
+        {
+          "upload": "RUNOyvCq0OwlIKsLeFPx: his stance and fierce punch (fierce-punch round, candidate 2)",
+          "usage": "his design, colours and pixel size",
+          "note": ""
+        },
+        {
+          "upload": "KROd6xRt6YbgfTUdtIU4: ROM stances of Ryu, Mike and Sagat side by side",
+          "usage": "the 1987 style",
+          "note": ""
+        }
+      ],
+      "prompt": "Stance, Psycho Axe wind-up and strike.",
+      "candidates": 2,
+      "kept": [],
+      "note": "Not kept: the maintainer saw the wind-up and the chop use different arms."
+    },
+    {
+      "at": "2026-12-11T22:00:00Z",
+      "move": "hits",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "Valo1QYAI0KIpWHi4Ux6",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1344,
+        756
+      ],
+      "seed": 0,
+      "palette": [
+        "#440011",
+        "#221122",
+        "#550022",
+        "#771122",
+        "#333344",
+        "#881122",
+        "#662233",
+        "#aa1133",
+        "#774422",
+        "#555555",
+        "#bb7744",
+        "#888888",
+        "#aaaabb",
+        "#ddaa77",
+        "#dddddd"
+      ],
+      "references": [
+        {
+          "upload": "RUNOyvCq0OwlIKsLeFPx: his stance and fierce punch (fierce-punch round, candidate 2)",
+          "usage": "his design, colours and pixel size",
+          "note": ""
+        },
+        {
+          "upload": "KROd6xRt6YbgfTUdtIU4: ROM stances of Ryu, Mike and Sagat side by side",
+          "usage": "the 1987 style",
+          "note": ""
+        }
+      ],
+      "prompt": "Stance, hit high, hit low, crouching hit.",
+      "candidates": 2,
+      "kept": [
+        {
+          "candidate": 0,
+          "pose": "hit-high",
+          "crc32": "9abddef7",
+          "touch_ups": [
+            "Recovered from its 5.25-pixel grid (one colour per cell), mapped to his pens; small enclosed holes filled.",
+            "Edge pixels restored: shading only faintly unlike the flat grey background (glove and boot edges) is kept where it touches his body (the maintainer saw see-through edges on the crouching strong)."
+          ]
+        },
+        {
+          "candidate": 0,
+          "pose": "crouch-hit",
+          "crc32": "342416a4",
+          "touch_ups": [
+            "Recovered from its 5.25-pixel grid (one colour per cell), mapped to his pens; small enclosed holes filled.",
+            "Edge pixels restored: shading only faintly unlike the flat grey background (glove and boot edges) is kept where it touches his body (the maintainer saw see-through edges on the crouching strong)."
+          ]
+        }
+      ],
+      "note": "Candidate 1; its hit low was redrawn (p5XD)."
+    },
+    {
+      "at": "2026-12-11T22:00:00Z",
+      "move": "fall and lying",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "KseNeDirhrfWn0WmA3v3",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1344,
+        756
+      ],
+      "seed": 0,
+      "palette": [
+        "#440011",
+        "#221122",
+        "#550022",
+        "#771122",
+        "#333344",
+        "#881122",
+        "#662233",
+        "#aa1133",
+        "#774422",
+        "#555555",
+        "#bb7744",
+        "#888888",
+        "#aaaabb",
+        "#ddaa77",
+        "#dddddd"
+      ],
+      "references": [
+        {
+          "upload": "RUNOyvCq0OwlIKsLeFPx: his stance and fierce punch (fierce-punch round, candidate 2)",
+          "usage": "his design, colours and pixel size",
+          "note": ""
+        },
+        {
+          "upload": "KROd6xRt6YbgfTUdtIU4: ROM stances of Ryu, Mike and Sagat side by side",
+          "usage": "the 1987 style",
+          "note": ""
+        }
+      ],
+      "prompt": "Stance, falling, lying.",
+      "candidates": 2,
+      "kept": [],
+      "note": "Not kept: drawn small when flat."
+    },
+    {
+      "at": "2026-12-11T22:00:00Z",
+      "move": "get-up",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "6Jm4RBGUtgCZAlE2mDzg",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1344,
+        756
+      ],
+      "seed": 0,
+      "palette": [
+        "#440011",
+        "#221122",
+        "#550022",
+        "#771122",
+        "#333344",
+        "#881122",
+        "#662233",
+        "#aa1133",
+        "#774422",
+        "#555555",
+        "#bb7744",
+        "#888888",
+        "#aaaabb",
+        "#ddaa77",
+        "#dddddd"
+      ],
+      "references": [
+        {
+          "upload": "RUNOyvCq0OwlIKsLeFPx: his stance and fierce punch (fierce-punch round, candidate 2)",
+          "usage": "his design, colours and pixel size",
+          "note": ""
+        },
+        {
+          "upload": "KROd6xRt6YbgfTUdtIU4: ROM stances of Ryu, Mike and Sagat side by side",
+          "usage": "the 1987 style",
+          "note": ""
+        }
+      ],
+      "prompt": "Stance, getting up sitting, rising from one knee.",
+      "candidates": 2,
+      "kept": [
+        {
+          "candidate": 0,
+          "pose": "get-up-1",
+          "crc32": "28c5c23e",
+          "touch_ups": [
+            "Recovered from its 5.25-pixel grid (one colour per cell), mapped to his pens; small enclosed holes filled.",
+            "Edge pixels restored: shading only faintly unlike the flat grey background (glove and boot edges) is kept where it touches his body (the maintainer saw see-through edges on the crouching strong)."
+          ]
+        },
+        {
+          "candidate": 0,
+          "pose": "get-up-2",
+          "crc32": "844afa08",
+          "touch_ups": [
+            "Recovered from its 5.25-pixel grid (one colour per cell), mapped to his pens; small enclosed holes filled.",
+            "Edge pixels restored: shading only faintly unlike the flat grey background (glove and boot edges) is kept where it touches his body (the maintainer saw see-through edges on the crouching strong)."
+          ]
+        }
+      ],
+      "note": "Candidate 1."
+    },
+    {
+      "at": "2026-12-11T22:00:00Z",
+      "move": "throw",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "tL9Q9oHsdEZlQTBHBp8l",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1344,
+        756
+      ],
+      "seed": 0,
+      "palette": [
+        "#440011",
+        "#221122",
+        "#550022",
+        "#771122",
+        "#333344",
+        "#881122",
+        "#662233",
+        "#aa1133",
+        "#774422",
+        "#555555",
+        "#bb7744",
+        "#888888",
+        "#aaaabb",
+        "#ddaa77",
+        "#dddddd"
+      ],
+      "references": [
+        {
+          "upload": "RUNOyvCq0OwlIKsLeFPx: his stance and fierce punch (fierce-punch round, candidate 2)",
+          "usage": "his design, colours and pixel size",
+          "note": ""
+        },
+        {
+          "upload": "KROd6xRt6YbgfTUdtIU4: ROM stances of Ryu, Mike and Sagat side by side",
+          "usage": "the 1987 style",
+          "note": ""
+        }
+      ],
+      "prompt": "Stance, throw grab, throw toss (no opponent drawn).",
+      "candidates": 2,
+      "kept": [
+        {
+          "candidate": 1,
+          "pose": "throw-grab",
+          "crc32": "6e33710e",
+          "touch_ups": [
+            "Recovered from its 5.25-pixel grid (one colour per cell), mapped to his pens; small enclosed holes filled.",
+            "Edge pixels restored: shading only faintly unlike the flat grey background (glove and boot edges) is kept where it touches his body (the maintainer saw see-through edges on the crouching strong)."
+          ]
+        }
+      ],
+      "note": "Candidate 2 grab; its toss was redrawn (p5XD)."
+    },
+    {
+      "at": "2026-12-11T22:00:00Z",
+      "move": "jumping heavy kick",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "nkWQL0xsbKIz6jVEkcGT",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1344,
+        756
+      ],
+      "seed": 0,
+      "palette": [
+        "#440011",
+        "#221122",
+        "#550022",
+        "#771122",
+        "#333344",
+        "#881122",
+        "#662233",
+        "#aa1133",
+        "#774422",
+        "#555555",
+        "#bb7744",
+        "#888888",
+        "#aaaabb",
+        "#ddaa77",
+        "#dddddd"
+      ],
+      "references": [
+        {
+          "upload": "RUNOyvCq0OwlIKsLeFPx: his stance and fierce punch (fierce-punch round, candidate 2)",
+          "usage": "his design, colours and pixel size",
+          "note": ""
+        },
+        {
+          "upload": "KROd6xRt6YbgfTUdtIU4: ROM stances of Ryu, Mike and Sagat side by side",
+          "usage": "the 1987 style",
+          "note": ""
+        }
+      ],
+      "prompt": "Stance, jumping heavy kick diagonally down.",
+      "candidates": 2,
+      "kept": [
+        {
+          "candidate": 0,
+          "pose": "jumping-heavy-kick",
+          "crc32": "3f25625f",
+          "touch_ups": [
+            "Recovered from its 5.25-pixel grid (one colour per cell), mapped to his pens; small enclosed holes filled.",
+            "Stray floor-shadow strip removed.",
+            "Edge pixels restored: shading only faintly unlike the flat grey background (glove and boot edges) is kept where it touches his body (the maintainer saw see-through edges on the crouching strong)."
+          ]
+        }
+      ],
+      "note": "Candidate 1."
+    },
+    {
+      "at": "2026-12-11T22:00:00Z",
+      "move": "sweep",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "UdeN1kaizu0LE5NdAc2f",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1344,
+        756
+      ],
+      "seed": 0,
+      "palette": [
+        "#440011",
+        "#221122",
+        "#550022",
+        "#771122",
+        "#333344",
+        "#881122",
+        "#662233",
+        "#aa1133",
+        "#774422",
+        "#555555",
+        "#bb7744",
+        "#888888",
+        "#aaaabb",
+        "#ddaa77",
+        "#dddddd"
+      ],
+      "references": [
+        {
+          "upload": "RUNOyvCq0OwlIKsLeFPx: his stance and fierce punch (fierce-punch round, candidate 2)",
+          "usage": "his design, colours and pixel size",
+          "note": ""
+        },
+        {
+          "upload": "KROd6xRt6YbgfTUdtIU4: ROM stances of Ryu, Mike and Sagat side by side",
+          "usage": "the 1987 style",
+          "note": ""
+        }
+      ],
+      "prompt": "Stance, crouching short, forward, sweep start, sweep (five figures).",
+      "candidates": 2,
+      "kept": [],
+      "note": "Not kept: five figures drew him at about 0.6 of his size."
+    },
+    {
+      "at": "2026-12-11T22:00:00Z",
+      "move": "crouching punches",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "2sNhXRSBqR7AIKaQFL5U",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1344,
+        756
+      ],
+      "seed": 0,
+      "palette": [
+        "#440011",
+        "#221122",
+        "#550022",
+        "#771122",
+        "#333344",
+        "#881122",
+        "#662233",
+        "#aa1133",
+        "#774422",
+        "#555555",
+        "#bb7744",
+        "#888888",
+        "#aaaabb",
+        "#ddaa77",
+        "#dddddd"
+      ],
+      "references": [
+        {
+          "upload": "RUNOyvCq0OwlIKsLeFPx: his stance and fierce punch (fierce-punch round, candidate 2)",
+          "usage": "his design, colours and pixel size",
+          "note": ""
+        },
+        {
+          "upload": "KROd6xRt6YbgfTUdtIU4: ROM stances of Ryu, Mike and Sagat side by side",
+          "usage": "the 1987 style",
+          "note": ""
+        }
+      ],
+      "prompt": "Redo with his stance first: crouching jab, strong, fierce.",
+      "candidates": 2,
+      "kept": [
+        {
+          "candidate": 1,
+          "pose": "crouch-jab",
+          "crc32": "a5408ca6",
+          "touch_ups": [
+            "Recovered from its 5.25-pixel grid (one colour per cell), mapped to his pens; small enclosed holes filled.",
+            "Edge pixels restored: shading only faintly unlike the flat grey background (glove and boot edges) is kept where it touches his body (the maintainer saw see-through edges on the crouching strong)."
+          ]
+        },
+        {
+          "candidate": 1,
+          "pose": "crouch-strong",
+          "crc32": "d7113805",
+          "touch_ups": [
+            "Recovered from its 5.25-pixel grid (one colour per cell), mapped to his pens; small enclosed holes filled.",
+            "Edge pixels restored: shading only faintly unlike the flat grey background (glove and boot edges) is kept where it touches his body (the maintainer saw see-through edges on the crouching strong)."
+          ]
+        },
+        {
+          "candidate": 1,
+          "pose": "crouch-fierce",
+          "crc32": "c0a0526e",
+          "touch_ups": [
+            "Recovered from its 5.25-pixel grid (one colour per cell), mapped to his pens; small enclosed holes filled.",
+            "Edge pixels restored: shading only faintly unlike the flat grey background (glove and boot edges) is kept where it touches his body (the maintainer saw see-through edges on the crouching strong)."
+          ]
+        }
+      ],
+      "note": "Candidate 2 (candidate 1 drew his stance 6% small)."
+    },
+    {
+      "at": "2026-12-11T22:00:00Z",
+      "move": "crouching kicks",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "gKK5ylGrUoh1Z6eHbFcf",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1344,
+        756
+      ],
+      "seed": 0,
+      "palette": [
+        "#440011",
+        "#221122",
+        "#550022",
+        "#771122",
+        "#333344",
+        "#881122",
+        "#662233",
+        "#aa1133",
+        "#774422",
+        "#555555",
+        "#bb7744",
+        "#888888",
+        "#aaaabb",
+        "#ddaa77",
+        "#dddddd"
+      ],
+      "references": [
+        {
+          "upload": "RUNOyvCq0OwlIKsLeFPx: his stance and fierce punch (fierce-punch round, candidate 2)",
+          "usage": "his design, colours and pixel size",
+          "note": ""
+        },
+        {
+          "upload": "KROd6xRt6YbgfTUdtIU4: ROM stances of Ryu, Mike and Sagat side by side",
+          "usage": "the 1987 style",
+          "note": ""
+        }
+      ],
+      "prompt": "Redo with his stance first: crouching short, forward.",
+      "candidates": 2,
+      "kept": [
+        {
+          "candidate": 1,
+          "pose": "crouch-short",
+          "crc32": "5df48089",
+          "touch_ups": [
+            "Recovered from its 5.25-pixel grid (one colour per cell), mapped to his pens; small enclosed holes filled.",
+            "Edge pixels restored: shading only faintly unlike the flat grey background (glove and boot edges) is kept where it touches his body (the maintainer saw see-through edges on the crouching strong)."
+          ]
+        },
+        {
+          "candidate": 1,
+          "pose": "crouch-forward",
+          "crc32": "f197d808",
+          "touch_ups": [
+            "Recovered from its 5.25-pixel grid (one colour per cell), mapped to his pens; small enclosed holes filled.",
+            "Edge pixels restored: shading only faintly unlike the flat grey background (glove and boot edges) is kept where it touches his body (the maintainer saw see-through edges on the crouching strong)."
+          ]
+        }
+      ],
+      "note": "Candidate 2."
+    },
+    {
+      "at": "2026-12-11T22:00:00Z",
+      "move": "sweep",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "A3ByDah0MjfoUDJA4Gav",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1344,
+        756
+      ],
+      "seed": 0,
+      "palette": [
+        "#440011",
+        "#221122",
+        "#550022",
+        "#771122",
+        "#333344",
+        "#881122",
+        "#662233",
+        "#aa1133",
+        "#774422",
+        "#555555",
+        "#bb7744",
+        "#888888",
+        "#aaaabb",
+        "#ddaa77",
+        "#dddddd"
+      ],
+      "references": [
+        {
+          "upload": "RUNOyvCq0OwlIKsLeFPx: his stance and fierce punch (fierce-punch round, candidate 2)",
+          "usage": "his design, colours and pixel size",
+          "note": ""
+        },
+        {
+          "upload": "KROd6xRt6YbgfTUdtIU4: ROM stances of Ryu, Mike and Sagat side by side",
+          "usage": "the 1987 style",
+          "note": ""
+        }
+      ],
+      "prompt": "Stance, sweep start, sweep.",
+      "candidates": 2,
+      "kept": [
+        {
+          "candidate": 1,
+          "pose": "sweep-start",
+          "crc32": "b509b8bc",
+          "touch_ups": [
+            "Recovered from its 5.25-pixel grid (one colour per cell), mapped to his pens; small enclosed holes filled.",
+            "Edge pixels restored: shading only faintly unlike the flat grey background (glove and boot edges) is kept where it touches his body (the maintainer saw see-through edges on the crouching strong)."
+          ]
+        },
+        {
+          "candidate": 1,
+          "pose": "sweep",
+          "crc32": "702268e5",
+          "touch_ups": [
+            "Recovered from its 5.25-pixel grid (one colour per cell), mapped to his pens; small enclosed holes filled.",
+            "Edge pixels restored: shading only faintly unlike the flat grey background (glove and boot edges) is kept where it touches his body (the maintainer saw see-through edges on the crouching strong)."
+          ]
+        }
+      ],
+      "note": "Candidate 2."
+    },
+    {
+      "at": "2026-12-11T22:00:00Z",
+      "move": "Psycho Axe",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "Vy9aGgWWo20061Suz3VZ",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1344,
+        756
+      ],
+      "seed": 0,
+      "palette": [
+        "#440011",
+        "#221122",
+        "#550022",
+        "#771122",
+        "#333344",
+        "#881122",
+        "#662233",
+        "#aa1133",
+        "#774422",
+        "#555555",
+        "#bb7744",
+        "#888888",
+        "#aaaabb",
+        "#ddaa77",
+        "#dddddd"
+      ],
+      "references": [
+        {
+          "upload": "RUNOyvCq0OwlIKsLeFPx: his stance and fierce punch (fierce-punch round, candidate 2)",
+          "usage": "his design, colours and pixel size",
+          "note": ""
+        },
+        {
+          "upload": "KROd6xRt6YbgfTUdtIU4: ROM stances of Ryu, Mike and Sagat side by side",
+          "usage": "the 1987 style",
+          "note": ""
+        }
+      ],
+      "prompt": "Redo: the same front arm raised, then chopping; back fist at the hip.",
+      "candidates": 2,
+      "kept": [
+        {
+          "candidate": 0,
+          "pose": "psycho-axe-windup",
+          "crc32": "e739b255",
+          "touch_ups": [
+            "Recovered from its 5.25-pixel grid (one colour per cell), mapped to his pens; small enclosed holes filled.",
+            "Edge pixels restored: shading only faintly unlike the flat grey background (glove and boot edges) is kept where it touches his body (the maintainer saw see-through edges on the crouching strong)."
+          ]
+        },
+        {
+          "candidate": 0,
+          "pose": "psycho-axe",
+          "crc32": "d8c2ce24",
+          "touch_ups": [
+            "Recovered from its 5.25-pixel grid (one colour per cell), mapped to his pens; small enclosed holes filled.",
+            "Edge pixels restored: shading only faintly unlike the flat grey background (glove and boot edges) is kept where it touches his body (the maintainer saw see-through edges on the crouching strong)."
+          ]
+        }
+      ],
+      "note": "Candidate 1."
+    },
+    {
+      "at": "2026-12-11T22:00:00Z",
+      "move": "fall and lying",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "S2MPWM8Jnt4jQ833gUhX",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1344,
+        756
+      ],
+      "seed": 0,
+      "palette": [
+        "#440011",
+        "#221122",
+        "#550022",
+        "#771122",
+        "#333344",
+        "#881122",
+        "#662233",
+        "#aa1133",
+        "#774422",
+        "#555555",
+        "#bb7744",
+        "#888888",
+        "#aaaabb",
+        "#ddaa77",
+        "#dddddd"
+      ],
+      "references": [
+        {
+          "upload": "RUNOyvCq0OwlIKsLeFPx: his stance and fierce punch (fierce-punch round, candidate 2)",
+          "usage": "his design, colours and pixel size",
+          "note": ""
+        },
+        {
+          "upload": "KROd6xRt6YbgfTUdtIU4: ROM stances of Ryu, Mike and Sagat side by side",
+          "usage": "the 1987 style",
+          "note": ""
+        }
+      ],
+      "prompt": "Redo with sizes pinned in words: stance, falling, lying.",
+      "candidates": 2,
+      "kept": [
+        {
+          "candidate": 1,
+          "pose": "fall",
+          "crc32": "23c56de4",
+          "touch_ups": [
+            "Recovered from its 5.25-pixel grid (one colour per cell), mapped to his pens; small enclosed holes filled.",
+            "Enlarged 15% (nearest neighbour) to his size; the maintainer chose this over another redo.",
+            "Edge pixels restored: shading only faintly unlike the flat grey background (glove and boot edges) is kept where it touches his body (the maintainer saw see-through edges on the crouching strong)."
+          ]
+        },
+        {
+          "candidate": 1,
+          "pose": "lying",
+          "crc32": "d91bd818",
+          "touch_ups": [
+            "Recovered from its 5.25-pixel grid (one colour per cell), mapped to his pens; small enclosed holes filled.",
+            "Enlarged 9% (nearest neighbour) to his size; the maintainer chose this over another redo.",
+            "Edge pixels restored: shading only faintly unlike the flat grey background (glove and boot edges) is kept where it touches his body (the maintainer saw see-through edges on the crouching strong)."
+          ]
+        }
+      ],
+      "note": "Candidate 2, enlarged."
+    },
+    {
+      "at": "2026-12-11T22:00:00Z",
+      "move": "hit low and toss",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "p5XDnNcDnghz5RMYGWGZ",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1344,
+        756
+      ],
+      "seed": 0,
+      "palette": [
+        "#440011",
+        "#221122",
+        "#550022",
+        "#771122",
+        "#333344",
+        "#881122",
+        "#662233",
+        "#aa1133",
+        "#774422",
+        "#555555",
+        "#bb7744",
+        "#888888",
+        "#aaaabb",
+        "#ddaa77",
+        "#dddddd"
+      ],
+      "references": [
+        {
+          "upload": "RUNOyvCq0OwlIKsLeFPx: his stance and fierce punch (fierce-punch round, candidate 2)",
+          "usage": "his design, colours and pixel size",
+          "note": ""
+        },
+        {
+          "upload": "KROd6xRt6YbgfTUdtIU4: ROM stances of Ryu, Mike and Sagat side by side",
+          "usage": "the 1987 style",
+          "note": ""
+        }
+      ],
+      "prompt": "Redo with his face kept visible: stance, hit low, throw toss.",
+      "candidates": 2,
+      "kept": [
+        {
+          "candidate": 0,
+          "pose": "hit-low",
+          "crc32": "623997fb",
+          "touch_ups": [
+            "Recovered from its 5.25-pixel grid (one colour per cell), mapped to his pens; small enclosed holes filled.",
+            "Edge pixels restored: shading only faintly unlike the flat grey background (glove and boot edges) is kept where it touches his body (the maintainer saw see-through edges on the crouching strong)."
+          ]
+        },
+        {
+          "candidate": 0,
+          "pose": "throw-toss",
+          "crc32": "7ce23b0f",
+          "touch_ups": [
+            "Recovered from its 5.25-pixel grid (one colour per cell), mapped to his pens; small enclosed holes filled.",
+            "Edge pixels restored: shading only faintly unlike the flat grey background (glove and boot edges) is kept where it touches his body (the maintainer saw see-through edges on the crouching strong)."
+          ]
+        }
+      ],
+      "note": "Candidate 1."
+    },
+    {
+      "at": "2026-12-11T22:00:00Z",
+      "move": "fall and lying",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "r5tMNvW3j2Rn26HGwMUd",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1344,
+        756
+      ],
+      "seed": 0,
+      "palette": [
+        "#440011",
+        "#221122",
+        "#550022",
+        "#771122",
+        "#333344",
+        "#881122",
+        "#662233",
+        "#aa1133",
+        "#774422",
+        "#555555",
+        "#bb7744",
+        "#888888",
+        "#aaaabb",
+        "#ddaa77",
+        "#dddddd"
+      ],
+      "references": [
+        {
+          "upload": "RUNOyvCq0OwlIKsLeFPx: his stance and fierce punch (fierce-punch round, candidate 2)",
+          "usage": "his design, colours and pixel size",
+          "note": ""
+        },
+        {
+          "upload": "KROd6xRt6YbgfTUdtIU4: ROM stances of Ryu, Mike and Sagat side by side",
+          "usage": "the 1987 style",
+          "note": ""
+        },
+        {
+          "upload": "PwwN7kDlVvAXTL6EBR2R: his stance upright and turned on its back",
+          "usage": "size guide for lying",
+          "note": ""
+        }
+      ],
+      "prompt": "Redo with a third reference: his stance upright and turned on its back, as a size guide (the maintainer's idea).",
+      "candidates": 2,
+      "kept": [],
+      "note": "Not kept: still drawn small (0.82 to 0.91); the job record lists only two input images."
     }
   ]
 }
