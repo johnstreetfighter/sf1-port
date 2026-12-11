@@ -1,0 +1,22 @@
+{
+  "fighter": "evil-ryu",
+  "host": "ryu",
+  "note": "BC8, 2026-12-11: Evil Ryu plays Ryu's ROM poses in these pens (PENS in crates/sf-game/src/evil_ryu_art.rs: deeper skin 1-5, a red eye 6, near-black violet cloth 7 and 11-14, crimson 8-10), so his new Satsui frames are reduced to the same pens.",
+  "pens": [
+    "#000000",
+    "#443300",
+    "#664433",
+    "#886655",
+    "#aa7766",
+    "#cc9988",
+    "#ff4433",
+    "#665577",
+    "#330000",
+    "#660011",
+    "#aa1122",
+    "#111122",
+    "#221133",
+    "#332244",
+    "#554466"
+  ]
+}

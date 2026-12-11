@@ -20,3 +20,4 @@ find-msvc-tools = "0.1"
 
 [dev-dependencies]
 minifb = "0.28"
+serde_json = { workspace = true }

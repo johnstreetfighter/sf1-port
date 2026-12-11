@@ -1,0 +1,22 @@
+{
+  "fighter": "kage",
+  "host": "ryu",
+  "note": "BC8, 2026-12-11: Kage's 15 pens, k-means over his Tier A round 1 frames and the approved design (Ryu's ROM stance edited into Kage), snapped to 12-bit. He stands in Ryu's place on the review page.",
+  "pens": [
+    "#111122",
+    "#332211",
+    "#223344",
+    "#880022",
+    "#553333",
+    "#224466",
+    "#664444",
+    "#cc1111",
+    "#553366",
+    "#226677",
+    "#775555",
+    "#996666",
+    "#aa8877",
+    "#aa66bb",
+    "#ccbbbb"
+  ]
+}

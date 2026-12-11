@@ -290,6 +290,7 @@ mod evil_ryu_alpha3;
 mod sf3;
 mod sf4;
 mod sf5;
+pub use sf5::{kage_frame_pose, KageFrame, KAGE_ART, KAGE_CATALOGUE};
 pub(crate) use sf5::{
     KAGE_ASHURA_AIR_BACK, KAGE_ASHURA_AIR_FORWARD, KAGE_ASHURA_BACK, KAGE_ASHURA_FORWARD,
     KAGE_HADOKEN, KAGE_KUREKIJIN, KAGE_MISOGI, KAGE_RYUSOKYAKU, KAGE_SEKIEIKEN, KAGE_SHAKUNETSU,
@@ -837,8 +838,14 @@ impl DataBank {
                     write_alpha_shoto_overhead(rom, &mut region, fighter);
                     sf3::build(rom, &mut region, fighter);
                     sf4::build(rom, &mut region, fighter);
-                    // No 1987 player table here, so no catalogue art.
-                    let _ = sf5::build(rom, &mut region, fighter, None);
+                    // No 1987 player table here, so no catalogue art; Ryu's
+                    // table carries Kage's moves, with Kage's own drawings
+                    // when the Kage playtest gives them (BC8, #34).
+                    let kage = catalogues
+                        .iter()
+                        .find(|c| c.fighter == KAGE_CATALOGUE)
+                        .filter(|_| fighter == TournamentFighter::Ryu);
+                    let _ = sf5::build(rom, &mut region, fighter, kage);
                     sf6::build(rom, &mut region, fighter);
                 }
                 let entry = match catalogue {

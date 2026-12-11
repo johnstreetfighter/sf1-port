@@ -6,7 +6,9 @@ use sf_video::busts::BLOCK_TILES;
 use sf_video::decode::decode_sprite_tile;
 use sf_video::render::{SpriteArt, VISAREA_X};
 use sf_video::romset::Assets;
-use sf_video::sprite_bank::{encode_sprite_tile, sprite_slot};
+use sf_video::sprite_bank::{encode_sprite_tile, sprite_slot, SpriteBank};
+
+use crate::kage_frames::KAGE_ART_PENS;
 use sf_video::vs_screens::SCREEN_COLUMNS;
 
 const RYU_PALETTE: usize = 0x1ba68;
@@ -23,12 +25,6 @@ const PENS: [u16; 15] = [
     0x324, 0x546,
 ];
 
-// Kage's story costume uses darker hair and warmer red cloth accents.
-const KAGE_PENS: [u16; 15] = [
-    0x000, 0x431, 0x654, 0x876, 0xa86, 0xdb9, 0xf63, 0x756, 0x201, 0x402, 0x713, 0x112, 0x224,
-    0x436, 0x657,
-];
-
 // Hadoken flight shades (pens 1–6) and the impact highlight (pen 7).
 const SHAKUNETSU_PENS: [u16; 7] = [0x500, 0x900, 0xd11, 0xf21, 0xf53, 0xfcc, 0xfa8];
 
@@ -37,6 +33,20 @@ const VS_PENS: [u16; 15] = [
     PENS[0], PENS[1], PENS[2], 0x754, PENS[3], PENS[4], PENS[5], 0xcb9, PENS[8], PENS[9], PENS[10],
     PENS[11], PENS[12], PENS[13], PENS[14],
 ];
+
+// Evil Ryu's and Kage's own VS portraits (BC8, #34): 96x96 pens in the ROM
+// bust's framing, pen 15 the VS backdrop. Evil Ryu's pen 11 marks his
+// glowing eyes in the fight's red.
+const EVIL_RYU_BUST: &[u8] = include_bytes!("../../../assets/sf1-port-art/evil-ryu/vs-bust.png");
+const KAGE_BUST: &[u8] = include_bytes!("../../../assets/sf1-port-art/kage/vs-bust.png");
+const BUST_EYE_PEN: u8 = 11;
+// Kage's portrait colours: outline, grey skin (1-5), violet hair (6-8), red
+// headband (9-10), glowing eyes (11), horns (12), violet cracks (13).
+const KAGE_BUST_COLOURS: [u16; 16] = [
+    0x112, 0x433, 0x544, 0x765, 0x987, 0xdb9, 0x323, 0x535, 0x959, 0x701, 0xb00, 0xe01, 0xfec, 0xc8d,
+    0x000, 0x111,
+];
+const BUST_PIXELS: usize = BLOCK_TILES * 16;
 
 // Visible eyes in the ROM's movement, guard, attack, and hit poses. A pair
 // of points crossing a tile boundary is listed on its two respective tiles.
@@ -114,9 +124,11 @@ fn eye_tile(assets: &Assets, code: u16, pixels: &[(usize, usize)]) -> (usize, [[
 }
 
 /// Change only the spike's loaded assets. Ryu is the only fighter in the
-/// demo who uses this body palette and these tiles.
+/// demo who uses this body palette and these tiles. Kage's body row holds
+/// the pens of his own drawings, which [`apply_kage_frames`] puts in place
+/// of Ryu's.
 pub(crate) fn apply(assets: &mut Assets, profile: EvilRyuPlaytest) {
-    let pens = if profile.is_kage() { KAGE_PENS } else { PENS };
+    let pens = if profile.is_kage() { KAGE_ART_PENS } else { PENS };
     for (pen, word) in pens.iter().enumerate() {
         let at = RYU_PALETTE + pen * 2;
         assets.maincpu[at..at + 2].copy_from_slice(&word.to_be_bytes());
@@ -141,14 +153,26 @@ pub(crate) fn apply(assets: &mut Assets, profile: EvilRyuPlaytest) {
     }
 }
 
-/// Recolour the original Ryu portrait in the spike's own copy of the VS
-/// page. The portrait and the nameplates can share the ROM's colour row.
-pub(crate) fn apply_vs_bust(
-    rom: &Assets,
-    bank: &mut BackgroundBank,
-    view: LayerView,
+/// Kage's own drawings for every frame Ryu's moves reach (BC8, #34), in a
+/// copy of `bank` (the art pack's poses, when it loaded), with the
+/// playtest's program ROM pointing at them. Evil Ryu's profiles change
+/// nothing and keep `bank`.
+pub(crate) fn apply_kage_frames(
+    assets: &mut Assets,
+    bank: Option<&SpriteBank>,
     profile: EvilRyuPlaytest,
-) -> LayerView {
+) -> Option<(SpriteBank, crate::kage_frames::Report)> {
+    if !profile.is_kage() {
+        return None;
+    }
+    let mut bank = bank.cloned().unwrap_or_default();
+    let report = crate::kage_frames::apply(&mut assets.maincpu, &mut bank);
+    Some((bank, report))
+}
+
+/// Draw the profile's own portrait (BC8, #34) over Ryu's bust block in the
+/// spike's copy of the VS page. The nameplates keep the ROM's colour rows.
+pub(crate) fn apply_vs_bust(bank: &mut BackgroundBank, view: LayerView, profile: EvilRyuPlaytest) -> LayerView {
     let first = (usize::from(view.scroll) + VISAREA_X) / 16;
     let left = first + 4;
     let top = 3;
@@ -161,63 +185,28 @@ pub(crate) fn apply_vs_bust(
     }
     let mut free = (1u8..16).filter(|&row| !used[usize::from(row)]);
     let bust_row = free.next().expect("a free VS portrait colour row");
-    let eyes_row = free.next().expect("a free VS eye colour row");
 
     let mut palette = bank.palette(view.palette).expect("the VS palette").to_vec();
-    let source = usize::from(bank.cell(view.page, MapLayer::Bg, left, top).colour & 0x0f) * 32;
-    let kage = profile.is_kage();
-    let mut bust_pens = VS_PENS;
-    if kage {
-        bust_pens[1..3].copy_from_slice(&KAGE_PENS[1..3]);
-        bust_pens[4..7].copy_from_slice(&KAGE_PENS[3..6]);
-        bust_pens[7] = 0xfdb;
-        bust_pens[8..].copy_from_slice(&KAGE_PENS[8..]);
+    let colours = bust_colours(profile);
+    for (pen, word) in colours.iter().enumerate() {
+        let at = usize::from(bust_row) * 32 + pen * 2;
+        palette[at..at + 2].copy_from_slice(&word.to_be_bytes());
     }
-    for row in [bust_row, eyes_row] {
-        let start = usize::from(row) * 32;
-        // Keep the original backdrop pen on the recoloured tiles.
-        palette.copy_within(source..source + 32, start);
-        for (pen, word) in bust_pens.iter().enumerate() {
-            let at = start + pen * 2;
-            palette[at..at + 2].copy_from_slice(&word.to_be_bytes());
-        }
-    }
-    // The eye tiles leave pen 11 free for the same red highlight used in a fight.
-    let highlight = usize::from(eyes_row) * 32 + 11 * 2;
-    let eye_pen = if kage { KAGE_PENS[EYE_PEN as usize] } else { PENS[EYE_PEN as usize] };
-    palette[highlight..highlight + 2].copy_from_slice(&eye_pen.to_be_bytes());
 
-    for col in left..left + BLOCK_TILES {
-        for row in top..top + BLOCK_TILES {
-            let mut cell = bank.cell(view.page, MapLayer::Bg, col, row);
-            // Bounds are in each unflipped ROM tile. Keep the brow, outline,
-            // and dark pupil, tinting only the eye whites and iris highlights.
-            let eye = match cell.code {
-                0x0019 => Some((10..=15, 3..=5)),
-                0x001a => Some((11..=15, 2..=5)),
-                0x001b => Some((0..=3, 2..=5)),
-                _ => None,
-            };
-            if kage || eye.is_some() {
-                let mut pens = decode_sprite_tile(&rom.gfx1, usize::from(cell.code));
-                if let Some((xs, ys)) = &eye {
-                    for y in ys.clone() {
-                        for x in xs.clone() {
-                            pens[y][x] = match pens[y][x] {
-                                7 => 11,
-                                14 => 10,
-                                pen => pen,
-                            };
-                        }
-                    }
-                }
-                let detail = kage && add_kage_bust_detail(&mut pens, col - left, row - top, cell.attr);
-                if detail || eye.is_some() {
-                    cell.code = bank.add_tile(MapLayer::Bg, &pens);
+    let bust = bust_pens(profile);
+    for tile_col in 0..BLOCK_TILES {
+        for tile_row in 0..BLOCK_TILES {
+            let mut pens = [[0u8; 16]; 16];
+            for (y, line) in pens.iter_mut().enumerate() {
+                for (x, pen) in line.iter_mut().enumerate() {
+                    *pen = bust[(tile_row * 16 + y) * BUST_PIXELS + tile_col * 16 + x];
                 }
             }
-            let palette_row = if eye.is_some() { eyes_row } else { bust_row };
-            cell.colour = cell.colour & 0xf0 | palette_row;
+            let (col, row) = (left + tile_col, top + tile_row);
+            let mut cell = bank.cell(view.page, MapLayer::Bg, col, row);
+            cell.code = bank.add_tile(MapLayer::Bg, &pens);
+            cell.attr &= !3;
+            cell.colour = cell.colour & 0xf0 | bust_row;
             bank.set_cell(view.page, MapLayer::Bg, col, row, cell);
         }
     }
@@ -228,33 +217,23 @@ pub(crate) fn apply_vs_bust(
     }
 }
 
-/// Horn profiles and fangs drawn into the existing portrait tiles.
-fn add_kage_bust_detail(pens: &mut [[u8; 16]; 16], col: usize, row: usize, attr: u8) -> bool {
-    const HORNS: [[(usize, usize); 15]; 2] = [
-        [(39, 1), (39, 2), (40, 2), (40, 3), (41, 3), (41, 4), (42, 4), (42, 5),
-         (43, 5), (43, 6), (44, 6), (44, 7), (45, 6), (46, 5), (47, 3)],
-        [(71, 1), (70, 2), (70, 3), (70, 3), (70, 4), (70, 4), (69, 5), (69, 5),
-         (69, 5), (69, 6), (69, 6), (69, 6), (69, 6), (70, 4), (71, 3)],
-    ];
-    let mut changed = false;
-    let mut pixel = |x: usize, y: usize, pen: u8| {
-        if x / 16 == col && y / 16 == row {
-            let sx = if attr & 1 == 0 { x % 16 } else { 15 - x % 16 };
-            let sy = if attr & 2 == 0 { y % 16 } else { 15 - y % 16 };
-            pens[sy][sx] = pen;
-            changed = true;
-        }
-    };
-    for horn in HORNS {
-        for (y, (start, width)) in horn.into_iter().enumerate() {
-            for x in 0..width {
-                let pen = if x + 1 == width && width > 1 { 4 } else if x < 2 { 7 } else { 6 };
-                pixel(start + x, y + 9, pen);
-            }
-        }
+/// The pens of the profile's VS portrait, row-major, 96x96.
+pub(crate) fn bust_pens(profile: EvilRyuPlaytest) -> Vec<u8> {
+    let png = if profile.is_kage() { KAGE_BUST } else { EVIL_RYU_BUST };
+    let bust = sf_video::art_pack::decode_png(png).expect("the VS bust is an indexed PNG");
+    assert_eq!((bust.width, bust.height), (BUST_PIXELS, BUST_PIXELS), "the VS bust fills the bust block");
+    bust.pens
+}
+
+/// The xRGB444 colour each portrait pen shows on the VS screen, pen 15 the
+/// VS backdrop (`0x111`). Evil Ryu's portrait uses the playtest's VS pens
+/// with the fight's red eye for pen 11; Kage's has its own colours.
+pub(crate) fn bust_colours(profile: EvilRyuPlaytest) -> [u16; 16] {
+    if profile.is_kage() {
+        return KAGE_BUST_COLOURS;
     }
-    for (x, y) in [(48, 53), (48, 54), (49, 54), (57, 53), (56, 54), (57, 54)] {
-        pixel(x, y, 7);
-    }
-    changed
+    let mut colours = [0x111; 16];
+    colours[..15].copy_from_slice(&VS_PENS);
+    colours[usize::from(BUST_EYE_PEN)] = PENS[usize::from(EYE_PEN)];
+    colours
 }

@@ -1,0 +1,2147 @@
+{
+  "fighter": "kage",
+  "poses": [
+    {
+      "name": "rom-0000",
+      "pack": {
+        "crc32": "a8d84271"
+      },
+      "anchor": [
+        -22,
+        -94
+      ],
+      "note": "Ryu's ROM pose 0x0000 as Kage (round 3, candidate 2). Nano Banana 3 (OpenArt, Project 1987): Ryu's ROM frame redrawn as Kage, recovered from its pixel grid and reduced to his pens in art/bonus/kage.json; placed on Ryu's grid where his frame sits, so play keeps Ryu's boxes."
+    },
+    {
+      "name": "rom-0003",
+      "pack": {
+        "crc32": "8be502f4"
+      },
+      "anchor": [
+        -24,
+        -95
+      ],
+      "note": "Ryu's ROM pose 0x0003 as Kage (round 3, candidate 2). Nano Banana 3 (OpenArt, Project 1987): Ryu's ROM frame redrawn as Kage, recovered from its pixel grid and reduced to his pens in art/bonus/kage.json; placed on Ryu's grid where his frame sits, so play keeps Ryu's boxes."
+    },
+    {
+      "name": "rom-0006",
+      "pack": {
+        "crc32": "c7f6748b"
+      },
+      "anchor": [
+        -25,
+        -93
+      ],
+      "note": "Ryu's ROM pose 0x0006 as Kage (round 3, candidate 2). Nano Banana 3 (OpenArt, Project 1987): Ryu's ROM frame redrawn as Kage, recovered from its pixel grid and reduced to his pens in art/bonus/kage.json; placed on Ryu's grid where his frame sits, so play keeps Ryu's boxes."
+    },
+    {
+      "name": "rom-0009",
+      "pack": {
+        "crc32": "5817219a"
+      },
+      "anchor": [
+        -21,
+        -95
+      ],
+      "note": "Ryu's ROM pose 0x0009 as Kage (round 3, candidate 2). Nano Banana 3 (OpenArt, Project 1987): Ryu's ROM frame redrawn as Kage, recovered from its pixel grid and reduced to his pens in art/bonus/kage.json; placed on Ryu's grid where his frame sits, so play keeps Ryu's boxes."
+    },
+    {
+      "name": "rom-000c",
+      "pack": {
+        "crc32": "143a0b0d"
+      },
+      "anchor": [
+        -24,
+        -92
+      ],
+      "note": "Ryu's ROM pose 0x000c as Kage (round 3, candidate 2). Nano Banana 3 (OpenArt, Project 1987): Ryu's ROM frame redrawn as Kage, recovered from its pixel grid and reduced to his pens in art/bonus/kage.json; placed on Ryu's grid where his frame sits, so play keeps Ryu's boxes."
+    },
+    {
+      "name": "rom-0060",
+      "pack": {
+        "crc32": "be942028"
+      },
+      "anchor": [
+        -25,
+        -90
+      ],
+      "note": "Ryu's ROM pose 0x0060 as Kage (round 3, candidate 2). Nano Banana 3 (OpenArt, Project 1987): Ryu's ROM frame redrawn as Kage, recovered from its pixel grid and reduced to his pens in art/bonus/kage.json; placed on Ryu's grid where his frame sits, so play keeps Ryu's boxes."
+    },
+    {
+      "name": "rom-0063",
+      "pack": {
+        "crc32": "30fb1cdb"
+      },
+      "anchor": [
+        -30,
+        -92
+      ],
+      "note": "Ryu's ROM pose 0x0063 as Kage (round 1, candidate 2). Nano Banana 3 (OpenArt, Project 1987): Ryu's ROM frame redrawn as Kage, recovered from its pixel grid and reduced to his pens in art/bonus/kage.json; placed on Ryu's grid where his frame sits, so play keeps Ryu's boxes."
+    },
+    {
+      "name": "rom-00c0",
+      "pack": {
+        "crc32": "f97b8c51"
+      },
+      "anchor": [
+        -32,
+        -92
+      ],
+      "note": "Ryu's ROM pose 0x00c0 as Kage (round 3, candidate 2). Nano Banana 3 (OpenArt, Project 1987): Ryu's ROM frame redrawn as Kage, recovered from its pixel grid and reduced to his pens in art/bonus/kage.json; placed on Ryu's grid where his frame sits, so play keeps Ryu's boxes."
+    },
+    {
+      "name": "rom-00c4",
+      "pack": {
+        "crc32": "16622237"
+      },
+      "anchor": [
+        -24,
+        -89
+      ],
+      "note": "Ryu's ROM pose 0x00c4 as Kage (round 3, candidate 1). Nano Banana 3 (OpenArt, Project 1987): Ryu's ROM frame redrawn as Kage, recovered from its pixel grid and reduced to his pens in art/bonus/kage.json; placed on Ryu's grid where his frame sits, so play keeps Ryu's boxes."
+    },
+    {
+      "name": "rom-00c8",
+      "pack": {
+        "crc32": "652251ea"
+      },
+      "anchor": [
+        -23,
+        -88
+      ],
+      "note": "Ryu's ROM pose 0x00c8 as Kage (round 3, candidate 2). Nano Banana 3 (OpenArt, Project 1987): Ryu's ROM frame redrawn as Kage, recovered from its pixel grid and reduced to his pens in art/bonus/kage.json; placed on Ryu's grid where his frame sits, so play keeps Ryu's boxes."
+    },
+    {
+      "name": "rom-00cb",
+      "pack": {
+        "crc32": "2a73c5f3"
+      },
+      "anchor": [
+        -23,
+        -95
+      ],
+      "note": "Ryu's ROM pose 0x00cb as Kage (round 1, candidate 2). Nano Banana 3 (OpenArt, Project 1987): Ryu's ROM frame redrawn as Kage, recovered from its pixel grid and reduced to his pens in art/bonus/kage.json; placed on Ryu's grid where his frame sits, so play keeps Ryu's boxes."
+    },
+    {
+      "name": "rom-00cd",
+      "pack": {
+        "crc32": "210dfb16"
+      },
+      "anchor": [
+        -14,
+        -65
+      ],
+      "note": "Ryu's ROM pose 0x00cd as Kage (round 1, candidate 2). Nano Banana 3 (OpenArt, Project 1987): Ryu's ROM frame redrawn as Kage, recovered from its pixel grid and reduced to his pens in art/bonus/kage.json; placed on Ryu's grid where his frame sits, so play keeps Ryu's boxes."
+    },
+    {
+      "name": "rom-010d",
+      "pack": {
+        "crc32": "1b99c0f0"
+      },
+      "anchor": [
+        -21,
+        -81
+      ],
+      "note": "Ryu's ROM pose 0x010d as Kage (round 1, candidate 2). Nano Banana 3 (OpenArt, Project 1987): Ryu's ROM frame redrawn as Kage, recovered from its pixel grid and reduced to his pens in art/bonus/kage.json; placed on Ryu's grid where his frame sits, so play keeps Ryu's boxes."
+    },
+    {
+      "name": "rom-0120",
+      "pack": {
+        "crc32": "3639fef0"
+      },
+      "anchor": [
+        -23,
+        -64
+      ],
+      "note": "Ryu's ROM pose 0x0120 as Kage (round 1, candidate 2). Nano Banana 3 (OpenArt, Project 1987): Ryu's ROM frame redrawn as Kage, recovered from its pixel grid and reduced to his pens in art/bonus/kage.json; placed on Ryu's grid where his frame sits, so play keeps Ryu's boxes."
+    },
+    {
+      "name": "rom-0123",
+      "pack": {
+        "crc32": "1f6796b2"
+      },
+      "anchor": [
+        -27,
+        -64
+      ],
+      "note": "Ryu's ROM pose 0x0123 as Kage (round 1, candidate 2). Nano Banana 3 (OpenArt, Project 1987): Ryu's ROM frame redrawn as Kage, recovered from its pixel grid and reduced to his pens in art/bonus/kage.json; placed on Ryu's grid where his frame sits, so play keeps Ryu's boxes."
+    },
+    {
+      "name": "rom-0126",
+      "pack": {
+        "crc32": "6c244d26"
+      },
+      "anchor": [
+        -24,
+        -60
+      ],
+      "note": "Ryu's ROM pose 0x0126 as Kage (round 2, candidate 2). Nano Banana 3 (OpenArt, Project 1987): Ryu's ROM frame redrawn as Kage, recovered from its pixel grid and reduced to his pens in art/bonus/kage.json; placed on Ryu's grid where his frame sits, so play keeps Ryu's boxes."
+    },
+    {
+      "name": "rom-0129",
+      "pack": {
+        "crc32": "fb481319"
+      },
+      "anchor": [
+        -24,
+        -48
+      ],
+      "note": "Ryu's ROM pose 0x0129 as Kage (round 3, candidate 2). Nano Banana 3 (OpenArt, Project 1987): Ryu's ROM frame redrawn as Kage, recovered from its pixel grid and reduced to his pens in art/bonus/kage.json; placed on Ryu's grid where his frame sits, so play keeps Ryu's boxes."
+    },
+    {
+      "name": "rom-0159",
+      "pack": {
+        "crc32": "6f01e1e3"
+      },
+      "anchor": [
+        -24,
+        -48
+      ],
+      "note": "Ryu's ROM pose 0x0159 as Kage (round 3, candidate 2). Nano Banana 3 (OpenArt, Project 1987): Ryu's ROM frame redrawn as Kage, recovered from its pixel grid and reduced to his pens in art/bonus/kage.json; placed on Ryu's grid where his frame sits, so play keeps Ryu's boxes."
+    },
+    {
+      "name": "rom-015c",
+      "pack": {
+        "crc32": "e5fb68f8"
+      },
+      "anchor": [
+        -27,
+        -48
+      ],
+      "note": "Ryu's ROM pose 0x015c as Kage (round 3, candidate 2). Nano Banana 3 (OpenArt, Project 1987): Ryu's ROM frame redrawn as Kage, recovered from its pixel grid and reduced to his pens in art/bonus/kage.json; placed on Ryu's grid where his frame sits, so play keeps Ryu's boxes."
+    },
+    {
+      "name": "rom-0160",
+      "pack": {
+        "crc32": "eb054873"
+      },
+      "anchor": [
+        -22,
+        -67
+      ],
+      "note": "Ryu's ROM pose 0x0160 as Kage (round 3, candidate 2). Nano Banana 3 (OpenArt, Project 1987): Ryu's ROM frame redrawn as Kage, recovered from its pixel grid and reduced to his pens in art/bonus/kage.json; placed on Ryu's grid where his frame sits, so play keeps Ryu's boxes."
+    },
+    {
+      "name": "rom-0163",
+      "pack": {
+        "crc32": "d78f5261"
+      },
+      "anchor": [
+        -24,
+        -62
+      ],
+      "note": "Ryu's ROM pose 0x0163 as Kage (round 2, candidate 2). Nano Banana 3 (OpenArt, Project 1987): Ryu's ROM frame redrawn as Kage, recovered from its pixel grid and reduced to his pens in art/bonus/kage.json; placed on Ryu's grid where his frame sits, so play keeps Ryu's boxes."
+    },
+    {
+      "name": "rom-0166",
+      "pack": {
+        "crc32": "578e638d"
+      },
+      "anchor": [
+        -24,
+        -60
+      ],
+      "note": "Ryu's ROM pose 0x0166 as Kage (round 2, candidate 2). Nano Banana 3 (OpenArt, Project 1987): Ryu's ROM frame redrawn as Kage, recovered from its pixel grid and reduced to his pens in art/bonus/kage.json; placed on Ryu's grid where his frame sits, so play keeps Ryu's boxes."
+    },
+    {
+      "name": "rom-018a",
+      "pack": {
+        "crc32": "311bfbc4"
+      },
+      "anchor": [
+        -39,
+        -88
+      ],
+      "note": "Ryu's ROM pose 0x018a as Kage (round 3, candidate 2). Nano Banana 3 (OpenArt, Project 1987): Ryu's ROM frame redrawn as Kage, recovered from its pixel grid and reduced to his pens in art/bonus/kage.json; placed on Ryu's grid where his frame sits, so play keeps Ryu's boxes."
+    },
+    {
+      "name": "rom-01a0",
+      "pack": {
+        "crc32": "86e4cbb8"
+      },
+      "anchor": [
+        -21,
+        -66
+      ],
+      "note": "Ryu's ROM pose 0x01a0 as Kage (round 3, candidate 2). Nano Banana 3 (OpenArt, Project 1987): Ryu's ROM frame redrawn as Kage, recovered from its pixel grid and reduced to his pens in art/bonus/kage.json; placed on Ryu's grid where his frame sits, so play keeps Ryu's boxes."
+    },
+    {
+      "name": "rom-01a3",
+      "pack": {
+        "crc32": "d186d8c6"
+      },
+      "anchor": [
+        -23,
+        -64
+      ],
+      "note": "Ryu's ROM pose 0x01a3 as Kage (round 3, candidate 2). Nano Banana 3 (OpenArt, Project 1987): Ryu's ROM frame redrawn as Kage, recovered from its pixel grid and reduced to his pens in art/bonus/kage.json; placed on Ryu's grid where his frame sits, so play keeps Ryu's boxes."
+    },
+    {
+      "name": "rom-01a6",
+      "pack": {
+        "crc32": "5e468ce0"
+      },
+      "anchor": [
+        -32,
+        -63
+      ],
+      "note": "Ryu's ROM pose 0x01a6 as Kage (round 2, candidate 2). Nano Banana 3 (OpenArt, Project 1987): Ryu's ROM frame redrawn as Kage, recovered from its pixel grid and reduced to his pens in art/bonus/kage.json; placed on Ryu's grid where his frame sits, so play keeps Ryu's boxes."
+    },
+    {
+      "name": "rom-01eb",
+      "pack": {
+        "crc32": "3e3540b8"
+      },
+      "anchor": [
+        -40,
+        -59
+      ],
+      "note": "Ryu's ROM pose 0x01eb as Kage (round 2, candidate 2). Nano Banana 3 (OpenArt, Project 1987): Ryu's ROM frame redrawn as Kage, recovered from its pixel grid and reduced to his pens in art/bonus/kage.json; placed on Ryu's grid where his frame sits, so play keeps Ryu's boxes."
+    },
+    {
+      "name": "rom-0220",
+      "pack": {
+        "crc32": "cf76349f"
+      },
+      "anchor": [
+        -30,
+        -92
+      ],
+      "note": "Ryu's ROM pose 0x0220 as Kage (round 2, candidate 2). Nano Banana 3 (OpenArt, Project 1987): Ryu's ROM frame redrawn as Kage, recovered from its pixel grid and reduced to his pens in art/bonus/kage.json; placed on Ryu's grid where his frame sits, so play keeps Ryu's boxes."
+    },
+    {
+      "name": "rom-0224",
+      "pack": {
+        "crc32": "9ba1c583"
+      },
+      "anchor": [
+        -45,
+        -94
+      ],
+      "note": "Ryu's ROM pose 0x0224 as Kage (round 1, candidate 2). Nano Banana 3 (OpenArt, Project 1987): Ryu's ROM frame redrawn as Kage, recovered from its pixel grid and reduced to his pens in art/bonus/kage.json; placed on Ryu's grid where his frame sits, so play keeps Ryu's boxes."
+    },
+    {
+      "name": "rom-022a",
+      "pack": {
+        "crc32": "dc51eeac"
+      },
+      "anchor": [
+        -43,
+        -90
+      ],
+      "note": "Ryu's ROM pose 0x022a as Kage (round 1, candidate 2). Nano Banana 3 (OpenArt, Project 1987): Ryu's ROM frame redrawn as Kage, recovered from its pixel grid and reduced to his pens in art/bonus/kage.json; placed on Ryu's grid where his frame sits, so play keeps Ryu's boxes."
+    },
+    {
+      "name": "rom-0280",
+      "pack": {
+        "crc32": "399017dc"
+      },
+      "anchor": [
+        -23,
+        -92
+      ],
+      "note": "Ryu's ROM pose 0x0280 as Kage (round 2, candidate 2). Nano Banana 3 (OpenArt, Project 1987): Ryu's ROM frame redrawn as Kage, recovered from its pixel grid and reduced to his pens in art/bonus/kage.json; placed on Ryu's grid where his frame sits, so play keeps Ryu's boxes."
+    },
+    {
+      "name": "rom-0284",
+      "pack": {
+        "crc32": "f193b757"
+      },
+      "anchor": [
+        -22,
+        -92
+      ],
+      "note": "Ryu's ROM pose 0x0284 as Kage (round 2, candidate 2). Nano Banana 3 (OpenArt, Project 1987): Ryu's ROM frame redrawn as Kage, recovered from its pixel grid and reduced to his pens in art/bonus/kage.json; placed on Ryu's grid where his frame sits, so play keeps Ryu's boxes."
+    },
+    {
+      "name": "rom-0288",
+      "pack": {
+        "crc32": "659f3474"
+      },
+      "anchor": [
+        -25,
+        -93
+      ],
+      "note": "Ryu's ROM pose 0x0288 as Kage (round 1, candidate 2). Nano Banana 3 (OpenArt, Project 1987): Ryu's ROM frame redrawn as Kage, recovered from its pixel grid and reduced to his pens in art/bonus/kage.json; placed on Ryu's grid where his frame sits, so play keeps Ryu's boxes."
+    },
+    {
+      "name": "rom-028c",
+      "pack": {
+        "crc32": "b1ee2460"
+      },
+      "anchor": [
+        -27,
+        -94
+      ],
+      "note": "Ryu's ROM pose 0x028c as Kage (round 2, candidate 1). Nano Banana 3 (OpenArt, Project 1987): Ryu's ROM frame redrawn as Kage, recovered from its pixel grid and reduced to his pens in art/bonus/kage.json; placed on Ryu's grid where his frame sits, so play keeps Ryu's boxes."
+    },
+    {
+      "name": "rom-02e0",
+      "pack": {
+        "crc32": "d73df68a"
+      },
+      "anchor": [
+        -48,
+        -85
+      ],
+      "note": "Ryu's ROM pose 0x02e0 as Kage (round 2, candidate 1). Nano Banana 3 (OpenArt, Project 1987): Ryu's ROM frame redrawn as Kage, recovered from its pixel grid and reduced to his pens in art/bonus/kage.json; placed on Ryu's grid where his frame sits, so play keeps Ryu's boxes."
+    },
+    {
+      "name": "rom-02e6",
+      "pack": {
+        "crc32": "a081fb93"
+      },
+      "anchor": [
+        -53,
+        -84
+      ],
+      "note": "Ryu's ROM pose 0x02e6 as Kage (round 2, candidate 2). Nano Banana 3 (OpenArt, Project 1987): Ryu's ROM frame redrawn as Kage, recovered from its pixel grid and reduced to his pens in art/bonus/kage.json; placed on Ryu's grid where his frame sits, so play keeps Ryu's boxes."
+    },
+    {
+      "name": "rom-02ec",
+      "pack": {
+        "crc32": "9c092cc8"
+      },
+      "anchor": [
+        -22,
+        -96
+      ],
+      "note": "Ryu's ROM pose 0x02ec as Kage (round 2, candidate 1). Nano Banana 3 (OpenArt, Project 1987): Ryu's ROM frame redrawn as Kage, recovered from its pixel grid and reduced to his pens in art/bonus/kage.json; placed on Ryu's grid where his frame sits, so play keeps Ryu's boxes."
+    },
+    {
+      "name": "rom-0340",
+      "pack": {
+        "crc32": "8152b06c"
+      },
+      "anchor": [
+        -25,
+        -96
+      ],
+      "note": "Ryu's ROM pose 0x0340 as Kage (round 2, candidate 1). Nano Banana 3 (OpenArt, Project 1987): Ryu's ROM frame redrawn as Kage, recovered from its pixel grid and reduced to his pens in art/bonus/kage.json; placed on Ryu's grid where his frame sits, so play keeps Ryu's boxes."
+    },
+    {
+      "name": "rom-0344",
+      "pack": {
+        "crc32": "8b26ac06"
+      },
+      "anchor": [
+        -32,
+        -91
+      ],
+      "note": "Ryu's ROM pose 0x0344 as Kage (round 2, candidate 2). Nano Banana 3 (OpenArt, Project 1987): Ryu's ROM frame redrawn as Kage, recovered from its pixel grid and reduced to his pens in art/bonus/kage.json; placed on Ryu's grid where his frame sits, so play keeps Ryu's boxes."
+    },
+    {
+      "name": "rom-0348",
+      "pack": {
+        "crc32": "f5e9b282"
+      },
+      "anchor": [
+        -24,
+        -91
+      ],
+      "note": "Ryu's ROM pose 0x0348 as Kage (round 2, candidate 2). Nano Banana 3 (OpenArt, Project 1987): Ryu's ROM frame redrawn as Kage, recovered from its pixel grid and reduced to his pens in art/bonus/kage.json; placed on Ryu's grid where his frame sits, so play keeps Ryu's boxes."
+    },
+    {
+      "name": "rom-034c",
+      "pack": {
+        "crc32": "8304f359"
+      },
+      "anchor": [
+        -31,
+        -84
+      ],
+      "note": "Ryu's ROM pose 0x034c as Kage (round 2, candidate 1). Nano Banana 3 (OpenArt, Project 1987): Ryu's ROM frame redrawn as Kage, recovered from its pixel grid and reduced to his pens in art/bonus/kage.json; placed on Ryu's grid where his frame sits, so play keeps Ryu's boxes."
+    },
+    {
+      "name": "rom-03a0",
+      "pack": {
+        "crc32": "00994016"
+      },
+      "anchor": [
+        -47,
+        -62
+      ],
+      "note": "Ryu's ROM pose 0x03a0 as Kage (round 2, candidate 2). Nano Banana 3 (OpenArt, Project 1987): Ryu's ROM frame redrawn as Kage, recovered from its pixel grid and reduced to his pens in art/bonus/kage.json; placed on Ryu's grid where his frame sits, so play keeps Ryu's boxes."
+    },
+    {
+      "name": "rom-03a6",
+      "pack": {
+        "crc32": "f9024f6a"
+      },
+      "anchor": [
+        -24,
+        -62
+      ],
+      "note": "Ryu's ROM pose 0x03a6 as Kage (round 2, candidate 2). Nano Banana 3 (OpenArt, Project 1987): Ryu's ROM frame redrawn as Kage, recovered from its pixel grid and reduced to his pens in art/bonus/kage.json; placed on Ryu's grid where his frame sits, so play keeps Ryu's boxes."
+    },
+    {
+      "name": "rom-03a9",
+      "pack": {
+        "crc32": "1ff04b55"
+      },
+      "anchor": [
+        -40,
+        -57
+      ],
+      "note": "Ryu's ROM pose 0x03a9 as Kage (round 2, candidate 2). Nano Banana 3 (OpenArt, Project 1987): Ryu's ROM frame redrawn as Kage, recovered from its pixel grid and reduced to his pens in art/bonus/kage.json; placed on Ryu's grid where his frame sits, so play keeps Ryu's boxes."
+    },
+    {
+      "name": "rom-03e0",
+      "pack": {
+        "crc32": "edcbd75e"
+      },
+      "anchor": [
+        -39,
+        -66
+      ],
+      "note": "Ryu's ROM pose 0x03e0 as Kage (round 3, candidate 2). Nano Banana 3 (OpenArt, Project 1987): Ryu's ROM frame redrawn as Kage, recovered from its pixel grid and reduced to his pens in art/bonus/kage.json; placed on Ryu's grid where his frame sits, so play keeps Ryu's boxes."
+    },
+    {
+      "name": "rom-03e5",
+      "pack": {
+        "crc32": "b95bee5f"
+      },
+      "anchor": [
+        -38,
+        -66
+      ],
+      "note": "Ryu's ROM pose 0x03e5 as Kage (round 3, candidate 2). Nano Banana 3 (OpenArt, Project 1987): Ryu's ROM frame redrawn as Kage, recovered from its pixel grid and reduced to his pens in art/bonus/kage.json; placed on Ryu's grid where his frame sits, so play keeps Ryu's boxes."
+    },
+    {
+      "name": "rom-03ea",
+      "pack": {
+        "crc32": "d889cdc1"
+      },
+      "anchor": [
+        -35,
+        -67
+      ],
+      "note": "Ryu's ROM pose 0x03ea as Kage (round 3, candidate 2). Nano Banana 3 (OpenArt, Project 1987): Ryu's ROM frame redrawn as Kage, recovered from its pixel grid and reduced to his pens in art/bonus/kage.json; placed on Ryu's grid where his frame sits, so play keeps Ryu's boxes."
+    },
+    {
+      "name": "rom-0420",
+      "pack": {
+        "crc32": "1df3e8db"
+      },
+      "anchor": [
+        -34,
+        -89
+      ],
+      "note": "Ryu's ROM pose 0x0420 as Kage (round 3, candidate 1). Nano Banana 3 (OpenArt, Project 1987): Ryu's ROM frame redrawn as Kage, recovered from its pixel grid and reduced to his pens in art/bonus/kage.json; placed on Ryu's grid where his frame sits, so play keeps Ryu's boxes."
+    },
+    {
+      "name": "rom-0426",
+      "pack": {
+        "crc32": "5d5ec6e6"
+      },
+      "anchor": [
+        -30,
+        -92
+      ],
+      "note": "Ryu's ROM pose 0x0426 as Kage (round 2, candidate 2). Nano Banana 3 (OpenArt, Project 1987): Ryu's ROM frame redrawn as Kage, recovered from its pixel grid and reduced to his pens in art/bonus/kage.json; placed on Ryu's grid where his frame sits, so play keeps Ryu's boxes."
+    },
+    {
+      "name": "rom-042a",
+      "pack": {
+        "crc32": "09370a9a"
+      },
+      "anchor": [
+        -43,
+        -89
+      ],
+      "note": "Ryu's ROM pose 0x042a as Kage (round 3, candidate 2). Nano Banana 3 (OpenArt, Project 1987): Ryu's ROM frame redrawn as Kage, recovered from its pixel grid and reduced to his pens in art/bonus/kage.json; placed on Ryu's grid where his frame sits, so play keeps Ryu's boxes."
+    },
+    {
+      "name": "rom-0480",
+      "pack": {
+        "crc32": "f844019c"
+      },
+      "anchor": [
+        -36,
+        -64
+      ],
+      "note": "Ryu's ROM pose 0x0480 as Kage (round 3, candidate 1). Nano Banana 3 (OpenArt, Project 1987): Ryu's ROM frame redrawn as Kage, recovered from its pixel grid and reduced to his pens in art/bonus/kage.json; placed on Ryu's grid where his frame sits, so play keeps Ryu's boxes."
+    },
+    {
+      "name": "rom-0484",
+      "pack": {
+        "crc32": "21cd8590"
+      },
+      "anchor": [
+        -63,
+        -29
+      ],
+      "note": "Ryu's ROM pose 0x0484 as Kage (round 3, candidate 1). Nano Banana 3 (OpenArt, Project 1987): Ryu's ROM frame redrawn as Kage, recovered from its pixel grid and reduced to his pens in art/bonus/kage.json; placed on Ryu's grid where his frame sits, so play keeps Ryu's boxes."
+    },
+    {
+      "name": "rom-048c",
+      "pack": {
+        "crc32": "41518081"
+      },
+      "anchor": [
+        -33,
+        -118
+      ],
+      "note": "Ryu's ROM pose 0x048c as Kage (round 3, candidate 2). Nano Banana 3 (OpenArt, Project 1987): Ryu's ROM frame redrawn as Kage, recovered from its pixel grid and reduced to his pens in art/bonus/kage.json; placed on Ryu's grid where his frame sits, so play keeps Ryu's boxes."
+    },
+    {
+      "name": "rom-04a4",
+      "pack": {
+        "crc32": "80a17d38"
+      },
+      "anchor": [
+        -31,
+        -89
+      ],
+      "note": "Ryu's ROM pose 0x04a4 as Kage (round 3, candidate 2). Nano Banana 3 (OpenArt, Project 1987): Ryu's ROM frame redrawn as Kage, recovered from its pixel grid and reduced to his pens in art/bonus/kage.json; placed on Ryu's grid where his frame sits, so play keeps Ryu's boxes."
+    },
+    {
+      "name": "rom-04a8",
+      "pack": {
+        "crc32": "d30a5bde"
+      },
+      "anchor": [
+        -27,
+        -89
+      ],
+      "note": "Ryu's ROM pose 0x04a8 as Kage (round 3, candidate 2). Nano Banana 3 (OpenArt, Project 1987): Ryu's ROM frame redrawn as Kage, recovered from its pixel grid and reduced to his pens in art/bonus/kage.json; placed on Ryu's grid where his frame sits, so play keeps Ryu's boxes."
+    },
+    {
+      "name": "rom-04c0",
+      "pack": {
+        "crc32": "af35909f"
+      },
+      "anchor": [
+        -30,
+        -116
+      ],
+      "note": "Ryu's ROM pose 0x04c0 as Kage (round 3, candidate 2). Nano Banana 3 (OpenArt, Project 1987): Ryu's ROM frame redrawn as Kage, recovered from its pixel grid and reduced to his pens in art/bonus/kage.json; placed on Ryu's grid where his frame sits, so play keeps Ryu's boxes."
+    },
+    {
+      "name": "rom-0504",
+      "pack": {
+        "crc32": "8c062986"
+      },
+      "anchor": [
+        -32,
+        -82
+      ],
+      "note": "Ryu's ROM pose 0x0504 as Kage (round 3, candidate 2). Nano Banana 3 (OpenArt, Project 1987): Ryu's ROM frame redrawn as Kage, recovered from its pixel grid and reduced to his pens in art/bonus/kage.json; placed on Ryu's grid where his frame sits, so play keeps Ryu's boxes."
+    },
+    {
+      "name": "rom-0508",
+      "pack": {
+        "crc32": "11884777"
+      },
+      "anchor": [
+        -30,
+        -63
+      ],
+      "note": "Ryu's ROM pose 0x0508 as Kage (round 2, candidate 2). Nano Banana 3 (OpenArt, Project 1987): Ryu's ROM frame redrawn as Kage, recovered from its pixel grid and reduced to his pens in art/bonus/kage.json; placed on Ryu's grid where his frame sits, so play keeps Ryu's boxes."
+    },
+    {
+      "name": "rom-050c",
+      "pack": {
+        "crc32": "b63504e9"
+      },
+      "anchor": [
+        -31,
+        -57
+      ],
+      "note": "Ryu's ROM pose 0x050c as Kage (round 2, candidate 2). Nano Banana 3 (OpenArt, Project 1987): Ryu's ROM frame redrawn as Kage, recovered from its pixel grid and reduced to his pens in art/bonus/kage.json; placed on Ryu's grid where his frame sits, so play keeps Ryu's boxes."
+    },
+    {
+      "name": "rom-0540",
+      "pack": {
+        "crc32": "8cbc0662"
+      },
+      "anchor": [
+        -25,
+        -85
+      ],
+      "note": "Ryu's ROM pose 0x0540 as Kage (round 3, candidate 1). Nano Banana 3 (OpenArt, Project 1987): Ryu's ROM frame redrawn as Kage, recovered from its pixel grid and reduced to his pens in art/bonus/kage.json; placed on Ryu's grid where his frame sits, so play keeps Ryu's boxes."
+    },
+    {
+      "name": "rom-0548",
+      "pack": {
+        "crc32": "65a27f1f"
+      },
+      "anchor": [
+        -33,
+        -62
+      ],
+      "note": "Ryu's ROM pose 0x0548 as Kage (round 3, candidate 1). Nano Banana 3 (OpenArt, Project 1987): Ryu's ROM frame redrawn as Kage, recovered from its pixel grid and reduced to his pens in art/bonus/kage.json; placed on Ryu's grid where his frame sits, so play keeps Ryu's boxes."
+    },
+    {
+      "name": "rom-054b",
+      "pack": {
+        "crc32": "3af72c74"
+      },
+      "anchor": [
+        -42,
+        -60
+      ],
+      "note": "Ryu's ROM pose 0x054b as Kage (round 2, candidate 2). Nano Banana 3 (OpenArt, Project 1987): Ryu's ROM frame redrawn as Kage, recovered from its pixel grid and reduced to his pens in art/bonus/kage.json; placed on Ryu's grid where his frame sits, so play keeps Ryu's boxes."
+    },
+    {
+      "name": "rom-058a",
+      "pack": {
+        "crc32": "2c37d56a"
+      },
+      "anchor": [
+        -38,
+        -88
+      ],
+      "note": "Ryu's ROM pose 0x058a as Kage (round 3, candidate 2). Nano Banana 3 (OpenArt, Project 1987): Ryu's ROM frame redrawn as Kage, recovered from its pixel grid and reduced to his pens in art/bonus/kage.json; placed on Ryu's grid where his frame sits, so play keeps Ryu's boxes."
+    },
+    {
+      "name": "rom-05a0",
+      "pack": {
+        "crc32": "62657503"
+      },
+      "anchor": [
+        -38,
+        -98
+      ],
+      "note": "Ryu's ROM pose 0x05a0 as Kage (round 3, candidate 2). Nano Banana 3 (OpenArt, Project 1987): Ryu's ROM frame redrawn as Kage, recovered from its pixel grid and reduced to his pens in art/bonus/kage.json; placed on Ryu's grid where his frame sits, so play keeps Ryu's boxes."
+    },
+    {
+      "name": "rom-05a6",
+      "pack": {
+        "crc32": "4875423c"
+      },
+      "anchor": [
+        -24,
+        -96
+      ],
+      "note": "Ryu's ROM pose 0x05a6 as Kage (round 3, candidate 2). Nano Banana 3 (OpenArt, Project 1987): Ryu's ROM frame redrawn as Kage, recovered from its pixel grid and reduced to his pens in art/bonus/kage.json; placed on Ryu's grid where his frame sits, so play keeps Ryu's boxes."
+    },
+    {
+      "name": "rom-0600",
+      "pack": {
+        "crc32": "0e8f12a3"
+      },
+      "anchor": [
+        -32,
+        -97
+      ],
+      "note": "Ryu's ROM pose 0x0600 as Kage (round 3, candidate 2). Nano Banana 3 (OpenArt, Project 1987): Ryu's ROM frame redrawn as Kage, recovered from its pixel grid and reduced to his pens in art/bonus/kage.json; placed on Ryu's grid where his frame sits, so play keeps Ryu's boxes."
+    },
+    {
+      "name": "rom-0604",
+      "pack": {
+        "crc32": "4d2fe41b"
+      },
+      "anchor": [
+        -29,
+        -97
+      ],
+      "note": "Ryu's ROM pose 0x0604 as Kage (round 1, candidate 2). Nano Banana 3 (OpenArt, Project 1987): Ryu's ROM frame redrawn as Kage, recovered from its pixel grid and reduced to his pens in art/bonus/kage.json; placed on Ryu's grid where his frame sits, so play keeps Ryu's boxes."
+    },
+    {
+      "name": "rom-0608",
+      "pack": {
+        "crc32": "fcfe7a16"
+      },
+      "anchor": [
+        -29,
+        -95
+      ],
+      "note": "Ryu's ROM pose 0x0608 as Kage (round 1, candidate 2). Nano Banana 3 (OpenArt, Project 1987): Ryu's ROM frame redrawn as Kage, recovered from its pixel grid and reduced to his pens in art/bonus/kage.json; placed on Ryu's grid where his frame sits, so play keeps Ryu's boxes."
+    },
+    {
+      "name": "rom-060c",
+      "pack": {
+        "crc32": "2697ee41"
+      },
+      "anchor": [
+        -32,
+        -95
+      ],
+      "note": "Ryu's ROM pose 0x060c as Kage (round 1, candidate 2). Nano Banana 3 (OpenArt, Project 1987): Ryu's ROM frame redrawn as Kage, recovered from its pixel grid and reduced to his pens in art/bonus/kage.json; placed on Ryu's grid where his frame sits, so play keeps Ryu's boxes."
+    },
+    {
+      "name": "rom-0660",
+      "pack": {
+        "crc32": "dc8cb081"
+      },
+      "anchor": [
+        -30,
+        -92
+      ],
+      "note": "Ryu's ROM pose 0x0660 as Kage (round 3, candidate 2). Nano Banana 3 (OpenArt, Project 1987): Ryu's ROM frame redrawn as Kage, recovered from its pixel grid and reduced to his pens in art/bonus/kage.json; placed on Ryu's grid where his frame sits, so play keeps Ryu's boxes."
+    },
+    {
+      "name": "rom-0664",
+      "pack": {
+        "crc32": "99936ace"
+      },
+      "anchor": [
+        -22,
+        -112
+      ],
+      "note": "Ryu's ROM pose 0x0664 as Kage (round 3, candidate 2). Nano Banana 3 (OpenArt, Project 1987): Ryu's ROM frame redrawn as Kage, recovered from its pixel grid and reduced to his pens in art/bonus/kage.json; placed on Ryu's grid where his frame sits, so play keeps Ryu's boxes."
+    },
+    {
+      "name": "zugaihasatsu-1",
+      "pack": {
+        "crc32": "951030af"
+      },
+      "anchor": [
+        -33,
+        -96
+      ],
+      "note": "Zugaihasatsu wind-up: fist raised high (test image, candidate 1; from Evil Ryu's SF4 frames). Nano Banana 3 (OpenArt, Project 1987): Evil Ryu's approved frame redrawn as Kage (moves round 1, candidate 2), recovered from its pixel grid and reduced to his pens in art/bonus/kage.json."
+    },
+    {
+      "name": "zugaihasatsu-2",
+      "pack": {
+        "crc32": "a3dc8759"
+      },
+      "anchor": [
+        -38,
+        -79
+      ],
+      "note": "Zugaihasatsu strike: the hammer fist driven down in a low lunge (test image, candidate 1). Nano Banana 3 (OpenArt, Project 1987): Evil Ryu's approved frame redrawn as Kage (moves round 1, candidate 2), recovered from its pixel grid and reduced to his pens in art/bonus/kage.json."
+    },
+    {
+      "name": "ryusokyaku-1",
+      "pack": {
+        "crc32": "10e15570"
+      },
+      "anchor": [
+        -29,
+        -104
+      ],
+      "note": "Ryusokyaku: the leg raised high before the axe kick (test image, candidate 1; from Kage's SFV frames). Nano Banana 3 (OpenArt, Project 1987): Evil Ryu's approved frame redrawn as Kage (moves round 1, candidate 2), recovered from its pixel grid and reduced to his pens in art/bonus/kage.json."
+    },
+    {
+      "name": "ryusokyaku-2",
+      "pack": {
+        "crc32": "a75c49b4"
+      },
+      "anchor": [
+        -41,
+        -78
+      ],
+      "note": "Ryusokyaku landing: the heel down in a wide lunge (round 2, candidate a2). Nano Banana 3 (OpenArt, Project 1987): Evil Ryu's approved frame redrawn as Kage (moves round 1, candidate 2), recovered from its pixel grid and reduced to his pens in art/bonus/kage.json."
+    },
+    {
+      "name": "ashura-senku",
+      "pack": {
+        "crc32": "351a8bc1"
+      },
+      "anchor": [
+        -26,
+        -111
+      ],
+      "note": "Ashura Senku glide: upright, knee raised, 8 pixels off the floor (round 2, candidate a2; from Evil Ryu's SF4 frames). Nano Banana 3 (OpenArt, Project 1987): Evil Ryu's approved frame redrawn as Kage (moves round 1, candidate 2), recovered from its pixel grid and reduced to his pens in art/bonus/kage.json."
+    },
+    {
+      "name": "sgs-grab",
+      "pack": {
+        "crc32": "df40bbb0"
+      },
+      "anchor": [
+        -44,
+        -89
+      ],
+      "note": "Shun Goku Satsu grab: the clawed hand thrust out (round 2, candidate b2; from Evil Ryu's SF4 frames). Nano Banana 3 (OpenArt, Project 1987): Evil Ryu's approved frame redrawn as Kage (moves round 1, candidate 2), recovered from its pixel grid and reduced to his pens in art/bonus/kage.json."
+    },
+    {
+      "name": "sgs-finish",
+      "pack": {
+        "crc32": "184c7c41"
+      },
+      "anchor": [
+        -25,
+        -97
+      ],
+      "note": "Shun Goku Satsu finish: his back turned, fists at his sides (round 2, candidate b2). The kanji and the dark flash are screen effects. Nano Banana 3 (OpenArt, Project 1987): Evil Ryu's approved frame redrawn as Kage (moves round 1, candidate 2), recovered from its pixel grid and reduced to his pens in art/bonus/kage.json."
+    },
+    {
+      "name": "senha-1",
+      "pack": {
+        "crc32": "747b728f"
+      },
+      "anchor": [
+        -33,
+        -72
+      ],
+      "note": "Senha Kassatsu charge: wide low stance, rear fist drawn back. (moves round 2, image A1.) Nano Banana 3 (OpenArt, Project 1987): drawn beside his stance from Kage's Street Fighter V frames (Street Fighter wiki), read at his stance's 92 pixels and reduced to his pens in art/bonus/kage.json."
+    },
+    {
+      "name": "senha-2",
+      "pack": {
+        "crc32": "c58e578a"
+      },
+      "anchor": [
+        -42,
+        -76
+      ],
+      "note": "Senha Kassatsu strike: a long lunge, the rear fist thrust out. (moves round 2, image A1.) Nano Banana 3 (OpenArt, Project 1987): drawn beside his stance from Kage's Street Fighter V frames (Street Fighter wiki), read at his stance's 92 pixels and reduced to his pens in art/bonus/kage.json."
+    },
+    {
+      "name": "kurekijin-1",
+      "pack": {
+        "crc32": "e118a18b"
+      },
+      "anchor": [
+        -23,
+        -87
+      ],
+      "note": "Kurekijin hop: knee raised, turning. (moves round 2, image A1.) Nano Banana 3 (OpenArt, Project 1987): drawn beside his stance from Kage's Street Fighter V frames (Street Fighter wiki), read at his stance's 92 pixels and reduced to his pens in art/bonus/kage.json."
+    },
+    {
+      "name": "kurekijin-2",
+      "pack": {
+        "crc32": "0eab7e25"
+      },
+      "anchor": [
+        -35,
+        -74
+      ],
+      "note": "Kurekijin kick: airborne, the leg swung out level at the opponent. (moves round 2, image A1.) Nano Banana 3 (OpenArt, Project 1987): drawn beside his stance from Kage's Street Fighter V frames (Street Fighter wiki), read at his stance's 92 pixels and reduced to his pens in art/bonus/kage.json."
+    },
+    {
+      "name": "kurekijin-3",
+      "pack": {
+        "crc32": "fb60ce0b"
+      },
+      "anchor": [
+        -35,
+        -74
+      ],
+      "note": "Kurekijin follow-through: the leg still out, arms guarding. (moves round 2, image A1.) Nano Banana 3 (OpenArt, Project 1987): drawn beside his stance from Kage's Street Fighter V frames (Street Fighter wiki), read at his stance's 92 pixels and reduced to his pens in art/bonus/kage.json."
+    },
+    {
+      "name": "sekieiken-1",
+      "pack": {
+        "crc32": "15fa5740"
+      },
+      "anchor": [
+        -25,
+        -63
+      ],
+      "note": "Sekieiken crouch: low, ready to spring. (moves round 2, image B2.) Nano Banana 3 (OpenArt, Project 1987): drawn beside his stance from Kage's Street Fighter V frames (Street Fighter wiki), read at his stance's 92 pixels and reduced to his pens in art/bonus/kage.json."
+    },
+    {
+      "name": "sekieiken-2",
+      "pack": {
+        "crc32": "18b8f89b"
+      },
+      "anchor": [
+        -25,
+        -123
+      ],
+      "note": "Sekieiken leap: rising, one fist high. (moves round 2, image B2.) Nano Banana 3 (OpenArt, Project 1987): drawn beside his stance from Kage's Street Fighter V frames (Street Fighter wiki), read at his stance's 92 pixels and reduced to his pens in art/bonus/kage.json."
+    },
+    {
+      "name": "sekieiken-3",
+      "pack": {
+        "crc32": "5ec5a3ae"
+      },
+      "anchor": [
+        -27,
+        -111
+      ],
+      "note": "Sekieiken plunge: head first, the fist driven down. (moves round 2, image B2.) Nano Banana 3 (OpenArt, Project 1987): drawn beside his stance from Kage's Street Fighter V frames (Street Fighter wiki), read at his stance's 92 pixels and reduced to his pens in art/bonus/kage.json."
+    },
+    {
+      "name": "sekieiken-4",
+      "pack": {
+        "crc32": "3c15cda2"
+      },
+      "anchor": [
+        -26,
+        -65
+      ],
+      "note": "Sekieiken landing: crouched, the fist in the ground. (moves round 2, image B2.) Nano Banana 3 (OpenArt, Project 1987): drawn beside his stance from Kage's Street Fighter V frames (Street Fighter wiki), read at his stance's 92 pixels and reduced to his pens in art/bonus/kage.json."
+    },
+    {
+      "name": "tenmakujinkyaku-1",
+      "pack": {
+        "crc32": "0b262d15"
+      },
+      "anchor": [
+        -26,
+        -84
+      ],
+      "note": "Tenmakujinkyaku: airborne, knees tucked. (moves round 2, image B1.) Nano Banana 3 (OpenArt, Project 1987): drawn beside his stance from Kage's Street Fighter V frames (Street Fighter wiki), read at his stance's 92 pixels and reduced to his pens in art/bonus/kage.json."
+    },
+    {
+      "name": "tenmakujinkyaku-2",
+      "pack": {
+        "crc32": "b9778e69"
+      },
+      "anchor": [
+        -30,
+        -95
+      ],
+      "note": "Tenmakujinkyaku: diving diagonally, the leg kicked down and forward. (moves round 2, image B1.) Nano Banana 3 (OpenArt, Project 1987): drawn beside his stance from Kage's Street Fighter V frames (Street Fighter wiki), read at his stance's 92 pixels and reduced to his pens in art/bonus/kage.json."
+    },
+    {
+      "name": "misogi-1",
+      "pack": {
+        "crc32": "54719a71"
+      },
+      "anchor": [
+        -40,
+        -86
+      ],
+      "note": "Misogi power-up: wide stance, arms flung wide. (moves round 2, image C2.) Nano Banana 3 (OpenArt, Project 1987): drawn beside his stance from Kage's Street Fighter V frames (Street Fighter wiki), read at his stance's 92 pixels and reduced to his pens in art/bonus/kage.json."
+    },
+    {
+      "name": "misogi-2",
+      "pack": {
+        "crc32": "a4add821"
+      },
+      "anchor": [
+        -36,
+        -61
+      ],
+      "note": "Misogi strike: crouched low, a hand slashing up from the floor. (moves round 2, image C2.) Nano Banana 3 (OpenArt, Project 1987): drawn beside his stance from Kage's Street Fighter V frames (Street Fighter wiki), read at his stance's 92 pixels and reduced to his pens in art/bonus/kage.json."
+    },
+    {
+      "name": "misogi-3",
+      "pack": {
+        "crc32": "36e96c21"
+      },
+      "anchor": [
+        -32,
+        -103
+      ],
+      "note": "Misogi finish: standing, one fist raised high. (moves round 2, image C2.) Nano Banana 3 (OpenArt, Project 1987): drawn beside his stance from Kage's Street Fighter V frames (Street Fighter wiki), read at his stance's 92 pixels and reduced to his pens in art/bonus/kage.json."
+    }
+  ],
+  "moves": [
+    {
+      "name": "intro walk-in",
+      "poses": [
+        "rom-0000",
+        "rom-0003",
+        "rom-0006",
+        "rom-0009",
+        "rom-000c",
+        "rom-0060",
+        "rom-0063"
+      ],
+      "timing": [
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6
+      ],
+      "note": "Ryu's Table script, played with Kage's frames."
+    },
+    {
+      "name": "walk forward",
+      "poses": [
+        "rom-0604",
+        "rom-0608",
+        "rom-060c",
+        "rom-0063"
+      ],
+      "timing": [
+        6,
+        6,
+        6,
+        6
+      ],
+      "note": "Ryu's Table script, played with Kage's frames."
+    },
+    {
+      "name": "walk back",
+      "poses": [
+        "rom-0608",
+        "rom-0604",
+        "rom-060c",
+        "rom-0063"
+      ],
+      "timing": [
+        6,
+        6,
+        6,
+        6
+      ],
+      "note": "Ryu's Table script, played with Kage's frames."
+    },
+    {
+      "name": "standing block",
+      "poses": [
+        "rom-0288"
+      ],
+      "timing": [
+        6
+      ],
+      "note": "Ryu's Table script, played with Kage's frames."
+    },
+    {
+      "name": "crouch",
+      "poses": [
+        "rom-0120"
+      ],
+      "timing": [
+        6
+      ],
+      "note": "Ryu's Table script, played with Kage's frames."
+    },
+    {
+      "name": "crouch forward",
+      "poses": [
+        "rom-0126"
+      ],
+      "timing": [
+        6
+      ],
+      "note": "Ryu's Table script, played with Kage's frames."
+    },
+    {
+      "name": "crouch back",
+      "poses": [
+        "rom-0163"
+      ],
+      "timing": [
+        6
+      ],
+      "note": "Ryu's Table script, played with Kage's frames."
+    },
+    {
+      "name": "crouching block",
+      "poses": [
+        "rom-0123"
+      ],
+      "timing": [
+        6
+      ],
+      "note": "Ryu's Table script, played with Kage's frames."
+    },
+    {
+      "name": "jump",
+      "poses": [
+        "rom-010d",
+        "rom-00cb",
+        "rom-00cd",
+        "rom-0063"
+      ],
+      "timing": [
+        6,
+        6,
+        6,
+        6
+      ],
+      "note": "Ryu's Table script, played with Kage's frames."
+    },
+    {
+      "name": "jump forward",
+      "poses": [
+        "rom-010d",
+        "rom-00c8",
+        "rom-0159",
+        "rom-0129",
+        "rom-015c",
+        "rom-0063"
+      ],
+      "timing": [
+        6,
+        6,
+        6,
+        6,
+        6,
+        6
+      ],
+      "note": "Ryu's Table script, played with Kage's frames."
+    },
+    {
+      "name": "jump back",
+      "poses": [
+        "rom-010d",
+        "rom-00c8",
+        "rom-015c",
+        "rom-0129",
+        "rom-0159",
+        "rom-0063"
+      ],
+      "timing": [
+        6,
+        6,
+        6,
+        6,
+        6,
+        6
+      ],
+      "note": "Ryu's Table script, played with Kage's frames."
+    },
+    {
+      "name": "win pose",
+      "poses": [
+        "rom-0660",
+        "rom-0664"
+      ],
+      "timing": [
+        6,
+        6
+      ],
+      "note": "Ryu's Table script, played with Kage's frames."
+    },
+    {
+      "name": "standing light punch",
+      "poses": [
+        "rom-0220",
+        "rom-0224",
+        "rom-0063"
+      ],
+      "timing": [
+        6,
+        6,
+        6
+      ],
+      "note": "Ryu's Table script, played with Kage's frames."
+    },
+    {
+      "name": "light punch (variant input cannot reach)",
+      "poses": [
+        "rom-0426",
+        "rom-0220",
+        "rom-0224",
+        "rom-0063"
+      ],
+      "timing": [
+        6,
+        6,
+        6,
+        6
+      ],
+      "note": "Ryu's Table script, played with Kage's frames."
+    },
+    {
+      "name": "standing medium punch",
+      "poses": [
+        "rom-0280",
+        "rom-0284",
+        "rom-022a",
+        "rom-0063"
+      ],
+      "timing": [
+        6,
+        6,
+        6,
+        6
+      ],
+      "note": "Ryu's Table script, played with Kage's frames."
+    },
+    {
+      "name": "standing heavy punch",
+      "poses": [
+        "rom-0280",
+        "rom-0288",
+        "rom-0284",
+        "rom-022a",
+        "rom-0063"
+      ],
+      "timing": [
+        6,
+        6,
+        6,
+        6,
+        6
+      ],
+      "note": "Ryu's Table script, played with Kage's frames."
+    },
+    {
+      "name": "crouching punch (light)",
+      "poses": [
+        "rom-0126",
+        "rom-0166",
+        "rom-01eb"
+      ],
+      "timing": [
+        6,
+        6,
+        6
+      ],
+      "note": "Ryu's Table script, played with Kage's frames."
+    },
+    {
+      "name": "crouching punch (medium)",
+      "poses": [
+        "rom-0166",
+        "rom-01eb"
+      ],
+      "timing": [
+        6,
+        6
+      ],
+      "note": "Ryu's Table script, played with Kage's frames."
+    },
+    {
+      "name": "crouching punch (heavy)",
+      "poses": [
+        "rom-0120",
+        "rom-0126",
+        "rom-0166",
+        "rom-01eb"
+      ],
+      "timing": [
+        6,
+        6,
+        6,
+        6
+      ],
+      "note": "Ryu's Table script, played with Kage's frames."
+    },
+    {
+      "name": "standing light kick",
+      "poses": [
+        "rom-028c",
+        "rom-02e0",
+        "rom-0063"
+      ],
+      "timing": [
+        6,
+        6,
+        6
+      ],
+      "note": "Ryu's Table script, played with Kage's frames."
+    },
+    {
+      "name": "standing medium kick",
+      "poses": [
+        "rom-034c",
+        "rom-02ec",
+        "rom-0340",
+        "rom-02e6",
+        "rom-0344",
+        "rom-0348",
+        "rom-0063"
+      ],
+      "timing": [
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6
+      ],
+      "note": "Ryu's Table script, played with Kage's frames."
+    },
+    {
+      "name": "standing heavy kick",
+      "poses": [
+        "rom-0426",
+        "rom-034c",
+        "rom-0348",
+        "rom-0344",
+        "rom-02e6",
+        "rom-0340",
+        "rom-0063"
+      ],
+      "timing": [
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6
+      ],
+      "note": "Ryu's Table script, played with Kage's frames."
+    },
+    {
+      "name": "crouching light/medium kick",
+      "poses": [
+        "rom-01a6",
+        "rom-03a0"
+      ],
+      "timing": [
+        6,
+        6
+      ],
+      "note": "Ryu's Table script, played with Kage's frames."
+    },
+    {
+      "name": "sweep",
+      "poses": [
+        "rom-03a6",
+        "rom-03a9",
+        "rom-054b",
+        "rom-050c",
+        "rom-0508",
+        "rom-0166"
+      ],
+      "timing": [
+        6,
+        6,
+        6,
+        6,
+        6,
+        6
+      ],
+      "note": "Ryu's Table script, played with Kage's frames."
+    },
+    {
+      "name": "Shoryuken",
+      "poses": [
+        "rom-0120",
+        "rom-0504",
+        "rom-048c",
+        "rom-04c0",
+        "rom-0348",
+        "rom-0280"
+      ],
+      "timing": [
+        6,
+        6,
+        6,
+        6,
+        6,
+        6
+      ],
+      "note": "Ryu's Table script, played with Kage's frames."
+    },
+    {
+      "name": "Hadoken",
+      "poses": [
+        "rom-04a4",
+        "rom-04a8",
+        "rom-042a",
+        "rom-0063"
+      ],
+      "timing": [
+        6,
+        6,
+        6,
+        6
+      ],
+      "note": "Ryu's Table script, played with Kage's frames."
+    },
+    {
+      "name": "Tatsumaki Senpukyaku",
+      "poses": [
+        "rom-010d",
+        "rom-00cb",
+        "rom-00cd",
+        "rom-01a3",
+        "rom-05a0",
+        "rom-0600",
+        "rom-05a6",
+        "rom-0063"
+      ],
+      "timing": [
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6
+      ],
+      "note": "Ryu's Table script, played with Kage's frames."
+    },
+    {
+      "name": "crouching punch (medium, alt)",
+      "poses": [
+        "rom-0123",
+        "rom-0163",
+        "rom-0120",
+        "rom-0166",
+        "rom-01eb",
+        "rom-0126"
+      ],
+      "timing": [
+        6,
+        6,
+        6,
+        6,
+        6,
+        6
+      ],
+      "note": "Ryu's Table script, played with Kage's frames."
+    },
+    {
+      "name": "crouching punch (heavy, alt)",
+      "poses": [
+        "rom-0120",
+        "rom-0123",
+        "rom-0163",
+        "rom-0166",
+        "rom-01eb",
+        "rom-0126"
+      ],
+      "timing": [
+        6,
+        6,
+        6,
+        6,
+        6,
+        6
+      ],
+      "note": "Ryu's Table script, played with Kage's frames."
+    },
+    {
+      "name": "crouching punch (alt 2)",
+      "poses": [
+        "rom-0123",
+        "rom-0163",
+        "rom-0120",
+        "rom-0166",
+        "rom-01eb",
+        "rom-0126"
+      ],
+      "timing": [
+        6,
+        6,
+        6,
+        6,
+        6,
+        6
+      ],
+      "note": "Ryu's Table script, played with Kage's frames."
+    },
+    {
+      "name": "jump punch (neutral)",
+      "poses": [
+        "rom-01a0",
+        "rom-03ea",
+        "rom-00cd",
+        "rom-00cb",
+        "rom-010d",
+        "rom-0063"
+      ],
+      "timing": [
+        6,
+        6,
+        6,
+        6,
+        6,
+        6
+      ],
+      "note": "Ryu's JumpAttack script, played with Kage's frames."
+    },
+    {
+      "name": "jump punch (forward)",
+      "poses": [
+        "rom-0160",
+        "rom-03e5",
+        "rom-00cd",
+        "rom-00cb",
+        "rom-010d",
+        "rom-0063"
+      ],
+      "timing": [
+        6,
+        6,
+        6,
+        6,
+        6,
+        6
+      ],
+      "note": "Ryu's JumpAttack script, played with Kage's frames."
+    },
+    {
+      "name": "jump punch (back)",
+      "poses": [
+        "rom-0160",
+        "rom-03e5",
+        "rom-00cd",
+        "rom-00cb",
+        "rom-010d",
+        "rom-0063"
+      ],
+      "timing": [
+        6,
+        6,
+        6,
+        6,
+        6,
+        6
+      ],
+      "note": "Ryu's JumpAttack script, played with Kage's frames."
+    },
+    {
+      "name": "jump kick (neutral)",
+      "poses": [
+        "rom-01a3",
+        "rom-058a",
+        "rom-018a",
+        "rom-00cd",
+        "rom-00cb",
+        "rom-010d",
+        "rom-0063"
+      ],
+      "timing": [
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6
+      ],
+      "note": "Ryu's JumpAttack script, played with Kage's frames."
+    },
+    {
+      "name": "jump heavy kick (neutral)",
+      "poses": [
+        "rom-01a3",
+        "rom-05a0",
+        "rom-0600",
+        "rom-05a6",
+        "rom-010d",
+        "rom-0063"
+      ],
+      "timing": [
+        6,
+        6,
+        6,
+        6,
+        6,
+        6
+      ],
+      "note": "Ryu's JumpAttack script, played with Kage's frames."
+    },
+    {
+      "name": "jump kick (forward)",
+      "poses": [
+        "rom-0160",
+        "rom-03e0",
+        "rom-00cd",
+        "rom-00cb",
+        "rom-010d",
+        "rom-0063"
+      ],
+      "timing": [
+        6,
+        6,
+        6,
+        6,
+        6,
+        6
+      ],
+      "note": "Ryu's JumpAttack script, played with Kage's frames."
+    },
+    {
+      "name": "jump kick (back)",
+      "poses": [
+        "rom-0160",
+        "rom-03e0",
+        "rom-00cd",
+        "rom-00cb",
+        "rom-010d",
+        "rom-0063"
+      ],
+      "timing": [
+        6,
+        6,
+        6,
+        6,
+        6,
+        6
+      ],
+      "note": "Ryu's JumpAttack script, played with Kage's frames."
+    },
+    {
+      "name": "blocked kick recoil",
+      "poses": [
+        "rom-0340",
+        "rom-02ec",
+        "rom-0063"
+      ],
+      "timing": [
+        6,
+        6,
+        6
+      ],
+      "note": "Ryu's Recoil script, played with Kage's frames."
+    },
+    {
+      "name": "blocked kick recoil (2)",
+      "poses": [
+        "rom-0348",
+        "rom-034c",
+        "rom-0063"
+      ],
+      "timing": [
+        6,
+        6,
+        6
+      ],
+      "note": "Ryu's Recoil script, played with Kage's frames."
+    },
+    {
+      "name": "blocked kick recoil (3)",
+      "poses": [
+        "rom-0344",
+        "rom-0348",
+        "rom-034c",
+        "rom-0063"
+      ],
+      "timing": [
+        6,
+        6,
+        6,
+        6
+      ],
+      "note": "Ryu's Recoil script, played with Kage's frames."
+    },
+    {
+      "name": "hit reaction 0x30",
+      "poses": [
+        "rom-00c0",
+        "rom-00c4",
+        "rom-0063"
+      ],
+      "timing": [
+        6,
+        6,
+        6
+      ],
+      "note": "Ryu's HitReaction script, played with Kage's frames."
+    },
+    {
+      "name": "hit reaction 0x31",
+      "poses": [
+        "rom-0420",
+        "rom-00c4",
+        "rom-0063"
+      ],
+      "timing": [
+        6,
+        6,
+        6
+      ],
+      "note": "Ryu's HitReaction script, played with Kage's frames."
+    },
+    {
+      "name": "hit reaction 0x32",
+      "poses": [
+        "rom-0420",
+        "rom-0540",
+        "rom-00c4",
+        "rom-0063"
+      ],
+      "timing": [
+        6,
+        6,
+        6,
+        6
+      ],
+      "note": "Ryu's HitReaction script, played with Kage's frames."
+    },
+    {
+      "name": "hit reaction 0x33",
+      "poses": [
+        "rom-0480",
+        "rom-0420",
+        "rom-0063"
+      ],
+      "timing": [
+        6,
+        6,
+        6
+      ],
+      "note": "Ryu's HitReaction script, played with Kage's frames."
+    },
+    {
+      "name": "hit reaction 0x34",
+      "poses": [
+        "rom-0480",
+        "rom-0420",
+        "rom-0063"
+      ],
+      "timing": [
+        6,
+        6,
+        6
+      ],
+      "note": "Ryu's HitReaction script, played with Kage's frames."
+    },
+    {
+      "name": "hit reaction 0x35",
+      "poses": [
+        "rom-0480",
+        "rom-0420",
+        "rom-0063"
+      ],
+      "timing": [
+        6,
+        6,
+        6
+      ],
+      "note": "Ryu's HitReaction script, played with Kage's frames."
+    },
+    {
+      "name": "hit reaction 0x36",
+      "poses": [
+        "rom-0480",
+        "rom-0420",
+        "rom-00c4",
+        "rom-0063"
+      ],
+      "timing": [
+        6,
+        6,
+        6,
+        6
+      ],
+      "note": "Ryu's HitReaction script, played with Kage's frames."
+    },
+    {
+      "name": "hit reaction 0x37",
+      "poses": [
+        "rom-0480",
+        "rom-0420",
+        "rom-00c4",
+        "rom-0063"
+      ],
+      "timing": [
+        6,
+        6,
+        6,
+        6
+      ],
+      "note": "Ryu's HitReaction script, played with Kage's frames."
+    },
+    {
+      "name": "hit reaction 0x38",
+      "poses": [
+        "rom-0480",
+        "rom-0420",
+        "rom-00c4",
+        "rom-0063"
+      ],
+      "timing": [
+        6,
+        6,
+        6,
+        6
+      ],
+      "note": "Ryu's HitReaction script, played with Kage's frames."
+    },
+    {
+      "name": "hit reaction 0x39",
+      "poses": [
+        "rom-0480",
+        "rom-0420",
+        "rom-00c4",
+        "rom-0063"
+      ],
+      "timing": [
+        6,
+        6,
+        6,
+        6
+      ],
+      "note": "Ryu's HitReaction script, played with Kage's frames."
+    },
+    {
+      "name": "hit reaction 0x3a",
+      "poses": [
+        "rom-0548",
+        "rom-0126"
+      ],
+      "timing": [
+        6,
+        6
+      ],
+      "note": "Ryu's HitReaction script, played with Kage's frames."
+    },
+    {
+      "name": "hit reaction 0x3b",
+      "poses": [
+        "rom-0548",
+        "rom-0126"
+      ],
+      "timing": [
+        6,
+        6
+      ],
+      "note": "Ryu's HitReaction script, played with Kage's frames."
+    },
+    {
+      "name": "hit reaction 0x3c",
+      "poses": [
+        "rom-0548",
+        "rom-0126"
+      ],
+      "timing": [
+        6,
+        6
+      ],
+      "note": "Ryu's HitReaction script, played with Kage's frames."
+    },
+    {
+      "name": "knock-out 0x40",
+      "poses": [
+        "rom-0548",
+        "rom-0484"
+      ],
+      "timing": [
+        6,
+        6
+      ],
+      "note": "Ryu's KnockOut script, played with Kage's frames."
+    },
+    {
+      "name": "knock-out 0x41",
+      "poses": [
+        "rom-0480",
+        "rom-0484"
+      ],
+      "timing": [
+        6,
+        6
+      ],
+      "note": "Ryu's KnockOut script, played with Kage's frames."
+    },
+    {
+      "name": "knock-out 0x42",
+      "poses": [
+        "rom-0480",
+        "rom-0484"
+      ],
+      "timing": [
+        6,
+        6
+      ],
+      "note": "Ryu's KnockOut script, played with Kage's frames."
+    },
+    {
+      "name": "knock-out 0x43",
+      "poses": [
+        "rom-0480",
+        "rom-0484"
+      ],
+      "timing": [
+        6,
+        6
+      ],
+      "note": "Ryu's KnockOut script, played with Kage's frames."
+    },
+    {
+      "name": "knock-out 0x44",
+      "poses": [
+        "rom-0480",
+        "rom-0484"
+      ],
+      "timing": [
+        6,
+        6
+      ],
+      "note": "Ryu's KnockOut script, played with Kage's frames."
+    },
+    {
+      "name": "knock-out 0x45",
+      "poses": [
+        "rom-0480",
+        "rom-0484"
+      ],
+      "timing": [
+        6,
+        6
+      ],
+      "note": "Ryu's KnockOut script, played with Kage's frames."
+    },
+    {
+      "name": "knock-out 0x46",
+      "poses": [
+        "rom-0480",
+        "rom-0484"
+      ],
+      "timing": [
+        6,
+        6
+      ],
+      "note": "Ryu's KnockOut script, played with Kage's frames."
+    },
+    {
+      "name": "knock-out 0x47",
+      "poses": [
+        "rom-0480",
+        "rom-0484"
+      ],
+      "timing": [
+        6,
+        6
+      ],
+      "note": "Ryu's KnockOut script, played with Kage's frames."
+    },
+    {
+      "name": "knock-out 0x48",
+      "poses": [
+        "rom-0548",
+        "rom-0484"
+      ],
+      "timing": [
+        6,
+        6
+      ],
+      "note": "Ryu's KnockOut script, played with Kage's frames."
+    },
+    {
+      "name": "knock-out 0x49",
+      "poses": [
+        "rom-0548",
+        "rom-0484"
+      ],
+      "timing": [
+        6,
+        6
+      ],
+      "note": "Ryu's KnockOut script, played with Kage's frames."
+    },
+    {
+      "name": "knock-out 0x4a",
+      "poses": [
+        "rom-0548",
+        "rom-0484"
+      ],
+      "timing": [
+        6,
+        6
+      ],
+      "note": "Ryu's KnockOut script, played with Kage's frames."
+    },
+    {
+      "name": "zugaihasatsu",
+      "poses": [
+        "rom-0063",
+        "zugaihasatsu-1",
+        "zugaihasatsu-2",
+        "rom-0063"
+      ],
+      "timing": [
+        4,
+        12,
+        16,
+        8
+      ],
+      "note": "Collarbone Breaker (6+MP)."
+    },
+    {
+      "name": "ryusokyaku",
+      "poses": [
+        "rom-0063",
+        "ryusokyaku-1",
+        "ryusokyaku-2",
+        "rom-0063"
+      ],
+      "timing": [
+        4,
+        14,
+        16,
+        8
+      ],
+      "note": "Axe kick (236+K): the flip and fall come from his ROM jump poses in play."
+    },
+    {
+      "name": "ashura senku",
+      "poses": [
+        "ashura-senku"
+      ],
+      "timing": [
+        40
+      ],
+      "note": "The glide pose; the game fades and slides it."
+    },
+    {
+      "name": "shun goku satsu",
+      "poses": [
+        "rom-0063",
+        "ashura-senku",
+        "sgs-grab",
+        "sgs-finish"
+      ],
+      "timing": [
+        8,
+        20,
+        12,
+        60
+      ],
+      "note": "Raging Demon: the glide, the grab, then (after the dark flash) his back turned."
+    },
+    {
+      "name": "senha kassatsu",
+      "poses": [
+        "rom-0063",
+        "senha-1",
+        "senha-2",
+        "rom-0063"
+      ],
+      "timing": [
+        6,
+        24,
+        12,
+        8
+      ],
+      "note": "V-Skill I: charge, then the thrust."
+    },
+    {
+      "name": "kurekijin",
+      "poses": [
+        "kurekijin-1",
+        "kurekijin-2",
+        "kurekijin-3",
+        "rom-0063"
+      ],
+      "timing": [
+        4,
+        10,
+        8,
+        8
+      ],
+      "note": "His Tatsumaki: one travelling arc kick."
+    },
+    {
+      "name": "sekieiken",
+      "poses": [
+        "sekieiken-1",
+        "sekieiken-2",
+        "sekieiken-3",
+        "sekieiken-4",
+        "rom-0063"
+      ],
+      "timing": [
+        6,
+        10,
+        10,
+        14,
+        8
+      ],
+      "note": "V-Skill II: leap and plunging fist."
+    },
+    {
+      "name": "tenmakujinkyaku",
+      "poses": [
+        "tenmakujinkyaku-1",
+        "tenmakujinkyaku-2"
+      ],
+      "timing": [
+        6,
+        20
+      ],
+      "note": "Jumping diagonal kick; the jump arc moves him in play."
+    },
+    {
+      "name": "misogi",
+      "poses": [
+        "misogi-1",
+        "misogi-2",
+        "misogi-3",
+        "rom-0063"
+      ],
+      "timing": [
+        20,
+        10,
+        30,
+        8
+      ],
+      "note": "V-Trigger II: the power-up, the strike from the floor, the finish."
+    }
+  ]
+}

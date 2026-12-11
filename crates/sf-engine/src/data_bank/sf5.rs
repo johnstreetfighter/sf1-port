@@ -9,6 +9,80 @@ use TournamentFighter::{Birdie, Ken, Ryu, Sagat};
 
 type Pose = (PoseGeom, [u8; 16]);
 
+/// The catalogue that carries Kage's own drawings in the Kage playtest
+/// (BC8, #34), given to [`DataBank::build`] beside the fighters'.
+pub const KAGE_CATALOGUE: &str = "kage";
+
+/// The 1987 frame a Kage drawing stands in for: a stream record, or the
+/// active frame of one of Ryu's table moves.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum KageFrame {
+    Record(u32),
+    Strike(u8),
+}
+
+/// Kage's own drawings in his SF5 moves (BC8, #34): the catalogue pose's
+/// name, the drawing, and the 1987 frame it stands in for. The playtest
+/// lays each drawing on a grid with the same centre as that frame's, so
+/// the frame's boxes, steps and placement stay as they are; only the
+/// drawing changes. A pose the catalogue lacks keeps the 1987 frame.
+pub const KAGE_ART: [(&str, &str, KageFrame); 18] = {
+    use KageFrame::{Record, Strike};
+    [
+        ("senha-1@gather", "senha-1", Record(GATHER)),
+        ("senha-2@punch", "senha-2", Strike(0x10)),
+        ("ashura-senku@glide", "ashura-senku", Record(GLIDE)),
+        ("kurekijin-1@glide", "kurekijin-1", Record(GLIDE)),
+        ("kurekijin-2@kick", "kurekijin-2", Strike(0x16)),
+        ("kurekijin-3@glide", "kurekijin-3", Record(GLIDE)),
+        ("sekieiken-1@land", "sekieiken-1", Record(SEKIEIKEN[6])),
+        ("sekieiken-2@rise", "sekieiken-2", Record(SEKIEIKEN[0])),
+        ("sekieiken-3@windup", "sekieiken-3", Record(SEKIEIKEN[4])),
+        ("sekieiken-3@strike", "sekieiken-3", Record(SEKIEIKEN[5])),
+        ("sekieiken-4@land", "sekieiken-4", Record(SEKIEIKEN[6])),
+        ("misogi-1@gather", "misogi-1", Record(GATHER)),
+        ("misogi-2@land", "misogi-2", Record(MISOGI[3])),
+        ("misogi-3@land", "misogi-3", Record(MISOGI[3])),
+        ("ryusokyaku-1@lift", "ryusokyaku-1", Record(super::sf4::KNEE_LIFT)),
+        ("ryusokyaku-1@raise", "ryusokyaku-1", Record(super::sf4::LEG_RAISE)),
+        ("ryusokyaku-2@drop", "ryusokyaku-2", Record(super::sf4::LEG_DROP)),
+        ("ryusokyaku-2@land", "ryusokyaku-2", Record(super::sf4::LAND)),
+    ]
+};
+
+const GATHER: u32 = 0x1362;
+const GLIDE: u32 = 0x0e20;
+/// Sekieiken's rise, tuck, flip, uncurl, wind-up, strike and landing.
+const SEKIEIKEN: [u32; 7] = [0x078c, 0x07cc, 0x07ec, 0x080c, 0x166c, 0x168c, 0x0858];
+/// Misogi's rise, chamber, strike and landing.
+const MISOGI: [u32; 4] = [0x1220, 0x166c, 0x168c, 0x0858];
+
+/// The geometry of the 1987 frame a Kage drawing stands in for, in `rom`.
+pub fn kage_frame_pose(rom: &[u8], at: KageFrame) -> PoseGeom {
+    match at {
+        KageFrame::Record(address) => rom_pose(rom, address),
+        KageFrame::Strike(id) => {
+            strike_pose(rom, Ryu.move_table() + u32::from(id) * MOVE_HEADER_SIZE).0
+        }
+    }
+}
+
+/// `pose` with the drawing `kage` gives `name` in its place: the drawing's
+/// grid, centred where the pose's was, and the pose's boxes about it.
+fn kage_art(kage: Option<&Catalogue>, name: &str, pose: Pose) -> Pose {
+    let Some(drawn) = kage.and_then(|catalogue| catalogue.pose(name)) else {
+        return pose;
+    };
+    let geom = PoseGeom {
+        code: drawn.grid.code,
+        attr: pose.0.attr & !0x400 | if drawn.grid.large { 0x400 } else { 0 },
+        rows: drawn.grid.rows,
+        cols: drawn.grid.cols,
+        anchor: drawn.anchor,
+    };
+    (geom, rebase_boxes(pose.1, &pose.0, &geom))
+}
+
 const KAGE_SENHA: u8 = SKILL_ONE;
 pub(crate) const KAGE_ASHURA_FORWARD: u8 = TRIGGER_FORWARD;
 pub(crate) const KAGE_ASHURA_BACK: u8 = TRIGGER_ATTACK;
@@ -148,7 +222,8 @@ pub(super) fn build(
     };
     alias(region, CRITICAL_ART, critical);
     if fighter == Ryu {
-        write_kage(rom, region, stance, punch);
+        let kage = catalogue.filter(|c| c.fighter == KAGE_CATALOGUE);
+        write_kage(rom, region, stance, punch, kage);
     }
     Ok(())
 }
@@ -244,24 +319,43 @@ fn bind_kage(region: &mut Region, slot: u8, first: Rec, stream: u32, airborne: b
     );
 }
 
-fn write_kage(rom: &[u8], region: &mut Region, stance: Pose, punch: Pose) {
-    let gather = frame(rom, 0x1362);
-    let glide = frame(rom, 0x0e20);
-    write_senha(rom, region, gather, punch, stance);
-    write_ashura(region, gather, glide, stance);
-    write_sekieiken(rom, region, stance);
-    write_misogi(rom, region, gather, stance);
+fn write_kage(
+    rom: &[u8],
+    region: &mut Region,
+    stance: Pose,
+    punch: Pose,
+    kage: Option<&Catalogue>,
+) {
+    let art = |name: &str, pose: Pose| kage_art(kage, name, pose);
+    let gather = frame(rom, GATHER);
+    let glide = frame(rom, GLIDE);
+    let mut senha_punch = punch;
+    senha_punch.1[12..16].copy_from_slice(&[4, 27, 31, 28]);
+    let senha = (art("senha-1@gather", gather), art("senha-2@punch", senha_punch));
+    write_senha(rom, region, senha.0, senha.1, stance);
+    write_ashura(region, gather, art("ashura-senku@glide", glide), stance);
+    write_sekieiken(rom, region, stance, &art);
+    write_misogi(rom, region, art("misogi-1@gather", gather), stance, &art);
     write_short_hadoken(rom, region, gather, stance);
-    write_kurekijin(rom, region, glide, stance);
+    let kurekijin = [art("kurekijin-1@glide", glide), art("kurekijin-3@glide", glide)];
+    write_kurekijin(rom, region, kurekijin, stance, &art);
     put_kage_header(region, 0x19, rom_header(rom, Ryu.move_table() + 0x19 * MOVE_HEADER_SIZE));
 
     let source = bank_header_offset(SF2_SPECIAL_SLOT) as usize;
     let shaku = region.bytes[source..source + 0x30].try_into().unwrap();
     put_kage_header(region, KAGE_SHAKUNETSU, shaku);
-    for (slot, source) in [
-        (KAGE_RYUSOKYAKU, crate::era_fight::sf4::RYUSOKYAKU),
-        (CRITICAL_ART, 0x2b),
-    ] {
+    let copied: &[(u8, u8)] = if kage.is_some() {
+        // His own drawings: a Ryusokyaku of his own, the SF4 kit's otherwise.
+        let (stream, first) = super::sf4::write_ryusokyaku(rom, region, &art);
+        bind_kage(region, KAGE_RYUSOKYAKU, first, stream, false);
+        &[(CRITICAL_ART, 0x2b)]
+    } else {
+        &[
+            (KAGE_RYUSOKYAKU, crate::era_fight::sf4::RYUSOKYAKU),
+            (CRITICAL_ART, 0x2b),
+        ]
+    };
+    for &(slot, source) in copied {
         let pointer = era_header_offset(EraFamily::Sf4, source).unwrap() as usize;
         let address = u32::from_be_bytes(region.bytes[pointer..pointer + 4].try_into().unwrap());
         if let Some(source) = address.checked_sub(region.base) {
@@ -272,8 +366,7 @@ fn write_kage(rom: &[u8], region: &mut Region, stance: Pose, punch: Pose) {
     }
 }
 
-fn write_senha(rom: &[u8], region: &mut Region, gather: Pose, mut punch: Pose, stance: Pose) {
-    punch.1[12..16].copy_from_slice(&[4, 27, 31, 28]);
+fn write_senha(rom: &[u8], region: &mut Region, gather: Pose, punch: Pose, stance: Pose) {
     let (origin, dy) = ground_origin_record(region, gather.0, punch.0);
     let branches = [(6, 3), (8, 5), (7, 6), (9, 9)].map(|(damage, step)| {
         let entry = hit(rom, region, 0x45c88, damage);
@@ -319,14 +412,25 @@ fn write_ashura(region: &mut Region, gather: Pose, glide: Pose, stance: Pose) {
     }
 }
 
-fn write_sekieiken(rom: &[u8], region: &mut Region, stance: Pose) {
+fn write_sekieiken(
+    rom: &[u8],
+    region: &mut Region,
+    stance: Pose,
+    art: &dyn Fn(&str, Pose) -> Pose,
+) {
     // The forward-jump stream already has Ryu's complete somersault.
-    let [rise, tuck, flip, uncurl, windup, mut strike, land] =
-        [0x078c, 0x07cc, 0x07ec, 0x080c, 0x166c, 0x168c, 0x0858].map(|at| frame(rom, at));
+    let [rise, tuck, flip, uncurl, windup, mut strike, land] = SEKIEIKEN.map(|at| frame(rom, at));
     strike.1[12..16].copy_from_slice(&[0xf4, 18, 32, 22]);
+    let (crouch, rise, windup, strike, land) = (
+        art("sekieiken-1@land", land),
+        art("sekieiken-2@rise", rise),
+        art("sekieiken-3@windup", windup),
+        art("sekieiken-3@strike", strike),
+        art("sekieiken-4@land", land),
+    );
     let entry = hit(rom, region, 0x45c88, 7);
     let stream = region.here();
-    let mut animation = Stream::new(region, land.0, land.0.top_on_ground());
+    let mut animation = Stream::new(region, crouch.0, crouch.0.top_on_ground());
     animation.call(routine::RISING, 0);
     animation.travel(rise.0, rise.0.top_on_ground(), 4, (-7, 2), rise.1, 0, 0);
     animation.travel(tuck.0, tuck.0.top_on_ground() - 28, 4, (-5, 3), tuck.1, 0, 0);
@@ -339,14 +443,20 @@ fn write_sekieiken(rom: &[u8], region: &mut Region, stance: Pose) {
     animation.hold(land.0, land.0.top_on_ground(), 8, land.1, 0, 0);
     animation.hold(stance.0, stance.0.top_on_ground(), 14, stance.1, 0, 0);
     animation.end();
-    bind_kage(region, KAGE_SEKIEIKEN, still(land.0, 6, land.1), stream, false);
+    bind_kage(region, KAGE_SEKIEIKEN, still(crouch.0, 6, crouch.1), stream, false);
 }
 
-fn write_misogi(rom: &[u8], region: &mut Region, gather: Pose, stance: Pose) {
-    let [rise, chamber, mut strike, mut land] =
-        [0x1220, 0x166c, 0x168c, 0x0858].map(|at| frame(rom, at));
+fn write_misogi(
+    rom: &[u8],
+    region: &mut Region,
+    gather: Pose,
+    stance: Pose,
+    art: &dyn Fn(&str, Pose) -> Pose,
+) {
+    let [rise, chamber, mut strike, mut land] = MISOGI.map(|at| frame(rom, at));
     strike.1[12..16].copy_from_slice(&[0xe9, 18, 39, 27]);
     land.1[12..16].copy_from_slice(&[0xf2, 22, 22, 29]);
+    let (hit_land, finish) = (art("misogi-2@land", land), art("misogi-3@land", land));
     let entry = hit(rom, region, 0x45f52, 11);
     let align = region.put(&[ROUTINE_KAGE_MISOGI_ALIGN, 71, 0, 106]);
     // Use the existing impact burst at the strike point even on guard or whiff.
@@ -364,9 +474,17 @@ fn write_misogi(rom: &[u8], region: &mut Region, gather: Pose, stance: Pose) {
     animation.call(routine::SOUND, 0xa2);
     animation.strike(strike.0, 5, (7, 1), strike.1, 0x80, entry);
     animation.call(routine::TOUCHDOWN, 0);
-    animation.travel(land.0, land.0.top_on_ground(), 2, (0, 0), land.1, 0x80, entry);
+    animation.travel(
+        hit_land.0,
+        hit_land.0.top_on_ground(),
+        2,
+        (0, 0),
+        hit_land.1,
+        0x80,
+        entry,
+    );
     animation.call(burst, 0);
-    animation.hold(land.0, land.0.top_on_ground(), 10, land.1, 0, 0);
+    animation.hold(finish.0, finish.0.top_on_ground(), 10, finish.1, 0, 0);
     animation.hold(stance.0, stance.0.top_on_ground(), 19, stance.1, 0, 0);
     animation.end();
 
@@ -422,9 +540,16 @@ fn write_short_hadoken(rom: &[u8], region: &mut Region, gather: Pose, stance: Po
     bind_kage(region, EX_FORWARD, first, stream, false);
 }
 
-fn write_kurekijin(rom: &[u8], region: &mut Region, chamber: Pose, stance: Pose) {
+fn write_kurekijin(
+    rom: &[u8],
+    region: &mut Region,
+    [chamber, follow]: [Pose; 2],
+    stance: Pose,
+    art: &dyn Fn(&str, Pose) -> Pose,
+) {
     let mut kick = strike_pose(rom, Ryu.move_table() + 0x16 * MOVE_HEADER_SIZE);
     kick.1[12..16].copy_from_slice(&[4, 31, 24, 30]);
+    let kick = art("kurekijin-2@kick", kick);
     let (origin, dy) = ground_origin_record(region, chamber.0, kick.0);
     let entry = hit(rom, region, 0x45c88, 7);
     let knockdown = hit(rom, region, 0x45f52, 8);
@@ -438,7 +563,7 @@ fn write_kurekijin(rom: &[u8], region: &mut Region, chamber: Pose, stance: Pose)
         animation.change_origin(origin, dy);
         animation.call(routine::SOUND, 0xa2);
         animation.strike(kick.0, 4, (0, step), kick.1, 0x80, reaction);
-        animation.hold(chamber.0, chamber.0.top_on_ground(), 6, chamber.1, 0, 0);
+        animation.hold(follow.0, follow.0.top_on_ground(), 6, follow.1, 0, 0);
         animation.hold(stance.0, stance.0.top_on_ground(), 14, stance.1, 0, 0);
         animation.end();
         bind_kage(region, slot, still(chamber.0, startup, chamber.1), stream, false);

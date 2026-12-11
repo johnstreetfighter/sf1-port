@@ -106,10 +106,24 @@ fn write_evil_ryu_moves(rom: &[u8], region: &mut Region) {
         bind_era_header(region, Sf4, air_tatsu, address);
     }
 
-    const KNEE_LIFT: u32 = 0x00e82;
-    const LEG_RAISE: u32 = 0x00ea2;
-    const LEG_DROP: u32 = 0x01a12;
-    const LAND: u32 = 0x00d5e;
+    let (stream, first) = write_ryusokyaku(rom, region, &|_, pose| pose);
+    install(region, RYUSOKYAKU, first, stream);
+}
+
+pub(super) const KNEE_LIFT: u32 = 0x00e82;
+pub(super) const LEG_RAISE: u32 = 0x00ea2;
+pub(super) const LEG_DROP: u32 = 0x01a12;
+pub(super) const LAND: u32 = 0x00d5e;
+
+/// The Ryusokyaku's five strength variants and its first frame. `art`
+/// gives each 1987 pose a drawing to show in its place, by the name
+/// [`super::sf5::KAGE_ART`] gives it (Kage's, BC8 #34); the identity keeps
+/// the 1987 poses.
+pub(super) fn write_ryusokyaku(
+    rom: &[u8],
+    region: &mut Region,
+    art: &dyn Fn(&str, (PoseGeom, [u8; 16])) -> (PoseGeom, [u8; 16]),
+) -> (u32, Rec) {
     const LIFT_FRAMES: u8 = 8;
     const STANCE_FRAMES: u8 = 5;
     // Startup (including the first active frame), active and recovery.
@@ -121,16 +135,16 @@ fn write_evil_ryu_moves(rom: &[u8], region: &mut Region) {
         (21, 2, 22),
         (25, 2, 18),
     ];
-    let [lift, raise, drop, land] =
-        [KNEE_LIFT, LEG_RAISE, LEG_DROP, LAND].map(|at| rom_pose(rom, at));
-    let lift_boxes = rom_boxes(rom, KNEE_LIFT);
-    let raise_boxes = rom_boxes(rom, LEG_RAISE);
-    let mut drop_boxes = rom_boxes(rom, LEG_DROP);
-    let land_boxes = rom_boxes(rom, LAND);
-    let (stance, stance_boxes) = header_pose(rom, Ryu.move_table() + MOVE_HEADER_SIZE);
+    let frame = |at: u32| (rom_pose(rom, at), rom_boxes(rom, at));
+    let (lift, lift_boxes) = art("ryusokyaku-1@lift", frame(KNEE_LIFT));
+    let (raise, raise_boxes) = art("ryusokyaku-1@raise", frame(LEG_RAISE));
+    let mut drop = frame(LEG_DROP);
     // The diagonal jump kick supplies the descending leg. Put its feet at
     // the standing line and cover only the downward extension with the hit.
-    drop_boxes[12..16].copy_from_slice(&[0xee, 10, 27, 18]);
+    drop.1[12..16].copy_from_slice(&[0xee, 10, 27, 18]);
+    let (drop, drop_boxes) = art("ryusokyaku-2@drop", drop);
+    let (land, land_boxes) = art("ryusokyaku-2@land", frame(LAND));
+    let (stance, stance_boxes) = header_pose(rom, Ryu.move_table() + MOVE_HEADER_SIZE);
     let hit = hit_entry(rom, region, 0x45c88, 6);
     let variants = TIMINGS.map(|(startup, active, recovery)| {
         let stream = region.here();
@@ -169,7 +183,7 @@ fn write_evil_ryu_moves(rom: &[u8], region: &mut Region) {
         region.put_l(stream);
     }
     let stream = region.call(select, 0);
-    install(region, RYUSOKYAKU, still(lift, LIFT_FRAMES, lift_boxes), stream);
+    (stream, still(lift, LIFT_FRAMES, lift_boxes))
 }
 
 fn write_focus(rom: &[u8], region: &mut Region, ready: u32, attack: u32, recover: u32) {
