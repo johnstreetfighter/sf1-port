@@ -2542,6 +2542,7 @@ impl PowerOnMachine {
             // and the vblank; nothing outside a Local mirror match under
             // the full cast.
             bus.mirror_palette_pass();
+            bus.bank_recolour_pass();
             Some(held)
         } else {
             let cycles = crate::tasks::vblank_prefix(&mut bus, &io);
@@ -2555,8 +2556,9 @@ impl PowerOnMachine {
             let suffix = crate::tasks::vblank_suffix(&mut bus, &io, cycles);
             self.latch_writes = vec![suffix.latch];
             scheduler.run(&mut bus, &io);
-            // Mirror palettes (SP16), as above.
+            // Mirror palettes (SP16) and a hosted fighter's pens, as above.
             bus.mirror_palette_pass();
+            bus.bank_recolour_pass();
             Some(suffix.latch)
         };
         if let Some(latch) = latch {

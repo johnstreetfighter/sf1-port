@@ -400,7 +400,7 @@ fn normals() -> Vec<(String, Vec<FrameInputs>, FrameInputs, u8, u32)> {
 // ---- the tests ---------------------------------------------------------------
 
 #[test]
-fn his_pens_take_the_hosts_palette_row_in_the_playtest_only() {
+fn his_pens_are_the_bonus_files_for_the_hosts_palette_row() {
     let Some(l) = local_roms() else { return };
     let words = bison::palette_words();
     // Pen 0 of `art/bonus/bison.json` is #440011.
@@ -410,17 +410,13 @@ fn his_pens_take_the_hosts_palette_row_in_the_playtest_only() {
         let a = ROM_SPRITE_PALETTES + row * 32 + pen * 2;
         u16::from_be_bytes([rom[a], rom[a + 1]])
     };
-    let mut rom = l.a.maincpu.clone();
-    let rom_pens: Vec<u16> = (0..16).map(|p| at(&rom, p)).collect();
+    let rom_pens: Vec<u16> = (0..16).map(|p| at(&l.a.maincpu, p)).collect();
     assert_ne!(rom_pens[..15], words[..], "Sagat's own pens differ from Bison's");
-    bison::apply_palette(&mut rom);
-    for (pen, &w) in words.iter().enumerate() {
-        assert_eq!(at(&rom, pen), w, "pen {pen}");
-    }
-    assert_eq!(at(&rom, 15), rom_pens[15], "pen 15 stays the row's own");
-    // Only that row changes.
-    let changed = (0..rom.len()).filter(|&i| rom[i] != l.a.maincpu[i]).count();
-    assert!(changed <= 30, "{changed} bytes changed");
+    // The playtest's bank carries them for Sagat's row; a plain bank none.
+    let s = session(&l, true);
+    let recolour = s.data_bank().unwrap().recolour().expect("his pens");
+    assert_eq!((recolour.host, usize::from(recolour.row), recolour.pens), (TournamentFighter::Sagat, row, words));
+    assert!(session(&l, false).data_bank().is_none_or(|b| b.recolour().is_none()));
 }
 
 #[test]
@@ -699,7 +695,7 @@ fn every_box_matches_the_drawn_pose() {
 }
 
 #[test]
-fn he_wins_in_his_cape_pose() {
+fn he_wins_without_the_cape() {
     let Some(l) = local_roms() else { return };
     let mut s = bison_local(&l);
     // Walk in and fierce Ken until the round ends.
@@ -726,7 +722,8 @@ fn he_wins_in_his_cape_pose() {
             names.insert(n);
         }
     }
-    assert!(names.contains("win"), "{names:?}");
+    assert!(names.contains(bison::WIN_POSE), "{names:?}");
+    assert!(!names.contains("win"), "not the cape he threw off: {names:?}");
 }
 
 /// P1's grid bottom on screen.
@@ -889,5 +886,171 @@ fn under_definitive_overhaul_in_his_default_style_he_fights_in_his_own_poses() {
             assert!(his.contains(&code), "frame {f}: a tile not his: {code:#06x} in move {:#04x}", p1(&s).move_id);
         }
         assert!(unrecovered(&s).is_empty(), "frame {f}: {:05x?}", unrecovered(&s));
+    }
+}
+
+/// The palette RAM row his sprites draw in, as the fight shows it.
+fn live_row(s: &GameSession, row: usize) -> Vec<u16> {
+    let p = &s.fight_machine().unwrap().state.paletteram;
+    (0..16).map(|pen| u16::from_be_bytes([p[0x400 + row * 32 + pen * 2], p[0x400 + row * 32 + pen * 2 + 1]])).collect()
+}
+
+#[test]
+fn the_fight_draws_him_in_his_own_pens() {
+    let Some(l) = local_roms() else { return };
+    let words = bison::palette_words();
+    let row = bison::host_palette_row(&l.a.maincpu, bison::HOST) as usize;
+    // Every tile he shows names that row.
+    let mut s = bison_local(&l);
+    let o = &s.fight_machine().unwrap().state.objectram;
+    let e = entity(&s, P1_STRUCT);
+    assert_eq!(usize::from(u16::from_be_bytes([o[e + 2], o[e + 3]]) & 0xf), row);
+    for f in 0..300u32 {
+        s.step(with(|i| {
+            i.p1.directions[RIGHT] = f < 100;
+            i.p2.buttons[(f / 40 % 6) as usize] = f % 40 < 2;
+        }));
+        let live = live_row(&s, row);
+        assert_eq!(live[..15], words[..], "frame {f}: his pens in palette RAM row {row}");
+    }
+}
+
+/// Each frame he stands, crouches or lies on the ground: the pose he shows
+/// and how far its grid sits from where its anchor puts his feet on the
+/// ground line (positive: sunk below it).
+fn ground_errors(l: &Local, s: &GameSession, out: &mut std::collections::BTreeMap<String, BTreeSet<i32>>) {
+    let r = p1(s);
+    let airborne = matches!(r.move_id, 0x09..=0x0b | 0x20..=0x26) || r.state & 0x03 != 0;
+    if airborne {
+        return;
+    }
+    let Some(name) = pose_at(l, p1_codes(s)[0]) else { return };
+    if matches!(name.as_str(), "air-hit" | "fall" | "jump-up" | "jump-tuck") {
+        return;
+    }
+    let top = p1_grid(s).0 as i16 as i32;
+    let err = top - geom(l, &name).top_on_ground();
+    if err != 0 {
+        out.entry(format!("{name} (move {:#04x})", r.move_id)).or_default().insert(err);
+    }
+}
+
+#[test]
+fn every_grounded_pose_stands_on_the_ground_line() {
+    let Some(l) = local_roms() else { return };
+    let start = apart(&l);
+    let mut errors = std::collections::BTreeMap::new();
+    let mut scripts: Vec<(Vec<FrameInputs>, FrameInputs)> =
+        normals().into_iter().map(|(_, inputs, after, _, _)| (inputs, after)).collect();
+    scripts.push((vec![hold(&[RIGHT]); 40], idle()));
+    scripts.push((vec![hold(&[LEFT]); 40], idle()));
+    scripts.push((vec![hold(&[DOWN]); 30], idle()));
+    for (inputs, after) in scripts {
+        let mut s = start.clone();
+        for n in 0..120 {
+            s.step(inputs.get(n).copied().unwrap_or(after));
+            ground_errors(&l, &s, &mut errors);
+        }
+    }
+    // Ken's hits on him standing, crouching and in the air, and a knockout.
+    let close = {
+        let mut s = bison_local(&l);
+        for _ in 0..150 {
+            s.step(hold(&[RIGHT]));
+        }
+        s
+    };
+    for (guard, jump) in [(vec![], false), (vec![DOWN], false), (vec![UP], true)] {
+        for button in [0usize, 2, 3, 5] {
+            let mut s = close.clone();
+            for f in 0..150u32 {
+                s.step(with(|i| {
+                    if !jump || f < 2 {
+                        guard.iter().for_each(|&d| i.p1.directions[d] = true);
+                    }
+                    let at = if jump { 14 } else { 0 };
+                    i.p2.buttons[button] = (at..at + 2).contains(&f);
+                    if guard.contains(&DOWN) {
+                        i.p2.directions[DOWN] = true;
+                    }
+                }));
+                ground_errors(&l, &s, &mut errors);
+            }
+        }
+    }
+    let mut s = close.clone();
+    for f in 0..3_000u32 {
+        let near = (grid_x(&s, P2_STRUCT) - grid_x(&s, P1_STRUCT)).abs() < 70;
+        s.step(with(|i| {
+            i.p2.directions[LEFT] = !near;
+            i.p2.buttons[2] = near && f % 30 < 2;
+        }));
+        if s.fight().is_none() {
+            break;
+        }
+        ground_errors(&l, &s, &mut errors);
+        if (0x40..=0x4a).contains(&p1(&s).move_id) {
+            for _ in 0..90 {
+                s.step(idle());
+                ground_errors(&l, &s, &mut errors);
+            }
+            break;
+        }
+    }
+    assert!(errors.is_empty(), "poses off the ground line (pixels, + = sunk): {errors:#?}");
+}
+
+
+#[test]
+fn an_early_jump_attack_under_definitive_overhaul_arcs_through_the_air() {
+    let Some(l) = local_roms() else { return };
+    let a = load_assets(ROMS, MANIFEST).expect("local ROM set assembles");
+    let s = GameSession::new(a, MatchConfig::definitive())
+        .with_sprite_bank(&l.art.bank)
+        .with_bison_playtest()
+        .with_player_tables(&l.art.catalogues);
+    let mut start = local_at_loop(s, 240);
+    for _ in 0..40 {
+        start.step(hold(&[RIGHT]));
+    }
+    for _ in 0..10 {
+        start.step(idle());
+    }
+    let ground = p1_centre_y(&start);
+    // Pressed from the take-off on (any time jump attacks): the attack
+    // comes out once he has left the ground and carries him up and down,
+    // never sliding along the ground.
+    for press_at in [2usize, 4, 6, 8] {
+        for button in [2usize, 5] {
+            let mut s = start.clone();
+            let mut highest = ground;
+            let mut attack_frames = 0;
+            for n in 0..90 {
+                let mut i = if n < 2 { hold(&[UP, RIGHT]) } else { idle() };
+                i.p1.buttons[button] = n == press_at || n == press_at + 1;
+                s.step(i);
+                let r = p1(&s);
+                if (0x20..=0x26).contains(&r.move_id) {
+                    attack_frames += 1;
+                    let c = p1_centre_y(&s);
+                    highest = highest.min(c);
+                    // His landing squat stands on the ground line; in the
+                    // air he is above it.
+                    let name = pose_at(&l, p1_codes(&s)[0]).unwrap_or_default();
+                    if name == "crouch" || name == "stance" {
+                        assert_eq!(p1_grid(&s).0 as i16 as i32, geom(&l, &name).top_on_ground(), "pressed {press_at}: landing");
+                    } else {
+                        assert!(c < ground, "pressed {press_at}: {name} on or below the ground at {c}");
+                    }
+                }
+                if n > 10 && r.move_id == 0x01 {
+                    break;
+                }
+            }
+            assert!(attack_frames > 0, "pressed {press_at}, button {button}: an attack");
+            assert!(ground - highest >= 60, "pressed {press_at}, button {button}: rose only {}", ground - highest);
+            assert_eq!(p1(&s).move_id, 0x01, "pressed {press_at}: landed in his stance");
+            assert_eq!(p1_grid(&s).0 as i16 as i32, geom(&l, "stance").top_on_ground(), "pressed {press_at}: back on the ground");
+        }
     }
 }

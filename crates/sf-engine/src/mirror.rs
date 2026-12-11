@@ -102,6 +102,23 @@ impl Bus<'_> {
         }
     }
 
+    /// A hosted fighter's pens (M. Bison in Sagat's place, BC9 #35): while a
+    /// side plays his host's bank slot, his pens fill the host's sprite
+    /// palette row at the end of every frame, as the mirror palettes do.
+    /// The power-on upload filled that row from the ROM, so the pens are
+    /// written here rather than in the ROM. Pen 15 stays the row's own.
+    pub fn bank_recolour_pass(&mut self) {
+        let Some(recolour) = self.data_bank.and_then(|bank| bank.recolour()) else { return };
+        let table = crate::data_bank::table_address(recolour.host);
+        if ![crate::fighter::P1_STRUCT, P2_STRUCT, CPU_STRUCT].iter().any(|&ps| self.rl(ps + 0x12) == table) {
+            return;
+        }
+        let row = SPRITE_PALETTES + usize::from(recolour.row) * PALETTE_BYTES;
+        for (pen, word) in recolour.pens.iter().enumerate() {
+            self.palette[row + 2 * pen..row + 2 * pen + 2].copy_from_slice(&word.to_be_bytes());
+        }
+    }
+
     /// The palette's colours in its slot: pens 0..14 from the file, pen 15
     /// (transparent) the replaced palette's.
     fn write_mirror_slot(&mut self, mirror: &MirrorPalette) {

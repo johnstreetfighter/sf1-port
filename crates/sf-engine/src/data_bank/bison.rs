@@ -35,19 +35,6 @@ pub fn palette_words() -> [u16; 15] {
     })
 }
 
-/// The ROM's 16 sprite palettes, as the boot's palette upload copies them.
-const ROM_SPRITE_PALETTES: usize = 0x1ba68;
-
-/// Put his pens in his host's sprite palette row of the program ROM `rom`
-/// (the playtest's own copy), as the Evil Ryu playtests recolour Ryu's.
-pub fn apply_palette(rom: &mut [u8]) {
-    let row = usize::from(host_palette_row(rom, HOST));
-    for (pen, word) in palette_words().iter().enumerate() {
-        let at = ROM_SPRITE_PALETTES + row * 32 + pen * 2;
-        rom[at..at + 2].copy_from_slice(&word.to_be_bytes());
-    }
-}
-
 /// The host's sprite palette row: the palette his stance header names.
 pub fn host_palette_row(rom: &[u8], host: TournamentFighter) -> u16 {
     rom_w(rom, host.move_table() + 0x30 + 2) & 0xff
@@ -222,9 +209,11 @@ pub(crate) fn build(rom: &[u8], catalogue: &Catalogue, host: TournamentFighter) 
         put_header(&mut region, base, id, &h);
     }
 
-    // The win (`0x0c`): his cape pose. As the 1987 wins, a busy move whose
-    // stream ends on the pose (the round's end holds it).
-    let (win, win_boxes) = pose("win")?;
+    // The win (`0x0c`): arms crossed (his warp pose). His recipe's "win"
+    // wears the cape he threw off in the intro, so the win shows
+    // [`WIN_POSE`] instead (the owner, 2026-12-11). As the 1987 wins, a busy
+    // move whose stream ends on the pose (the round's end holds it).
+    let (win, win_boxes) = pose(WIN_POSE)?;
     let win_sound = rom_b(rom, host.move_table() + 0x0c * 0x30 + 0x10);
     let win_stream = {
         let mut s = Stream::new(&mut region, win, win.top_on_ground());
@@ -241,8 +230,10 @@ pub(crate) fn build(rom: &[u8], catalogue: &Catalogue, host: TournamentFighter) 
     let standing = |region: &mut Region, ids: &[u8], mv: &str, poses: &[&str], strike: usize, sound: u8, hit_fn: u32| -> Result<(), String> {
         let t = timing(mv)?;
         let geoms = poses.iter().map(|n| pose(n)).collect::<Result<Vec<_>, _>>()?;
+        let (p0, _) = geoms[0];
         let stream = {
-            let mut s = Stream::new(region, stance, stance.top_on_ground());
+            // From the move's first pose, where its header stands him.
+            let mut s = Stream::new(region, p0, p0.top_on_ground());
             let at = s.call(routine::SOUND, sound);
             for (i, &(p, b)) in geoms.iter().enumerate().skip(1) {
                 let (flags, hit_fn) = if i == strike { (0xa0, hit_fn) } else { (0, 0) };
@@ -318,7 +309,11 @@ pub(crate) fn build(rom: &[u8], catalogue: &Catalogue, host: TournamentFighter) 
     let apex = 24;
     let jump_attack = |region: &mut Region, name: &str, hit_fn: u32, step_dx: i32, sound: u8| -> Result<u32, String> {
         let (p, b) = pose(name)?;
-        air.attack(region, apex, p, b, hit_fn, step_dx, [3, 4, 0], sound)
+        // As the other bank fighters' jump attacks: held at the top, then
+        // falling through the strike (2 a frame straight up, 3 on a
+        // diagonal) and 4 a frame after it.
+        let plan = if step_dx == 0 { [0, 2, 4] } else { [0, 3, 4] };
+        air.attack(region, apex, p, b, hit_fn, step_dx, plan, sound)
     };
     let mut rows = [[(0u8, 0u32); 3]; 6];
     for (row, (id, step_dx)) in [(0x20u8, 0), (0x21, 4), (0x22, -4)].into_iter().enumerate() {
@@ -338,9 +333,12 @@ pub(crate) fn build(rom: &[u8], catalogue: &Catalogue, host: TournamentFighter) 
     let apex_routine = put_apex_record(&mut region, base, landing_centre, rows);
     for (id, step_dx) in [(0x09u8, 0), (0x0a, 4), (0x0b, -4)] {
         let jump_stream = {
+            // The take-off squat is on the ground: he is airborne (`RISING`,
+            // which lets a jump attack start) only once he lifts off, as the
+            // 1987 jumps mark it after their squat.
             let mut s = Stream::new(&mut region, rising, rising.top_on_ground());
-            let at = s.call(routine::RISING, 0);
-            s.hold(rising, rising.top_on_ground(), 3, rising_boxes, 0, 0);
+            let at = s.hold(rising, rising.top_on_ground(), 3, rising_boxes, 0, 0);
+            s.call(routine::RISING, 0);
             s.travel(lift, rising.top_on_ground() + rising.half().1 - lift.half().1, 5, (-8, step_dx), lift_boxes, 0, 0);
             let tuck_top = s.top + s.pose.half().1 - tuck.half().1;
             s.travel(tuck, tuck_top, 5, (-8, step_dx), tuck_boxes, 0, 0);
@@ -570,6 +568,9 @@ fn build_reactions(
     }
     Ok((alive, ko))
 }
+
+/// The pose he wins in: without the cape (his recipe's `win` wears it).
+pub const WIN_POSE: &str = "warp";
 
 /// His walk: each pose of the stride held [`FRAMES`] frames moving
 /// [`SPEED`] pixels a frame.

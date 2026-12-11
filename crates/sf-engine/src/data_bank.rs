@@ -459,6 +459,17 @@ pub fn table_address(fighter: TournamentFighter) -> u32 {
     DATA_BANK_BASE + index * FIGHTER_SPAN
 }
 
+/// Pens a hosted fighter wears in place of his host's ([`DataBank::recolour`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Recolour {
+    /// Whose slot he plays in.
+    pub host: TournamentFighter,
+    /// The host's sprite palette row (0 to 15).
+    pub row: u8,
+    /// Pens 0 to 14; pen 15 stays the row's own (transparent).
+    pub pens: [u16; 15],
+}
+
 /// The bank: bytes from [`DATA_BANK_BASE`], and which fighters have a table.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct DataBank {
@@ -470,6 +481,9 @@ pub struct DataBank {
     reactions: [Option<(u32, u32)>; 12],
     /// A fighter's own dizzy frame in his slot ([`Self::dizzy_frame`]).
     dizzy: [Option<u32>; 12],
+    /// The pens a hosted fighter wears in his host's sprite palette row
+    /// ([`Self::recolour`]).
+    recolour: Option<Recolour>,
     /// Lines for the game's log: what was built, and what was not and why.
     notes: Vec<String>,
 }
@@ -479,7 +493,7 @@ impl DataBank {
     /// Build notes are local diagnostics and do not identify the bank.
     pub(crate) fn encode_compatibility(&self, out: &mut crate::canonical::CanonicalHasher) {
         use crate::canonical::Canonical;
-        let Self { bytes, tables, throws, reactions, dizzy, notes: _ } = self;
+        let Self { bytes, tables, throws, reactions, dizzy, recolour, notes: _ } = self;
         out.tag("data-bank-compatibility/v1");
         bytes.encode(out);
         tables.encode(out);
@@ -507,6 +521,16 @@ impl DataBank {
                         ko.encode(out);
                     }
                 }
+            }
+            if let Some(Recolour { host, row, pens }) = recolour {
+                1u8.encode(out);
+                (TournamentFighter::ALL.iter().position(|f| f == host).unwrap_or(0) as u8).encode(out);
+                row.encode(out);
+                for pen in pens {
+                    pen.encode(out);
+                }
+            } else {
+                0u8.encode(out);
             }
             for frame in dizzy {
                 match frame {
@@ -678,6 +702,13 @@ impl DataBank {
         self.reactions[idx]
     }
 
+    /// The pens a fighter playing in his host's slot wears (M. Bison's in
+    /// Sagat's, BC9 #35): the fight writes them into the host's sprite
+    /// palette row each frame a side plays that slot's table.
+    pub fn recolour(&self) -> Option<Recolour> {
+        self.recolour
+    }
+
     /// The frame the stun styles' dizzy sway shows for the fighter, when his
     /// table has his own dizzy pose (M. Bison's, BC9 #35).
     pub fn dizzy_frame(&self, fighter: TournamentFighter) -> Option<u32> {
@@ -749,6 +780,11 @@ impl DataBank {
                             bank.throws[idx] = Some(entry.throw);
                             bank.reactions[idx] = Some(entry.reactions);
                             bank.dizzy[idx] = Some(entry.dizzy);
+                            bank.recolour = Some(Recolour {
+                                host: fighter,
+                                row: bison::host_palette_row(rom, fighter) as u8,
+                                pens: bison::palette_words(),
+                            });
                         }
                         Err(why) => bank.notes.push(format!("M. Bison has no 1987 player table: {why}")),
                     },

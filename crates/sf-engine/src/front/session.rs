@@ -753,24 +753,12 @@ impl GameSession {
     /// loaded play on 1987 player tables in fights under an overhaul preset.
     /// Its notes (who has a table, and why anyone does not) go to the log.
     /// Builder: the `--bison` playtest (BC9, #35). M. Bison takes Sagat's
-    /// place in overhaul fights: his pens go in Sagat's sprite palette row
-    /// of the overhaul graphics (Faithful 1987 keeps the ROM's), and
-    /// [`Self::with_player_tables`], which must come after, writes his table
-    /// into Sagat's slot of the extended data bank.
+    /// place in overhaul fights: [`Self::with_player_tables`], which must
+    /// come after, writes his table into Sagat's slot of the extended data
+    /// bank, and the fight draws him in his own pens
+    /// ([`DataBank::recolour`]).
     pub fn with_bison_playtest(mut self) -> Self {
         self.bison_playtest = true;
-        let base = self.bank_assets.as_deref().unwrap_or(&self.assets);
-        let mut maincpu = base.maincpu.clone();
-        crate::data_bank::bison::apply_palette(&mut maincpu);
-        let assets = Assets {
-            maincpu,
-            gfx1: base.gfx1.clone(),
-            gfx2: base.gfx2.clone(),
-            gfx3: base.gfx3.clone(),
-            gfx4: base.gfx4.clone(),
-            tilerom: base.tilerom.clone(),
-        };
-        self.bank_assets = Some(Arc::new(assets));
         self
     }
 
