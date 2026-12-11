@@ -142,18 +142,37 @@ pub fn signature_impact(
     strip.place(usize::from(age / hold), x, y, flip)
 }
 
-/// How long the thrown cape flies: long enough to leave the top of the
-/// screen from his raised hand.
-const BISON_CAPE_TICKS: u8 = 60;
+/// How many ticks the thrown cape stays whole before it starts to fade.
+const BISON_CAPE_SOLID: u8 = 6;
+/// How many ticks it takes to fade out once it starts.
+const BISON_CAPE_FADE: u8 = 16;
+/// How long the thrown cape shows: it fades out quickly once thrown.
+const BISON_CAPE_TICKS: u8 = BISON_CAPE_SOLID + BISON_CAPE_FADE;
+
+/// A 4x4 ordered-dither matrix: a pixel is dropped once the fade's level
+/// passes its entry, so the cape thins out evenly.
+const DISSOLVE: [u8; 16] = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 
 /// The thrown cape `age` ticks after it leaves his hand at `(x, y)`: hanging
 /// from the throw for its first 10 ticks, then folded in the air, rising 3
-/// pixels a tick and drifting back (away from where he faces) 1.5.
+/// pixels a tick and drifting back (away from where he faces) 1.5. Effect
+/// sprites have no translucency, so it fades by dissolving: after
+/// [`BISON_CAPE_SOLID`] ticks one more pixel in every 16 drops each tick.
 fn bison_cape(age: u8, x: i32, y: i32, flip: bool) -> Vec<IndexedSprite> {
+    let gone = (age + 1).saturating_sub(BISON_CAPE_SOLID).min(16);
     let age = i32::from(age);
     let back = age * 3 / 2;
     let x = if flip { x + back } else { x - back };
-    BISON_CAPE.place(usize::from(age >= 10), x, y - 3 * age, flip)
+    let mut sprites = BISON_CAPE.place(usize::from(age >= 10), x, y - 3 * age, flip);
+    for sprite in &mut sprites {
+        for (i, pen) in sprite.pixels.iter_mut().enumerate() {
+            if DISSOLVE[(i / SIZE % 4) * 4 + i % 4] < gone {
+                *pen = 0;
+            }
+        }
+    }
+    sprites.retain(|sprite| sprite.pixels.iter().any(|&pen| pen != 0));
+    sprites
 }
 
 pub(super) struct Strip {

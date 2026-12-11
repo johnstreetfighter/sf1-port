@@ -1190,9 +1190,16 @@ fn under_definitive_overhaul_his_intro_throws_the_cape_up_and_away() {
         spans.push((*xs.iter().min().unwrap() as i32, *ys.iter().min().unwrap() as i32, *ys.iter().max().unwrap() as i32, xs.len()));
     }
     assert!(thrown.is_some(), "his intro reaches his stance");
-    assert!(spans.len() >= 20, "the cape flies for {} frames", spans.len());
-    let (x0, top0, bottom0, _) = spans[0];
-    let (x1, top1, _, _) = spans[15];
+    // It fades out quickly once thrown: visible for a third of a second at
+    // most, thinning as it goes.
+    assert!((12..=24).contains(&spans.len()), "the cape shows for {} frames", spans.len());
+    let (_, _, _, folded) = spans[10];
+    let (_, _, _, late) = spans[16];
+    assert!(late * 2 < folded, "fades: {folded} pixels, then {late}");
+    let (_, _, bottom0, _) = spans[0];
+    // Folded (from frame 10) it rises and drifts back.
+    let (x0, top0, _, _) = spans[10];
+    let (x1, top1, _, _) = spans[18];
     println!("cape: thrown at {his_x}, spans {spans:?}");
     // It starts at his raised hand, above his waist, and rises behind him
     // (he faces right).
