@@ -1534,6 +1534,390 @@
         }
       ],
       "note": "4.1-pixel grid; within 0-2 pixels. Candidate 2 drew the fall 0x0480 kneeling rather than falling back. The maintainer picked candidate 1. Approved on the review page."
+    },
+    {
+      "at": "2026-12-11T14:30:00Z",
+      "move": "zugaihasatsu, ryusokyaku, ashura senku, shun goku satsu",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "3EU13lOAAf2XhVLt6s7k",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1344,
+        756
+      ],
+      "seed": 0,
+      "palette": [
+        "#111122",
+        "#332211",
+        "#223344",
+        "#880022",
+        "#553333",
+        "#224466",
+        "#664444",
+        "#cc1111",
+        "#553366",
+        "#226677",
+        "#775555",
+        "#996666",
+        "#aa8877",
+        "#aa66bb",
+        "#ccbbbb"
+      ],
+      "references": [
+        {
+          "upload": "if5wGTiii6nsjbzBDSiO: Evil Ryu's seven approved Satsui frames in two rows, 5x",
+          "usage": "the poses edited",
+          "note": ""
+        },
+        {
+          "candidate": "nuh5SPkkDae191DnaIyl#2",
+          "usage": "his look (the approved redesign)",
+          "note": ""
+        }
+      ],
+      "prompt": "Summary (exact text in OpenArt's history under this job): Evil Ryu's approved Satsui frames redrawn as Kage, keeping pose, silhouette and pixel size, changing only outfit and head.",
+      "candidates": 2,
+      "kept": [
+        {
+          "candidate": 1,
+          "pose": "zugaihasatsu-1",
+          "crc32": "951030af",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Read per axis on its non-square grid (3.40 by 3.27).",
+            "Anchored where Evil Ryu's approved frame sits: feet aligned, centred on his box."
+          ]
+        },
+        {
+          "candidate": 1,
+          "pose": "zugaihasatsu-2",
+          "crc32": "a3dc8759",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Read per axis on its non-square grid (3.40 by 3.27).",
+            "Anchored where Evil Ryu's approved frame sits: feet aligned, centred on his box."
+          ]
+        },
+        {
+          "candidate": 1,
+          "pose": "ryusokyaku-1",
+          "crc32": "10e15570",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Read per axis on its non-square grid (3.40 by 3.27).",
+            "Anchored where Evil Ryu's approved frame sits: feet aligned, centred on his box."
+          ]
+        },
+        {
+          "candidate": 1,
+          "pose": "ryusokyaku-2",
+          "crc32": "a75c49b4",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Read per axis on its non-square grid (3.40 by 3.27).",
+            "Anchored where Evil Ryu's approved frame sits: feet aligned, centred on his box."
+          ]
+        },
+        {
+          "candidate": 1,
+          "pose": "ashura-senku",
+          "crc32": "351a8bc1",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Read per axis on its non-square grid (3.40 by 3.27).",
+            "Anchored where Evil Ryu's approved frame sits: feet aligned, centred on his box."
+          ]
+        },
+        {
+          "candidate": 1,
+          "pose": "sgs-grab",
+          "crc32": "df40bbb0",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Read per axis on its non-square grid (3.40 by 3.27).",
+            "Anchored where Evil Ryu's approved frame sits: feet aligned, centred on his box."
+          ]
+        },
+        {
+          "candidate": 1,
+          "pose": "sgs-finish",
+          "crc32": "184c7c41",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Read per axis on its non-square grid (3.40 by 3.27).",
+            "Anchored where Evil Ryu's approved frame sits: feet aligned, centred on his box."
+          ]
+        }
+      ],
+      "note": "Non-square grids (3.78 by 3.2, and 3.40 by 3.27), read per axis; both candidates at Evil Ryu's sizes within 0-2 pixels. The maintainer picked candidate 2; approved on the review page."
+    },
+    {
+      "at": "2026-12-11T15:00:00Z",
+      "move": "senha kassatsu, kurekijin",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "5p5CH01FOfLuolIgINFX",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1344,
+        756
+      ],
+      "seed": 0,
+      "palette": [
+        "#111122",
+        "#332211",
+        "#223344",
+        "#880022",
+        "#553333",
+        "#224466",
+        "#664444",
+        "#cc1111",
+        "#553366",
+        "#226677",
+        "#775555",
+        "#996666",
+        "#aa8877",
+        "#aa66bb",
+        "#ccbbbb"
+      ],
+      "references": [
+        {
+          "upload": "yxgJLjZl8GLj7CDhYxuY: Kage's approved stance, walk and jab sprites, 5x",
+          "usage": "his look and pixel size",
+          "note": ""
+        },
+        {
+          "upload": "mCRnfDh3SJqfE92n90VC: Senha Kassatsu frames 32 and 36, Kurekijin frames 8, 10 and 12 (SFV animations on the Street Fighter wiki)",
+          "usage": "the poses",
+          "note": ""
+        }
+      ],
+      "prompt": "Summary (exact text in OpenArt's history under this job): his stance for scale beside new poses copied from Kage's Street Fighter V frames, in his 1987 sprite style.",
+      "candidates": 2,
+      "kept": [
+        {
+          "candidate": 0,
+          "pose": "senha-1",
+          "crc32": "747b728f",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Drawn about 9% large; its grid read at 3.10 so his stance is 92 pixels."
+          ]
+        },
+        {
+          "candidate": 0,
+          "pose": "senha-2",
+          "crc32": "c58e578a",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Drawn about 9% large; its grid read at 3.10 so his stance is 92 pixels."
+          ]
+        },
+        {
+          "candidate": 0,
+          "pose": "kurekijin-1",
+          "crc32": "e118a18b",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Drawn about 9% large; its grid read at 3.10 so his stance is 92 pixels."
+          ]
+        },
+        {
+          "candidate": 0,
+          "pose": "kurekijin-2",
+          "crc32": "0eab7e25",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Drawn about 9% large; its grid read at 3.10 so his stance is 92 pixels."
+          ]
+        },
+        {
+          "candidate": 0,
+          "pose": "kurekijin-3",
+          "crc32": "fb60ce0b",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Drawn about 9% large; its grid read at 3.10 so his stance is 92 pixels."
+          ]
+        }
+      ],
+      "note": "Drawn 5-10% large (stance 97-101 pixels on a 2.8-2.95 grid); read at 3.10 so his stance is 92. The maintainer picked candidate 1; approved on the review page."
+    },
+    {
+      "at": "2026-12-11T15:00:00Z",
+      "move": "sekieiken, tenmakujinkyaku",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "NaVVjKtOZwnFRQa0DpHL",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1344,
+        756
+      ],
+      "seed": 0,
+      "palette": [
+        "#111122",
+        "#332211",
+        "#223344",
+        "#880022",
+        "#553333",
+        "#224466",
+        "#664444",
+        "#cc1111",
+        "#553366",
+        "#226677",
+        "#775555",
+        "#996666",
+        "#aa8877",
+        "#aa66bb",
+        "#ccbbbb"
+      ],
+      "references": [
+        {
+          "upload": "yxgJLjZl8GLj7CDhYxuY: Kage's approved stance, walk and jab sprites, 5x",
+          "usage": "his look and pixel size",
+          "note": ""
+        },
+        {
+          "upload": "0bo5MDtCpAehwD9lI84a: Sekieiken frames 7, 8, 10 and 14, Tenmakujinkyaku frames 8 and 12 (SFV animations on the Street Fighter wiki)",
+          "usage": "the poses",
+          "note": ""
+        }
+      ],
+      "prompt": "Summary (exact text in OpenArt's history under this job): his stance for scale beside new poses copied from Kage's Street Fighter V frames, in his 1987 sprite style.",
+      "candidates": 2,
+      "kept": [
+        {
+          "candidate": 1,
+          "pose": "sekieiken-1",
+          "crc32": "15fa5740",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Drawn about 22% large; its grid read at 3.39 so his stance is 92 pixels."
+          ]
+        },
+        {
+          "candidate": 1,
+          "pose": "sekieiken-2",
+          "crc32": "18b8f89b",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Drawn about 22% large; its grid read at 3.39 so his stance is 92 pixels."
+          ]
+        },
+        {
+          "candidate": 1,
+          "pose": "sekieiken-3",
+          "crc32": "5ec5a3ae",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Drawn about 22% large; its grid read at 3.39 so his stance is 92 pixels."
+          ]
+        },
+        {
+          "candidate": 1,
+          "pose": "sekieiken-4",
+          "crc32": "3c15cda2",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Drawn about 22% large; its grid read at 3.39 so his stance is 92 pixels."
+          ]
+        },
+        {
+          "candidate": 0,
+          "pose": "tenmakujinkyaku-1",
+          "crc32": "0b262d15",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Drawn about 16% large; its grid read at 3.28 so his stance is 92 pixels."
+          ]
+        },
+        {
+          "candidate": 0,
+          "pose": "tenmakujinkyaku-2",
+          "crc32": "b9778e69",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Drawn about 16% large; its grid read at 3.28 so his stance is 92 pixels."
+          ]
+        }
+      ],
+      "note": "Drawn 16-22% large on a 2.8 grid; read at 3.28 and 3.39 so his stance is 92. The maintainer picked candidate 2 for Sekieiken and candidate 1 for Tenmakujinkyaku; approved on the review page."
+    },
+    {
+      "at": "2026-12-11T15:00:00Z",
+      "move": "misogi",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "Q4mLvLNqzRCMFkkJZTHO",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1344,
+        756
+      ],
+      "seed": 0,
+      "palette": [
+        "#111122",
+        "#332211",
+        "#223344",
+        "#880022",
+        "#553333",
+        "#224466",
+        "#664444",
+        "#cc1111",
+        "#553366",
+        "#226677",
+        "#775555",
+        "#996666",
+        "#aa8877",
+        "#aa66bb",
+        "#ccbbbb"
+      ],
+      "references": [
+        {
+          "upload": "yxgJLjZl8GLj7CDhYxuY: Kage's approved stance, walk and jab sprites, 5x",
+          "usage": "his look and pixel size",
+          "note": ""
+        },
+        {
+          "upload": "KRGcej01P6YOTGEDr2B0: Misogi frames 9, 27 and 30 (SFV animation on the Street Fighter wiki)",
+          "usage": "the poses",
+          "note": ""
+        }
+      ],
+      "prompt": "Summary (exact text in OpenArt's history under this job): his stance for scale beside new poses copied from Kage's Street Fighter V frames, in his 1987 sprite style.",
+      "candidates": 2,
+      "kept": [
+        {
+          "candidate": 1,
+          "pose": "misogi-1",
+          "crc32": "54719a71",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Stance 92 pixels on its detected 4.74 grid."
+          ]
+        },
+        {
+          "candidate": 1,
+          "pose": "misogi-2",
+          "crc32": "a4add821",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Stance 92 pixels on its detected 4.74 grid."
+          ]
+        },
+        {
+          "candidate": 1,
+          "pose": "misogi-3",
+          "crc32": "36e96c21",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Stance 92 pixels on its detected 4.74 grid."
+          ]
+        }
+      ],
+      "note": "Stance 92 pixels on the detected grids (5.25 and 4.74). The maintainer picked candidate 2; approved on the review page."
     }
   ]
 }

@@ -1,6 +1,55 @@
 {
   "fighter": "kage",
   "poses": {
+    "ashura-senku": {
+      "origin": "generated",
+      "crc32": "351a8bc1",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "kurekijin-1": {
+      "origin": "generated",
+      "crc32": "e118a18b",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "kurekijin-2": {
+      "origin": "generated",
+      "crc32": "0eab7e25",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "kurekijin-3": {
+      "origin": "generated",
+      "crc32": "fb60ce0b",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "misogi-1": {
+      "origin": "generated",
+      "crc32": "54719a71",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "misogi-2": {
+      "origin": "generated",
+      "crc32": "a4add821",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "misogi-3": {
+      "origin": "generated",
+      "crc32": "36e96c21",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
     "rom-0000": {
       "origin": "generated",
       "crc32": "a8d84271",
@@ -494,6 +543,104 @@
     "rom-0664": {
       "origin": "generated",
       "crc32": "99936ace",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "ryusokyaku-1": {
+      "origin": "generated",
+      "crc32": "10e15570",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "ryusokyaku-2": {
+      "origin": "generated",
+      "crc32": "a75c49b4",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "sekieiken-1": {
+      "origin": "generated",
+      "crc32": "15fa5740",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "sekieiken-2": {
+      "origin": "generated",
+      "crc32": "18b8f89b",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "sekieiken-3": {
+      "origin": "generated",
+      "crc32": "5ec5a3ae",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "sekieiken-4": {
+      "origin": "generated",
+      "crc32": "3c15cda2",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "senha-1": {
+      "origin": "generated",
+      "crc32": "747b728f",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "senha-2": {
+      "origin": "generated",
+      "crc32": "c58e578a",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "sgs-finish": {
+      "origin": "generated",
+      "crc32": "184c7c41",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "sgs-grab": {
+      "origin": "generated",
+      "crc32": "df40bbb0",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "tenmakujinkyaku-1": {
+      "origin": "generated",
+      "crc32": "0b262d15",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "tenmakujinkyaku-2": {
+      "origin": "generated",
+      "crc32": "b9778e69",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "zugaihasatsu-1": {
+      "origin": "generated",
+      "crc32": "951030af",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "zugaihasatsu-2": {
+      "origin": "generated",
+      "crc32": "a3dc8759",
       "verdict": "approved",
       "rejections": 0,
       "next": "none"

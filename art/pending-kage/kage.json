@@ -781,6 +781,237 @@
         -112
       ],
       "note": "Ryu's ROM pose 0x0664 as Kage (round 3, candidate 2). Nano Banana 3 (OpenArt, Project 1987): Ryu's ROM frame redrawn as Kage, recovered from its pixel grid and reduced to his pens in art/bonus/kage.json; placed on Ryu's grid where his frame sits, so play keeps Ryu's boxes."
+    },
+    {
+      "name": "zugaihasatsu-1",
+      "pack": {
+        "crc32": "951030af"
+      },
+      "anchor": [
+        -33,
+        -96
+      ],
+      "note": "Zugaihasatsu wind-up: fist raised high (test image, candidate 1; from Evil Ryu's SF4 frames). Nano Banana 3 (OpenArt, Project 1987): Evil Ryu's approved frame redrawn as Kage (moves round 1, candidate 2), recovered from its pixel grid and reduced to his pens in art/bonus/kage.json."
+    },
+    {
+      "name": "zugaihasatsu-2",
+      "pack": {
+        "crc32": "a3dc8759"
+      },
+      "anchor": [
+        -38,
+        -79
+      ],
+      "note": "Zugaihasatsu strike: the hammer fist driven down in a low lunge (test image, candidate 1). Nano Banana 3 (OpenArt, Project 1987): Evil Ryu's approved frame redrawn as Kage (moves round 1, candidate 2), recovered from its pixel grid and reduced to his pens in art/bonus/kage.json."
+    },
+    {
+      "name": "ryusokyaku-1",
+      "pack": {
+        "crc32": "10e15570"
+      },
+      "anchor": [
+        -29,
+        -104
+      ],
+      "note": "Ryusokyaku: the leg raised high before the axe kick (test image, candidate 1; from Kage's SFV frames). Nano Banana 3 (OpenArt, Project 1987): Evil Ryu's approved frame redrawn as Kage (moves round 1, candidate 2), recovered from its pixel grid and reduced to his pens in art/bonus/kage.json."
+    },
+    {
+      "name": "ryusokyaku-2",
+      "pack": {
+        "crc32": "a75c49b4"
+      },
+      "anchor": [
+        -41,
+        -78
+      ],
+      "note": "Ryusokyaku landing: the heel down in a wide lunge (round 2, candidate a2). Nano Banana 3 (OpenArt, Project 1987): Evil Ryu's approved frame redrawn as Kage (moves round 1, candidate 2), recovered from its pixel grid and reduced to his pens in art/bonus/kage.json."
+    },
+    {
+      "name": "ashura-senku",
+      "pack": {
+        "crc32": "351a8bc1"
+      },
+      "anchor": [
+        -26,
+        -111
+      ],
+      "note": "Ashura Senku glide: upright, knee raised, 8 pixels off the floor (round 2, candidate a2; from Evil Ryu's SF4 frames). Nano Banana 3 (OpenArt, Project 1987): Evil Ryu's approved frame redrawn as Kage (moves round 1, candidate 2), recovered from its pixel grid and reduced to his pens in art/bonus/kage.json."
+    },
+    {
+      "name": "sgs-grab",
+      "pack": {
+        "crc32": "df40bbb0"
+      },
+      "anchor": [
+        -44,
+        -89
+      ],
+      "note": "Shun Goku Satsu grab: the clawed hand thrust out (round 2, candidate b2; from Evil Ryu's SF4 frames). Nano Banana 3 (OpenArt, Project 1987): Evil Ryu's approved frame redrawn as Kage (moves round 1, candidate 2), recovered from its pixel grid and reduced to his pens in art/bonus/kage.json."
+    },
+    {
+      "name": "sgs-finish",
+      "pack": {
+        "crc32": "184c7c41"
+      },
+      "anchor": [
+        -25,
+        -97
+      ],
+      "note": "Shun Goku Satsu finish: his back turned, fists at his sides (round 2, candidate b2). The kanji and the dark flash are screen effects. Nano Banana 3 (OpenArt, Project 1987): Evil Ryu's approved frame redrawn as Kage (moves round 1, candidate 2), recovered from its pixel grid and reduced to his pens in art/bonus/kage.json."
+    },
+    {
+      "name": "senha-1",
+      "pack": {
+        "crc32": "747b728f"
+      },
+      "anchor": [
+        -33,
+        -72
+      ],
+      "note": "Senha Kassatsu charge: wide low stance, rear fist drawn back. (moves round 2, image A1.) Nano Banana 3 (OpenArt, Project 1987): drawn beside his stance from Kage's Street Fighter V frames (Street Fighter wiki), read at his stance's 92 pixels and reduced to his pens in art/bonus/kage.json."
+    },
+    {
+      "name": "senha-2",
+      "pack": {
+        "crc32": "c58e578a"
+      },
+      "anchor": [
+        -42,
+        -76
+      ],
+      "note": "Senha Kassatsu strike: a long lunge, the rear fist thrust out. (moves round 2, image A1.) Nano Banana 3 (OpenArt, Project 1987): drawn beside his stance from Kage's Street Fighter V frames (Street Fighter wiki), read at his stance's 92 pixels and reduced to his pens in art/bonus/kage.json."
+    },
+    {
+      "name": "kurekijin-1",
+      "pack": {
+        "crc32": "e118a18b"
+      },
+      "anchor": [
+        -23,
+        -87
+      ],
+      "note": "Kurekijin hop: knee raised, turning. (moves round 2, image A1.) Nano Banana 3 (OpenArt, Project 1987): drawn beside his stance from Kage's Street Fighter V frames (Street Fighter wiki), read at his stance's 92 pixels and reduced to his pens in art/bonus/kage.json."
+    },
+    {
+      "name": "kurekijin-2",
+      "pack": {
+        "crc32": "0eab7e25"
+      },
+      "anchor": [
+        -35,
+        -74
+      ],
+      "note": "Kurekijin kick: airborne, the leg swung out level at the opponent. (moves round 2, image A1.) Nano Banana 3 (OpenArt, Project 1987): drawn beside his stance from Kage's Street Fighter V frames (Street Fighter wiki), read at his stance's 92 pixels and reduced to his pens in art/bonus/kage.json."
+    },
+    {
+      "name": "kurekijin-3",
+      "pack": {
+        "crc32": "fb60ce0b"
+      },
+      "anchor": [
+        -35,
+        -74
+      ],
+      "note": "Kurekijin follow-through: the leg still out, arms guarding. (moves round 2, image A1.) Nano Banana 3 (OpenArt, Project 1987): drawn beside his stance from Kage's Street Fighter V frames (Street Fighter wiki), read at his stance's 92 pixels and reduced to his pens in art/bonus/kage.json."
+    },
+    {
+      "name": "sekieiken-1",
+      "pack": {
+        "crc32": "15fa5740"
+      },
+      "anchor": [
+        -25,
+        -63
+      ],
+      "note": "Sekieiken crouch: low, ready to spring. (moves round 2, image B2.) Nano Banana 3 (OpenArt, Project 1987): drawn beside his stance from Kage's Street Fighter V frames (Street Fighter wiki), read at his stance's 92 pixels and reduced to his pens in art/bonus/kage.json."
+    },
+    {
+      "name": "sekieiken-2",
+      "pack": {
+        "crc32": "18b8f89b"
+      },
+      "anchor": [
+        -25,
+        -123
+      ],
+      "note": "Sekieiken leap: rising, one fist high. (moves round 2, image B2.) Nano Banana 3 (OpenArt, Project 1987): drawn beside his stance from Kage's Street Fighter V frames (Street Fighter wiki), read at his stance's 92 pixels and reduced to his pens in art/bonus/kage.json."
+    },
+    {
+      "name": "sekieiken-3",
+      "pack": {
+        "crc32": "5ec5a3ae"
+      },
+      "anchor": [
+        -27,
+        -111
+      ],
+      "note": "Sekieiken plunge: head first, the fist driven down. (moves round 2, image B2.) Nano Banana 3 (OpenArt, Project 1987): drawn beside his stance from Kage's Street Fighter V frames (Street Fighter wiki), read at his stance's 92 pixels and reduced to his pens in art/bonus/kage.json."
+    },
+    {
+      "name": "sekieiken-4",
+      "pack": {
+        "crc32": "3c15cda2"
+      },
+      "anchor": [
+        -26,
+        -65
+      ],
+      "note": "Sekieiken landing: crouched, the fist in the ground. (moves round 2, image B2.) Nano Banana 3 (OpenArt, Project 1987): drawn beside his stance from Kage's Street Fighter V frames (Street Fighter wiki), read at his stance's 92 pixels and reduced to his pens in art/bonus/kage.json."
+    },
+    {
+      "name": "tenmakujinkyaku-1",
+      "pack": {
+        "crc32": "0b262d15"
+      },
+      "anchor": [
+        -26,
+        -84
+      ],
+      "note": "Tenmakujinkyaku: airborne, knees tucked. (moves round 2, image B1.) Nano Banana 3 (OpenArt, Project 1987): drawn beside his stance from Kage's Street Fighter V frames (Street Fighter wiki), read at his stance's 92 pixels and reduced to his pens in art/bonus/kage.json."
+    },
+    {
+      "name": "tenmakujinkyaku-2",
+      "pack": {
+        "crc32": "b9778e69"
+      },
+      "anchor": [
+        -30,
+        -95
+      ],
+      "note": "Tenmakujinkyaku: diving diagonally, the leg kicked down and forward. (moves round 2, image B1.) Nano Banana 3 (OpenArt, Project 1987): drawn beside his stance from Kage's Street Fighter V frames (Street Fighter wiki), read at his stance's 92 pixels and reduced to his pens in art/bonus/kage.json."
+    },
+    {
+      "name": "misogi-1",
+      "pack": {
+        "crc32": "54719a71"
+      },
+      "anchor": [
+        -40,
+        -86
+      ],
+      "note": "Misogi power-up: wide stance, arms flung wide. (moves round 2, image C2.) Nano Banana 3 (OpenArt, Project 1987): drawn beside his stance from Kage's Street Fighter V frames (Street Fighter wiki), read at his stance's 92 pixels and reduced to his pens in art/bonus/kage.json."
+    },
+    {
+      "name": "misogi-2",
+      "pack": {
+        "crc32": "a4add821"
+      },
+      "anchor": [
+        -36,
+        -61
+      ],
+      "note": "Misogi strike: crouched low, a hand slashing up from the floor. (moves round 2, image C2.) Nano Banana 3 (OpenArt, Project 1987): drawn beside his stance from Kage's Street Fighter V frames (Street Fighter wiki), read at his stance's 92 pixels and reduced to his pens in art/bonus/kage.json."
+    },
+    {
+      "name": "misogi-3",
+      "pack": {
+        "crc32": "36e96c21"
+      },
+      "anchor": [
+        -32,
+        -103
+      ],
+      "note": "Misogi finish: standing, one fist raised high. (moves round 2, image C2.) Nano Banana 3 (OpenArt, Project 1987): drawn beside his stance from Kage's Street Fighter V frames (Street Fighter wiki), read at his stance's 92 pixels and reduced to his pens in art/bonus/kage.json."
     }
   ],
   "moves": [
@@ -802,16 +1033,6 @@
         6,
         6,
         6,
-        6
-      ],
-      "note": "Ryu's Table script, played with Kage's frames."
-    },
-    {
-      "name": "stance",
-      "poses": [
-        "rom-0063"
-      ],
-      "timing": [
         6
       ],
       "note": "Ryu's Table script, played with Kage's frames."
@@ -1785,6 +2006,142 @@
         6
       ],
       "note": "Ryu's KnockOut script, played with Kage's frames."
+    },
+    {
+      "name": "zugaihasatsu",
+      "poses": [
+        "rom-0063",
+        "zugaihasatsu-1",
+        "zugaihasatsu-2",
+        "rom-0063"
+      ],
+      "timing": [
+        4,
+        12,
+        16,
+        8
+      ],
+      "note": "Collarbone Breaker (6+MP)."
+    },
+    {
+      "name": "ryusokyaku",
+      "poses": [
+        "rom-0063",
+        "ryusokyaku-1",
+        "ryusokyaku-2",
+        "rom-0063"
+      ],
+      "timing": [
+        4,
+        14,
+        16,
+        8
+      ],
+      "note": "Axe kick (236+K): the flip and fall come from his ROM jump poses in play."
+    },
+    {
+      "name": "ashura senku",
+      "poses": [
+        "ashura-senku"
+      ],
+      "timing": [
+        40
+      ],
+      "note": "The glide pose; the game fades and slides it."
+    },
+    {
+      "name": "shun goku satsu",
+      "poses": [
+        "rom-0063",
+        "ashura-senku",
+        "sgs-grab",
+        "sgs-finish"
+      ],
+      "timing": [
+        8,
+        20,
+        12,
+        60
+      ],
+      "note": "Raging Demon: the glide, the grab, then (after the dark flash) his back turned."
+    },
+    {
+      "name": "senha kassatsu",
+      "poses": [
+        "rom-0063",
+        "senha-1",
+        "senha-2",
+        "rom-0063"
+      ],
+      "timing": [
+        6,
+        24,
+        12,
+        8
+      ],
+      "note": "V-Skill I: charge, then the thrust."
+    },
+    {
+      "name": "kurekijin",
+      "poses": [
+        "kurekijin-1",
+        "kurekijin-2",
+        "kurekijin-3",
+        "rom-0063"
+      ],
+      "timing": [
+        4,
+        10,
+        8,
+        8
+      ],
+      "note": "His Tatsumaki: one travelling arc kick."
+    },
+    {
+      "name": "sekieiken",
+      "poses": [
+        "sekieiken-1",
+        "sekieiken-2",
+        "sekieiken-3",
+        "sekieiken-4",
+        "rom-0063"
+      ],
+      "timing": [
+        6,
+        10,
+        10,
+        14,
+        8
+      ],
+      "note": "V-Skill II: leap and plunging fist."
+    },
+    {
+      "name": "tenmakujinkyaku",
+      "poses": [
+        "tenmakujinkyaku-1",
+        "tenmakujinkyaku-2"
+      ],
+      "timing": [
+        6,
+        20
+      ],
+      "note": "Jumping diagonal kick; the jump arc moves him in play."
+    },
+    {
+      "name": "misogi",
+      "poses": [
+        "misogi-1",
+        "misogi-2",
+        "misogi-3",
+        "rom-0063"
+      ],
+      "timing": [
+        20,
+        10,
+        30,
+        8
+      ],
+      "note": "V-Trigger II: the power-up, the strike from the floor, the finish."
     }
   ]
 }
