@@ -17,7 +17,7 @@ use sf_video::romset::Assets;
 use crate::log::Log;
 
 /// Every fighter's recipe file.
-pub const RECIPES: [&str; 12] = [
+pub const RECIPES: [&str; 13] = [
     include_str!("../../../art/recipes/ryu.json"),
     include_str!("../../../art/recipes/ken.json"),
     include_str!("../../../art/recipes/sagat.json"),
@@ -30,10 +30,13 @@ pub const RECIPES: [&str; 12] = [
     include_str!("../../../art/recipes/birdie.json"),
     include_str!("../../../art/recipes/eagle.json"),
     include_str!("../../../art/recipes/adon.json"),
+    // Bonus Challengers after the tournament fighters, so their poses go
+    // in the bank after every tournament fighter's (BC9, #35).
+    include_str!("../../../art/recipes/bison.json"),
 ];
 
 /// Every fighter's review decisions.
-pub const REVIEWS: [&str; 12] = [
+pub const REVIEWS: [&str; 13] = [
     include_str!("../../../art/review/ryu.json"),
     include_str!("../../../art/review/ken.json"),
     include_str!("../../../art/review/sagat.json"),
@@ -46,6 +49,7 @@ pub const REVIEWS: [&str; 12] = [
     include_str!("../../../art/review/birdie.json"),
     include_str!("../../../art/review/eagle.json"),
     include_str!("../../../art/review/adon.json"),
+    include_str!("../../../art/review/bison.json"),
 ];
 
 /// The folders the art pack may be in: beside each ROM folder, in order,
