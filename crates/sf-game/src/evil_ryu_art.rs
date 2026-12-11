@@ -6,7 +6,9 @@ use sf_video::busts::BLOCK_TILES;
 use sf_video::decode::decode_sprite_tile;
 use sf_video::render::{SpriteArt, VISAREA_X};
 use sf_video::romset::Assets;
-use sf_video::sprite_bank::{encode_sprite_tile, sprite_slot};
+use sf_video::sprite_bank::{encode_sprite_tile, sprite_slot, SpriteBank};
+
+use crate::kage_frames::KAGE_ART_PENS;
 use sf_video::vs_screens::SCREEN_COLUMNS;
 
 const RYU_PALETTE: usize = 0x1ba68;
@@ -21,12 +23,6 @@ const EYE_PEN: u8 = 6;
 const PENS: [u16; 15] = [
     0x000, 0x430, 0x643, 0x865, 0xa76, 0xc98, 0xf43, 0x657, 0x300, 0x601, 0xa12, 0x112, 0x213,
     0x324, 0x546,
-];
-
-// Kage's story costume uses darker hair and warmer red cloth accents.
-const KAGE_PENS: [u16; 15] = [
-    0x000, 0x431, 0x654, 0x876, 0xa86, 0xdb9, 0xf63, 0x756, 0x201, 0x402, 0x713, 0x112, 0x224,
-    0x436, 0x657,
 ];
 
 // Hadoken flight shades (pens 1–6) and the impact highlight (pen 7).
@@ -128,9 +124,11 @@ fn eye_tile(assets: &Assets, code: u16, pixels: &[(usize, usize)]) -> (usize, [[
 }
 
 /// Change only the spike's loaded assets. Ryu is the only fighter in the
-/// demo who uses this body palette and these tiles.
+/// demo who uses this body palette and these tiles. Kage's body row holds
+/// the pens of his own drawings, which [`apply_kage_frames`] puts in place
+/// of Ryu's.
 pub(crate) fn apply(assets: &mut Assets, profile: EvilRyuPlaytest) {
-    let pens = if profile.is_kage() { KAGE_PENS } else { PENS };
+    let pens = if profile.is_kage() { KAGE_ART_PENS } else { PENS };
     for (pen, word) in pens.iter().enumerate() {
         let at = RYU_PALETTE + pen * 2;
         assets.maincpu[at..at + 2].copy_from_slice(&word.to_be_bytes());
@@ -153,6 +151,23 @@ pub(crate) fn apply(assets: &mut Assets, profile: EvilRyuPlaytest) {
         let at = at + plane_size;
         assets.gfx3[at..at + second.len()].copy_from_slice(&second);
     }
+}
+
+/// Kage's own drawings for every frame Ryu's moves reach (BC8, #34), in a
+/// copy of `bank` (the art pack's poses, when it loaded), with the
+/// playtest's program ROM pointing at them. Evil Ryu's profiles change
+/// nothing and keep `bank`.
+pub(crate) fn apply_kage_frames(
+    assets: &mut Assets,
+    bank: Option<&SpriteBank>,
+    profile: EvilRyuPlaytest,
+) -> Option<(SpriteBank, crate::kage_frames::Report)> {
+    if !profile.is_kage() {
+        return None;
+    }
+    let mut bank = bank.cloned().unwrap_or_default();
+    let report = crate::kage_frames::apply(&mut assets.maincpu, &mut bank);
+    Some((bank, report))
 }
 
 /// Draw the profile's own portrait (BC8, #34) over Ryu's bust block in the

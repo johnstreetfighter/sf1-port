@@ -37,6 +37,9 @@ mod evil_ryu_art;
 mod evil_ryu_vs;
 #[path = "../src/evil_ryu_vs_name.rs"]
 mod evil_ryu_vs_name;
+#[path = "../src/kage_frames.rs"]
+#[allow(dead_code)]
+mod kage_frames;
 
 const FIGHT_LOOP: u32 = 0x3eafa;
 const WORK_RAM: u32 = 0xff8000;
@@ -620,7 +623,22 @@ fn spike_assets() -> (Assets, Art) {
     (assets, art)
 }
 
+/// Kage's playtest draws P1 with Kage's own poses from the extended sprite
+/// bank (BC8, #34); Evil Ryu's draws Ryu's ROM tiles.
+fn assert_kage_drawn(session: &GameSession, profile: EvilRyuPlaytest, kage_frames: bool) {
+    let machine = session.fight_machine().unwrap();
+    let at = (P1_STRUCT + 0x10 - WORK_RAM) as usize;
+    let entity = u16::from_be_bytes(machine.work_ram()[at..at + 2].try_into().unwrap()) as usize;
+    let code = u16::from_be_bytes(machine.state.objectram[entity..entity + 2].try_into().unwrap());
+    let bank_pose = usize::from(code) >= sf_video::sprite_bank::ROM_SPRITE_TILES;
+    assert_eq!(bank_pose, profile.is_kage() && kage_frames, "{} stands in pose {code:#06x}", profile.display_name());
+}
+
 fn boot_spike(profile: EvilRyuPlaytest) -> (GameSession, Frame) {
+    boot_spike_with(profile, true)
+}
+
+fn boot_spike_with(profile: EvilRyuPlaytest, kage_frames: bool) -> (GameSession, Frame) {
     let (mut assets, art) = spike_assets();
     let mut bank = BackgroundBank::new();
     bank.add_vs_screens(&assets).unwrap();
@@ -630,11 +648,12 @@ fn boot_spike(profile: EvilRyuPlaytest) -> (GameSession, Frame) {
     let spike_palette = bank.palette(spike_view.palette).unwrap().to_vec();
     let (satsui_body, satsui_fire) = evil_ryu_art::satsui_art(&assets);
     evil_ryu_art::apply(&mut assets, profile);
+    let kage = if kage_frames { evil_ryu_art::apply_kage_frames(&mut assets, Some(&art.bank), profile) } else { None };
     let mut config = MatchConfig::definitive();
     config.evil_ryu_playtest = Some(profile);
     let mut session = GameSession::new(assets, config)
         .with_satsui_art(satsui_body, satsui_fire)
-        .with_sprite_bank(&art.bank)
+        .with_sprite_bank(kage.as_ref().map_or(&art.bank, |(bank, _)| bank))
         .with_player_tables(&art.catalogues)
         .with_background_bank(bank);
     session.start_evil_ryu_playtest();
@@ -660,6 +679,7 @@ fn boot_spike(profile: EvilRyuPlaytest) -> (GameSession, Frame) {
         (flow_position(machine) == FIGHT_LOOP).then_some(output.frame)
     }).expect("the launcher reaches player control");
     assert!(saw_vs, "the fight showed the private {} versus Sagat intro", profile.display_name());
+    assert_kage_drawn(&session, profile, kage_frames);
     (session, frame)
 }
 
@@ -3648,4 +3668,160 @@ fn arcade_thailand_decider_awakens_only_the_ryu_side() {
             }
         }
     }
+}
+
+/// One frame of [`kage_fight_script`]'s inputs for the side in `player`:
+/// directions forward/back as he faces, `down`/`up`, and buttons.
+fn facing_pad(fight: &Fight, player: u32, forward: Option<bool>, down: bool, up: bool, buttons: &[usize]) -> PlayerInputs {
+    let mut input = PlayerInputs::default();
+    let facing_left = fighter_object(fight, player)[0x37] & 4 != 0;
+    if let Some(forward) = forward {
+        input.directions[usize::from(facing_left == forward)] = true;
+    }
+    input.directions[2] = down;
+    input.directions[3] = up;
+    for &button in buttons {
+        input.buttons[button] = true;
+    }
+    input
+}
+
+/// Kage's whole 1987 kit and Sagat's attacks on him, as (frames, P1, P2)
+/// steps: forward (Some(true)) or back, down, up, buttons.
+type Pad = (Option<bool>, bool, bool, &'static [usize]);
+const IDLE: Pad = (None, false, false, &[]);
+
+fn pad(forward: Option<bool>, down: bool, up: bool, buttons: &'static [usize]) -> Pad {
+    (forward, down, up, buttons)
+}
+
+fn kage_fight_script() -> Vec<(u32, Pad, Pad)> {
+    let mut steps: Vec<(u32, Pad, Pad)> = vec![(40, pad(Some(true), false, false, &[]), IDLE), (20, pad(Some(false), false, false, &[]), IDLE)];
+    // Standing and crouching normals, light to heavy.
+    for button in 0..6usize {
+        let b: &'static [usize] = [&[0][..], &[1], &[2], &[3], &[4], &[5]][button];
+        steps.push((2, (None, false, false, b), IDLE));
+        steps.push((45, IDLE, IDLE));
+        steps.push((2, (None, true, false, b), IDLE));
+        steps.push((45, pad(None, true, false, &[]), IDLE));
+    }
+    // Jumps: up, forward with a kick, back with a punch.
+    steps.extend([
+        (3, pad(None, false, true, &[]), IDLE),
+        (60, IDLE, IDLE),
+        (3, pad(Some(true), false, true, &[]), IDLE),
+        (14, IDLE, IDLE),
+        (2, pad(None, false, false, &[4]), IDLE),
+        (60, IDLE, IDLE),
+        (3, pad(Some(false), false, true, &[]), IDLE),
+        (14, IDLE, IDLE),
+        (2, pad(None, false, false, &[2]), IDLE),
+        (60, IDLE, IDLE),
+    ]);
+    // Hadoken, Shoryuken, Tatsumaki.
+    steps.extend([
+        (2, pad(None, true, false, &[]), IDLE),
+        (2, pad(Some(true), true, false, &[]), IDLE),
+        (2, pad(Some(true), false, false, &[2]), IDLE),
+        (70, IDLE, IDLE),
+        (2, pad(Some(true), false, false, &[]), IDLE),
+        (2, pad(None, true, false, &[]), IDLE),
+        (2, pad(Some(true), true, false, &[2]), IDLE),
+        (80, IDLE, IDLE),
+        (2, pad(None, true, false, &[]), IDLE),
+        (2, pad(Some(false), true, false, &[]), IDLE),
+        (2, pad(Some(false), false, false, &[5]), IDLE),
+        (80, IDLE, IDLE),
+    ]);
+    // Walk in, then Sagat's attacks on him, standing, guarding and crouching.
+    steps.push((60, pad(Some(true), false, false, &[]), IDLE));
+    for (guard, p2) in [
+        (pad(None, false, false, &[]), pad(None, false, false, &[2])),
+        (pad(Some(false), false, false, &[]), pad(None, false, false, &[5])),
+        (pad(None, true, false, &[]), pad(None, true, false, &[5])),
+        (pad(Some(false), true, false, &[]), pad(None, false, false, &[1])),
+    ] {
+        steps.push((2, guard, p2));
+        steps.push((70, guard, IDLE));
+    }
+    // His sweep, then a heavy throw attempt up close.
+    steps.extend([
+        (40, pad(Some(true), false, false, &[]), IDLE),
+        (2, pad(None, true, false, &[5]), IDLE),
+        (60, IDLE, IDLE),
+        (40, pad(Some(true), false, false, &[]), IDLE),
+        (2, pad(Some(true), false, false, &[2]), IDLE),
+        (120, IDLE, IDLE),
+    ]);
+    steps
+}
+
+/// The fighter's grid centre: the 1987 engine keeps it from frame to
+/// frame, and boxes are placed about it.
+fn grid_centre(fight: &Fight, player: u32) -> (u16, u16) {
+    let object = fighter_object(fight, player);
+    let attr = u16::from_be_bytes([object[2], object[3]]);
+    let cell = if attr & 0x400 != 0 { 32 } else { 16 };
+    let top = u16::from_be_bytes([object[4], object[5]]);
+    (center_x(fight, player), top.wrapping_add((u16::from(object[0xc]) + 1) * cell / 2))
+}
+
+#[test]
+fn kage_frames_draw_his_poses_and_leave_the_fight_unchanged() {
+    let (drawn, _) = boot_spike_with(EvilRyuPlaytest::Kage, true);
+    let (stock, _) = boot_spike_with(EvilRyuPlaytest::Kage, false);
+    let (drawn_assets, stock_assets) = (drawn.fight_assets().unwrap(), stock.fight_assets().unwrap());
+    let mut a = fight_with_scripted_sagat(drawn.fight().unwrap());
+    let mut b = fight_with_scripted_sagat(stock.fight().unwrap());
+    let mut codes = std::collections::BTreeSet::new();
+    let mut frames = 0;
+    let mut pictures = Vec::new();
+    let mut rom_grids = std::collections::BTreeSet::new();
+    for (n, p1, p2) in kage_fight_script() {
+        for _ in 0..n {
+            let pad = |fight: &Fight, player, (f, d, u, bs): Pad| facing_pad(fight, player, f, d, u, bs);
+            let (i1, i2) = (pad(&a, P1_STRUCT, p1), pad(&a, CPU_STRUCT, p2));
+            assert_eq!((i1, i2), (pad(&b, P1_STRUCT, p1), pad(&b, CPU_STRUCT, p2)));
+            let drawn_frame = a.step(drawn_assets, i1, i2, false).frame;
+            let stock_frame = b.step(stock_assets, i1, i2, false).frame;
+            frames += 1;
+            if frames % 12 == 0 {
+                pictures.push((drawn_frame, stock_frame));
+            }
+            assert_eq!(a.fight_read(), b.fight_read(), "the same fight on frame {frames}");
+            for player in [P1_STRUCT, CPU_STRUCT] {
+                assert_eq!(grid_centre(&a, player), grid_centre(&b, player), "centre of {player:#x} on frame {frames}");
+                let (oa, ob) = (fighter_object(&a, player), fighter_object(&b, player));
+                // Rows and columns are the drawing's. The hit function and
+                // stream (+0x28, +0x2c) may name the same record at another
+                // place in the data bank, which is built from his poses.
+                for at in (8..0x40).filter(|at| !matches!(at, 0xc | 0xd | 0x28..=0x2f)) {
+                    assert_eq!(oa[at], ob[at], "entity {player:#x} byte {at:#x} on frame {frames}");
+                }
+                for at in [0x28, 0x2c] {
+                    let long = |o: &[u8]| u32::from_be_bytes(o[at..at + 4].try_into().unwrap());
+                    let banked = |a: u32| (sf_engine::data_bank::DATA_BANK_BASE..=sf_engine::data_bank::DATA_BANK_END).contains(&a);
+                    let (la, lb) = (long(oa), long(ob));
+                    assert!(la == lb || banked(la) && banked(lb), "entity {player:#x} long {at:#x} on frame {frames}: {la:#x} {lb:#x}");
+                }
+            }
+            let code = u16::from_be_bytes(fighter_object(&a, P1_STRUCT)[..2].try_into().unwrap());
+            let stock_code = u16::from_be_bytes(fighter_object(&b, P1_STRUCT)[..2].try_into().unwrap());
+            if usize::from(code) >= sf_video::sprite_bank::ROM_SPRITE_TILES {
+                codes.insert(stock_code);
+            } else {
+                rom_grids.insert(code);
+            }
+        }
+    }
+    // SF_KAGE_FRAMES_CLIP: every twelfth frame, Kage's drawings then the
+    // playtest's recoloured Ryu, for a look by eye.
+    if let Some(dir) = std::env::var_os("SF_KAGE_FRAMES_CLIP") {
+        let (drawn, stock): (Vec<Frame>, Vec<Frame>) = pictures.into_iter().unzip();
+        write_clip(&PathBuf::from(&dir).join("kage"), &drawn);
+        write_clip(&PathBuf::from(&dir).join("stock"), &stock);
+    }
+    eprintln!("{frames} frames; Kage drew {} of Ryu's poses: {codes:x?}", codes.len());
+    assert!(codes.len() >= 40, "the script reaches most of his poses ({})", codes.len());
+    assert!(rom_grids.is_empty(), "Kage never shows one of Ryu's ROM grids in his pens: {rom_grids:x?}");
 }

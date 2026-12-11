@@ -57,6 +57,7 @@ use sf_video::render::{Frame, HEIGHT, WIDTH};
 mod evil_ryu_art;
 mod evil_ryu_vs;
 mod evil_ryu_vs_name;
+mod kage_frames;
 
 fn evil_ryu_title(playtest: EvilRyuPlaytest) -> &'static str {
     match playtest {
@@ -384,10 +385,23 @@ impl Game {
 
         let (satsui_body, satsui_fire) = evil_ryu_art::satsui_art(&assets);
         let mut config = self.config.take().unwrap_or_default();
+        let mut sprite_bank = art.as_ref().map(|art| art.bank.clone());
         if let Some(playtest) = self.evil_ryu_playtest {
             config = MatchConfig::definitive();
             config.evil_ryu_playtest = Some(playtest);
             evil_ryu_art::apply(&mut assets, playtest);
+            if let Some((bank, report)) = evil_ryu_art::apply_kage_frames(&mut assets, sprite_bank.as_ref(), playtest) {
+                log.line(
+                    "playtest",
+                    &format!(
+                        "Kage draws his own {} poses in {} of Ryu's frame records and {} move headers",
+                        report.placed.len(),
+                        report.records,
+                        report.headers
+                    ),
+                );
+                sprite_bank = Some(bank);
+            }
         }
         let saved_world_tour = files::load_world_tour(&self.app_dir, log);
         let mut session = GameSession::new(assets, config)
@@ -401,11 +415,10 @@ impl Game {
         if let Some((id, error)) = self.look_failed.take() {
             session.look_failed(&id, &error);
         }
-        if let Some(art) = &art {
-            session = session.with_sprite_bank(&art.bank).with_player_tables(&art.catalogues);
-        } else {
-            session = session.with_player_tables(&[]);
+        if let Some(bank) = &sprite_bank {
+            session = session.with_sprite_bank(bank);
         }
+        session = session.with_player_tables(art.as_ref().map_or(&[][..], |art| &art.catalogues[..]));
         if let Some(bank) = stages {
             session = session.with_background_bank(bank);
         }
