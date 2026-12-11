@@ -653,7 +653,11 @@ fn boot_spike_with(profile: EvilRyuPlaytest, kage_frames: bool) -> (GameSession,
     let spike_palette = bank.palette(spike_view.palette).unwrap().to_vec();
     let (satsui_body, satsui_fire) = evil_ryu_art::satsui_art(&assets);
     evil_ryu_art::apply(&mut assets, profile);
-    let kage = if kage_frames { evil_ryu_art::apply_kage_frames(&mut assets, Some(&art.bank), profile) } else { None };
+    let kage = if kage_frames {
+        evil_ryu_art::apply_kage_frames(&mut assets, Some(&art.bank), &art.catalogues, profile)
+    } else {
+        None
+    };
     let mut catalogues = art.catalogues.clone();
     catalogues.extend(kage.as_ref().and_then(|(_, report)| report.catalogue.clone()));
     let evil = if kage_frames {

@@ -334,8 +334,9 @@ fn drawn_pose(art: Option<&Catalogue>, name: &str, pose: (PoseGeom, [u8; 16])) -
     (geom, rebase_boxes(pose.1, &pose.0, &geom))
 }
 
-/// Evil Ryu's drawings outside his move streams (BC8, #34): his demon's own
-/// throw, and bank copies of the 1987 records the engine loads itself.
+/// Evil Ryu's or Kage's drawings outside his move streams (BC8, #34): his
+/// demon's own throw, and bank copies of the 1987 records the engine loads
+/// itself.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 struct EvilRyuArt {
     demon_throw: Option<ThrowEntry>,
@@ -802,9 +803,17 @@ impl DataBank {
                     st_ken_shoryuken::build(rom, &mut region);
                     st_ken_throws::build(rom, &mut region);
                 }
-                let evil_ryu = evil
+                // His demon's own grab and the frames the engine loads itself,
+                // in Evil Ryu's playtests or Kage's (Kage II's demon).
+                let satsui = evil.or_else(|| {
+                    catalogues
+                        .iter()
+                        .find(|c| c.fighter == KAGE_CATALOGUE)
+                        .filter(|_| fighter == TournamentFighter::Ryu)
+                });
+                let evil_ryu = satsui
                     .filter(|_| rom.len() >= 0x40000)
-                    .map(|evil| evil_ryu_art::write(rom, &mut region, evil, catalogue));
+                    .map(|art| evil_ryu_art::write(rom, &mut region, art, catalogue));
                 if rom.len() >= 0x40000 || entry.is_some() {
                     match fits(region) {
                         Ok(region) => {

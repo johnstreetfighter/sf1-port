@@ -74,7 +74,7 @@ fn kage_frames_cover_ryus_moves_and_keep_his_play() {
     let stock = rom();
     let mut patched = stock.clone();
     let mut bank = SpriteBank::new();
-    let report = apply(&mut patched, &mut bank);
+    let report = apply(&mut patched, &mut bank, &[]);
     let before = ryu_frames(&stock);
     let after = ryu_frames(&patched);
     assert_eq!(before.len(), after.len(), "the same frames");
@@ -155,7 +155,7 @@ fn memory(rom: &[u8], bank: &DataBank) -> Vec<u8> {
 fn kage_own_move_drawings_play_in_his_moves_and_keep_them() {
     let mut rom = rom();
     let mut sprites = SpriteBank::new();
-    let report = apply(&mut rom, &mut sprites);
+    let report = apply(&mut rom, &mut sprites, &[]);
     let kage = report.catalogue.expect("his own-move drawings");
     assert_eq!(kage.poses.len(), KAGE_ART.len());
     let drawn = DataBank::build(&rom, std::slice::from_ref(&kage));
@@ -208,6 +208,40 @@ fn kage_own_move_drawings_play_in_his_moves_and_keep_them() {
             }
         }
     }
+    // Kage II's Raging Demon: the glide and finish the engine loads itself,
+    // and the grab of the demon's own throw.
+    for (at, name) in [(0x0e20, "ashura-senku@glide"), (0x09a8, "sgs-finish@victory")] {
+        assert_eq!(stock.evil_ryu_frame(at), at);
+        let copy = drawn.evil_ryu_frame(at) as usize;
+        assert_ne!(copy, at as usize, "{name} stands in for {at:#x}");
+        let (a, b) = (&drawn_memory[copy..copy + 0x20], &rom[at as usize..at as usize + 0x20]);
+        let keep = |r: &[u8]| [&r[..2], &r[6..8], &r[10..]].concat();
+        assert_eq!(keep(a), keep(b), "the record at {at:#x} keeps all but its grid");
+        let pose = kage.pose(name).unwrap();
+        assert_eq!((u16::from_be_bytes([a[2], a[3]]), a[8], a[9]), (pose.grid.code, pose.grid.rows, pose.grid.cols));
+        shown.insert(name.to_owned());
+    }
+    assert_eq!(stock.evil_ryu_demon_throw(), None);
+    let demon = drawn.evil_ryu_demon_throw().expect("Kage II's demon throws with his grab");
+    let throw = drawn.throw_entry(TournamentFighter::Ryu).unwrap();
+    // His ordinary throw sits later in the bank (his own Ryusokyaku comes
+    // first) but plays as before.
+    let before = stock.throw_entry(TournamentFighter::Ryu).unwrap();
+    for (a, b) in [(throw.throw_header, before.throw_header), (throw.thrown_header, before.thrown_header)] {
+        let walk = |memory: &[u8], h: u32| {
+            let header = FrameRecord::from_header(memory, h).unwrap();
+            let start = u32::from_be_bytes(memory[h as usize + 0x2c..h as usize + 0x30].try_into().unwrap());
+            let frames = walk_stream(memory, Some(header.clone()), start).frames;
+            std::iter::once(header).chain(frames).map(|f| (f.code, f.rows, f.cols, f.duration, f.push, f.flags)).collect::<Vec<_>>()
+        };
+        assert_eq!(walk(&drawn_memory, a), walk(&stock_memory, b), "his ordinary throw is unchanged");
+    }
+    let grab = FrameRecord::from_header(&drawn_memory, demon.throw_header).unwrap();
+    let ordinary = FrameRecord::from_header(&drawn_memory, throw.throw_header).unwrap();
+    let pose = kage.pose("sgs-grab@grab").unwrap();
+    assert_eq!((grab.code, grab.rows, grab.cols), (pose.grid.code, pose.grid.rows, pose.grid.cols));
+    assert_eq!((grab.push, grab.duration, grab.flags, grab.x_offset), (ordinary.push, ordinary.duration, ordinary.flags, ordinary.x_offset));
+    shown.insert("sgs-grab@grab".to_owned());
     let missing: Vec<_> =
         kage.poses.iter().map(|p| &p.name).filter(|n| !shown.contains(*n)).collect();
     assert!(missing.is_empty(), "every own-move drawing plays in his moves; {missing:?} do not");

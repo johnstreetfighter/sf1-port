@@ -18,8 +18,8 @@ pub const KAGE_CATALOGUE: &str = "kage";
 /// lays each drawing on a grid with the same centre as that frame's, so
 /// the frame's boxes, steps and placement stay as they are; only the
 /// drawing changes. A pose the catalogue lacks keeps the 1987 frame.
-pub const KAGE_ART: [(&str, &str, ArtFrame); 18] = {
-    use ArtFrame::{Record, Strike};
+pub const KAGE_ART: [(&str, &str, ArtFrame); 20] = {
+    use ArtFrame::{Record, Strike, ThrowGrab};
     [
         ("senha-1@gather", "senha-1", Record(GATHER)),
         ("senha-2@punch", "senha-2", Strike(0x10)),
@@ -39,6 +39,10 @@ pub const KAGE_ART: [(&str, &str, ArtFrame); 18] = {
         ("ryusokyaku-1@raise", "ryusokyaku-1", Record(super::sf4::LEG_RAISE)),
         ("ryusokyaku-2@drop", "ryusokyaku-2", Record(super::sf4::LEG_DROP)),
         ("ryusokyaku-2@land", "ryusokyaku-2", Record(super::sf4::LAND)),
+        // Kage II's Raging Demon: its grab and finish (the glide is
+        // ashura-senku@glide above).
+        ("sgs-grab@grab", "sgs-grab", ThrowGrab),
+        ("sgs-finish@victory", "sgs-finish", Record(super::evil_ryu_art::VICTORY)),
     ]
 };
 

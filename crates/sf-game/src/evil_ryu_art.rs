@@ -231,13 +231,14 @@ pub(crate) fn apply_evil_ryu_frames(
 pub(crate) fn apply_kage_frames(
     assets: &mut Assets,
     bank: Option<&SpriteBank>,
+    catalogues: &[Catalogue],
     profile: EvilRyuPlaytest,
 ) -> Option<(SpriteBank, crate::kage_frames::Report)> {
     if !profile.is_kage() {
         return None;
     }
     let mut bank = bank.cloned().unwrap_or_default();
-    let report = crate::kage_frames::apply(&mut assets.maincpu, &mut bank);
+    let report = crate::kage_frames::apply(&mut assets.maincpu, &mut bank, catalogues);
     Some((bank, report))
 }
 

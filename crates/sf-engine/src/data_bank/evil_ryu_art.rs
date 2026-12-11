@@ -41,16 +41,20 @@ pub(super) const GLIDE: u32 = 0x0e20;
 pub(super) const VICTORY: u32 = 0x09a8;
 
 /// The frames the engine loads itself, and the demon's grab, drawing Evil
-/// Ryu: copies of the 1987 records with his drawings' grids.
+/// Ryu, or Kage in Kage II (whose Raging Demon is the same code): copies of
+/// the 1987 records with the drawings' grids, for the poses `art` has.
 pub(super) fn write(
     rom: &[u8],
     region: &mut Region,
-    evil: &Catalogue,
+    art: &Catalogue,
     ryu: Option<&Catalogue>,
 ) -> EvilRyuArt {
     let mut frames = Vec::new();
     for (name, at) in [("ashura-senku@glide", GLIDE), ("sgs-finish@victory", VICTORY)] {
-        let (drawn, _) = drawn_pose(Some(evil), name, (rom_pose(rom, at), rom_boxes(rom, at)));
+        if art.pose(name).is_none() {
+            continue;
+        }
+        let (drawn, _) = drawn_pose(Some(art), name, (rom_pose(rom, at), rom_boxes(rom, at)));
         let mut record: [u8; 0x20] = std::array::from_fn(|i| rom_b(rom, at + i as u32));
         record[2..4].copy_from_slice(&drawn.code.to_be_bytes());
         record[4..6].copy_from_slice(&drawn.attr.to_be_bytes());
@@ -58,8 +62,9 @@ pub(super) fn write(
         record[9] = drawn.cols;
         frames.push((at, region.put(&record)));
     }
-    let grab = |pose: PoseGeom| drawn_pose(Some(evil), "sgs-grab@grab", (pose, [0; 16])).0;
+    let grab = |pose: PoseGeom| drawn_pose(Some(art), "sgs-grab@grab", (pose, [0; 16])).0;
     let demon_throw = match ryu {
+        _ if art.pose("sgs-grab@grab").is_none() => None,
         Some(ryu) => build_throws(rom, region, TournamentFighter::Ryu, ryu, &grab).ok(),
         None => Some(build_shoto_rom_throws(rom, region, TournamentFighter::Ryu, &grab)),
     };
