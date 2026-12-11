@@ -38,12 +38,18 @@ const VS_PENS: [u16; 15] = [
     PENS[11], PENS[12], PENS[13], PENS[14],
 ];
 
-// Evil Ryu's and Kage's own VS portraits: 96x96 pens of their VS pens, pen
-// 15 the VS backdrop, in the ROM bust's framing (BC8, #34). Pen 11 marks the
+// Evil Ryu's and Kage's own VS portraits (BC8, #34): 96x96 pens in the ROM
+// bust's framing, pen 15 the VS backdrop. Evil Ryu's pen 11 marks his
 // glowing eyes in the fight's red.
 const EVIL_RYU_BUST: &[u8] = include_bytes!("../../../assets/sf1-port-art/evil-ryu/vs-bust.png");
 const KAGE_BUST: &[u8] = include_bytes!("../../../assets/sf1-port-art/kage/vs-bust.png");
 const BUST_EYE_PEN: u8 = 11;
+// Kage's portrait colours: outline, grey skin (1-5), violet hair (6-8), red
+// headband (9-10), glowing eyes (11), horns (12), violet cracks (13).
+const KAGE_BUST_COLOURS: [u16; 16] = [
+    0x112, 0x433, 0x544, 0x765, 0x987, 0xdb9, 0x323, 0x535, 0x959, 0x701, 0xb00, 0xe01, 0xfec, 0xc8d,
+    0x000, 0x111,
+];
 const BUST_PIXELS: usize = BLOCK_TILES * 16;
 
 // Visible eyes in the ROM's movement, guard, attack, and hit poses. A pair
@@ -204,21 +210,15 @@ pub(crate) fn bust_pens(profile: EvilRyuPlaytest) -> Vec<u8> {
     bust.pens
 }
 
-/// The xRGB444 colour each portrait pen shows on the VS screen, eye tiles
-/// included: the playtest's VS pens (Kage's for the Kage profiles), the
-/// fight's red eye for pen 11, and the VS backdrop (`0x111`) for pen 15.
+/// The xRGB444 colour each portrait pen shows on the VS screen, pen 15 the
+/// VS backdrop (`0x111`). Evil Ryu's portrait uses the playtest's VS pens
+/// with the fight's red eye for pen 11; Kage's has its own colours.
 pub(crate) fn bust_colours(profile: EvilRyuPlaytest) -> [u16; 16] {
-    let mut pens = VS_PENS;
-    let mut eye = PENS[usize::from(EYE_PEN)];
     if profile.is_kage() {
-        pens[1..3].copy_from_slice(&KAGE_PENS[1..3]);
-        pens[4..7].copy_from_slice(&KAGE_PENS[3..6]);
-        pens[7] = 0xfdb;
-        pens[8..].copy_from_slice(&KAGE_PENS[8..]);
-        eye = KAGE_PENS[usize::from(EYE_PEN)];
+        return KAGE_BUST_COLOURS;
     }
     let mut colours = [0x111; 16];
-    colours[..15].copy_from_slice(&pens);
-    colours[usize::from(BUST_EYE_PEN)] = eye;
+    colours[..15].copy_from_slice(&VS_PENS);
+    colours[usize::from(BUST_EYE_PEN)] = PENS[usize::from(EYE_PEN)];
     colours
 }

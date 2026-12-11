@@ -1957,19 +1957,106 @@
       ],
       "prompt": "Summary (exact text in OpenArt's history under this job): Ryu's ROM VS bust redrawn as Kage with the official portrait's horns, red eyes, fangs and scowl, shirtless, in the bust's framing and 1987 pixel style.",
       "candidates": 2,
+      "kept": [],
+      "note": "The maintainer picked candidate 2 with the eyes corrected. It shipped briefly fitted to the playtest's Kage pens, which broke its edges (a 128-pixel drawing shrunk to 96 by sampling) and muddied the skin; the redo 0zIhXT0Pad65pgdEF00s replaced it."
+    },
+    {
+      "at": "2026-12-11T18:20:00Z",
+      "move": "vs bust (redo at the bust grid)",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "0zIhXT0Pad65pgdEF00s",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1024,
+        1024
+      ],
+      "seed": 0,
+      "palette": [
+        "#111122",
+        "#332211",
+        "#223344",
+        "#880022",
+        "#553333",
+        "#224466",
+        "#664444",
+        "#cc1111",
+        "#553366",
+        "#226677",
+        "#775555",
+        "#996666",
+        "#aa8877",
+        "#aa66bb",
+        "#ccbbbb"
+      ],
+      "references": [
+        {
+          "upload": "BB1epLCg1ynbN41rXQdP: Ryu's ROM VS bust at 8x (its 98 by 97 grid) beside Kage bust candidate 2 of kInxfXc4SmpsuMkxSC3F",
+          "usage": "the grid and framing from the ROM bust, the design from candidate 2",
+          "note": ""
+        }
+      ],
+      "prompt": "Summary (exact text in OpenArt's history under this job): candidate 2 redrawn on the ROM bust's 98 by 97 pixel grid and framing, its design and colours kept, eyes solid glowing red.",
+      "candidates": 2,
       "kept": [
         {
-          "candidate": 1,
+          "candidate": 0,
           "pose": "vs-bust",
-          "crc32": "53ab1d87",
+          "crc32": "d9766139",
           "touch_ups": [
-            "Sampled on a 98 by 97 grid over the image (the ROM bust crop's size), the 96x96 bust block taken 1 pixel in from the left.",
-            "Mapped by role (headband, hair and cracks, skin and horns) to the playtest's Kage VS pens by brightness.",
-            "Eyes repainted as solid glowing red (35 pixels of whites and irises set to the eye pen), the maintainer's correction after picking it."
+            "Recovered on its own 128-pixel grid (8 screen pixels each).",
+            "Shrunk to the 96x96 bust block by area averaging (the ROM framing kept).",
+            "Reduced to 14 colours of its own by clustering seeded with his roles (outline, five skin greys, three hair violets, two headband reds, eye glow, horn cream, crack violet), snapped to 12-bit; the mid skin grey warmed from 0x554 to 0x544."
           ]
         }
       ],
-      "note": "The maintainer picked candidate 2 with the eyes corrected to glow like candidate 1's. It replaces the playtest's recoloured bust with drawn horns and fangs."
+      "note": "Both candidates came back on a 128-pixel grid again. The maintainer chose candidate 1 shrunk to 96 pixels in its own colours."
+    },
+    {
+      "at": "2026-12-11T18:45:00Z",
+      "move": "vs bust (drawn into the middle 768 pixels)",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "qRbNhIQEFB0BYB0x8bPR",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1024,
+        1024
+      ],
+      "seed": 0,
+      "palette": [
+        "#111122",
+        "#332211",
+        "#223344",
+        "#880022",
+        "#553333",
+        "#224466",
+        "#664444",
+        "#cc1111",
+        "#553366",
+        "#226677",
+        "#775555",
+        "#996666",
+        "#aa8877",
+        "#aa66bb",
+        "#ccbbbb"
+      ],
+      "references": [
+        {
+          "upload": "Ot2M3WH3uhMOQS0w4beS: Ryu's ROM VS bust block (96x96) at 8x, centred on a 1024 grey canvas",
+          "usage": "the layout: 96 cells at NB3 8-pixel pitch",
+          "note": ""
+        },
+        {
+          "candidate": "0zIhXT0Pad65pgdEF00s#1",
+          "usage": "the design and pixel size",
+          "note": ""
+        }
+      ],
+      "prompt": "Summary (exact text in OpenArt's history under this job): the redo's candidate 1 drawn in a centred square three quarters of the canvas, framed like the ROM bust, at the same pixel size, grey margin.",
+      "candidates": 2,
+      "kept": [],
+      "note": "The square came out at exactly 768 pixels, but NB3 drew about 128 pixels across it again (6-pixel pitch), so neither candidate was used."
     }
   ]
 }
