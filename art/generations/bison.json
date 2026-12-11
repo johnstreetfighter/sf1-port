@@ -2163,6 +2163,898 @@
       "candidates": 2,
       "kept": [],
       "note": "Not kept: still drawn small (0.82 to 0.91); the job record lists only two input images."
+    },
+    {
+      "at": "2026-12-11T23:30:00Z",
+      "move": "Double Knee Press",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "Rk06SqBYQhE5fc4Y3Klv",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1344,
+        756
+      ],
+      "seed": 0,
+      "palette": [
+        "#440011",
+        "#221122",
+        "#550022",
+        "#771122",
+        "#333344",
+        "#881122",
+        "#662233",
+        "#aa1133",
+        "#774422",
+        "#555555",
+        "#bb7744",
+        "#888888",
+        "#aaaabb",
+        "#ddaa77",
+        "#dddddd"
+      ],
+      "references": [
+        {
+          "upload": "RUNOyvCq0OwlIKsLeFPx: his stance and fierce punch (fierce-punch round, candidate 2)",
+          "usage": "his design, colours and pixel size",
+          "note": ""
+        },
+        {
+          "upload": "KROd6xRt6YbgfTUdtIU4: ROM stances of Ryu, Mike and Sagat side by side",
+          "usage": "the 1987 style",
+          "note": ""
+        }
+      ],
+      "prompt": "Stance, Double Knee Press first and second kick (described from memory, no reference checked).",
+      "candidates": 2,
+      "kept": [
+        {
+          "candidate": 0,
+          "pose": "knee-press-1",
+          "crc32": "fec65930",
+          "touch_ups": [
+            "Recovered from its 5.25-pixel grid (one colour per cell; faint edge shading kept where it touches him), mapped to his pens; small enclosed holes filled."
+          ]
+        },
+        {
+          "candidate": 0,
+          "pose": "knee-press-2",
+          "crc32": "a5adb48d",
+          "touch_ups": [
+            "Recovered from its 5.25-pixel grid (one colour per cell; faint edge shading kept where it touches him), mapped to his pens; small enclosed holes filled."
+          ]
+        }
+      ],
+      "note": "Candidate 1."
+    },
+    {
+      "at": "2026-12-11T23:30:00Z",
+      "move": "air specials",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "VQaZud1a8PmUYk4Xj8Ld",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1344,
+        756
+      ],
+      "seed": 0,
+      "palette": [
+        "#440011",
+        "#221122",
+        "#550022",
+        "#771122",
+        "#333344",
+        "#881122",
+        "#662233",
+        "#aa1133",
+        "#774422",
+        "#555555",
+        "#bb7744",
+        "#888888",
+        "#aaaabb",
+        "#ddaa77",
+        "#dddddd"
+      ],
+      "references": [
+        {
+          "upload": "RUNOyvCq0OwlIKsLeFPx: his stance and fierce punch (fierce-punch round, candidate 2)",
+          "usage": "his design, colours and pixel size",
+          "note": ""
+        },
+        {
+          "upload": "KROd6xRt6YbgfTUdtIU4: ROM stances of Ryu, Mike and Sagat side by side",
+          "usage": "the 1987 style",
+          "note": ""
+        }
+      ],
+      "prompt": "Stance, Head Press, Somersault Skull Diver, Devil Reverse (four figures).",
+      "candidates": 2,
+      "kept": [],
+      "note": "Not kept: the whole picture drew him at about 0.75 of his size."
+    },
+    {
+      "at": "2026-12-11T23:30:00Z",
+      "move": "Psycho Shot",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "brQfSIda4u9GuMeiEVcB",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1344,
+        756
+      ],
+      "seed": 0,
+      "palette": [
+        "#440011",
+        "#221122",
+        "#550022",
+        "#771122",
+        "#333344",
+        "#881122",
+        "#662233",
+        "#aa1133",
+        "#774422",
+        "#555555",
+        "#bb7744",
+        "#888888",
+        "#aaaabb",
+        "#ddaa77",
+        "#dddddd"
+      ],
+      "references": [
+        {
+          "upload": "RUNOyvCq0OwlIKsLeFPx: his stance and fierce punch (fierce-punch round, candidate 2)",
+          "usage": "his design, colours and pixel size",
+          "note": ""
+        },
+        {
+          "upload": "KROd6xRt6YbgfTUdtIU4: ROM stances of Ryu, Mike and Sagat side by side",
+          "usage": "the 1987 style",
+          "note": ""
+        }
+      ],
+      "prompt": "Stance, Psycho Shot wind-up and release (described from memory, no reference checked).",
+      "candidates": 2,
+      "kept": [
+        {
+          "candidate": 0,
+          "pose": "psycho-shot-windup",
+          "crc32": "7679ca58",
+          "touch_ups": [
+            "Recovered from its 5.25-pixel grid (one colour per cell; faint edge shading kept where it touches him), mapped to his pens; small enclosed holes filled."
+          ]
+        },
+        {
+          "candidate": 0,
+          "pose": "psycho-shot",
+          "crc32": "c5a73f47",
+          "touch_ups": [
+            "Recovered from its 5.25-pixel grid (one colour per cell; faint edge shading kept where it touches him), mapped to his pens; small enclosed holes filled."
+          ]
+        }
+      ],
+      "note": "Candidate 1."
+    },
+    {
+      "at": "2026-12-11T23:30:00Z",
+      "move": "Psycho Shot projectile",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "lcO0agTo0TBVp8Bpx5Mx",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1344,
+        756
+      ],
+      "seed": 0,
+      "palette": [
+        "#552299",
+        "#8833dd",
+        "#aa33dd",
+        "#cc77ee",
+        "#ddaaff",
+        "#eeccee",
+        "#eeddff"
+      ],
+      "references": [
+        {
+          "upload": "RUNOyvCq0OwlIKsLeFPx: his stance and fierce punch (fierce-punch round, candidate 2)",
+          "usage": "his design, colours and pixel size",
+          "note": ""
+        },
+        {
+          "upload": "KROd6xRt6YbgfTUdtIU4: ROM stances of Ryu, Mike and Sagat side by side",
+          "usage": "the 1987 style",
+          "note": ""
+        }
+      ],
+      "prompt": "Stance for scale, two flicker frames of an Alpha-style Psycho Shot ball with a trailing tail, in purples.",
+      "candidates": 2,
+      "kept": [],
+      "note": "Candidate 1 kept as a move effect in the flame's 7 pens (not packed: move effects have no Bonus Challenger path yet)."
+    },
+    {
+      "at": "2026-12-11T23:30:00Z",
+      "move": "air specials",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "BceCXudGRz4LDdFLLcu0",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1344,
+        756
+      ],
+      "seed": 0,
+      "palette": [
+        "#440011",
+        "#221122",
+        "#550022",
+        "#771122",
+        "#333344",
+        "#881122",
+        "#662233",
+        "#aa1133",
+        "#774422",
+        "#555555",
+        "#bb7744",
+        "#888888",
+        "#aaaabb",
+        "#ddaa77",
+        "#dddddd"
+      ],
+      "references": [
+        {
+          "upload": "RUNOyvCq0OwlIKsLeFPx: his stance and fierce punch (fierce-punch round, candidate 2)",
+          "usage": "his design, colours and pixel size",
+          "note": ""
+        },
+        {
+          "upload": "KROd6xRt6YbgfTUdtIU4: ROM stances of Ryu, Mike and Sagat side by side",
+          "usage": "the 1987 style",
+          "note": ""
+        }
+      ],
+      "prompt": "Redo: stance, Head Press, Somersault Skull Diver.",
+      "candidates": 2,
+      "kept": [
+        {
+          "candidate": 1,
+          "pose": "head-press",
+          "crc32": "b2ef7f91",
+          "touch_ups": [
+            "Recovered from its 5.25-pixel grid (one colour per cell; faint edge shading kept where it touches him), mapped to his pens; small enclosed holes filled."
+          ]
+        },
+        {
+          "candidate": 1,
+          "pose": "skull-diver",
+          "crc32": "0c669757",
+          "touch_ups": [
+            "Recovered from its 5.25-pixel grid (one colour per cell; faint edge shading kept where it touches him), mapped to his pens; small enclosed holes filled."
+          ]
+        }
+      ],
+      "note": "Candidate 2."
+    },
+    {
+      "at": "2026-12-11T23:30:00Z",
+      "move": "Devil Reverse",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "9THHqoWIaJ2ASxpfXTiH",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1344,
+        756
+      ],
+      "seed": 0,
+      "palette": [
+        "#440011",
+        "#221122",
+        "#550022",
+        "#771122",
+        "#333344",
+        "#881122",
+        "#662233",
+        "#aa1133",
+        "#774422",
+        "#555555",
+        "#bb7744",
+        "#888888",
+        "#aaaabb",
+        "#ddaa77",
+        "#dddddd"
+      ],
+      "references": [
+        {
+          "upload": "RUNOyvCq0OwlIKsLeFPx: his stance and fierce punch (fierce-punch round, candidate 2)",
+          "usage": "his design, colours and pixel size",
+          "note": ""
+        },
+        {
+          "upload": "KROd6xRt6YbgfTUdtIU4: ROM stances of Ryu, Mike and Sagat side by side",
+          "usage": "the 1987 style",
+          "note": ""
+        }
+      ],
+      "prompt": "Stance, Devil Reverse hover and smash (described from memory, no reference checked).",
+      "candidates": 2,
+      "kept": [],
+      "note": "Not kept: the maintainer found it does not look like his Devil Reverse; to be redrawn from a reference."
+    },
+    {
+      "at": "2026-12-11T23:59:00Z",
+      "move": "Devil Reverse",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "6l4DwaUo2CdIaPa3FxtU",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1344,
+        756
+      ],
+      "seed": 0,
+      "palette": [
+        "#440011",
+        "#221122",
+        "#550022",
+        "#771122",
+        "#333344",
+        "#881122",
+        "#662233",
+        "#aa1133",
+        "#774422",
+        "#555555",
+        "#bb7744",
+        "#888888",
+        "#aaaabb",
+        "#ddaa77",
+        "#dddddd"
+      ],
+      "references": [
+        {
+          "upload": "RUNOyvCq0OwlIKsLeFPx: his stance and fierce punch (fierce-punch round, candidate 2)",
+          "usage": "his design, colours and pixel size",
+          "note": ""
+        },
+        {
+          "upload": "KROd6xRt6YbgfTUdtIU4: ROM stances of Ryu, Mike and Sagat side by side",
+          "usage": "the 1987 style",
+          "note": ""
+        }
+      ],
+      "prompt": "Stance, Devil Reverse flip and upside-down flaming strike (Super SF2 Turbo frames). Written from the SuperCombo wiki and Street Fighter wiki references.",
+      "candidates": 2,
+      "kept": [
+        {
+          "candidate": 1,
+          "pose": "devil-reverse-1",
+          "crc32": "a36dbfae",
+          "touch_ups": [
+            "Recovered from its 5.25-pixel grid (one colour per cell; faint edge shading kept where it touches him), mapped to his pens; small enclosed holes filled."
+          ]
+        },
+        {
+          "candidate": 1,
+          "pose": "devil-reverse-2",
+          "crc32": "b89380e2",
+          "touch_ups": [
+            "Recovered from its 5.25-pixel grid (one colour per cell; faint edge shading kept where it touches him), mapped to his pens; small enclosed holes filled."
+          ]
+        }
+      ],
+      "note": "Candidate 2; the fist flame recoloured to the flame purples as a separate move effect."
+    },
+    {
+      "at": "2026-12-11T23:59:00Z",
+      "move": "Double Knee Press",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "qAdIuwr7uLZV95UkeeoH",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1344,
+        756
+      ],
+      "seed": 0,
+      "palette": [
+        "#440011",
+        "#221122",
+        "#550022",
+        "#771122",
+        "#333344",
+        "#881122",
+        "#662233",
+        "#aa1133",
+        "#774422",
+        "#555555",
+        "#bb7744",
+        "#888888",
+        "#aaaabb",
+        "#ddaa77",
+        "#dddddd"
+      ],
+      "references": [
+        {
+          "upload": "RUNOyvCq0OwlIKsLeFPx: his stance and fierce punch (fierce-punch round, candidate 2)",
+          "usage": "his design, colours and pixel size",
+          "note": ""
+        },
+        {
+          "upload": "KROd6xRt6YbgfTUdtIU4: ROM stances of Ryu, Mike and Sagat side by side",
+          "usage": "the 1987 style",
+          "note": ""
+        }
+      ],
+      "prompt": "Stance, Double Knee Press hit 1 on his back and hit 2 leaning back (Super SF2 Turbo and Alpha 2 frames). Written from the SuperCombo wiki and Street Fighter wiki references.",
+      "candidates": 2,
+      "kept": [
+        {
+          "candidate": 1,
+          "pose": "knee-press-1",
+          "crc32": "6e10c7bd",
+          "touch_ups": [
+            "Recovered from its 5.25-pixel grid (one colour per cell; faint edge shading kept where it touches him), mapped to his pens; small enclosed holes filled.",
+            "Enlarged 20% (nearest neighbour) to his size."
+          ]
+        },
+        {
+          "candidate": 1,
+          "pose": "knee-press-2",
+          "crc32": "a7ac8955",
+          "touch_ups": [
+            "Recovered from its 5.25-pixel grid (one colour per cell; faint edge shading kept where it touches him), mapped to his pens; small enclosed holes filled.",
+            "Enlarged 20% (nearest neighbour) to his size."
+          ]
+        }
+      ],
+      "note": "Candidate 2, drawn about 0.82 of his size, enlarged."
+    },
+    {
+      "at": "2026-12-11T23:59:00Z",
+      "move": "Head Press",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "qsN2rJeYXTpAAozFUEHS",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1344,
+        756
+      ],
+      "seed": 0,
+      "palette": [
+        "#440011",
+        "#221122",
+        "#550022",
+        "#771122",
+        "#333344",
+        "#881122",
+        "#662233",
+        "#aa1133",
+        "#774422",
+        "#555555",
+        "#bb7744",
+        "#888888",
+        "#aaaabb",
+        "#ddaa77",
+        "#dddddd"
+      ],
+      "references": [
+        {
+          "upload": "RUNOyvCq0OwlIKsLeFPx: his stance and fierce punch (fierce-punch round, candidate 2)",
+          "usage": "his design, colours and pixel size",
+          "note": ""
+        },
+        {
+          "upload": "KROd6xRt6YbgfTUdtIU4: ROM stances of Ryu, Mike and Sagat side by side",
+          "usage": "the 1987 style",
+          "note": ""
+        }
+      ],
+      "prompt": "Stance, Head Press stomp (Alpha 1-2 and Super SF2 Turbo frames). Written from the SuperCombo wiki and Street Fighter wiki references.",
+      "candidates": 2,
+      "kept": [
+        {
+          "candidate": 0,
+          "pose": "head-press",
+          "crc32": "87aa6cf6",
+          "touch_ups": [
+            "Recovered from its 5.25-pixel grid (one colour per cell; faint edge shading kept where it touches him), mapped to his pens; small enclosed holes filled."
+          ]
+        }
+      ],
+      "note": "Candidate 1."
+    },
+    {
+      "at": "2026-12-11T23:59:00Z",
+      "move": "Psycho Shot",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "EdvHkyULGcO3lPprMTiA",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1344,
+        756
+      ],
+      "seed": 0,
+      "palette": [
+        "#440011",
+        "#221122",
+        "#550022",
+        "#771122",
+        "#333344",
+        "#881122",
+        "#662233",
+        "#aa1133",
+        "#774422",
+        "#555555",
+        "#bb7744",
+        "#888888",
+        "#aaaabb",
+        "#ddaa77",
+        "#dddddd"
+      ],
+      "references": [
+        {
+          "upload": "RUNOyvCq0OwlIKsLeFPx: his stance and fierce punch (fierce-punch round, candidate 2)",
+          "usage": "his design, colours and pixel size",
+          "note": ""
+        },
+        {
+          "upload": "KROd6xRt6YbgfTUdtIU4: ROM stances of Ryu, Mike and Sagat side by side",
+          "usage": "the 1987 style",
+          "note": ""
+        }
+      ],
+      "prompt": "Stance, Psycho Shot wind-up and rising-arm release (Alpha 1-2 frames). Written from the SuperCombo wiki and Street Fighter wiki references.",
+      "candidates": 2,
+      "kept": [
+        {
+          "candidate": 1,
+          "pose": "psycho-shot-windup",
+          "crc32": "9caedc2e",
+          "touch_ups": [
+            "Recovered from its 5.25-pixel grid (one colour per cell; faint edge shading kept where it touches him), mapped to his pens; small enclosed holes filled.",
+            "Floor line in the bottom two rows removed, keeping only the pixels under his body."
+          ]
+        },
+        {
+          "candidate": 1,
+          "pose": "psycho-shot",
+          "crc32": "8add0a4c",
+          "touch_ups": [
+            "Recovered from its 5.25-pixel grid (one colour per cell; faint edge shading kept where it touches him), mapped to his pens; small enclosed holes filled.",
+            "Floor line in the bottom two rows removed, keeping only the pixels under his body."
+          ]
+        }
+      ],
+      "note": "Candidate 2."
+    },
+    {
+      "at": "2026-12-11T23:59:00Z",
+      "move": "Psycho Shot projectile",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "S8rGIJ8fmbHaNdp7c1lj",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1344,
+        756
+      ],
+      "seed": 0,
+      "palette": [
+        "#552299",
+        "#8833dd",
+        "#aa33dd",
+        "#cc77ee",
+        "#ddaaff",
+        "#eeccee",
+        "#eeddff"
+      ],
+      "references": [
+        {
+          "upload": "RUNOyvCq0OwlIKsLeFPx: his stance and fierce punch (fierce-punch round, candidate 2)",
+          "usage": "his design, colours and pixel size",
+          "note": ""
+        },
+        {
+          "upload": "KROd6xRt6YbgfTUdtIU4: ROM stances of Ryu, Mike and Sagat side by side",
+          "usage": "the 1987 style",
+          "note": ""
+        }
+      ],
+      "prompt": "Stance for scale, two flicker frames of a spiky purple-magenta Psycho Shot sphere (Alpha 1-2). Written from the SuperCombo wiki and Street Fighter wiki references.",
+      "candidates": 2,
+      "kept": [],
+      "note": "Candidate 1 kept as a move effect in the flame's 7 pens (not packed: move effects have no Bonus Challenger path yet)."
+    },
+    {
+      "at": "2026-12-11T23:59:00Z",
+      "move": "short and forward kicks",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "3fyYXseKvj21ZX6X1IVB",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1344,
+        756
+      ],
+      "seed": 0,
+      "palette": [
+        "#440011",
+        "#221122",
+        "#550022",
+        "#771122",
+        "#333344",
+        "#881122",
+        "#662233",
+        "#aa1133",
+        "#774422",
+        "#555555",
+        "#bb7744",
+        "#888888",
+        "#aaaabb",
+        "#ddaa77",
+        "#dddddd"
+      ],
+      "references": [
+        {
+          "upload": "RUNOyvCq0OwlIKsLeFPx: his stance and fierce punch (fierce-punch round, candidate 2)",
+          "usage": "his design, colours and pixel size",
+          "note": ""
+        },
+        {
+          "upload": "KROd6xRt6YbgfTUdtIU4: ROM stances of Ryu, Mike and Sagat side by side",
+          "usage": "the 1987 style",
+          "note": ""
+        }
+      ],
+      "prompt": "Stance, knee-lift short and leaning side-kick forward (Alpha 3 frames). Written from the SuperCombo wiki and Street Fighter wiki references.",
+      "candidates": 2,
+      "kept": [
+        {
+          "candidate": 1,
+          "pose": "short-kick",
+          "crc32": "b9e8c144",
+          "touch_ups": [
+            "Recovered from its 5.25-pixel grid (one colour per cell; faint edge shading kept where it touches him), mapped to his pens; small enclosed holes filled.",
+            "Floor line in the bottom two rows removed, keeping only the pixels under his body."
+          ]
+        },
+        {
+          "candidate": 1,
+          "pose": "forward-kick",
+          "crc32": "ea8e1013",
+          "touch_ups": [
+            "Recovered from its 5.25-pixel grid (one colour per cell; faint edge shading kept where it touches him), mapped to his pens; small enclosed holes filled.",
+            "Floor line in the bottom two rows removed, keeping only the pixels under his body."
+          ]
+        }
+      ],
+      "note": "Candidate 2."
+    },
+    {
+      "at": "2026-12-11T23:59:00Z",
+      "move": "close fierce and slide",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "pcZf7IOpxAoLWpL0HDUx",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1344,
+        756
+      ],
+      "seed": 0,
+      "palette": [
+        "#440011",
+        "#221122",
+        "#550022",
+        "#771122",
+        "#333344",
+        "#881122",
+        "#662233",
+        "#aa1133",
+        "#774422",
+        "#555555",
+        "#bb7744",
+        "#888888",
+        "#aaaabb",
+        "#ddaa77",
+        "#dddddd"
+      ],
+      "references": [
+        {
+          "upload": "RUNOyvCq0OwlIKsLeFPx: his stance and fierce punch (fierce-punch round, candidate 2)",
+          "usage": "his design, colours and pixel size",
+          "note": ""
+        },
+        {
+          "upload": "KROd6xRt6YbgfTUdtIU4: ROM stances of Ryu, Mike and Sagat side by side",
+          "usage": "the 1987 style",
+          "note": ""
+        }
+      ],
+      "prompt": "Stance, close fierce uppercut and the crouching-roundhouse slide (Alpha 3 frames). Written from the SuperCombo wiki and Street Fighter wiki references.",
+      "candidates": 2,
+      "kept": [
+        {
+          "candidate": 1,
+          "pose": "close-fierce",
+          "crc32": "75031e89",
+          "touch_ups": [
+            "Recovered from its 5.25-pixel grid (one colour per cell; faint edge shading kept where it touches him), mapped to his pens; small enclosed holes filled.",
+            "Floor line in the bottom two rows removed, keeping only the pixels under his body."
+          ]
+        },
+        {
+          "candidate": 1,
+          "pose": "slide",
+          "crc32": "b37c4144",
+          "touch_ups": [
+            "Recovered from its 5.25-pixel grid (one colour per cell; faint edge shading kept where it touches him), mapped to his pens; small enclosed holes filled.",
+            "Floor line in the bottom two rows removed, keeping only the pixels under his body."
+          ]
+        }
+      ],
+      "note": "Candidate 2."
+    },
+    {
+      "tool": "OpenArt nano-banana-3 image2image",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1344,
+        756
+      ],
+      "seed": 0,
+      "palette": [
+        "#440011",
+        "#221122",
+        "#550022",
+        "#771122",
+        "#333344",
+        "#881122",
+        "#662233",
+        "#aa1133",
+        "#774422",
+        "#555555",
+        "#bb7744",
+        "#888888",
+        "#aaaabb",
+        "#ddaa77",
+        "#dddddd"
+      ],
+      "references": [
+        {
+          "upload": "RUNOyvCq0OwlIKsLeFPx: his stance and fierce punch (fierce-punch round, candidate 2)",
+          "usage": "his design, colours and pixel size",
+          "note": ""
+        },
+        {
+          "upload": "KROd6xRt6YbgfTUdtIU4: ROM stances of Ryu, Mike and Sagat side by side",
+          "usage": "the 1987 style",
+          "note": ""
+        }
+      ],
+      "candidates": 2,
+      "at": "2026-12-12T00:20:00Z",
+      "move": "close fierce punch",
+      "job": "M4EIXxYrGSM4w1bDHYqC",
+      "prompt": "Stance, close fierce wind-up and uppercut in a deep lunge (written from the SuperCombo Alpha 3 close fierce frames).",
+      "kept": [
+        {
+          "candidate": 0,
+          "pose": "close-fierce-windup",
+          "crc32": "ff3bfec5",
+          "touch_ups": [
+            "Recovered from its 5.25-pixel grid (one colour per cell; faint edge shading kept where it touches him), mapped to his pens; small enclosed holes filled.",
+            "Floor line in the bottom two rows removed, keeping only the pixels under his body."
+          ]
+        }
+      ],
+      "note": "Candidate 1 wind-up kept; the uppercuts sat too close to his torso (maintainer)."
+    },
+    {
+      "tool": "OpenArt nano-banana-3 image2image",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1344,
+        756
+      ],
+      "seed": 0,
+      "palette": [
+        "#440011",
+        "#221122",
+        "#550022",
+        "#771122",
+        "#333344",
+        "#881122",
+        "#662233",
+        "#aa1133",
+        "#774422",
+        "#555555",
+        "#bb7744",
+        "#888888",
+        "#aaaabb",
+        "#ddaa77",
+        "#dddddd"
+      ],
+      "references": [
+        {
+          "upload": "RUNOyvCq0OwlIKsLeFPx: his stance and fierce punch (fierce-punch round, candidate 2)",
+          "usage": "his design, colours and pixel size",
+          "note": ""
+        },
+        {
+          "upload": "KROd6xRt6YbgfTUdtIU4: ROM stances of Ryu, Mike and Sagat side by side",
+          "usage": "the 1987 style",
+          "note": ""
+        }
+      ],
+      "candidates": 2,
+      "at": "2026-12-12T00:30:00Z",
+      "move": "close fierce punch",
+      "job": "gm71cILqQlXyKtYq0a5A",
+      "prompt": "Stance, close fierce uppercut in the lunge with the fist far out in front.",
+      "kept": [],
+      "note": "Not kept: it swung the far arm, while the wind-up then chosen (candidate 2) had the near arm low."
+    },
+    {
+      "tool": "OpenArt nano-banana-3 image2image",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1344,
+        756
+      ],
+      "seed": 0,
+      "palette": [
+        "#440011",
+        "#221122",
+        "#550022",
+        "#771122",
+        "#333344",
+        "#881122",
+        "#662233",
+        "#aa1133",
+        "#774422",
+        "#555555",
+        "#bb7744",
+        "#888888",
+        "#aaaabb",
+        "#ddaa77",
+        "#dddddd"
+      ],
+      "references": [
+        {
+          "upload": "RUNOyvCq0OwlIKsLeFPx: his stance and fierce punch (fierce-punch round, candidate 2)",
+          "usage": "his design, colours and pixel size",
+          "note": ""
+        },
+        {
+          "upload": "KROd6xRt6YbgfTUdtIU4: ROM stances of Ryu, Mike and Sagat side by side",
+          "usage": "the 1987 style",
+          "note": ""
+        }
+      ],
+      "candidates": 2,
+      "at": "2026-12-12T00:40:00Z",
+      "move": "close fierce punch",
+      "job": "FZPm4qdd9gbxYQ6T3O7n",
+      "prompt": "Stance, close fierce uppercut, naming the near arm as the punching arm.",
+      "kept": [
+        {
+          "candidate": 1,
+          "pose": "close-fierce",
+          "crc32": "a898a7e1",
+          "touch_ups": [
+            "Recovered from its 5.25-pixel grid (one colour per cell; faint edge shading kept where it touches him), mapped to his pens; small enclosed holes filled."
+          ]
+        }
+      ],
+      "note": "It drew the far arm again; candidate 2 kept, paired with the lunge round's candidate 1 wind-up, which winds up that same far arm."
     }
   ]
 }
