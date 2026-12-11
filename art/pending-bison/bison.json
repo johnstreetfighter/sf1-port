@@ -428,7 +428,7 @@
         -40,
         -156
       ],
-      "note": "Devil Reverse strike, upside down (Super SF2 version), candidate 2; shown 45 pixels up. The fist flame is drawn in his greys here; its purple version is a move effect (px/devil-reverse-flame.png, not packed yet). Nano Banana 3 (OpenArt, Project 1987), recovered from its 5.25-pixel grid and mapped to his pens in art/bonus/bison.json. Prompt written from references: SuperCombo wiki frame sets (Super SF2 Turbo, Alpha 1-3 M. Bison) and the Street Fighter wiki."
+      "note": "Devil Reverse strike, upside down (Super SF2 version), candidate 2; shown 45 pixels up. The fist flame is drawn in his greys here; its purple version is a move effect (assets/sf1-port-art/candidates/bison/effects/devil-reverse-flame.png, not packed yet). Nano Banana 3 (OpenArt, Project 1987), recovered from its 5.25-pixel grid and mapped to his pens in art/bonus/bison.json. Prompt written from references: SuperCombo wiki frame sets (Super SF2 Turbo, Alpha 1-3 M. Bison) and the Street Fighter wiki."
     },
     {
       "name": "psycho-shot-windup",
@@ -626,7 +626,7 @@
         -34,
         -111
       ],
-      "note": "Psycho Inferno, hands raised, candidate 2; floor line removed; the pillar is a move effect (px/psycho-inferno-pillar-*.png, not packed yet). Reference: SuperCombo wiki SFV 214P frames. Nano Banana 3 (OpenArt, Project 1987), recovered from its 5.25-pixel grid and mapped to his pens in art/bonus/bison.json."
+      "note": "Psycho Inferno, hands raised, candidate 2; floor line removed; the pillar is a move effect (assets/sf1-port-art/candidates/bison/effects/psycho-inferno-pillar-1.png and -2.png, not packed yet). Reference: SuperCombo wiki SFV 214P frames. Nano Banana 3 (OpenArt, Project 1987), recovered from its 5.25-pixel grid and mapped to his pens in art/bonus/bison.json."
     },
     {
       "name": "backfist-1",
