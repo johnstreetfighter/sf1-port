@@ -17,7 +17,7 @@ pub(crate) fn install(rom: &Assets, bank: &mut BackgroundBank, profile: EvilRyuP
         }
     }
 
-    let view = crate::evil_ryu_art::apply_vs_bust(rom, bank, LayerView { page, ..stock }, profile);
+    let view = crate::evil_ryu_art::apply_vs_bust(bank, LayerView { page, ..stock }, profile);
     if profile.is_kage() {
         crate::evil_ryu_vs_name::apply_kage_vs_name(rom, bank, view);
     } else {

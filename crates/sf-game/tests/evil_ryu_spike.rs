@@ -216,6 +216,29 @@ fn assert_evil_ryu_vs_frame(session: &GameSession, frame: &Frame, stock_view: La
     assert_eq!(frame.argb[160 * WIDTH + 91], 0xff444444);
 }
 
+/// The profile's own VS portrait (BC8, #34) fills the left bust block pixel
+/// for pixel, in the playtest's VS colours with red eyes.
+fn assert_drawn_bust(frame: &Frame, profile: EvilRyuPlaytest) {
+    let pens = evil_ryu_art::bust_pens(profile);
+    let colours = evil_ryu_art::bust_colours(profile);
+    let argb = |word: u16| {
+        let four = |v: u16| u32::from(v & 0xf) * 0x11;
+        0xff00_0000 | four(word >> 8) << 16 | four(word >> 4) << 8 | four(word)
+    };
+    let side = (pens.len() as f64).sqrt() as usize;
+    assert!(pens.contains(&11), "the portrait shows his eyes");
+    for y in 0..side {
+        for x in 0..side {
+            let pen = pens[y * side + x];
+            assert_eq!(
+                frame.argb[(32 + y) * WIDTH + 64 + x],
+                argb(colours[usize::from(pen)]),
+                "bust pixel {x},{y} (pen {pen})"
+            );
+        }
+    }
+}
+
 fn restart_round(session: &mut GameSession) {
     let mut pause = FrameInputs::default();
     pause.menu.start = true;
@@ -626,6 +649,7 @@ fn boot_spike(profile: EvilRyuPlaytest) -> (GameSession, Frame) {
             && state.bg_scroll == spike_view.scroll && state.paletteram[..0x200] == spike_palette
         {
             assert_evil_ryu_vs_frame(&session, &output.frame, stock_view);
+            assert_drawn_bust(&output.frame, profile);
             if profile == EvilRyuPlaytest::UltraSf2 {
                 capture_frame("SF_EVIL_RYU_VS_CAPTURE", &output.frame);
             } else if let Some(dir) = alpha_clip_dir(profile, "vs") {

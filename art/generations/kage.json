@@ -1918,6 +1918,58 @@
         }
       ],
       "note": "Stance 92 pixels on the detected grids (5.25 and 4.74). The maintainer picked candidate 2; approved on the review page."
+    },
+    {
+      "at": "2026-12-11T17:40:00Z",
+      "move": "vs bust",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "kInxfXc4SmpsuMkxSC3F",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1024,
+        1024
+      ],
+      "seed": 0,
+      "palette": [
+        "#111122",
+        "#332211",
+        "#223344",
+        "#880022",
+        "#553333",
+        "#224466",
+        "#664444",
+        "#cc1111",
+        "#553366",
+        "#226677",
+        "#775555",
+        "#996666",
+        "#aa8877",
+        "#aa66bb",
+        "#ccbbbb"
+      ],
+      "references": [
+        {
+          "upload": "pF46rcrNxMnmnlsJANvd: Ryu's ROM VS bust (98x97, sf_video::busts), Capcom's official SFV Kage portrait (Kage_Portrait.png on the Street Fighter wiki, cropped to his head), and his approved stance rom-0063, 5x",
+          "usage": "framing from the ROM bust, face from the official portrait, colours from the sprite",
+          "note": ""
+        }
+      ],
+      "prompt": "Summary (exact text in OpenArt's history under this job): Ryu's ROM VS bust redrawn as Kage with the official portrait's horns, red eyes, fangs and scowl, shirtless, in the bust's framing and 1987 pixel style.",
+      "candidates": 2,
+      "kept": [
+        {
+          "candidate": 1,
+          "pose": "vs-bust",
+          "crc32": "53ab1d87",
+          "touch_ups": [
+            "Sampled on a 98 by 97 grid over the image (the ROM bust crop's size), the 96x96 bust block taken 1 pixel in from the left.",
+            "Mapped by role (headband, hair and cracks, skin and horns) to the playtest's Kage VS pens by brightness.",
+            "Eyes repainted as solid glowing red (35 pixels of whites and irises set to the eye pen), the maintainer's correction after picking it."
+          ]
+        }
+      ],
+      "note": "The maintainer picked candidate 2 with the eyes corrected to glow like candidate 1's. It replaces the playtest's recoloured bust with drawn horns and fangs."
     }
   ]
 }
