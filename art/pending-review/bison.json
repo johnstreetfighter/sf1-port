@@ -66,7 +66,7 @@
     },
     "crouch-forward": {
       "origin": "generated",
-      "crc32": "f197d808",
+      "crc32": "112c485c",
       "verdict": "approved",
       "rejections": 0,
       "next": "none"
@@ -80,21 +80,21 @@
     },
     "crouch-jab": {
       "origin": "generated",
-      "crc32": "a5408ca6",
+      "crc32": "661fd512",
       "verdict": "approved",
       "rejections": 0,
       "next": "none"
     },
     "crouch-short": {
       "origin": "generated",
-      "crc32": "5df48089",
+      "crc32": "d790e757",
       "verdict": "approved",
       "rejections": 0,
       "next": "none"
     },
     "crouch-strong": {
       "origin": "generated",
-      "crc32": "d7113805",
+      "crc32": "603a40de",
       "verdict": "approved",
       "rejections": 1,
       "next": "none"
@@ -150,7 +150,7 @@
     },
     "forward-kick": {
       "origin": "generated",
-      "crc32": "ea8e1013",
+      "crc32": "bddad896",
       "verdict": "approved",
       "rejections": 0,
       "next": "none"
@@ -213,7 +213,7 @@
     },
     "jab": {
       "origin": "generated",
-      "crc32": "8e64844c",
+      "crc32": "7a4737e2",
       "verdict": "approved",
       "rejections": 0,
       "next": "none"
@@ -234,7 +234,7 @@
     },
     "jumping-forward": {
       "origin": "generated",
-      "crc32": "484dfab0",
+      "crc32": "cbf72ea3",
       "verdict": "approved",
       "rejections": 0,
       "next": "none"
@@ -248,7 +248,7 @@
     },
     "jumping-jab": {
       "origin": "generated",
-      "crc32": "4bb5792e",
+      "crc32": "d129f4cc",
       "verdict": "approved",
       "rejections": 0,
       "next": "none"
@@ -269,14 +269,14 @@
     },
     "jumping-short": {
       "origin": "generated",
-      "crc32": "7aa8c30b",
+      "crc32": "f65be1b5",
       "verdict": "approved",
       "rejections": 0,
       "next": "none"
     },
     "jumping-strong": {
       "origin": "generated",
-      "crc32": "611d9011",
+      "crc32": "e5644817",
       "verdict": "approved",
       "rejections": 0,
       "next": "none"
@@ -374,7 +374,7 @@
     },
     "short-kick": {
       "origin": "generated",
-      "crc32": "b9e8c144",
+      "crc32": "cf72026e",
       "verdict": "approved",
       "rejections": 1,
       "next": "none"
@@ -402,7 +402,7 @@
     },
     "strong-punch": {
       "origin": "generated",
-      "crc32": "f7fdf907",
+      "crc32": "2215a48b",
       "verdict": "approved",
       "rejections": 0,
       "next": "none"

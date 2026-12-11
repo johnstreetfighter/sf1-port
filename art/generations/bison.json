@@ -1175,7 +1175,7 @@
       "note": "Both candidates approved by the maintainer as the flame's two flicker frames (an overlay move effect, its own 7 pens); not packed yet: move effects have no Bonus Challenger path."
     },
     {
-      "at": "2026-12-11T20:00:00Z",
+      "at": "2026-12-12T05:00:00Z",
       "move": "standing kicks",
       "tool": "OpenArt nano-banana-3 image2image",
       "job": "fQxu7MhzIdb9hD9pkTpk",
@@ -3773,6 +3773,519 @@
       "candidates": 2,
       "kept": [],
       "note": "Candidate 1 kept as his VS bust: recovered from its 7-pixel grid to 95x103, 15 colours by k-means snapped to 12-bit, the bottom 7 rows of shoulder cropped to fit the 96x96 block. Not packed: Bonus Challengers have no VS bust path yet (Evil Ryu reuses Ryu's). The BISON nameplate is built from the ROM's own letters (B and I from BIRDIE, S from SAGAT, O and N from ADON), no generation."
+    },
+    {
+      "at": "2026-12-12T05:00:00Z",
+      "move": "standing jab and strong (reach redo)",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "ADk7ltgasgF8Dkde7H5R",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1493,
+        640
+      ],
+      "seed": 0,
+      "palette": [
+        "#440011",
+        "#221122",
+        "#550022",
+        "#771122",
+        "#333344",
+        "#881122",
+        "#662233",
+        "#aa1133",
+        "#774422",
+        "#555555",
+        "#bb7744",
+        "#888888",
+        "#aaaabb",
+        "#ddaa77",
+        "#dddddd"
+      ],
+      "references": [
+        {
+          "upload": "RUNOyvCq0OwlIKsLeFPx: his stance and fierce punch (fierce-punch round, candidate 2)",
+          "usage": "his design, colours and pixel size",
+          "note": ""
+        },
+        {
+          "upload": "KROd6xRt6YbgfTUdtIU4: ROM stances of Ryu, Mike and Sagat side by side",
+          "usage": "the 1987 style",
+          "note": ""
+        },
+        {
+          "upload": "0mbTjyhuNMixZuUc75Vd: SFA3 M. Bison stance, jab and far strong (SuperCombo wiki, Street_Fighter_Alpha_3/M._Bison, Sfa3_Dictator_idle/jab/strong1.png), hitbox overlays removed",
+          "usage": "posture and reach only",
+          "note": "official Capcom sprites, posture only (ADR-0030)"
+        }
+      ],
+      "prompt": "Summary (exact text in OpenArt's history under this job): 21:9, stance, long lunging jab, longer lunging far strong (SFA3 postures), fists reaching about as far as his fierce punch.",
+      "candidates": 2,
+      "kept": [
+        {
+          "candidate": 0,
+          "pose": "jab",
+          "crc32": "7a4737e2",
+          "touch_ups": [
+            "Recovered from its 4.45-pixel grid (one colour per cell; faint edge shading kept where it touches him), mapped to his pens; small enclosed holes filled."
+          ]
+        },
+        {
+          "candidate": 0,
+          "pose": "strong-punch",
+          "crc32": "2215a48b",
+          "touch_ups": [
+            "Recovered from its 4.45-pixel grid (one colour per cell; faint edge shading kept where it touches him), mapped to his pens; small enclosed holes filled."
+          ]
+        }
+      ],
+      "note": "Reach redo pilot (the maintainer's playtest: light and medium normals too short; Alpha 3 reach ratios, fierce = 81). 21:9 at 1K keeps his grid: pitch 4.445 px, stance 68x107. Candidate 1 jab and candidate 1 strong picked by the maintainer: reach 81 and 86 with his back foot fixed, as his fierce punch is measured (targets 76, 77). Approved on the review page, 2026-12-11."
+    },
+    {
+      "at": "2026-12-12T05:30:00Z",
+      "move": "standing short and forward (reach redo)",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "ofZ7BnOJyW3e6Owig6xz",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1493,
+        640
+      ],
+      "seed": 0,
+      "palette": [
+        "#440011",
+        "#221122",
+        "#550022",
+        "#771122",
+        "#333344",
+        "#881122",
+        "#662233",
+        "#aa1133",
+        "#774422",
+        "#555555",
+        "#bb7744",
+        "#888888",
+        "#aaaabb",
+        "#ddaa77",
+        "#dddddd"
+      ],
+      "references": [
+        {
+          "upload": "RUNOyvCq0OwlIKsLeFPx: his stance and fierce punch (fierce-punch round, candidate 2)",
+          "usage": "his design, colours and pixel size",
+          "note": ""
+        },
+        {
+          "upload": "KROd6xRt6YbgfTUdtIU4: ROM stances of Ryu, Mike and Sagat side by side",
+          "usage": "the 1987 style",
+          "note": ""
+        },
+        {
+          "upload": "nCXe68TXET5JM1L8IOsK: SFA3 M. Bison stance, standing short, far standing forward (idle, short, forward2) (SuperCombo wiki, Street_Fighter_Alpha_3/M._Bison, Sfa3_Dictator_*.png), hitbox overlays removed",
+          "usage": "posture and reach only",
+          "note": "official Capcom sprites, posture only (ADR-0030)"
+        }
+      ],
+      "prompt": "Summary (exact text in OpenArt's history under this job): 21:9, Stance, knee-lift short, leaning-back straight forward (SFA3 postures), boots reaching about 4/5 and all of his fierce punch's reach.",
+      "candidates": 2,
+      "kept": [],
+      "note": "Not kept: short 41 and forward 61-64 against targets 65 and 80; candidate 2 drew him in brighter reds and too big."
+    },
+    {
+      "at": "2026-12-12T05:30:00Z",
+      "move": "crouching jab and strong (reach redo)",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "LQXDUWNvN8oRqlhpMbF7",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1493,
+        640
+      ],
+      "seed": 0,
+      "palette": [
+        "#440011",
+        "#221122",
+        "#550022",
+        "#771122",
+        "#333344",
+        "#881122",
+        "#662233",
+        "#aa1133",
+        "#774422",
+        "#555555",
+        "#bb7744",
+        "#888888",
+        "#aaaabb",
+        "#ddaa77",
+        "#dddddd"
+      ],
+      "references": [
+        {
+          "upload": "RUNOyvCq0OwlIKsLeFPx: his stance and fierce punch (fierce-punch round, candidate 2)",
+          "usage": "his design, colours and pixel size",
+          "note": ""
+        },
+        {
+          "upload": "KROd6xRt6YbgfTUdtIU4: ROM stances of Ryu, Mike and Sagat side by side",
+          "usage": "the 1987 style",
+          "note": ""
+        },
+        {
+          "upload": "dzjSMPyCie4KTGlidDGW: SFA3 M. Bison stance, crouching jab, crouching strong (idle, crjab, crstrong1) (SuperCombo wiki, Street_Fighter_Alpha_3/M._Bison, Sfa3_Dictator_*.png), hitbox overlays removed",
+          "usage": "posture and reach only",
+          "note": "official Capcom sprites, posture only (ADR-0030)"
+        }
+      ],
+      "prompt": "Summary (exact text in OpenArt's history under this job): 21:9, Stance, deep lunging crouch with a straight-arm jab and strong (SFA3 postures).",
+      "candidates": 2,
+      "kept": [
+        {
+          "candidate": 0,
+          "pose": "crouch-jab",
+          "crc32": "661fd512",
+          "touch_ups": [
+            "Recovered from its 4.45-pixel grid (one colour per cell; faint edge shading kept where it touches him), mapped to his pens; small enclosed holes filled."
+          ]
+        },
+        {
+          "candidate": 0,
+          "pose": "crouch-strong",
+          "crc32": "603a40de",
+          "touch_ups": [
+            "Recovered from its 4.45-pixel grid (one colour per cell; faint edge shading kept where it touches him), mapped to his pens; small enclosed holes filled."
+          ]
+        }
+      ],
+      "note": "Candidate 1 picked by the maintainer: crouching jab 68, crouching strong 72 (targets 66, 71). Candidate 2's crouching jab has a bare fist. Approved on the review page, 2026-12-11."
+    },
+    {
+      "at": "2026-12-12T05:30:00Z",
+      "move": "crouching short and forward (reach redo)",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "GEY2aQaM1Vq02iXvV3Qp",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1493,
+        640
+      ],
+      "seed": 0,
+      "palette": [
+        "#440011",
+        "#221122",
+        "#550022",
+        "#771122",
+        "#333344",
+        "#881122",
+        "#662233",
+        "#aa1133",
+        "#774422",
+        "#555555",
+        "#bb7744",
+        "#888888",
+        "#aaaabb",
+        "#ddaa77",
+        "#dddddd"
+      ],
+      "references": [
+        {
+          "upload": "RUNOyvCq0OwlIKsLeFPx: his stance and fierce punch (fierce-punch round, candidate 2)",
+          "usage": "his design, colours and pixel size",
+          "note": ""
+        },
+        {
+          "upload": "KROd6xRt6YbgfTUdtIU4: ROM stances of Ryu, Mike and Sagat side by side",
+          "usage": "the 1987 style",
+          "note": ""
+        },
+        {
+          "upload": "F2txM231Lhxr3rERQtvP: SFA3 M. Bison stance, crouching short, crouching forward (idle, crshort, crforward) (SuperCombo wiki, Street_Fighter_Alpha_3/M._Bison, Sfa3_Dictator_*.png), hitbox overlays removed",
+          "usage": "posture and reach only",
+          "note": "official Capcom sprites, posture only (ADR-0030)"
+        }
+      ],
+      "prompt": "Summary (exact text in OpenArt's history under this job): 21:9, Stance, low wide squat with the front leg straight along the floor (SFA3 postures).",
+      "candidates": 2,
+      "kept": [
+        {
+          "candidate": 0,
+          "pose": "crouch-short",
+          "crc32": "d790e757",
+          "touch_ups": [
+            "Recovered from its 4.45-pixel grid (one colour per cell; faint edge shading kept where it touches him), mapped to his pens; small enclosed holes filled."
+          ]
+        },
+        {
+          "candidate": 0,
+          "pose": "crouch-forward",
+          "crc32": "112c485c",
+          "touch_ups": [
+            "Recovered from its 4.45-pixel grid (one colour per cell; faint edge shading kept where it touches him), mapped to his pens; small enclosed holes filled."
+          ]
+        }
+      ],
+      "note": "Candidate 1 picked by the maintainer: crouching short 58, crouching forward 61 (targets 69). Candidate 2 has bare hands. Approved on the review page, 2026-12-11."
+    },
+    {
+      "at": "2026-12-12T05:30:00Z",
+      "move": "jumping jab and strong (reach redo)",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "MNLgDc3s3IROuJcjdVrG",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1493,
+        640
+      ],
+      "seed": 0,
+      "palette": [
+        "#440011",
+        "#221122",
+        "#550022",
+        "#771122",
+        "#333344",
+        "#881122",
+        "#662233",
+        "#aa1133",
+        "#774422",
+        "#555555",
+        "#bb7744",
+        "#888888",
+        "#aaaabb",
+        "#ddaa77",
+        "#dddddd"
+      ],
+      "references": [
+        {
+          "upload": "RUNOyvCq0OwlIKsLeFPx: his stance and fierce punch (fierce-punch round, candidate 2)",
+          "usage": "his design, colours and pixel size",
+          "note": ""
+        },
+        {
+          "upload": "KROd6xRt6YbgfTUdtIU4: ROM stances of Ryu, Mike and Sagat side by side",
+          "usage": "the 1987 style",
+          "note": ""
+        },
+        {
+          "upload": "X8vtthRupbcp4zcrmfk3: SFA3 M. Bison stance, neutral jumping jab, forward jumping strong (idle, njjab, fjstrong) (SuperCombo wiki, Street_Fighter_Alpha_3/M._Bison, Sfa3_Dictator_*.png), hitbox overlays removed",
+          "usage": "posture and reach only",
+          "note": "official Capcom sprites, posture only (ADR-0030)"
+        }
+      ],
+      "prompt": "Summary (exact text in OpenArt's history under this job): 21:9, Stance, tucked jumping jab with a straight arm, diving jumping strong (SFA3 postures).",
+      "candidates": 2,
+      "kept": [
+        {
+          "candidate": 0,
+          "pose": "jumping-strong",
+          "crc32": "e5644817",
+          "touch_ups": [
+            "Recovered from its 4.45-pixel grid (one colour per cell; faint edge shading kept where it touches him), mapped to his pens; small enclosed holes filled."
+          ]
+        }
+      ],
+      "note": "Jumping strong candidate 1 picked (68, target 84). Jumping jab not kept (58 and 53 against 76): redone. Candidate 2 has bare fists. Approved on the review page, 2026-12-11."
+    },
+    {
+      "at": "2026-12-12T05:30:00Z",
+      "move": "jumping short and forward (reach redo)",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "QjfMreyJKqIJmetLDRIG",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1493,
+        640
+      ],
+      "seed": 0,
+      "palette": [
+        "#440011",
+        "#221122",
+        "#550022",
+        "#771122",
+        "#333344",
+        "#881122",
+        "#662233",
+        "#aa1133",
+        "#774422",
+        "#555555",
+        "#bb7744",
+        "#888888",
+        "#aaaabb",
+        "#ddaa77",
+        "#dddddd"
+      ],
+      "references": [
+        {
+          "upload": "RUNOyvCq0OwlIKsLeFPx: his stance and fierce punch (fierce-punch round, candidate 2)",
+          "usage": "his design, colours and pixel size",
+          "note": ""
+        },
+        {
+          "upload": "KROd6xRt6YbgfTUdtIU4: ROM stances of Ryu, Mike and Sagat side by side",
+          "usage": "the 1987 style",
+          "note": ""
+        },
+        {
+          "upload": "ryjf8SQuLdJOAhCIQQVO: SFA3 M. Bison stance, neutral jumping short, neutral jumping forward (idle, njshort, njforward) (SuperCombo wiki, Street_Fighter_Alpha_3/M._Bison, Sfa3_Dictator_*.png), hitbox overlays removed",
+          "usage": "posture and reach only",
+          "note": "official Capcom sprites, posture only (ADR-0030)"
+        }
+      ],
+      "prompt": "Summary (exact text in OpenArt's history under this job): 21:9, Stance, jumping knee kick and straight jumping forward kick (SFA3 postures).",
+      "candidates": 2,
+      "kept": [
+        {
+          "candidate": 1,
+          "pose": "jumping-short",
+          "crc32": "f65be1b5",
+          "touch_ups": [
+            "Recovered from its 4.45-pixel grid (one colour per cell; faint edge shading kept where it touches him), mapped to his pens; small enclosed holes filled."
+          ]
+        },
+        {
+          "candidate": 1,
+          "pose": "jumping-forward",
+          "crc32": "cbf72ea3",
+          "touch_ups": [
+            "Recovered from its 4.45-pixel grid (one colour per cell; faint edge shading kept where it touches him), mapped to his pens; small enclosed holes filled."
+          ]
+        }
+      ],
+      "note": "Candidate 2 picked: jumping short 39, jumping forward 70 (targets 49, 82). Candidate 1 has bare hands. Submitted after the batch hit OpenArt's 8-image parallel limit. Approved on the review page, 2026-12-11."
+    },
+    {
+      "at": "2026-12-12T06:00:00Z",
+      "move": "standing short and forward (reach redo 2)",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "tj1SuQg7nWGn6bNgzpEF",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1493,
+        640
+      ],
+      "seed": 0,
+      "palette": [
+        "#440011",
+        "#221122",
+        "#550022",
+        "#771122",
+        "#333344",
+        "#881122",
+        "#662233",
+        "#aa1133",
+        "#774422",
+        "#555555",
+        "#bb7744",
+        "#888888",
+        "#aaaabb",
+        "#ddaa77",
+        "#dddddd"
+      ],
+      "references": [
+        {
+          "upload": "RUNOyvCq0OwlIKsLeFPx: his stance and fierce punch (fierce-punch round, candidate 2)",
+          "usage": "his design, colours and pixel size",
+          "note": ""
+        },
+        {
+          "upload": "KROd6xRt6YbgfTUdtIU4: ROM stances of Ryu, Mike and Sagat side by side",
+          "usage": "the 1987 style",
+          "note": ""
+        },
+        {
+          "upload": "0KMpieEWqIt5cJCN8MXk: SFA3 M. Bison stance and far standing forward (idle, forward2) (SuperCombo wiki, Street_Fighter_Alpha_3/M._Bison, Sfa3_Dictator_*.png), hitbox overlays removed",
+          "usage": "posture and reach only",
+          "note": "official Capcom sprites, posture only (ADR-0030)"
+        }
+      ],
+      "prompt": "Summary (exact text in OpenArt's history under this job): 21:9, Stance, straight snap short at knee height, long leaning straight forward kick, boots reaching about 4/5 and all of his fierce punch's reach, his deep crimson and white gloves pinned.",
+      "candidates": 2,
+      "kept": [
+        {
+          "candidate": 0,
+          "pose": "short-kick",
+          "crc32": "cf72026e",
+          "touch_ups": [
+            "Recovered from its 4.45-pixel grid (one colour per cell; faint edge shading kept where it touches him), mapped to his pens; small enclosed holes filled.",
+            "Floor line under the kicking leg trimmed to the strip under his standing foot."
+          ]
+        },
+        {
+          "candidate": 0,
+          "pose": "forward-kick",
+          "crc32": "bddad896",
+          "touch_ups": [
+            "Recovered from its 4.45-pixel grid (one colour per cell; faint edge shading kept where it touches him), mapped to his pens; small enclosed holes filled.",
+            "Floor line under the kicking leg trimmed to the strip under his standing foot."
+          ]
+        }
+      ],
+      "note": "Candidate 1 picked by the maintainer: short 75 and forward 76 from his standing foot (targets 65, 80); the floor line under the kicking leg trimmed to the strip under his standing foot. Candidate 2's forward came out in brighter reds and cut off. Approved on the review page, 2026-12-11."
+    },
+    {
+      "at": "2026-12-12T06:00:00Z",
+      "move": "jumping jab (reach redo 2)",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "nJ8e1Le90BJgmkZnsY2k",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1493,
+        640
+      ],
+      "seed": 0,
+      "palette": [
+        "#440011",
+        "#221122",
+        "#550022",
+        "#771122",
+        "#333344",
+        "#881122",
+        "#662233",
+        "#aa1133",
+        "#774422",
+        "#555555",
+        "#bb7744",
+        "#888888",
+        "#aaaabb",
+        "#ddaa77",
+        "#dddddd"
+      ],
+      "references": [
+        {
+          "upload": "RUNOyvCq0OwlIKsLeFPx: his stance and fierce punch (fierce-punch round, candidate 2)",
+          "usage": "his design, colours and pixel size",
+          "note": ""
+        },
+        {
+          "upload": "KROd6xRt6YbgfTUdtIU4: ROM stances of Ryu, Mike and Sagat side by side",
+          "usage": "the 1987 style",
+          "note": ""
+        },
+        {
+          "upload": "0a5xs2rBlRrgiTfP54QX: SFA3 M. Bison stance, neutral and forward jumping jabs (idle, njjab, fjjab) (SuperCombo wiki, Street_Fighter_Alpha_3/M._Bison, Sfa3_Dictator_*.png), hitbox overlays removed",
+          "usage": "posture and reach only",
+          "note": "official Capcom sprites, posture only (ADR-0030)"
+        }
+      ],
+      "prompt": "Summary (exact text in OpenArt's history under this job): 21:9, Stance and two jumping jabs pitched forward into a straight-arm punch, white gloves pinned.",
+      "candidates": 2,
+      "kept": [
+        {
+          "candidate": 1,
+          "pose": "jumping-jab",
+          "crc32": "d129f4cc",
+          "touch_ups": [
+            "Recovered from its 4.45-pixel grid (one colour per cell; faint edge shading kept where it touches him), mapped to his pens; small enclosed holes filled."
+          ]
+        }
+      ],
+      "note": "Candidate 2's second figure picked by the maintainer: reach 68 from his body's centre (target 76). Approved on the review page, 2026-12-11."
     }
   ]
 }
