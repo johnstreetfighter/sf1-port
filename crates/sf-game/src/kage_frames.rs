@@ -11,14 +11,23 @@
 //! timing all stay Ryu's: only the drawing changes. A header places its
 //! grid's top absolutely, so its top moves up by the added margin.
 //!
+//! His own moves (Senha Kassatsu, Ashura Senku, Kurekijin, Sekieiken,
+//! Misogi, Ryusokyaku) are built in the extended data bank from Ryu's 1987
+//! frames, some of them shared with Ryu's other moves, so those frames
+//! cannot be re-pointed. Fifteen of his own-move drawings go in the bank the
+//! same way, each centred on the 1987 frame it stands in for
+//! ([`sf_engine::data_bank::KAGE_ART`]), and reach the data bank as the
+//! `kage` catalogue, which his move builders read.
+//!
 //! The playtest changes only its own copy of the program ROM, as the
 //! palette and eye edits in [`crate::evil_ryu_art`] do.
 
 use std::collections::BTreeSet;
 
 use sf_engine::box_audit::{fighter_moves, walk_stream, FrameRecord};
+use sf_engine::data_bank::{kage_frame_pose, KAGE_ART, KAGE_CATALOGUE};
 use sf_engine::roster::TournamentFighter;
-use sf_video::art::{Grid, MAX_ENTRIES};
+use sf_video::art::{Catalogue, Grid, Pens, Pose, Source, MAX_ENTRIES};
 use sf_video::art_pack::decode_png;
 use sf_video::sprite_bank::{SpriteBank, ROM_SPRITE_TILES};
 
@@ -46,6 +55,88 @@ pub(crate) const KAGE_ART_PENS: [u16; 15] = [
 ];
 
 const TRANSPARENT: u8 = 15;
+
+/// His own-move drawings that play (`art/pending-kage/kage.json`): each
+/// one's name, its top-left from his centre on the ground line (facing
+/// right), and the drawing. Zugaihasatsu, Tenmakujinkyaku and the Shun Goku
+/// Satsu grab and finish have no move in his kit yet.
+pub(crate) const OWN_MOVES: [(&str, [i16; 2], &[u8]); 15] = [
+    (
+        "senha-1",
+        [-33, -72],
+        include_bytes!("../../../assets/sf1-port-art/kage/senha-1.png"),
+    ),
+    (
+        "senha-2",
+        [-42, -76],
+        include_bytes!("../../../assets/sf1-port-art/kage/senha-2.png"),
+    ),
+    (
+        "ashura-senku",
+        [-26, -111],
+        include_bytes!("../../../assets/sf1-port-art/kage/ashura-senku.png"),
+    ),
+    (
+        "kurekijin-1",
+        [-23, -87],
+        include_bytes!("../../../assets/sf1-port-art/kage/kurekijin-1.png"),
+    ),
+    (
+        "kurekijin-2",
+        [-35, -74],
+        include_bytes!("../../../assets/sf1-port-art/kage/kurekijin-2.png"),
+    ),
+    (
+        "kurekijin-3",
+        [-35, -74],
+        include_bytes!("../../../assets/sf1-port-art/kage/kurekijin-3.png"),
+    ),
+    (
+        "sekieiken-1",
+        [-25, -63],
+        include_bytes!("../../../assets/sf1-port-art/kage/sekieiken-1.png"),
+    ),
+    (
+        "sekieiken-2",
+        [-25, -123],
+        include_bytes!("../../../assets/sf1-port-art/kage/sekieiken-2.png"),
+    ),
+    (
+        "sekieiken-3",
+        [-27, -111],
+        include_bytes!("../../../assets/sf1-port-art/kage/sekieiken-3.png"),
+    ),
+    (
+        "sekieiken-4",
+        [-26, -65],
+        include_bytes!("../../../assets/sf1-port-art/kage/sekieiken-4.png"),
+    ),
+    (
+        "misogi-1",
+        [-40, -86],
+        include_bytes!("../../../assets/sf1-port-art/kage/misogi-1.png"),
+    ),
+    (
+        "misogi-2",
+        [-36, -61],
+        include_bytes!("../../../assets/sf1-port-art/kage/misogi-2.png"),
+    ),
+    (
+        "misogi-3",
+        [-32, -103],
+        include_bytes!("../../../assets/sf1-port-art/kage/misogi-3.png"),
+    ),
+    (
+        "ryusokyaku-1",
+        [-29, -104],
+        include_bytes!("../../../assets/sf1-port-art/kage/ryusokyaku-1.png"),
+    ),
+    (
+        "ryusokyaku-2",
+        [-41, -78],
+        include_bytes!("../../../assets/sf1-port-art/kage/ryusokyaku-2.png"),
+    ),
+];
 
 pub(crate) const POSES: [KagePose; 71] = [
     KagePose { code: 0x0000, large: false, rows: 5, cols: 2, anchor: [-22, -94], png: include_bytes!("../../../assets/sf1-port-art/kage/rom-0000.png") },
@@ -139,6 +230,8 @@ pub(crate) struct Report {
     pub headers: usize,
     /// Ryu's grids his moves reach with no Kage drawing, which stay Ryu's.
     pub kept: BTreeSet<(u16, bool, u8, u8)>,
+    /// His own-move drawings, for the data bank.
+    pub catalogue: Option<Catalogue>,
 }
 
 /// Every frame record and move header Ryu's moves reach in `rom`: his move
@@ -166,17 +259,16 @@ fn grid_of(frame: &FrameRecord) -> Grid {
     Grid { code: frame.code, large: frame.big(), rows: frame.rows, cols: frame.cols }
 }
 
-/// Lay Kage's pose on a grid centred where Ryu's is: the smallest even
-/// widening on each axis that holds the drawing, in 16-pixel cells when that
-/// stays within the sprite entries a pose may use, else 32-pixel cells.
-/// Returns the grid (its code not yet set), the margin on each side, and
-/// the pens.
-fn lay_out(pose: &KagePose) -> (Grid, (usize, usize), Vec<[[u8; 16]; 16]>, Vec<(usize, usize)>) {
-    let pens = decode_png(pose.png).expect("Kage's poses are indexed PNGs");
-    let ryu = pose.ryu_grid();
-    let (w, h) = (ryu.width() as i32, ryu.height() as i32);
-    // The drawing's top-left in Ryu's grid.
-    let (x, y) = (pose.anchor[0] as i32 + w / 2, pose.anchor[1] as i32 + h);
+/// Lay a drawing on a grid centred where `base` (a 1987 grid's width and
+/// height) is, its top-left at `at` in that grid: the smallest even widening
+/// on each axis that holds the drawing, in 16-pixel cells when that stays
+/// within the sprite entries a pose may use, else 32-pixel cells. Returns
+/// the grid (its code not yet set), the margin on each side, and its tiles.
+fn lay_out(
+    pens: &Pens,
+    (x, y): (i32, i32),
+    (w, h): (i32, i32),
+) -> (Grid, (usize, usize), Vec<[[u8; 16]; 16]>) {
     let over_x = 0.max(-x).max(x + pens.width as i32 - w);
     let over_y = 0.max(-y).max(y + pens.height as i32 - h);
     let fit = |cell: i32| {
@@ -190,22 +282,80 @@ fn lay_out(pose: &KagePose) -> (Grid, (usize, usize), Vec<[[u8; 16]; 16]>, Vec<(
     let margin = (((kw - w) / 2) as usize, ((kh - h) / 2) as usize);
     let grid = Grid { code: 0, large, rows: (kh / cell - 1) as u8, cols: (kw / cell - 1) as u8 };
     let (ox, oy) = (x + margin.0 as i32, y + margin.1 as i32);
-    let mut tiles = Vec::new();
-    let mut offsets = Vec::new();
-    for (_, tx, ty) in grid.tiles() {
-        tiles.push(std::array::from_fn(|row| {
-            std::array::from_fn(|col| {
-                let (px, py) = ((tx + col) as i32 - ox, (ty + row) as i32 - oy);
-                if px >= 0 && py >= 0 && (px as usize) < pens.width && (py as usize) < pens.height {
-                    pens.at(px as usize, py as usize)
-                } else {
-                    TRANSPARENT
-                }
+    let tiles = grid
+        .tiles()
+        .into_iter()
+        .map(|(_, tx, ty)| {
+            std::array::from_fn(|row| {
+                std::array::from_fn(|col| {
+                    let (px, py) = ((tx + col) as i32 - ox, (ty + row) as i32 - oy);
+                    let inside = px >= 0
+                        && py >= 0
+                        && (px as usize) < pens.width
+                        && (py as usize) < pens.height;
+                    if inside {
+                        pens.at(px as usize, py as usize)
+                    } else {
+                        TRANSPARENT
+                    }
+                })
             })
-        }));
-        offsets.push((tx, ty));
+        })
+        .collect();
+    (grid, margin, tiles)
+}
+
+/// Kage's ROM-edit pose on Ryu's grid.
+fn lay_out_rom_edit(pose: &KagePose) -> (Grid, (usize, usize), Vec<[[u8; 16]; 16]>) {
+    let pens = decode_png(pose.png).expect("Kage's poses are indexed PNGs");
+    let ryu = pose.ryu_grid();
+    let (w, h) = (ryu.width() as i32, ryu.height() as i32);
+    lay_out(&pens, (pose.anchor[0] as i32 + w / 2, pose.anchor[1] as i32 + h), (w, h))
+}
+
+/// Tiles go in the bank row by row from `row`; returns the grid with its
+/// code.
+fn put_grid(
+    bank: &mut SpriteBank,
+    row: &mut usize,
+    mut grid: Grid,
+    tiles: &[[[u8; 16]; 16]],
+) -> Grid {
+    let cell = if grid.large { 32 } else { 16 };
+    grid.code = (ROM_SPRITE_TILES + *row * 16) as u16;
+    assert!(grid.width() <= 256, "a pose fits the sheet's 16 tiles");
+    for ((code, _, _), tile) in grid.tiles().into_iter().zip(tiles) {
+        bank.put(code, tile);
     }
-    (grid, margin, tiles, offsets)
+    *row += (grid.rows as usize + 1) * cell / 16;
+    grid
+}
+
+/// His own-move drawings in `bank` from `row`, each centred on the 1987
+/// frame it stands in for in `rom`: the `kage` catalogue his moves read.
+fn own_moves(rom: &[u8], bank: &mut SpriteBank, row: &mut usize) -> Catalogue {
+    let mut poses = Vec::new();
+    for (name, drawing, at) in KAGE_ART {
+        let &(_, anchor, png) = OWN_MOVES
+            .iter()
+            .find(|(n, _, _)| *n == drawing)
+            .expect("every drawing KAGE_ART names");
+        let pens = decode_png(png).expect("Kage's poses are indexed PNGs");
+        let base = kage_frame_pose(rom, at);
+        let (w, h) = (base.width(), base.height());
+        let at = (i32::from(anchor[0] - base.anchor[0]), i32::from(anchor[1] - base.anchor[1]));
+        let (grid, margin, tiles) = lay_out(&pens, at, (w, h));
+        let grid = put_grid(bank, row, grid, &tiles);
+        poses.push(Pose {
+            name: name.to_owned(),
+            source: Source::Pack,
+            grid,
+            anchor: [base.anchor[0] - margin.0 as i16, base.anchor[1] - margin.1 as i16],
+            pack: None,
+            note: format!("{drawing}, centred on the 1987 frame it stands in for"),
+        });
+    }
+    Catalogue { fighter: KAGE_CATALOGUE.to_owned(), poses, moves: Vec::new() }
 }
 
 /// Put Kage's poses in `bank` above its own tiles, and point Ryu's frames in
@@ -216,15 +366,9 @@ pub(crate) fn apply(rom: &mut [u8], bank: &mut SpriteBank) -> Report {
     // slot order mixes the two 16-tile rows of each group.
     let mut row = bank.tiles().div_ceil(32) * 2;
     for pose in &POSES {
-        let (mut grid, margin, tiles, _) = lay_out(pose);
-        let cell = if grid.large { 32 } else { 16 };
-        grid.code = (ROM_SPRITE_TILES + row * 16) as u16;
-        assert!(grid.width() <= 256, "Kage's {:#06x} fits the sheet's 16 tiles", pose.code);
-        for ((code, _, _), tile) in grid.tiles().into_iter().zip(&tiles) {
-            bank.put(code, tile);
-        }
-        row += (grid.rows as usize + 1) * cell / 16;
-        report.placed.push(Placed { ryu: pose.ryu_grid(), kage: grid, margin });
+        let (grid, margin, tiles) = lay_out_rom_edit(pose);
+        let kage = put_grid(bank, &mut row, grid, &tiles);
+        report.placed.push(Placed { ryu: pose.ryu_grid(), kage, margin });
     }
     for frame in ryu_frames(rom) {
         let Some(placed) = report.placed.iter().find(|p| p.ryu == grid_of(&frame)) else {
@@ -250,5 +394,6 @@ pub(crate) fn apply(rom: &mut [u8], bank: &mut SpriteBank) -> Report {
             report.records += 1;
         }
     }
+    report.catalogue = Some(own_moves(rom, bank, &mut row));
     report
 }

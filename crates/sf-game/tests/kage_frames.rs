@@ -3,6 +3,10 @@
 
 use std::path::PathBuf;
 
+use sf_engine::box_audit::{walk_stream, FrameRecord};
+use sf_engine::data_bank::{DataBank, DATA_BANK_BASE, DATA_BANK_END, KAGE_ART};
+use sf_engine::era::EraFamily;
+use sf_engine::roster::TournamentFighter;
 use sf_host::roms::{self, Candidate};
 use sf_video::art_pack::decode_png;
 use sf_video::sprite_bank::SpriteBank;
@@ -96,4 +100,118 @@ fn kage_frames_cover_ryus_moves_and_keep_his_play() {
             assert_eq!(top(&patched), top(&stock).wrapping_sub(placed.margin.1 as u16), "the header at {:#x}", b.addr);
         }
     }
+}
+
+fn long(memory: &[u8], at: usize) -> u32 {
+    u32::from_be_bytes(memory[at..at + 4].try_into().unwrap())
+}
+
+/// Every frame each of Ryu's SF5 moves plays (Kage's among them), header
+/// first, its dispatched streams (Senha's charge levels, the Ryusokyaku's
+/// strengths) walked in turn.
+fn sf5_move_frames(bank: &DataBank, memory: &[u8]) -> Vec<(u8, Vec<FrameRecord>)> {
+    use sf_engine::data_bank::{ROUTINE_KAGE_SENHA, ROUTINE_RYUSOKYAKU_VARIANT};
+    let mut out = Vec::new();
+    for slot in 0..=0xff {
+        let Some(h) = bank.era_move_header(TournamentFighter::Ryu, EraFamily::Sf5, slot) else {
+            continue;
+        };
+        let header = FrameRecord::from_header(memory, h).expect("a move header");
+        let mut frames = vec![header.clone()];
+        let mut pending = vec![(Some(header), long(memory, h as usize + 0x2c))];
+        while let Some((header, start)) = pending.pop() {
+            if start == 0 {
+                continue;
+            }
+            let walk = walk_stream(memory, header, start);
+            frames.extend(walk.frames.into_iter().filter(|f| !f.header));
+            for (_, routine) in walk.calls {
+                let count = match memory[routine as usize] {
+                    ROUTINE_KAGE_SENHA => 4,
+                    ROUTINE_RYUSOKYAKU_VARIANT => 5,
+                    _ => 0,
+                };
+                for n in 0..count {
+                    pending.push((None, long(memory, routine as usize + 4 + 4 * n)));
+                }
+            }
+        }
+        out.push((slot, frames));
+    }
+    out
+}
+
+/// `rom` with `bank` laid over the data bank's addresses.
+fn memory(rom: &[u8], bank: &DataBank) -> Vec<u8> {
+    let mut memory = rom.to_vec();
+    memory.resize(DATA_BANK_END as usize + 1, 0xff);
+    for at in DATA_BANK_BASE..=DATA_BANK_END {
+        memory[at as usize] = bank.rb(at);
+    }
+    memory
+}
+
+#[test]
+fn kage_own_move_drawings_play_in_his_moves_and_keep_them() {
+    let mut rom = rom();
+    let mut sprites = SpriteBank::new();
+    let report = apply(&mut rom, &mut sprites);
+    let kage = report.catalogue.expect("his own-move drawings");
+    assert_eq!(kage.poses.len(), KAGE_ART.len());
+    let drawn = DataBank::build(&rom, std::slice::from_ref(&kage));
+    let stock = DataBank::build(&rom, &[]);
+    let (drawn_memory, stock_memory) = (memory(&rom, &drawn), memory(&rom, &stock));
+    let drawn_moves = sf5_move_frames(&drawn, &drawn_memory);
+    let stock_moves = sf5_move_frames(&stock, &stock_memory);
+    assert_eq!(drawn_moves.len(), stock_moves.len(), "the same moves");
+    let banked = |a: u32| (DATA_BANK_BASE..=DATA_BANK_END).contains(&a);
+    // A header places its grid's top absolutely: its centre's height.
+    let centre = |f: &FrameRecord, memory: &[u8]| {
+        let at = f.addr as usize;
+        i32::from(u16::from_be_bytes([memory[at + 4], memory[at + 5]])) + f.height() as i32 / 2
+    };
+    let mut shown = std::collections::BTreeSet::new();
+    for ((slot, a), (stock_slot, b)) in drawn_moves.iter().zip(&stock_moves) {
+        assert_eq!(slot, stock_slot);
+        assert_eq!(a.len(), b.len(), "move slot {slot:#x} plays the same frames");
+        for (a, b) in a.iter().zip(b) {
+            let at = format!("slot {slot:#x}, frame at {:#x}", b.addr);
+            assert_eq!(
+                (a.repeat, a.duration, a.step_dy, a.step_dx),
+                (b.repeat, b.duration, b.step_dy, b.step_dx),
+                "{at}"
+            );
+            assert_eq!(
+                (a.push, a.tight, a.loose, a.attack),
+                (b.push, b.tight, b.loose, b.attack),
+                "boxes, {at}"
+            );
+            assert_eq!((a.flags, a.x_offset), (b.flags, b.x_offset), "{at}");
+            assert_eq!(a.attr & 0x03ff, b.attr & 0x03ff, "palette, {at}");
+            assert!(
+                a.hit_fn == b.hit_fn || banked(a.hit_fn) && banked(b.hit_fn),
+                "hit function, {at}"
+            );
+            // The grid grows evenly about the same centre.
+            assert_eq!((a.width() - b.width()) % 2, 0, "{at}");
+            assert_eq!((a.height() - b.height()) % 2, 0, "{at}");
+            if a.header {
+                assert_eq!(centre(a, &drawn_memory), centre(b, &stock_memory), "{at}");
+            }
+            if let Some(pose) = kage.poses.iter().find(|p| p.grid.code == a.code) {
+                assert_eq!(
+                    (a.rows, a.cols, a.big()),
+                    (pose.grid.rows, pose.grid.cols, pose.grid.large),
+                    "{at}"
+                );
+                shown.insert(pose.name.clone());
+            }
+        }
+    }
+    let missing: Vec<_> =
+        kage.poses.iter().map(|p| &p.name).filter(|n| !shown.contains(*n)).collect();
+    assert!(missing.is_empty(), "every own-move drawing plays in his moves; {missing:?} do not");
+    // Without his drawings, the SF4 kit's Ryusokyaku is unchanged.
+    let ryusokyaku = |bank: &DataBank| bank.era_move_header(TournamentFighter::Ryu, EraFamily::Sf4, 0x21);
+    assert_eq!(ryusokyaku(&stock), ryusokyaku(&drawn));
 }

@@ -386,6 +386,8 @@ impl Game {
         let (satsui_body, satsui_fire) = evil_ryu_art::satsui_art(&assets);
         let mut config = self.config.take().unwrap_or_default();
         let mut sprite_bank = art.as_ref().map(|art| art.bank.clone());
+        let mut player_tables =
+            art.as_ref().map(|art| art.catalogues.clone()).unwrap_or_default();
         if let Some(playtest) = self.evil_ryu_playtest {
             config = MatchConfig::definitive();
             config.evil_ryu_playtest = Some(playtest);
@@ -394,12 +396,14 @@ impl Game {
                 log.line(
                     "playtest",
                     &format!(
-                        "Kage draws his own {} poses in {} of Ryu's frame records and {} move headers",
+                        "Kage draws his own {} poses in {} of Ryu's frame records and {} move headers, and {} drawings in his own moves",
                         report.placed.len(),
                         report.records,
-                        report.headers
+                        report.headers,
+                        report.catalogue.as_ref().map_or(0, |c| c.poses.len())
                     ),
                 );
+                player_tables.extend(report.catalogue);
                 sprite_bank = Some(bank);
             }
         }
@@ -418,7 +422,7 @@ impl Game {
         if let Some(bank) = &sprite_bank {
             session = session.with_sprite_bank(bank);
         }
-        session = session.with_player_tables(art.as_ref().map_or(&[][..], |art| &art.catalogues[..]));
+        session = session.with_player_tables(&player_tables);
         if let Some(bank) = stages {
             session = session.with_background_bank(bank);
         }

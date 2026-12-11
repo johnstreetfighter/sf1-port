@@ -649,12 +649,14 @@ fn boot_spike_with(profile: EvilRyuPlaytest, kage_frames: bool) -> (GameSession,
     let (satsui_body, satsui_fire) = evil_ryu_art::satsui_art(&assets);
     evil_ryu_art::apply(&mut assets, profile);
     let kage = if kage_frames { evil_ryu_art::apply_kage_frames(&mut assets, Some(&art.bank), profile) } else { None };
+    let mut catalogues = art.catalogues.clone();
+    catalogues.extend(kage.as_ref().and_then(|(_, report)| report.catalogue.clone()));
     let mut config = MatchConfig::definitive();
     config.evil_ryu_playtest = Some(profile);
     let mut session = GameSession::new(assets, config)
         .with_satsui_art(satsui_body, satsui_fire)
         .with_sprite_bank(kage.as_ref().map_or(&art.bank, |(bank, _)| bank))
-        .with_player_tables(&art.catalogues)
+        .with_player_tables(&catalogues)
         .with_background_bank(bank);
     session.start_evil_ryu_playtest();
 
