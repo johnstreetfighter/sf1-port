@@ -149,8 +149,10 @@ pub(crate) fn build(rom: &[u8], catalogue: &Catalogue, host: TournamentFighter) 
     let (stance, stance_boxes) = pose("stance")?;
     let (crouch, crouch_boxes) = pose("crouch")?;
 
-    // The intro (`0x00`, the round's walk-in): wrapped in his cape, then
-    // throwing it off, in place.
+    // The intro (`0x00`, the round's walk-in): he warps in [`ARRIVAL`]
+    // pixels in from where the walk-in places him, as far from his edge of
+    // the screen as his opponent's walk-in stops from the other, wrapped in
+    // his cape, then throws it off in place (the owner, 2026-12-11).
     let t = timing("intro")?;
     let (i1, i1b) = pose("intro-1")?;
     let (i2, i2b) = pose("intro-2")?;
@@ -161,7 +163,11 @@ pub(crate) fn build(rom: &[u8], catalogue: &Catalogue, host: TournamentFighter) 
         s.end();
         at
     };
-    let h = header(&still(i1, t[0], i1b).bytes(), i1.top_on_ground(), 0x80, 0x00, [0; 3], intro);
+    let mut h = header(&still(i1, t[0], i1b).bytes(), i1.top_on_ground(), 0x80, 0x00, [0; 3], intro);
+    // The header's x is added to the walk-in's place once, as he enters
+    // (facing left, negated).
+    let x = i16::from_be_bytes([h[6], h[7]]) + ARRIVAL;
+    h[6..8].copy_from_slice(&x.to_be_bytes());
     put_header(&mut region, base, 0x00, &h);
 
     // The held postures: still headers, no stream.
@@ -402,9 +408,16 @@ enum Item {
 /// frames. The heavy stagger (`0x32`) and the low knock-out (`0x48`) take his
 /// low hit; a crouching reaction (`0x3a..=0x3c`, `0x49`) his crouching hit,
 /// rising through his crouch; a knock-out falling (stepping down) his fall.
-fn reaction_pose(id: u8, code: u16, dy: i8) -> Result<&'static str, String> {
+/// In the air (`airborne`, before he lands) his poses with the ground's
+/// shadow painted under their feet would carry it up with him, so the
+/// stagger shows his air hit, the crouch his jump tuck and the stance his
+/// jump (the owner, 2026-12-11).
+fn reaction_pose(id: u8, code: u16, dy: i8, airborne: bool) -> Result<&'static str, String> {
     let crouching = (0x3a..=0x3c).contains(&id) || id == 0x49;
     Ok(match code {
+        0x2e00 if airborne => "air-hit",
+        0x2e06 if airborne => "jump-tuck",
+        0x2c00 | 0x2c04 if airborne => "jump-up",
         0x2e00 if crouching => "crouch",
         0x2e00 if id == 0x32 || id == 0x48 => "hit-low",
         0x2e00 => "hit-high",
@@ -488,15 +501,20 @@ fn build_reactions(
             let e = table + 4 * u32::from(k);
             let id = first + k;
             let items = reaction_items(rom, u32::from(rom_w(rom, e)))?;
+            let grounded = rom_b(rom, e + 2) != 0x89;
+            let mut airborne = !grounded;
             let frames: Vec<(PoseGeom, [u8; 16])> = items
                 .iter()
                 .filter_map(|item| match *item {
-                    Item::Frame { code, dy, .. } => Some(reaction_pose(id, code, dy).and_then(|n| pose(n))),
+                    Item::Frame { code, dy, .. } => Some(reaction_pose(id, code, dy, airborne).and_then(|n| pose(n))),
+                    Item::Ground => {
+                        airborne = false;
+                        None
+                    }
                     _ => None,
                 })
                 .collect::<Result<_, _>>()?;
             let (first_pose, _) = *frames.first().ok_or_else(|| format!("reaction {id:#04x} has no frame"))?;
-            let grounded = rom_b(rom, e + 2) != 0x89;
             // The routine records his landings call, before the stream.
             let mut grounds = Vec::new();
             let mut next = 0;
@@ -568,6 +586,13 @@ fn build_reactions(
     }
     Ok((alive, ko))
 }
+
+/// How far his intro's header moves him in from the walk-in's place: the
+/// walk-in places a boss at the screen's edge and walks him in, but he
+/// appears where he fights from. Measured: his stance then stands as far
+/// in from the left of the screen as Ken's walk-in stops from the right
+/// (the first 46 pixels only bring him off the stage's wall).
+pub const ARRIVAL: i16 = 113;
 
 /// The pose he wins in: without the cape (his recipe's `win` wears it).
 pub const WIN_POSE: &str = "warp";

@@ -488,6 +488,40 @@ fn his_intro_throws_off_the_cape_and_he_stands_in_his_stance() {
     assert!(two < stance, "the cape comes off before his stance: {shown:?}");
 }
 
+/// A fighter's grid centre x on screen.
+fn centre_x(s: &GameSession, ps: u32) -> i32 {
+    let o = &s.fight_machine().unwrap().state.objectram;
+    let e = entity(s, ps);
+    let cell = if u16::from_be_bytes([o[e + 2], o[e + 3]]) & 0x400 != 0 { 32 } else { 16 };
+    grid_x(s, ps) + (o[e + 0xd] as i32 + 1) * cell / 2
+}
+
+#[test]
+fn he_warps_in_as_far_from_his_edge_as_ken_walks_in_from_his() {
+    let Some(l) = local_roms() else { return };
+    let mut s = to_fight_screen(session(&l, true));
+    // From his first frame on the fight screen he stands where he fights
+    // from: he appears there (a warp), throws off the cape and takes his
+    // stance without stepping.
+    let mut xs = BTreeSet::new();
+    for _ in 0..900 {
+        s.step(idle());
+        if s.fight_machine().is_none() || grid_x(&s, P1_STRUCT) == 0 {
+            continue;
+        }
+        if p1(&s).move_id == 0x01 {
+            break;
+        }
+        xs.insert(centre_x(&s, P1_STRUCT));
+    }
+    assert_eq!(p1(&s).move_id, 0x01, "he reaches his stance");
+    // As far in from the screen's left edge as Ken stops from its right.
+    let left = centre_x(&s, P1_STRUCT) - sf_video::render::VISAREA_X as i32;
+    let right = (sf_video::render::VISAREA_X + sf_video::render::WIDTH) as i32 - centre_x(&s, P2_STRUCT);
+    assert!((left - right).abs() <= 12, "{left} in from the left, Ken {right} in from the right; intro x {xs:?}; grids {} {}; scroll {:?}", grid_x(&s, P1_STRUCT), grid_x(&s, P2_STRUCT), s.fight_machine().unwrap().state.scene().fg_scroll);
+    assert!(xs.iter().all(|&x| (x - centre_x(&s, P1_STRUCT)).abs() <= 24), "he stays put: {xs:?}");
+}
+
 #[test]
 fn he_walks_crouches_blocks_and_jumps() {
     let Some(l) = local_roms() else { return };
@@ -915,11 +949,31 @@ fn the_fight_draws_him_in_his_own_pens() {
     }
 }
 
+/// Whether the pose has a ground shadow painted under his feet: its lowest
+/// drawn row runs on for more than 30 pixels (a foot's sole is under 25).
+fn painted_shadow(l: &Local, name: &str) -> bool {
+    let p = &l.art.built.iter().find(|(f, n, _)| f == "bison" && n == name).unwrap().2;
+    let Some(y) = (0..p.height).rev().find(|&y| (0..p.width).any(|x| p.at(x, y) != TRANSPARENT)) else { return false };
+    let (mut best, mut run) = (0, 0);
+    for x in 0..p.width {
+        run = if p.at(x, y) != TRANSPARENT { run + 1 } else { 0 };
+        best = best.max(run);
+    }
+    best > 30
+}
+
 /// Each frame he stands, crouches or lies on the ground: the pose he shows
 /// and how far its grid sits from where its anchor puts his feet on the
-/// ground line (positive: sunk below it).
+/// ground line (positive: sunk below it). A pose with a painted ground
+/// shadow off the ground counts too: the shadow would hang under him.
 fn ground_errors(l: &Local, s: &GameSession, out: &mut std::collections::BTreeMap<String, BTreeSet<i32>>) {
     let r = p1(s);
+    if let Some(name) = pose_at(l, p1_codes(s)[0]) {
+        let err = p1_grid(s).0 as i16 as i32 - geom(l, &name).top_on_ground();
+        if err < 0 && painted_shadow(l, &name) {
+            out.entry(format!("{name} with its painted shadow (move {:#04x})", r.move_id)).or_default().insert(err);
+        }
+    }
     let airborne = matches!(r.move_id, 0x09..=0x0b | 0x20..=0x26) || r.state & 0x03 != 0;
     if airborne {
         return;
@@ -936,7 +990,7 @@ fn ground_errors(l: &Local, s: &GameSession, out: &mut std::collections::BTreeMa
 }
 
 #[test]
-fn every_grounded_pose_stands_on_the_ground_line() {
+fn every_grounded_pose_stands_on_the_ground_line_and_painted_shadows_stay_on_it() {
     let Some(l) = local_roms() else { return };
     let start = apart(&l);
     let mut errors = std::collections::BTreeMap::new();
@@ -960,7 +1014,8 @@ fn every_grounded_pose_stands_on_the_ground_line() {
         }
         s
     };
-    for (guard, jump) in [(vec![], false), (vec![DOWN], false), (vec![UP], true)] {
+    // Blocking too, standing and crouching: the block pushes him back.
+    for (guard, jump) in [(vec![], false), (vec![DOWN], false), (vec![UP], true), (vec![LEFT], false), (vec![DOWN, LEFT], false)] {
         for button in [0usize, 2, 3, 5] {
             let mut s = close.clone();
             for f in 0..150u32 {
@@ -973,6 +1028,27 @@ fn every_grounded_pose_stands_on_the_ground_line() {
                     if guard.contains(&DOWN) {
                         i.p2.directions[DOWN] = true;
                     }
+                }));
+                ground_errors(&l, &s, &mut errors);
+            }
+        }
+    }
+    // Ken jumping in on him standing and crouch-blocking: the jump-in
+    // knocks him back through the air (0x35 tucks in Sagat's table).
+    for guard in [vec![], vec![DOWN, LEFT]] {
+        for button in [2usize, 5] {
+            let mut s = close.clone();
+            for _ in 0..40 {
+                s.step(with(|i| i.p2.directions[RIGHT] = true));
+            }
+            for f in 0..150u32 {
+                s.step(with(|i| {
+                    guard.iter().for_each(|&d| i.p1.directions[d] = true);
+                    if f < 2 {
+                        i.p2.directions[UP] = true;
+                        i.p2.directions[LEFT] = true;
+                    }
+                    i.p2.buttons[button] = (16..18).contains(&f);
                 }));
                 ground_errors(&l, &s, &mut errors);
             }
@@ -1054,3 +1130,4 @@ fn an_early_jump_attack_under_definitive_overhaul_arcs_through_the_air() {
         }
     }
 }
+
