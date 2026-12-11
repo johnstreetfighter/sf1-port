@@ -3721,6 +3721,58 @@
         }
       ],
       "note": "Candidate 2, the slump frame only: the maintainer keeps dizzy to one frame for this project."
+    },
+    {
+      "at": "2026-12-12T03:30:00Z",
+      "move": "VS bust",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "TyuK6o9ETd2fe6WXyEDz",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1344,
+        756
+      ],
+      "seed": 0,
+      "palette": [
+        "#222222",
+        "#444444",
+        "#550000",
+        "#663311",
+        "#880011",
+        "#888888",
+        "#995533",
+        "#999999",
+        "#aa6644",
+        "#bb2222",
+        "#bbbbbb",
+        "#cc8855",
+        "#dddddd",
+        "#eeaa77",
+        "#ffccaa",
+        "#111111"
+      ],
+      "references": [
+        {
+          "upload": "RUNOyvCq0OwlIKsLeFPx: his stance and fierce punch (fierce-punch round, candidate 2)",
+          "usage": "his design and colours",
+          "note": ""
+        },
+        {
+          "upload": "2srIHLus0Vmu8v7colYH: the 1987 VS busts of Sagat, Retsu and Mike from the VS screens, shown 5x",
+          "usage": "the 1987 bust style, size and backdrop",
+          "note": ""
+        },
+        {
+          "upload": "R0kUCf1Fc56sO1mosXtw: official Street Fighter II art of him (Street Fighter wiki, SFII_M.Bison.jpg) and his SF2 VS portrait (SFII_WW_M.Bison_loss_portrait.png)",
+          "usage": "his face and the bust's angle",
+          "note": ""
+        }
+      ],
+      "prompt": "A 1987 VS-screen bust in the style and pixel size of the ROM busts: head, neck and shoulder tops in three-quarter view facing left, on the #111 backdrop; his cap with the winged-skull badge pulled low, heavy brow, square jaw, cruel grin, crimson collar and a grey shoulder pad, no cape.",
+      "candidates": 2,
+      "kept": [],
+      "note": "Candidate 1 kept as his VS bust: recovered from its 7-pixel grid to 95x103, 15 colours by k-means snapped to 12-bit, the bottom 7 rows of shoulder cropped to fit the 96x96 block. Not packed: Bonus Challengers have no VS bust path yet (Evil Ryu reuses Ryu's). The BISON nameplate is built from the ROM's own letters (B and I from BIRDIE, S from SAGAT, O and N from ADON), no generation."
     }
   ]
 }

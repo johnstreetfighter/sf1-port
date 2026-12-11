@@ -1,0 +1,21 @@
+{
+  "note": "VS bust pens (BC9, 2026-12-11): 15 colours by k-means from the Nano Banana 3 bust, snapped to 12-bit; pen 15 is the VS backdrop #111.",
+  "pens": [
+    "#222222",
+    "#444444",
+    "#550000",
+    "#663311",
+    "#880011",
+    "#888888",
+    "#995533",
+    "#999999",
+    "#aa6644",
+    "#bb2222",
+    "#bbbbbb",
+    "#cc8855",
+    "#dddddd",
+    "#eeaa77",
+    "#ffccaa",
+    "#111111"
+  ]
+}
