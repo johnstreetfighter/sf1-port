@@ -2360,8 +2360,17 @@ impl FairCpu {
                     continue;
                 }
                 let worked = self.plan_worked.get(index).copied().unwrap_or(0);
-                let repeat = game::repeat_score(ctx.level, worked, usize::from(self.last_plan) == index + 1);
-                let score = plan.score + corner + habit + repeat + self.rng.below(12) as i32;
+                let last = usize::from(self.last_plan) == index + 1;
+                let repeat = game::repeat_score(ctx.level, worked, last);
+                let (mut base, mut repeat) = (plan.score, repeat);
+                if self.stronger(ctx) && ctx.kit.fighter == Some(TournamentFighter::Gen) {
+                    let close_advance = plan.situation == Situation::NeutralClose
+                        && matches!(plan.steps.first().map(|step| step.act),
+                            Some(game::Act::Do(Choice::Special(Role::Advance))));
+                    base = gen_close_advance_score(ctx.family, ctx.level, close_advance).unwrap_or(base);
+                    repeat = gen_repeat_score(ctx.family, ctx.level, worked, last).unwrap_or(repeat);
+                }
+                let score = base + corner + habit + repeat + self.rng.below(12) as i32;
                 if best.is_none_or(|(_, top)| score > top) {
                     best = Some((index as u8, score));
                 }
@@ -2374,7 +2383,10 @@ impl FairCpu {
         // How often its fighter takes a plan at all in this style (SC15,
         // `#207`): a fighter whose game is its specials leaves more to its
         // single choices.
-        let rate = game::plan_rate(ctx.kit.fighter, ctx.family);
+        let mut rate = game::plan_rate(ctx.kit.fighter, ctx.family);
+        if self.stronger(ctx) && ctx.kit.fighter == Some(TournamentFighter::Gen) {
+            rate = gen_plan_rate(ctx.family, ctx.level).unwrap_or(rate);
+        }
         if rate < 100 && !self.rng.chance(rate) {
             return false;
         }
@@ -3755,9 +3767,52 @@ fn stick(dir: Dir, facing_right: bool) -> u16 {
     }
 }
 
+// Gen's stronger play in the baseline styles (`#277`). The SC21 measuring
+// run found his Difficult CPU losing to his Normal one in both styles. These
+// three rules apply to Gen alone, so every other fighter plays as before.
+
+/// Classic Gen at Difficult takes a game plan one time in ten, leaving the
+/// rest of neutral to his single choices.
+fn gen_plan_rate(family: Option<crate::era::EraFamily>, level: Level) -> Option<u32> {
+    (family == Some(crate::era::EraFamily::Sf1987) && level == Level::Hard).then_some(10)
+}
+
+/// Classic Gen at Difficult does not take again at once a plan that has
+/// not worked.
+fn gen_repeat_score(family: Option<crate::era::EraFamily>, level: Level, worked: u8, last: bool) -> Option<i32> {
+    (family == Some(crate::era::EraFamily::Sf1987) && level == Level::Hard && worked == 0 && last).then_some(-32)
+}
+
+/// SF1+ Gen at Difficult scores a close-range advance plan at 60, so his
+/// close normals and routes stay competitive with it.
+fn gen_close_advance_score(family: Option<crate::era::EraFamily>, level: Level, close_advance: bool) -> Option<i32> {
+    (family == Some(crate::era::EraFamily::Sf1Plus) && level == Level::Hard && close_advance).then_some(60)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn issue277_gen_tuning_touches_only_difficult_in_its_own_style() {
+        use crate::era::EraFamily::{Sf1987, Sf1Plus, Sf2, Sf6};
+        let levels = [Level::Easy, Level::Normal, Level::Hard, Level::VeryHard];
+        for family in [None, Some(Sf1987), Some(Sf1Plus), Some(Sf2), Some(Sf6)] {
+            for level in levels {
+                let classic_hard = family == Some(Sf1987) && level == Level::Hard;
+                let plus_hard = family == Some(Sf1Plus) && level == Level::Hard;
+                assert_eq!(gen_plan_rate(family, level), classic_hard.then_some(10), "{family:?} {level:?}");
+                for worked in 0..=3 {
+                    for last in [false, true] {
+                        assert_eq!(gen_repeat_score(family, level, worked, last),
+                            (classic_hard && worked == 0 && last).then_some(-32), "{family:?} {level:?} {worked} {last}");
+                    }
+                }
+                assert_eq!(gen_close_advance_score(family, level, true), plus_hard.then_some(60), "{family:?} {level:?}");
+                assert_eq!(gen_close_advance_score(family, level, false), None);
+            }
+        }
+    }
 
     const RYU_SLOTS: [SpecialSlot; 3] = [SpecialSlot::ryu(0x19), SpecialSlot::ryu(0x1a), SpecialSlot::ryu(0x1b)];
 
