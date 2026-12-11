@@ -1,0 +1,166 @@
+{
+  "fighter": "evil-ryu",
+  "poses": [
+    {
+      "name": "stance",
+      "rom": {
+        "code": "0x0063",
+        "large": true,
+        "rows": 2,
+        "cols": 1
+      },
+      "anchor": [
+        -32,
+        -96
+      ],
+      "note": "His stance: Ryu's ROM stance, drawn in his pens."
+    },
+    {
+      "name": "zugaihasatsu-1",
+      "pack": {
+        "crc32": "3a6c6c9b"
+      },
+      "anchor": [
+        -33,
+        -96
+      ],
+      "note": "Zugaihasatsu wind-up: fist raised high (test image, candidate 1; from Evil Ryu's SF4 frames). Nano Banana 3 (OpenArt, Project 1987), recovered from its 4.95-pixel grid and reduced to his pens in art/bonus/evil-ryu.json."
+    },
+    {
+      "name": "zugaihasatsu-2",
+      "pack": {
+        "crc32": "ae590dec"
+      },
+      "anchor": [
+        -38,
+        -78
+      ],
+      "note": "Zugaihasatsu strike: the hammer fist driven down in a low lunge (test image, candidate 1). Nano Banana 3 (OpenArt, Project 1987), recovered from its 4.95-pixel grid and reduced to his pens in art/bonus/evil-ryu.json."
+    },
+    {
+      "name": "ryusokyaku-1",
+      "pack": {
+        "crc32": "2773eb5e"
+      },
+      "anchor": [
+        -28,
+        -104
+      ],
+      "note": "Ryusokyaku: the leg raised high before the axe kick (test image, candidate 1; from Kage's SFV frames). Nano Banana 3 (OpenArt, Project 1987), recovered from its 4.95-pixel grid and reduced to his pens in art/bonus/evil-ryu.json."
+    },
+    {
+      "name": "ryusokyaku-2",
+      "pack": {
+        "crc32": "d71d4d14"
+      },
+      "anchor": [
+        -41,
+        -77
+      ],
+      "note": "Ryusokyaku landing: the heel down in a wide lunge (round 2, candidate a2). Nano Banana 3 (OpenArt, Project 1987), recovered from its 4.95-pixel grid and reduced to his pens in art/bonus/evil-ryu.json."
+    },
+    {
+      "name": "ashura-senku",
+      "pack": {
+        "crc32": "caf25a88"
+      },
+      "anchor": [
+        -26,
+        -109
+      ],
+      "note": "Ashura Senku glide: upright, knee raised, 8 pixels off the floor (round 2, candidate a2; from Evil Ryu's SF4 frames). Nano Banana 3 (OpenArt, Project 1987), recovered from its 4.95-pixel grid and reduced to his pens in art/bonus/evil-ryu.json."
+    },
+    {
+      "name": "sgs-grab",
+      "pack": {
+        "crc32": "5bab5c0a"
+      },
+      "anchor": [
+        -44,
+        -87
+      ],
+      "note": "Shun Goku Satsu grab: the clawed hand thrust out (round 2, candidate b2; from Evil Ryu's SF4 frames). Nano Banana 3 (OpenArt, Project 1987), recovered from its 4.95-pixel grid and reduced to his pens in art/bonus/evil-ryu.json."
+    },
+    {
+      "name": "sgs-finish",
+      "pack": {
+        "crc32": "8dae73bb"
+      },
+      "anchor": [
+        -25,
+        -96
+      ],
+      "note": "Shun Goku Satsu finish: his back turned, fists at his sides (round 2, candidate b2). The kanji and the dark flash are screen effects. Nano Banana 3 (OpenArt, Project 1987), recovered from its 4.95-pixel grid and reduced to his pens in art/bonus/evil-ryu.json."
+    }
+  ],
+  "moves": [
+    {
+      "name": "stance",
+      "poses": [
+        "stance"
+      ],
+      "timing": [
+        60
+      ],
+      "note": "His idle: Ryu's ROM stance."
+    },
+    {
+      "name": "zugaihasatsu",
+      "poses": [
+        "stance",
+        "zugaihasatsu-1",
+        "zugaihasatsu-2",
+        "stance"
+      ],
+      "timing": [
+        4,
+        12,
+        16,
+        8
+      ],
+      "note": "Collarbone Breaker (6+MP)."
+    },
+    {
+      "name": "ryusokyaku",
+      "poses": [
+        "stance",
+        "ryusokyaku-1",
+        "ryusokyaku-2",
+        "stance"
+      ],
+      "timing": [
+        4,
+        14,
+        16,
+        8
+      ],
+      "note": "Axe kick (236+K): the flip and fall come from his ROM jump poses in play."
+    },
+    {
+      "name": "ashura senku",
+      "poses": [
+        "ashura-senku"
+      ],
+      "timing": [
+        40
+      ],
+      "note": "The glide pose; the game fades and slides it."
+    },
+    {
+      "name": "shun goku satsu",
+      "poses": [
+        "stance",
+        "ashura-senku",
+        "sgs-grab",
+        "sgs-finish"
+      ],
+      "timing": [
+        8,
+        20,
+        12,
+        60
+      ],
+      "note": "Raging Demon: the glide, the grab, then (after the dark flash) his back turned."
+    }
+  ]
+}

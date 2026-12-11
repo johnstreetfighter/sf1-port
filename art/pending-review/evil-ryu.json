@@ -1,0 +1,60 @@
+{
+  "fighter": "evil-ryu",
+  "poses": {
+    "ashura-senku": {
+      "origin": "generated",
+      "crc32": "caf25a88",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "ryusokyaku-1": {
+      "origin": "generated",
+      "crc32": "2773eb5e",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "ryusokyaku-2": {
+      "origin": "generated",
+      "crc32": "d71d4d14",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "sgs-finish": {
+      "origin": "generated",
+      "crc32": "8dae73bb",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "sgs-grab": {
+      "origin": "generated",
+      "crc32": "5bab5c0a",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "stance": {
+      "origin": "free",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "zugaihasatsu-1": {
+      "origin": "generated",
+      "crc32": "3a6c6c9b",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "zugaihasatsu-2": {
+      "origin": "generated",
+      "crc32": "ae590dec",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    }
+  }
+}

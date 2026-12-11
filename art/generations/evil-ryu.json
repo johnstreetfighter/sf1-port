@@ -1,0 +1,247 @@
+{
+  "fighter": "evil-ryu",
+  "calls": [
+    {
+      "at": "2026-12-11T10:40:00Z",
+      "move": "zugaihasatsu, ryusokyaku",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "lgJTyacwbfsHbVCIsI8M",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1344,
+        756
+      ],
+      "seed": 0,
+      "palette": [
+        "#000000",
+        "#443300",
+        "#664433",
+        "#886655",
+        "#aa7766",
+        "#cc9988",
+        "#ff4433",
+        "#665577",
+        "#330000",
+        "#660011",
+        "#aa1122",
+        "#111122",
+        "#221133",
+        "#332244",
+        "#554466"
+      ],
+      "references": [
+        {
+          "upload": "lEmEkVB353wblwMLh72W: his stance, Ryu's ROM stance in his re-palette pens, 5x",
+          "usage": "his look and pixel size",
+          "note": ""
+        },
+        {
+          "upload": "evpxlEEc8VZOejYPgbeh: Zugaihasatsu (Evil Ryu, SF4) and Ryusokyaku (Kage, SFV) key frames from the Street Fighter wiki",
+          "usage": "the moves",
+          "note": ""
+        }
+      ],
+      "prompt": "Summary (exact text in OpenArt's history under this job): his stance beside a Zugaihasatsu wind-up and strike and a Ryusokyaku leg raise, same pixel size as the stance.",
+      "candidates": 2,
+      "kept": [
+        {
+          "candidate": 0,
+          "pose": "zugaihasatsu-1",
+          "crc32": "3a6c6c9b",
+          "touch_ups": [
+            "Recovered from its 4.95-pixel grid (one colour per cell), mapped to his pens.",
+            "Holes of 40 pixels or fewer enclosed by his outline filled from the same cells; faint edge cells touching his body kept (BC9's recovery)."
+          ]
+        },
+        {
+          "candidate": 0,
+          "pose": "zugaihasatsu-2",
+          "crc32": "ae590dec",
+          "touch_ups": [
+            "Recovered from its 4.95-pixel grid (one colour per cell), mapped to his pens.",
+            "Holes of 40 pixels or fewer enclosed by his outline filled from the same cells; faint edge cells touching his body kept (BC9's recovery)."
+          ]
+        },
+        {
+          "candidate": 0,
+          "pose": "ryusokyaku-1",
+          "crc32": "2773eb5e",
+          "touch_ups": [
+            "Recovered from its 4.95-pixel grid (one colour per cell), mapped to his pens.",
+            "Holes of 40 pixels or fewer enclosed by his outline filled from the same cells; faint edge cells touching his body kept (BC9's recovery)."
+          ]
+        }
+      ],
+      "note": "Test round. Candidate 1 is on a 4.95-pixel grid with his stance at 92 pixels; candidate 2 came back on a 6.72-pixel grid (72 pixels tall). Picked by the maintainer; waiting for review. OpenArt used only the first two references; the ROM style picture was dropped."
+    },
+    {
+      "at": "2026-12-11T11:00:00Z",
+      "move": "ryusokyaku, ashura senku",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "XUTFZBiUk2rEbzlAPcaH",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1344,
+        756
+      ],
+      "seed": 0,
+      "palette": [
+        "#000000",
+        "#443300",
+        "#664433",
+        "#886655",
+        "#aa7766",
+        "#cc9988",
+        "#ff4433",
+        "#665577",
+        "#330000",
+        "#660011",
+        "#aa1122",
+        "#111122",
+        "#221133",
+        "#332244",
+        "#554466"
+      ],
+      "references": [
+        {
+          "candidate": "lgJTyacwbfsHbVCIsI8M#0",
+          "usage": "his look and pixel size (the approved test image)",
+          "note": ""
+        },
+        {
+          "upload": "2KhELZOS7L3OMGKfEhWp: Ryusokyaku landing (Kage, SFV) and Ashura Senku crouch and glide (Evil Ryu, SF4) key frames, Street Fighter wiki",
+          "usage": "the moves",
+          "note": ""
+        }
+      ],
+      "prompt": "Summary (exact text in OpenArt's history under this job): his stance beside a Ryusokyaku landing lunge and an Ashura Senku glide.",
+      "candidates": 2,
+      "kept": [
+        {
+          "candidate": 1,
+          "pose": "ryusokyaku-2",
+          "crc32": "d71d4d14",
+          "touch_ups": [
+            "Recovered from its 4.95-pixel grid (one colour per cell), mapped to his pens.",
+            "Holes of 40 pixels or fewer enclosed by his outline filled from the same cells; faint edge cells touching his body kept (BC9's recovery)."
+          ]
+        },
+        {
+          "candidate": 1,
+          "pose": "ashura-senku",
+          "crc32": "caf25a88",
+          "touch_ups": [
+            "Recovered from its 4.95-pixel grid (one colour per cell), mapped to his pens.",
+            "Holes of 40 pixels or fewer enclosed by his outline filled from the same cells; faint edge cells touching his body kept (BC9's recovery)."
+          ]
+        }
+      ],
+      "note": "Both candidates on his 4.95 grid, stance 92 pixels. Picked by the maintainer; waiting for review."
+    },
+    {
+      "at": "2026-12-11T11:00:00Z",
+      "move": "shun goku satsu",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "VWXbSSxKAd6xGPBh2Ztd",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1344,
+        756
+      ],
+      "seed": 0,
+      "palette": [
+        "#000000",
+        "#443300",
+        "#664433",
+        "#886655",
+        "#aa7766",
+        "#cc9988",
+        "#ff4433",
+        "#665577",
+        "#330000",
+        "#660011",
+        "#aa1122",
+        "#111122",
+        "#221133",
+        "#332244",
+        "#554466"
+      ],
+      "references": [
+        {
+          "candidate": "lgJTyacwbfsHbVCIsI8M#0",
+          "usage": "his look and pixel size (the approved test image)",
+          "note": ""
+        },
+        {
+          "upload": "Rc3xYSBoNxVE3Bro6Rbm: Shun Goku Satsu glide, grab and back-turned finish (Evil Ryu, SF4), Street Fighter wiki",
+          "usage": "the move",
+          "note": ""
+        }
+      ],
+      "prompt": "Summary (exact text in OpenArt's history under this job): his stance beside a Shun Goku Satsu clawed grab and the back-turned finish.",
+      "candidates": 2,
+      "kept": [
+        {
+          "candidate": 1,
+          "pose": "sgs-grab",
+          "crc32": "5bab5c0a",
+          "touch_ups": [
+            "Recovered from its 4.95-pixel grid (one colour per cell), mapped to his pens.",
+            "Holes of 40 pixels or fewer enclosed by his outline filled from the same cells; faint edge cells touching his body kept (BC9's recovery)."
+          ]
+        },
+        {
+          "candidate": 1,
+          "pose": "sgs-finish",
+          "crc32": "8dae73bb",
+          "touch_ups": [
+            "Recovered from its 4.95-pixel grid (one colour per cell), mapped to his pens.",
+            "Holes of 40 pixels or fewer enclosed by his outline filled from the same cells; faint edge cells touching his body kept (BC9's recovery)."
+          ]
+        }
+      ],
+      "note": "Candidate 2 on his 4.95 grid at his size; candidate 1 drawn about 15% bigger. Picked by the maintainer; waiting for review."
+    },
+    {
+      "at": "2026-12-11T11:00:00Z",
+      "move": "shakunetsu hit",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "JX6Iwcd3jvhJTlpiQJH2",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1344,
+        756
+      ],
+      "seed": 0,
+      "palette": [
+        "#330000",
+        "#770000",
+        "#bb1100",
+        "#ee3300",
+        "#ff7711",
+        "#ffbb33",
+        "#ffffcc"
+      ],
+      "references": [
+        {
+          "candidate": "lgJTyacwbfsHbVCIsI8M#0",
+          "usage": "his look and pixel size (the approved test image)",
+          "note": ""
+        },
+        {
+          "upload": "8ChY8AiBNo8jun8OSg19: Shakunetsu Hadoken hits (Evil Ryu, SF4), Street Fighter wiki",
+          "usage": "the effect",
+          "note": ""
+        }
+      ],
+      "prompt": "Summary (exact text in OpenArt's history under this job): his stance for scale beside two flicker frames of the Shakunetsu hit burst.",
+      "candidates": 2,
+      "kept": [],
+      "note": "A move effect in its own fire pens (not chosen yet; the palette listed is a placeholder of the burst's colours). Picked by the maintainer; waiting for review."
+    }
+  ]
+}
