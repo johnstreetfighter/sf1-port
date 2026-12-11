@@ -1386,6 +1386,20 @@
         60
       ],
       "note": "dizzy."
+    },
+    {
+      "name": "taunt",
+      "poses": [
+        "stance",
+        "win",
+        "stance"
+      ],
+      "timing": [
+        4,
+        60,
+        8
+      ],
+      "note": "taunt: his cape win pose, by the maintainer's pick (2026-12-11)."
     }
   ]
 }
