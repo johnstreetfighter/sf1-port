@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use sf_engine::combo::throw::{DAMAGE as THROW_DAMAGE, GET_UP_MOVE, RANGE as THROW_RANGE, THROWN_MOVE, THROW_MOVE};
 use sf_engine::config::{AwakeningSide, EvilRyuPlaytest, MatchConfig, RulesetPreset};
-use sf_engine::data_bank::{ALPHA_COUNTER_SLOT, ALPHA_SUPER_SECOND_SLOT, ALPHA_SUPER_THIRD_SLOT, DataBank, GROUND, SF2_SUPER_SLOT, SF2_SPECIAL_SLOT};
+use sf_engine::data_bank::{DATA_BANK_BASE, DATA_BANK_END, ALPHA_COUNTER_SLOT, ALPHA_SUPER_SECOND_SLOT, ALPHA_SUPER_THIRD_SLOT, DataBank, GROUND, SF2_SUPER_SLOT, SF2_SPECIAL_SLOT};
 use sf_engine::era::{EraFamily, Loadout, Revision};
 use sf_engine::moves::{ButtonClass, Dir, MoveInput, Strength, REGISTRY};
 use sf_engine::fighter::{
@@ -2014,6 +2014,211 @@ fn approach_scripted_sagat(fight: &mut Fight, assets: &Assets) {
     }
 }
 
+const ZUGAIHASATSU_MOVE: u8 = 0x1c;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Guard {
+    None,
+    Stand,
+    Crouch,
+}
+
+/// What forward + MP did against Sagat, close in.
+#[derive(Debug)]
+struct Zugai {
+    move_id: u8,
+    /// Each hit's damage to Sagat, in sub-HP.
+    hits: Vec<u16>,
+    blocked: bool,
+    /// Ticks Sagat stayed locked past the attacker's recovery: the frame
+    /// advantage.
+    advantage: i32,
+}
+
+/// Forward + MP (P1 holds forward, then presses MP) against a close Sagat
+/// guarding as `guard` says, measured from the press to when each side can
+/// act again.
+fn zugaihasatsu(fight: &Fight, assets: &Assets, guard: Guard, clip_name: Option<&str>) -> (Zugai, Fight) {
+    let idle = PlayerInputs::default();
+    let mut fight = fight_with_scripted_sagat(fight);
+    approach_scripted_sagat(&mut fight, assets);
+    let p2 = |fight: &Fight| match guard {
+        Guard::None => idle,
+        Guard::Stand => facing_pad(fight, CPU_STRUCT, Some(false), false, false, &[]),
+        Guard::Crouch => facing_pad(fight, CPU_STRUCT, Some(false), true, false, &[]),
+    };
+    let mut clip = AlphaClip::new(&fight, clip_name.unwrap_or(""), clip_name.is_some());
+    for _ in 0..4 {
+        let (p1, p2) = (alpha_pad(&fight, true, &[]), p2(&fight));
+        clip.push(&fight.step(assets, p1, p2, false).frame);
+    }
+    let press = alpha_pad(&fight, true, &[1]);
+    let guard_pad = p2(&fight);
+    clip.push(&fight.step(assets, press, guard_pad, false).frame);
+    let move_id = fight.fight_read().fighters[0].move_id;
+    let mut hits = Vec::new();
+    let mut blocked = false;
+    let mut hp = fight.machine().era_fighters()[1].sub_hp;
+    let (mut free, mut sagat_free) = (None, None);
+    for tick in 1..120 {
+        let guard_pad = p2(&fight);
+        clip.push(&fight.step(assets, idle, guard_pad, false).frame);
+        let [p1, sagat] = fight.fight_read().fighters;
+        let now = fight.machine().era_fighters()[1].sub_hp;
+        if now < hp {
+            hits.push(hp - now);
+            hp = now;
+        }
+        blocked |= sagat.blockstun;
+        if free.is_none() && p1.move_id != move_id {
+            free = Some(tick);
+        }
+        let touched = !hits.is_empty() || blocked;
+        if sagat_free.is_none() && touched && !sagat.reacting() && !sagat.blockstun {
+            sagat_free = Some(tick);
+        }
+        if free.is_some() && sagat_free.is_some() {
+            break;
+        }
+    }
+    clip.finish();
+    let advantage = match (free, sagat_free) {
+        (Some(a), Some(b)) => b - a,
+        _ => i32::MIN,
+    };
+    (Zugai { move_id, hits, blocked, advantage }, fight)
+}
+
+/// The Satsui forward + MP overhead (BC8, #34): `hits` of damage, hitting
+/// a crouching guard, blocked standing, with the published advantage.
+fn check_zugaihasatsu(fight: &Fight, assets: &Assets, hits: &[u16], on_hit: i32, on_block: i32) {
+    let (clean, _) = zugaihasatsu(fight, assets, Guard::None, Some("zugaihasatsu"));
+    assert_eq!(clean.move_id, ZUGAIHASATSU_MOVE, "forward + MP starts the Zugaihasatsu");
+    assert_eq!(clean.hits, hits, "{clean:?}");
+    assert_eq!(clean.advantage, on_hit, "advantage on hit, {clean:?}");
+    let (low, after) = zugaihasatsu(fight, assets, Guard::Crouch, None);
+    assert_eq!(low.hits, hits, "the overhead hits a crouching guard, {low:?}");
+    // Crouching MP shares its move id: straight after, it still plays as
+    // the low normal does from a fresh start.
+    let mut fresh = fight_with_scripted_sagat(fight);
+    approach_scripted_sagat(&mut fresh, assets);
+    assert_eq!(crouching_mp(after, assets), crouching_mp(fresh, assets), "crouching MP is unchanged after it");
+    let (high, _) = zugaihasatsu(fight, assets, Guard::Stand, None);
+    assert!(high.blocked && high.hits.is_empty(), "a standing guard blocks it, {high:?}");
+    assert_eq!(high.advantage, on_block, "advantage on block, {high:?}");
+}
+
+/// Down + MP against a crouching guard, 30 ticks on: Sagat's lost health and
+/// P1's move and state, tick by tick.
+fn crouching_mp(mut fight: Fight, assets: &Assets) -> Vec<(u16, u8, u8)> {
+    let crouch = |fight: &Fight| facing_pad(fight, CPU_STRUCT, Some(false), true, false, &[]);
+    for _ in 0..30 {
+        let guard_pad = crouch(&fight);
+        fight.step(assets, PlayerInputs::default(), guard_pad, false);
+    }
+    let hp = fight.machine().era_fighters()[1].sub_hp;
+    (0..40).map(|tick| {
+        let buttons: &[usize] = if tick == 0 { &[1] } else { &[] };
+        let (p1, guard_pad) = (facing_pad(&fight, P1_STRUCT, None, true, false, buttons), crouch(&fight));
+        fight.step(assets, p1, guard_pad, false);
+        let p1 = fight.fight_read().fighters[0];
+        (hp - fight.machine().era_fighters()[1].sub_hp, p1.move_id, p1.state)
+    }).collect()
+}
+
+/// What a jump kick did against Sagat: whether it played the data bank's
+/// stream (Kage's Tenmakujinkyaku), its hits, and its advantage.
+#[derive(Debug)]
+struct JumpKick {
+    banked: bool,
+    hits: Vec<u16>,
+    blocked: bool,
+    advantage: Option<i32>,
+}
+
+fn stream_pointer(fight: &Fight, player: u32) -> u32 {
+    u32::from_be_bytes(fighter_object(fight, player)[0x2c..0x30].try_into().unwrap())
+}
+
+/// From `retreat` ticks back of close range, a jump (`forward`, or straight
+/// up) with MK pressed on the way up, `down` held from the press on.
+fn jump_kick(fight: &Fight, assets: &Assets, retreat: usize, forward: bool, down: bool, guard: Guard, clip: Option<&str>) -> JumpKick {
+    let idle = PlayerInputs::default();
+    let mut fight = fight_with_scripted_sagat(fight);
+    approach_scripted_sagat(&mut fight, assets);
+    for _ in 0..retreat {
+        let back = alpha_pad(&fight, false, &[]);
+        fight.step(assets, back, idle, false);
+    }
+    for _ in 0..4 {
+        fight.step(assets, idle, idle, false);
+    }
+    let p2 = |fight: &Fight| match guard {
+        Guard::None => idle,
+        Guard::Stand => facing_pad(fight, CPU_STRUCT, Some(false), false, false, &[]),
+        Guard::Crouch => facing_pad(fight, CPU_STRUCT, Some(false), true, false, &[]),
+    };
+    let mut clip = AlphaClip::new(&fight, clip.unwrap_or(""), clip.is_some());
+    let mut hp = fight.machine().era_fighters()[1].sub_hp;
+    let (mut banked, mut hits, mut blocked) = (false, Vec::new(), false);
+    let (mut kicked, mut free, mut sagat_free) = (None, None, None);
+    for tick in 0..150 {
+        let lean = forward.then_some(true);
+        let p1 = match tick {
+            0..=2 => facing_pad(&fight, P1_STRUCT, lean, false, true, &[]),
+            8 => facing_pad(&fight, P1_STRUCT, None, down, false, &[4]),
+            _ if tick > 8 => facing_pad(&fight, P1_STRUCT, None, down, false, &[]),
+            _ => idle,
+        };
+        let guard_pad = p2(&fight);
+        clip.push(&fight.step(assets, p1, guard_pad, false).frame);
+        let [kage, sagat] = fight.fight_read().fighters;
+        if kicked.is_none() && (0x20..=0x26).contains(&kage.move_id) {
+            kicked = Some(kage.move_id);
+            banked = (DATA_BANK_BASE..=DATA_BANK_END).contains(&stream_pointer(&fight, P1_STRUCT));
+        }
+        let now = fight.machine().era_fighters()[1].sub_hp;
+        if now < hp {
+            hits.push(hp - now);
+            hp = now;
+        }
+        blocked |= sagat.blockstun;
+        if kicked.is_some() && free.is_none() && !(0x20..=0x26).contains(&kage.move_id) && kage.state & 0x80 == 0 {
+            free = Some(tick);
+        }
+        if sagat_free.is_none() && (!hits.is_empty() || blocked) && !sagat.reacting() && !sagat.blockstun {
+            sagat_free = Some(tick);
+        }
+        if free.is_some() && (sagat_free.is_some() || (hits.is_empty() && !blocked)) {
+            break;
+        }
+    }
+    clip.finish();
+    let advantage = free.zip(sagat_free).map(|(a, b)| b - a);
+    assert!(kicked.is_some(), "the jump kick started");
+    JumpKick { banked, hits, blocked, advantage }
+}
+
+/// Kage's Tenmakujinkyaku (BC8, #34): his forward jump's down + MK dives
+/// for 60, hits a crouching guard, and keeps FAT's advantage at the height
+/// it meets Sagat; without down, or in a straight-up jump, MK stays the
+/// 1987 jump kick.
+fn check_tenmakujinkyaku(fight: &Fight, assets: &Assets) {
+    let clean = jump_kick(fight, assets, 12, true, true, Guard::None, Some("tenmakujinkyaku"));
+    assert!(clean.banked, "forward jump, down + MK plays the dive kick, {clean:?}");
+    assert_eq!((clean.hits.as_slice(), clean.advantage), (&[60][..], Some(3)), "{clean:?}");
+    let low = jump_kick(fight, assets, 12, true, true, Guard::Crouch, None);
+    assert_eq!(low.hits, [60], "a crouching guard does not block a jump attack, {low:?}");
+    let close = jump_kick(fight, assets, 0, true, true, Guard::Stand, None);
+    assert!(close.blocked && close.advantage == Some(-4), "a standing guard blocks it, {close:?}");
+    let far = jump_kick(fight, assets, 30, true, true, Guard::Stand, None);
+    assert!(far.blocked && far.advantage.is_some_and(|a| (-4..=6).contains(&a)), "{far:?}");
+    for (forward, down) in [(true, false), (false, true)] {
+        let kick = jump_kick(fight, assets, 12, forward, down, Guard::None, None);
+        assert!(!kick.banked, "forward {forward}, down {down}: the 1987 jump kick, {kick:?}");
+    }
+}
+
 fn ae_focus_and_fadc(fight: &Fight, assets: &Assets) {
     let idle = PlayerInputs::default();
     let mut charge = fight_with_scripted_sagat(fight);
@@ -2406,8 +2611,9 @@ fn ae2012_evil_ryu_uses_focus_demon_and_metsu_hadoken_against_sagat() {
     ae_focus_and_fadc(fight, assets);
     check_ae_carryovers(&session, fight, assets);
     ae_ultra(fight, assets, ALPHA_SUPER_SECOND_SLOT, ButtonClass::TriplePunch, "metsu-hadoken");
+    check_zugaihasatsu(fight, assets, &[20, 40], 4, -6);
     let rows = move_list_rows(&mut session.clone());
-    for name in ["METSU HADOKEN ", "RYUSOKYAKU ", "SHAKUNETSU HADOKEN ", "RAGING DEMON ", "FOCUS ATTACK "] {
+    for name in ["METSU HADOKEN ", "RYUSOKYAKU ", "SHAKUNETSU HADOKEN ", "RAGING DEMON ", "FOCUS ATTACK ", "ZUGAIHASATSU "] {
         assert!(rows.iter().any(|row| row.starts_with(name)), "AE2012 Moves includes {name}");
     }
     assert!(rows.iter().any(|row| row.starts_with("METSU HADOKEN ") && row.ends_with("[PPP] HOLD/RELEASE")));
@@ -2671,6 +2877,7 @@ fn usf4_evil_ryu_uses_red_focus_and_both_ultras_against_sagat() {
     let fight = session.fight().unwrap();
     let assets = session.fight_assets().unwrap();
     check_usf4_red_focus(fight, assets);
+    check_zugaihasatsu(fight, assets, &[20, 40], 4, -6);
     check_usf4_ultra_double(fight, assets);
     check_alpha_demon(fight, assets, AE_FULL_SUPER);
     check_ae_carryovers(&session, fight, assets);
@@ -2857,8 +3064,10 @@ fn sfv_kage_uses_senha_kassatsu_and_taigyaku_mudo_against_sagat() {
     kage_ashura(&close, assets, false, KAGE_ASHURA_BACK, "ashura-backward");
     kage_ashura(&close, assets, true, KAGE_ASHURA_AIR, "ashura-air");
 
+    check_zugaihasatsu(fight, assets, &[60], 1, -7);
+    check_tenmakujinkyaku(fight, assets);
     let rows = move_list_rows(&mut session.clone());
-    for name in ["SENHA KASSATSU", "TAIGYAKU MUDO", "ASHURA SENKU"] {
+    for name in ["SENHA KASSATSU", "TAIGYAKU MUDO", "ASHURA SENKU", "ZUGAIHASATSU", "TENMAKUJINKYAKU"] {
         assert!(rows.iter().any(|row| row.starts_with(name)), "Kage's Moves includes {name}");
     }
 }
@@ -3053,6 +3262,8 @@ fn sfv_kage_uses_sekieiken_rikudo_osatsu_and_shun_goku_satsu_against_sagat() {
     assert_evil_ryu_label(&session, &frame);
     assert_super_gauge(fight, &frame, 0);
     assert_eq!(kage_v_gauge(fight), (0, GaugeState::Normal));
+    check_zugaihasatsu(fight, assets, &[60], 1, -7);
+    check_tenmakujinkyaku(fight, assets);
 
     let idle = PlayerInputs::default();
     let mut trigger = idle;
@@ -3843,3 +4054,5 @@ fn kage_frames_draw_his_poses_and_leave_the_fight_unchanged() {
     assert!(codes.len() >= 40, "the script reaches most of his poses ({})", codes.len());
     assert!(rom_grids.is_empty(), "Kage never shows one of Ryu's ROM grids in his pens: {rom_grids:x?}");
 }
+
+

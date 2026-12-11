@@ -28,6 +28,20 @@ const ALPHA_COUNTER_GUARD_COST: u8 = GUARD_CRUSH_CAPACITY_LOSS;
 const GUARD_RECOVERY_DELAY: u8 = 60;
 const GUARD_RECOVERY_INTERVAL: u8 = 8;
 
+/// The slot of Evil Ryu's SF4 and Kage's SFV forward + MP Zugaihasatsu, an
+/// overhead command normal (BC8, #34). The Alpha kits' Collarbone Breaker
+/// uses the same slot.
+pub(crate) const ZUGAIHASATSU: u8 = 0x1c;
+/// [`EraFighterState::authored_stun`]'s numbers, measured to the
+/// published advantage in `tests/evil_ryu_spike.rs`.
+const SATSUI_SF4_ZUGAI_STUN: crate::combo::Stun = crate::combo::Stun { hit: 25, block: 15 };
+const SATSUI_KAGE_ZUGAI_STUN: crate::combo::Stun = crate::combo::Stun { hit: 27, block: 19 };
+/// Kage's Tenmakujinkyaku (BC8, #34): FAT gives +3..+12 on hit and -4..+6
+/// on block by the height it meets. From the top of his jump it meets a
+/// standing Sagat on its first active frame, the highest, so these give
+/// that end's +3 and -4; a lower meeting gains a frame a frame.
+pub(crate) const KAGE_TENMA_STUN: crate::combo::Stun = crate::combo::Stun { hit: 22, block: 15 };
+
 pub(crate) const DOUBLE_QUARTER_CIRCLE: &[Dir] = &[
     Dir::Down, Dir::DownForward, Dir::Forward, Dir::Down, Dir::DownForward, Dir::Forward,
 ];
@@ -721,6 +735,24 @@ impl EraFighterState {
         matches!(self.evil_ryu_kit, EvilRyuKit::Kage { .. })
     }
 
+    /// Evil Ryu's SF4 or Kage's SFV Zugaihasatsu is the move in `slot`
+    /// (BC8, #34): an overhead that cancels into nothing.
+    pub(crate) fn zugaihasatsu_active(&self, slot: u8) -> bool {
+        slot == ZUGAIHASATSU && (self.is_evil_ryu_sf4() || self.is_kage()) && self.alpha_move_active(slot)
+    }
+
+    /// The hitstun and blockstun of the Satsui command normals (BC8, #34),
+    /// set so that their published frame advantage holds: FAT's USF4 Evil
+    /// Ryu Zugaihasatsu (+4 on hit, -6 on block, from its second hit) and
+    /// SFV Kage Zugaihasatsu (+1, -7). Their stun (dizzy) values, 50 + 50
+    /// and 100, have no gauge to go to in these kits.
+    pub(crate) fn authored_stun(&self, slot: u8) -> Option<crate::combo::Stun> {
+        if !self.zugaihasatsu_active(slot) {
+            return None;
+        }
+        Some(if self.is_kage() { SATSUI_KAGE_ZUGAI_STUN } else { SATSUI_SF4_ZUGAI_STUN })
+    }
+
     pub(crate) fn is_evil_ryu_sf6(&self) -> bool {
         self.evil_ryu_kit == EvilRyuKit::EvilSf6
     }
@@ -1197,6 +1229,9 @@ impl EraFighterState {
         }
         if self.fighter == Some(TournamentFighter::Gen) && move_id == 0x1b && self.alpha_move_active(move_id) {
             return 8;
+        }
+        if self.is_evil_ryu_sf4() && self.zugaihasatsu_active(move_id) {
+            return 2;
         }
         match (self.fighter, move_id) {
             (Some(TournamentFighter::Ken | TournamentFighter::Sagat), SF2_SUPER) => 3,

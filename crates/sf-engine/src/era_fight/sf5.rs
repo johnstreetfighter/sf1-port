@@ -666,6 +666,25 @@ impl EraFighterState {
                 let button = if special.kick { ButtonClass::Kick } else { ButtonClass::Punch };
                 move_entry(special.name, special.slot, MoveKind::Special, special.motion, button)
             }));
+            entries.push(move_entry(
+                "ZUGAIHASATSU",
+                super::ZUGAIHASATSU,
+                MoveKind::Normal,
+                &[Dir::Forward],
+                ButtonClass::MediumPunch,
+            ));
+            // His forward jump's down + MK: the jump attack keeps its id
+            // and plays the dive kick's stream (BC8, #34).
+            entries.push(MoveEntry {
+                recognizer: Recognizer::CommandNormal,
+                ..move_entry(
+                    "TENMAKUJINKYAKU",
+                    KAGE_JUMP_KICK,
+                    MoveKind::Normal,
+                    &[Dir::Jump, Dir::Forward, Dir::Down],
+                    ButtonClass::MediumKick,
+                )
+            });
         }
         if fighter == Sagat {
             entries.push(move_entry(
@@ -1235,6 +1254,9 @@ impl Bus<'_> {
     }
 }
 
+/// The move id his forward-jump MK keeps, the Tenmakujinkyaku's too.
+const KAGE_JUMP_KICK: u8 = 0x24;
+
 fn sf5_action(
     state: &EraFighterState,
     fighter: TournamentFighter,
@@ -1339,6 +1361,11 @@ fn sf5_action(
             {
                 return Some(Action::Special(special.slot));
             }
+        }
+        // Forward + MP alone: his Zugaihasatsu, an overhead command normal
+        // (BC8, #34). Never from a cancel.
+        if free_ground && relative == Dir::Forward.bits() && pressed & PUNCHES == MP {
+            return Some(Action::Special(super::ZUGAIHASATSU));
         }
     }
     if fighter == Sagat && pressed & PUNCHES != 0 && state.sf5.rising.ready(DP) {

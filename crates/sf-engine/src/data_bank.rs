@@ -658,6 +658,13 @@ impl DataBank {
         self.era_move_header(TournamentFighter::Ryu, EraFamily::Sf5, sf5::kage_header_slot(slot, airborne)?)
     }
 
+    /// The stream of Kage's Tenmakujinkyaku dive kick (BC8, #34), which
+    /// his forward-jump down + MK loads in place of the 1987 kick's.
+    pub(crate) fn kage_tenmakujinkyaku_stream(&self) -> Option<u32> {
+        let header = self.era_move_header(TournamentFighter::Ryu, EraFamily::Sf5, sf5::KAGE_TENMAKUJINKYAKU_HEADER)?;
+        Some(u32::from_be_bytes(std::array::from_fn(|byte| self.rb(header + 0x2c + byte as u32))))
+    }
+
     pub(crate) fn sf6_evil_ryu_move_header(&self, slot: u8) -> Option<u32> {
         self.era_move_header(TournamentFighter::Ryu, EraFamily::Sf6, sf6::evil_ryu_header_slot(slot)?)
     }
