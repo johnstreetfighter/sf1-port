@@ -1,0 +1,7 @@
+---
+status: accepted; amends ADR-0006 for the twelve tournament fighters
+---
+
+# Referenced poses for the original twelve: references set the posture, their own ROM frames set the look
+
+For the 3.1 rework (`docs/design/2026-12-11-original-twelve-rework-design.md`), the twelve tournament fighters' new poses are **referenced poses**: generated with Nano Banana 3 in the fighter's own 1987 look and palette, with the posture taken from an official Capcom reference (sprite or art, which may be given to the generator as an input image), or from a fan sprite where no official reference exists. ADR-0006 kept other Capcom games' sprites and fan sets out, even as pose references, so that a fighter's look stayed his 1987 one; this keeps that aim by letting a reference guide only the posture, while his own ROM frames and pens set his look, and by keeping none of a reference's pixels. A fan sprite's pixels still enter the art pack only with its artist's permission, as an adapted pose (ADR-0029). The alternatives were keeping ADR-0006 as it stands, which left many later-era moves without a faithful source for their motion, and allowing references to set the look as well, which would let each fighter drift toward whichever game a move came from. Bonus challengers already work from official references, with fan sources as a fallback (maintainer, 2026-12-11). Faithful 1987 is unaffected, and the fighters' own ROM frames are kept, so referenced poses must be drawn to sit beside them.

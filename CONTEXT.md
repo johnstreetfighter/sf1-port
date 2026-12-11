@@ -77,7 +77,7 @@ A switch that retunes the twelve fighters' numbers, such as damage, speed, recov
 _Avoid_: rebalance, balance patch
 
 **1987 character values**:
-A move's numbers before Balanced roster touches them: the ROM's own where the ROM has the move, and tuned to match the fighter's 1987 personality where it doesn't.
+A move's numbers before Balanced roster touches them: the ROM's own where the ROM has the move, and tuned to match the fighter's 1987 personality where it doesn't. They govern SF1+; a move in a later era style that comes from that era's real game uses that game's numbers instead.
 _Avoid_: raw values, default values
 
 **What-if style**:
@@ -117,8 +117,12 @@ A fighter's body class for SF KESSEN's routes: small, medium, tall or wide. It b
 _Avoid_: size class, sprite class, weight class
 
 **Kit sheet**:
-The one-page description of a fighter's SF KESSEN kit that the maintainer approves before the kit is built, marking which parts come from the blueprint and which are this project's.
+The one-page description of a fighter's kit in one era style that the maintainer approves before the kit is built, marking which parts come from a real game or the SF KESSEN blueprint and which are this project's, and the kit roles each part covers.
 _Avoid_: character doc, move spec
+
+**Kit role**:
+A job a fighter's kit must do in an era style, such as an anti-air, a way past projectiles, a reversal, a mix-up, mobility, or a use of that era's system. Every fighter covers each kit role in his own way; the cast is even when each covers them all, whatever his move counts.
+_Avoid_: archetype, move slot, CPU special role
 
 **Era gauge**:
 The resource and system-mechanic package associated with an era style (such as Parry and Super Art or Drive and Super Art), which can be decoupled from the fighter's moveset via match toggles.
@@ -359,6 +363,10 @@ _Avoid_: palette swap (his differences are redrawn), copy
 **Adapted pose**:
 A pose in the art pack taken from a third-party sprite set used with permission and credit, mapped to the fighter's pens and placed against his own ROM poses, as Mike's gloves-up crouching block is taken from Falchion22's Mike (ADR-0029).
 _Avoid_: rip, imported sprite, fan art
+
+**Referenced pose**:
+A pose in the art pack generated in the fighter's own 1987 look and palette, its posture taken from an official Capcom reference, or from a fan sprite where no official one exists; none of the reference's pixels are kept (ADR-0030).
+_Avoid_: traced pose, reference sprite, adapted pose (that keeps a permitted third-party sprite)
 
 **Pose catalogue**:
 The per-fighter list of moves and their poses that the SF1+ project builds its moves on.

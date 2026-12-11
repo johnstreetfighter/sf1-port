@@ -22,9 +22,13 @@ It ships as **3.1**, after Wave 1 ships as 3.0 (ADR-0022: a minor version adds t
   - **Eagle:** his Capcom vs. SNK 2 moves as the canonical base, with the rest designed.
   - **Retsu, Geki, Joe, Mike, Lee:** fuller what-if kits, designed with the maintainer.
   - **Everyone:** SF KESSEN kits.
+- Evenness is judged by the roles each fighter covers in each era (an anti-air, a way past projectiles, a reversal, a mix-up, mobility, and the roles that era's system adds), not by move counts (grilling, 2026-12-11).
 - The cast ends up roughly even in what each fighter has (normals, command normals, specials, supers and each era's system moves), where that makes sense for the character. A grappler may have fewer specials if his throws make up for it; nobody gets a projectile just to match Ryu.
 - A new move is done only when the stronger Fair CPU uses it: a test shows the CPU using each new move in the right situation, and the fighter's existing win and idle gates still pass in every style he changed.
 - New moves may go into every style, SF1+ included. Each fighter's sitting re-measures his route books and win rates in the styles he changed, and those results become his new baseline.
+- SF1+ gains only moves of the 1987 kind (normals, specials and throws), evening each fighter out to a Ryu-sized kit; later-era moves go only into their own era styles (grilling, 2026-12-11).
+- A canonical move uses its real game's numbers in its own era style; a move added to SF1+ uses 1987 character values (grilling, 2026-12-11).
+- New drawings are **referenced poses** (ADR-0030).
 
 ## Non-goals
 
@@ -45,8 +49,8 @@ It ships as **3.1**, after Wave 1 ships as 3.0 (ADR-0022: a minor version adds t
 - **Art sources (needs a new ADR).** ADR-0006 limits the twelve to their own 1987 ROM frames as sources. This project loosens that for them, as for the new characters (decision of 2026-12-11):
   - Official Capcom sprites and art may be fed to Nano Banana as **pose** references; fan sources are a fallback where no official reference exists.
   - The fighter's own ROM frames and palette still set his **look**.
-  - Designer's reading, to confirm in the ADR: a fan source guides a pose only; no fan pixels enter the art pack without that artist's permission, as ADR-0029 did for Falchion22.
-  - Write the ADR before any generation.
+  - A fan source guides a pose only; no fan pixels enter the art pack without that artist's permission, as ADR-0029 did for Falchion22 (confirmed in grilling).
+  - Recorded as ADR-0030.
 - **Tool and spend.** Nano Banana 3 on OpenArt. PixelLab is to be cancelled near its 27 December 2026 renewal and that money moved to OpenArt. Credits are not the limit, but every generation round gets a credit estimate first, and each round is recorded in the art ledger, as the Wave 1 sessions do.
 - **Review.** The maintainer approves every pose on the review page, with the fighter's boxes drawn over it, as today.
 - **Memory.** This machine has 15 GB of RAM: no full suite beside MAME, another suite or another session's build (AGENTS.md).
@@ -75,7 +79,8 @@ A move matrix for all twelve fighters by era style (1987/SF1+, the SF2 revisions
 - The matrix also lists every existing pose of each fighter, so the redraw is fully counted.
 
 - For the five SF1-only fighters and Eagle, each existing what-if kit is the starting point: extended where it works, redesigned where the cast comparison shows it falls short.
-- Phase 1 also takes stock of open tickets covering the same ground (designer's call, to confirm at the end of Phase 1):
+- Phase 1's output is a **kit sheet** for each fighter in each era style, marking real moves, designed moves and the **kit roles** each covers, plus one cast comparison by kit role. Order: research agents first gather the six canonical fighters' real per-revision lists; then the five SF1-only fighters, Eagle and the gap eras are designed with the maintainer; the cast comparison comes last (grilling, 2026-12-11).
+- Phase 1 also takes stock of open tickets covering the same ground (confirmed in grilling):
   - #172 (refining the existing fighters' era sprites after Wave 1) is absorbed by this project.
   - The era moveset fidelity audits (#138, #148-#150) are absorbed into the per-revision real-data matching.
   - Open SF KESSEN tickets (spec #217: Ken #230, Sagat #232, the playtest #233) finish under their own spec first, and the matrix builds on them.
@@ -94,7 +99,7 @@ For each fighter, in an order agreed at the end of Phase 1:
 5. Teach the stronger Fair CPU to use them.
 6. Test: art loads, ROM-box moves play unchanged, the new moves work in each style, and the CPU uses them.
 
-A finished fighter may ship as a 3.1.x step; 3.1 is complete when all twelve are.
+3.1.0 ships with the first finished fighter; each later fighter ships as a 3.1.x patch once his sitting passes the suite and his gates. 3.1 is complete when all twelve are (grilling, 2026-12-11).
 
 ## Decided by the maintainer
 
@@ -114,14 +119,7 @@ A finished fighter may ship as a 3.1.x step; 3.1 is complete when all twelve are
 - New moves in every style, SF1+ included, with each fighter re-measured and re-baselined.
 - CPU bar: a test shows each new move used in the right situation, and the fighter's win and idle gates still pass.
 
-## Proposed by the designer (not yet confirmed)
-
-- Faithful 1987 is left untouched.
-- A credit estimate before each round, even though credits are not the limit.
-- Fan sources guide poses only; no fan pixels in the pack without the artist's permission.
-- What-if kits for the canonical six in eras they never appeared in.
-- How open tickets are treated (Phase 1 list above).
-- Art fitted to the ROM boxes rather than any preset's rebalanced boxes.
+- Confirmed in grilling: Faithful 1987 untouched; a credit estimate before each round; art fitted to the ROM boxes rather than Balanced roster's; designed what-if kits for the canonical six in eras they never appeared in.
 
 ## Left to the builder
 

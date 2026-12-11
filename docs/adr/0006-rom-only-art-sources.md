@@ -1,5 +1,5 @@
 ---
-status: accepted; supersedes ADR-0003 in part
+status: accepted; supersedes ADR-0003 in part; amended for the twelve tournament fighters by ADR-0030
 ---
 
 # New overhaul art comes from the ROM's own sprites, not fan sprite sets
