@@ -1,0 +1,893 @@
+//! BC9 (#35): M. Bison in real fights, the `--bison` playtest.
+//!
+//! Until the bank widens (BC1, #27) M. Bison takes his art host's place:
+//! Sagat's tile plays Bison. [`GameSession::with_bison_playtest`] puts his
+//! 15 pens in Sagat's sprite palette row of the overhaul graphics, and
+//! [`GameSession::with_player_tables`] writes his 1987 player table, built
+//! from his approved catalogue alone, into Sagat's slot of the extended data
+//! bank. At the headless session's seam, driven by inputs in Local under
+//! Classic Competitive: he is bound to that table, every tile he shows is
+//! one of his own poses, he walks, crouches, blocks and jumps, every normal
+//! comes out with the frames its data says, and the boxes the bank writes
+//! hold his drawings. Local ROMs and the local art pack only; each test
+//! skips without them.
+
+#[path = "support/select.rs"]
+mod select;
+
+use std::collections::BTreeSet;
+use std::path::Path;
+
+use sf_engine::config::{MatchConfig, RulesetPreset};
+use sf_engine::data_bank::{bison, in_bank, DataBank, PoseGeom, APEX_POINTER};
+use sf_engine::fight_reader::FighterRead;
+use sf_engine::fighter::{P1_STRUCT, P2_STRUCT};
+use sf_engine::front::cabinet::flow_position;
+use sf_engine::front::{FrameInputs, FrameOutput, GameSession, Transition};
+use sf_engine::roster::TournamentFighter;
+use sf_video::art::{load_art_from, Art, ArtSources, Pens, TRANSPARENT};
+use sf_video::art_pack::ArtPack;
+use sf_video::romset::{load_assets, Assets};
+
+const ROMS: &str = "../../tools/reference/local/roms/sf";
+const PACK: &str = "../../assets/sf1-port-art";
+const MANIFEST: &str = "../../tools/reference/rom-manifest.json";
+const RECIPES: [&str; 2] = [
+    include_str!("../../../art/recipes/ryu.json"),
+    include_str!("../../../art/recipes/bison.json"),
+];
+const REVIEWS: [&str; 2] = [
+    include_str!("../../../art/review/ryu.json"),
+    include_str!("../../../art/review/bison.json"),
+];
+
+/// The game flow's fight loop (`0x3eafa`).
+const FIGHT_LOOP: u32 = 0x3eafa;
+const RIGHT: usize = 0;
+const LEFT: usize = 1;
+const DOWN: usize = 2;
+const UP: usize = 3;
+const CLASSIC: RulesetPreset = RulesetPreset::ClassicCompetitive;
+/// Sagat's slot of the extended data bank, which Bison's table takes.
+const HOST_TABLE: u32 = 0x1b_0000;
+/// The ROM's sprite palettes.
+const ROM_SPRITE_PALETTES: usize = 0x1ba68;
+
+struct Local {
+    a: Assets,
+    art: Art,
+}
+
+fn local_roms() -> Option<Local> {
+    if !Path::new(ROMS).is_dir() || !Path::new(PACK).is_dir() {
+        eprintln!("skipping: local ROM set or art pack not present");
+        return None;
+    }
+    let a = load_assets(ROMS, MANIFEST).expect("local ROM set assembles");
+    let pack = ArtPack::open(Path::new(PACK)).expect("the art pack opens");
+    let art = load_art_from(
+        &a,
+        &ArtSources {
+            recipes: &RECIPES,
+            reviews: Some(&REVIEWS),
+            pack: Ok(&pack),
+        },
+    )
+    .expect("the art loads");
+    assert!(art.catalogue("bison").is_some(), "Bison's poses load: {:?}", art.kept);
+    Some(Local { a, art })
+}
+
+fn idle() -> FrameInputs {
+    FrameInputs::default()
+}
+
+fn with(f: impl Fn(&mut FrameInputs)) -> FrameInputs {
+    let mut i = FrameInputs::default();
+    f(&mut i);
+    i
+}
+
+fn hold(dirs: &[usize]) -> FrameInputs {
+    with(|i| dirs.iter().for_each(|&d| i.p1.directions[d] = true))
+}
+
+fn press(dirs: &[usize], button: usize) -> FrameInputs {
+    with(|i| {
+        dirs.iter().for_each(|&d| i.p1.directions[d] = true);
+        i.p1.buttons[button] = true;
+    })
+}
+
+fn tap(s: &mut GameSession, input: FrameInputs) -> FrameOutput {
+    let out = s.step(input);
+    s.step(idle());
+    out
+}
+
+fn until(s: &mut GameSession, name: &str, limit: u32) {
+    for _ in 0..limit {
+        if s.step(idle()).screen == name {
+            return;
+        }
+    }
+    panic!("never reached {name} in {limit} frames (at {})", s.screen());
+}
+
+/// Step until the fight loop, then `settle` frames more.
+fn to_fight_loop(s: &mut GameSession, settle: u32) {
+    let mut f = 0;
+    while s.fight_machine().map(flow_position) != Some(FIGHT_LOOP) {
+        s.step(idle());
+        f += 1;
+        assert!(f < 3_000, "the fight loop (at {})", s.screen());
+    }
+    for _ in 0..settle {
+        s.step(idle());
+    }
+}
+
+/// A session given the extended sprite bank and the extended data bank,
+/// as the `--bison` playtest when `bison`.
+fn session(l: &Local, bison: bool) -> GameSession {
+    let a = load_assets(ROMS, MANIFEST).expect("local ROM set assembles");
+    let s = GameSession::new(a, MatchConfig::from_preset(CLASSIC)).with_sprite_bank(&l.art.bank);
+    let s = if bison { s.with_bison_playtest() } else { s };
+    s.with_player_tables(&l.art.catalogues)
+}
+
+/// Local: P1 on Sagat's tile, P2 Ken, at the fight loop.
+fn local_at_loop(s: GameSession, settle: u32) -> GameSession {
+    let mut s = to_fight_screen(s);
+    to_fight_loop(&mut s, settle);
+    s
+}
+
+/// Local: P1 on Sagat's tile, P2 Ken, on the fight screen.
+fn to_fight_screen(mut s: GameSession) -> GameSession {
+    for _ in 0..200 {
+        s.step(idle());
+    }
+    tap(&mut s, with(|i| i.menu.start = true));
+    tap(&mut s, hold(&[DOWN]));
+    tap(&mut s, with(|i| i.menu.confirm = true)); // Multi Player
+    tap(&mut s, with(|i| i.menu.confirm = true)); // Local
+    let at = TournamentFighter::ALL
+        .iter()
+        .position(|&f| f == TournamentFighter::Sagat)
+        .unwrap();
+    tap(&mut s, hold(&[DOWN]));
+    for _ in 0..at % 6 {
+        tap(&mut s, hold(&[RIGHT]));
+    }
+    assert_eq!(
+        select::confirm_fighter(&mut s, with(|i| i.menu.confirm = true), tap).transition,
+        Some(Transition::Picked(TournamentFighter::Sagat))
+    );
+    let out = select::confirm_fighter(&mut s, with(|i| i.p2.buttons[0] = true), GameSession::step);
+    assert_eq!(
+        out.transition,
+        Some(Transition::Fighters(TournamentFighter::Sagat, TournamentFighter::Ken))
+    );
+    s.step(idle());
+    until(&mut s, "country select", 40);
+    tap(&mut s, with(|i| i.p1.buttons[0] = true));
+    until(&mut s, "fight", 40);
+    s
+}
+
+/// The `--bison` playtest in Local, Bison against Ken, at control.
+fn bison_local(l: &Local) -> GameSession {
+    local_at_loop(session(l, true), 240)
+}
+
+/// Bison and Ken backed away from each other, so nothing connects.
+fn apart(l: &Local) -> GameSession {
+    let mut s = bison_local(l);
+    for _ in 0..35 {
+        s.step(with(|i| i.p2.directions[RIGHT] = true));
+    }
+    for _ in 0..30 {
+        s.step(idle());
+    }
+    s
+}
+
+fn p1(s: &GameSession) -> FighterRead {
+    s.fight().unwrap().fight_read().fighters[0]
+}
+
+fn rl(s: &GameSession, addr: u32) -> u32 {
+    let w = s.fight_machine().unwrap().work_ram();
+    let a = (addr - 0xff8000) as usize;
+    u32::from_be_bytes(w[a..a + 4].try_into().unwrap())
+}
+
+fn entity(s: &GameSession, ps: u32) -> usize {
+    let w = s.fight_machine().unwrap().work_ram();
+    let a = (ps + 0x10 - 0xff8000) as usize;
+    u16::from_be_bytes([w[a], w[a + 1]]) as usize
+}
+
+/// A fighter's grid left edge on screen.
+fn grid_x(s: &GameSession, ps: u32) -> i32 {
+    let o = &s.fight_machine().unwrap().state.objectram;
+    let e = entity(s, ps);
+    u16::from_be_bytes([o[e + 6], o[e + 7]]) as i16 as i32
+}
+
+/// P1's grid: its top and left on screen.
+fn p1_grid(s: &GameSession) -> (u16, u16) {
+    let o = &s.fight_machine().unwrap().state.objectram;
+    let e = entity(s, P1_STRUCT);
+    (
+        u16::from_be_bytes([o[e + 4], o[e + 5]]),
+        u16::from_be_bytes([o[e + 6], o[e + 7]]),
+    )
+}
+
+/// P1's grid centre y: its top plus half its height.
+fn p1_centre_y(s: &GameSession) -> i32 {
+    let o = &s.fight_machine().unwrap().state.objectram;
+    let e = entity(s, P1_STRUCT);
+    let cell = if u16::from_be_bytes([o[e + 2], o[e + 3]]) & 0x400 != 0 { 32 } else { 16 };
+    p1_grid(s).0 as i16 as i32 + (o[e + 0xc] as i32 + 1) * cell / 2
+}
+
+/// All sprite codes P1's live object entries draw this frame.
+fn p1_codes(s: &GameSession) -> Vec<u16> {
+    let o = &s.fight_machine().unwrap().state.objectram;
+    let e = entity(s, P1_STRUCT);
+    let n = (o[e + 0xc] as usize + 1) * (o[e + 0xd] as usize + 1);
+    (0..n.min(24))
+        .map(|k| u16::from_be_bytes([o[e + 0x40 * k], o[e + 0x40 * k + 1]]))
+        .collect()
+}
+
+/// Every sprite code a grid of `(code, large, rows, cols)` draws.
+fn grid_codes(code: u16, large: bool, rows: u8, cols: u8, out: &mut BTreeSet<u16>) {
+    let (dc, dr) = if large { (2u16, 0x20u16) } else { (1, 0x10) };
+    for r in 0..=rows as u16 {
+        for c in 0..=cols as u16 {
+            out.insert(code + r * dr + c * dc);
+        }
+    }
+}
+
+/// Every tile of every pose of his catalogue.
+fn his_codes(l: &Local) -> BTreeSet<u16> {
+    let mut his = BTreeSet::new();
+    for p in &l.art.catalogue("bison").unwrap().poses {
+        grid_codes(p.grid.code, p.grid.large, p.grid.rows, p.grid.cols, &mut his);
+    }
+    his
+}
+
+/// The pose of his catalogue whose grid starts at `code`.
+fn pose_at(l: &Local, code: u16) -> Option<String> {
+    l.art
+        .catalogue("bison")
+        .unwrap()
+        .poses
+        .iter()
+        .find(|p| p.grid.code == code)
+        .map(|p| p.name.clone())
+}
+
+fn unrecovered(s: &GameSession) -> Vec<u32> {
+    s.fight_machine()
+        .map(|m| m.unrecovered().to_vec())
+        .unwrap_or_default()
+}
+
+/// Read the ROM and the extended data bank together, as the 68000 bus does.
+struct Data<'a> {
+    rom: &'a [u8],
+    bank: &'a DataBank,
+}
+
+impl Data<'_> {
+    fn b(&self, a: u32) -> u8 {
+        if in_bank(a) {
+            self.bank.rb(a)
+        } else {
+            self.rom.get(a as usize).copied().unwrap_or(0xff)
+        }
+    }
+
+    fn w(&self, a: u32) -> u16 {
+        u16::from_be_bytes([self.b(a), self.b(a + 1)])
+    }
+
+    fn l(&self, a: u32) -> u32 {
+        (self.w(a) as u32) << 16 | self.w(a + 2) as u32
+    }
+
+    fn move_frames(&self, table: u32, id: u8) -> Vec<bool> {
+        let h = sf_engine::data_bank::move_header(|address| self.l(address), table, id).expect("move header");
+        assert_eq!(self.b(h + 8), 1, "move {id:#04x} present");
+        let mut out = Vec::new();
+        let ticks = (self.b(h + 0xb) as usize + 1) * (self.b(h + 0xe) as usize + 1);
+        out.extend(std::iter::repeat_n(self.b(h + 0xf) & 0x80 != 0, ticks));
+        let stream = self.l(h + 0x2c);
+        if stream != 0 {
+            self.stream_frames(stream, &mut out);
+        }
+        out
+    }
+
+    fn stream_frames(&self, mut a: u32, out: &mut Vec<bool>) {
+        loop {
+            match self.b(a) {
+                0xfd => break,
+                0xfe => a = self.l(a + 2),
+                0xff => {
+                    if self.l(a + 2) == 0x45630 {
+                        break;
+                    }
+                    a += 6;
+                }
+                hold => {
+                    let dur = self.b(a + 1);
+                    let active = self.b(a + 0x1a) & 0x80 != 0;
+                    let ticks = (hold as usize + 1) * (dur as usize + 1);
+                    out.extend(std::iter::repeat_n(active, ticks));
+                    a += 0x20;
+                }
+            }
+        }
+    }
+
+    fn jump_frames(&self, table: u32, jump: u8, kick: bool, level: u32) -> Vec<bool> {
+        let rec = self.l(table + APEX_POINTER);
+        let entry = rec + if kick { 0x1c } else { 4 } + (jump as u32 - 9) * 8;
+        let stream = self.l(self.l(entry + 4) + (level - 1) * 4);
+        let mut out = Vec::new();
+        self.stream_frames(stream, &mut out);
+        out
+    }
+}
+
+/// Feed `inputs` then `after` and record `attack_active` on every frame P1
+/// is in move `id` (with the busy bit set).
+fn measure_then(s: &mut GameSession, inputs: &[FrameInputs], after: FrameInputs, id: u8) -> Vec<bool> {
+    let mut out = Vec::new();
+    let mut seen = false;
+    for n in 0..200 {
+        let i = inputs.get(n).copied().unwrap_or(after);
+        s.step(i);
+        let r = p1(s);
+        if r.move_id == id && r.state & 0x80 != 0 {
+            seen = true;
+            out.push(r.attack_active);
+        } else if seen {
+            break;
+        }
+    }
+    assert!(seen, "move {id:#04x} came out (now in {:#04x})", p1(s).move_id);
+    out
+}
+
+/// Every normal: its name, inputs, what is held after, its move id and its
+/// strength level.
+fn normals() -> Vec<(String, Vec<FrameInputs>, FrameInputs, u8, u32)> {
+    let mut out = Vec::new();
+    let names = ["LP", "MP", "HP", "LK", "MK", "HK"];
+    let level = |b: usize| (b % 3) as u32 + 1;
+    for (b, &id) in [0x0d, 0x0f, 0x10, 0x14, 0x15, 0x16].iter().enumerate() {
+        out.push((format!("standing {}", names[b]), vec![press(&[], b), press(&[], b)], idle(), id, level(b)));
+    }
+    for (b, &id) in [0x11, 0x1c, 0x1c, 0x17, 0x17, 0x18].iter().enumerate() {
+        let mut inputs = vec![hold(&[DOWN]); 4];
+        inputs.extend([press(&[DOWN], b), press(&[DOWN], b)]);
+        out.push((format!("crouching {}", names[b]), inputs, hold(&[DOWN]), id, level(b)));
+    }
+    for (jump, dirs, ids) in [
+        ("straight", vec![UP], [0x20, 0x20, 0x20, 0x23, 0x23, 0x26]),
+        ("forward", vec![UP, RIGHT], [0x21, 0x21, 0x21, 0x24, 0x24, 0x24]),
+        ("back", vec![UP, LEFT], [0x22, 0x22, 0x22, 0x25, 0x25, 0x25]),
+    ] {
+        for (b, &id) in ids.iter().enumerate() {
+            let mut inputs = vec![hold(&dirs); 2];
+            inputs.extend(vec![idle(); 10]);
+            inputs.extend([press(&[], b), press(&[], b)]);
+            out.push((format!("{jump} jump {}", names[b]), inputs, idle(), id, level(b)));
+        }
+    }
+    out
+}
+
+// ---- the tests ---------------------------------------------------------------
+
+#[test]
+fn his_pens_take_the_hosts_palette_row_in_the_playtest_only() {
+    let Some(l) = local_roms() else { return };
+    let words = bison::palette_words();
+    // Pen 0 of `art/bonus/bison.json` is #440011.
+    assert_eq!(words[0], 0x401);
+    let row = bison::host_palette_row(&l.a.maincpu, bison::HOST) as usize;
+    let at = |rom: &[u8], pen: usize| {
+        let a = ROM_SPRITE_PALETTES + row * 32 + pen * 2;
+        u16::from_be_bytes([rom[a], rom[a + 1]])
+    };
+    let mut rom = l.a.maincpu.clone();
+    let rom_pens: Vec<u16> = (0..16).map(|p| at(&rom, p)).collect();
+    assert_ne!(rom_pens[..15], words[..], "Sagat's own pens differ from Bison's");
+    bison::apply_palette(&mut rom);
+    for (pen, &w) in words.iter().enumerate() {
+        assert_eq!(at(&rom, pen), w, "pen {pen}");
+    }
+    assert_eq!(at(&rom, 15), rom_pens[15], "pen 15 stays the row's own");
+    // Only that row changes.
+    let changed = (0..rom.len()).filter(|&i| rom[i] != l.a.maincpu[i]).count();
+    assert!(changed <= 30, "{changed} bytes changed");
+}
+
+#[test]
+fn he_plays_on_his_table_in_sagats_place_and_only_in_the_playtest() {
+    let Some(l) = local_roms() else { return };
+    let mut s = bison_local(&l);
+    assert_eq!(rl(&s, P1_STRUCT + 0x12), HOST_TABLE, "bound to the host's slot");
+    assert_eq!(rl(&s, P2_STRUCT + 0x12), TournamentFighter::Ken.move_table());
+    let bank = s.data_bank().unwrap().clone();
+    assert_eq!(bank.table(TournamentFighter::Sagat), Some(HOST_TABLE));
+    let log = s.take_log();
+    assert!(
+        log.iter().any(|l| l.contains("M. Bison plays a 1987 player table in Sagat's place")),
+        "{log:?}"
+    );
+    // Every move his table holds draws his poses: each header's grid is one
+    // of his catalogue's.
+    let data = Data { rom: &l.a.maincpu, bank: &bank };
+    for id in [0x00u8, 0x01, 0x02, 0x03, 0x04, 0x05, 0x08, 0x09, 0x0c, 0x0d, 0x10, 0x16, 0x18] {
+        let h = sf_engine::data_bank::move_header(|a| data.l(a), HOST_TABLE, id).expect("a header");
+        let code = data.w(h);
+        assert!(pose_at(&l, code).is_some(), "move {id:#04x} starts on {code:#06x}, a pose of his");
+    }
+    let stance = sf_engine::data_bank::move_header(|a| data.l(a), HOST_TABLE, 0x01).unwrap();
+    assert_eq!(pose_at(&l, data.w(stance)).as_deref(), Some("stance"));
+
+    // Without the playtest Sagat's slot is Sagat's (or empty without his
+    // poses): never Bison's.
+    let plain = session(&l, false);
+    if let Some(bank) = plain.data_bank() {
+        let note = bank.notes().join("\n");
+        assert!(!note.contains("M. Bison"), "{note}");
+        if let Some(table) = bank.table(TournamentFighter::Sagat) {
+            let data = Data { rom: &l.a.maincpu, bank };
+            let h = sf_engine::data_bank::move_header(|a| data.l(a), table, 0x01).unwrap();
+            assert!(pose_at(&l, data.w(h)).is_none());
+        }
+    }
+
+    for _ in 0..90 {
+        s.step(hold(&[DOWN]));
+        assert_eq!((p1(&s).move_id, p1(&s).state), (0x05, 0x14));
+    }
+    assert!(unrecovered(&s).is_empty(), "{:05x?}", unrecovered(&s));
+}
+
+#[test]
+fn his_intro_throws_off_the_cape_and_he_stands_in_his_stance() {
+    let Some(l) = local_roms() else { return };
+    let mut s = to_fight_screen(session(&l, true));
+    let mut shown = Vec::new();
+    for _ in 0..600 {
+        if s.fight_machine().is_none() {
+            s.step(idle());
+            continue;
+        }
+        s.step(idle());
+        if let Some(name) = pose_at(&l, p1_codes(&s)[0]) {
+            if shown.last() != Some(&name) {
+                shown.push(name);
+            }
+        }
+    }
+    println!("intro: {shown:?}");
+    let at = |n: &str| shown.iter().position(|p| p == n);
+    let (one, two, stance) = (at("intro-1"), at("intro-2"), at("stance"));
+    assert!(two.is_some() && stance.is_some(), "{shown:?}");
+    assert!(one.is_none_or(|one| one < two.unwrap()), "{shown:?}");
+    assert!(two < stance, "the cape comes off before his stance: {shown:?}");
+}
+
+#[test]
+fn he_walks_crouches_blocks_and_jumps() {
+    let Some(l) = local_roms() else { return };
+    let start = bison_local(&l);
+    let mut s = start.clone();
+    let (ground, x0) = p1_grid(&s);
+    for _ in 0..30 {
+        s.step(hold(&[RIGHT]));
+        assert_eq!(p1(&s).move_id, 0x02);
+    }
+    let (_, x1) = p1_grid(&s);
+    assert!(x1 > x0 + 20, "walked forward: {x0} -> {x1}");
+    for _ in 0..30 {
+        s.step(hold(&[LEFT]));
+        assert_eq!(p1(&s).move_id, 0x03);
+    }
+    assert!(p1_grid(&s).1 + 10 < x1, "walked back");
+    for (dirs, id) in [(vec![DOWN], 0x05), (vec![DOWN, RIGHT], 0x06), (vec![DOWN, LEFT], 0x07)] {
+        for _ in 0..20 {
+            s.step(hold(&dirs));
+        }
+        assert_eq!((p1(&s).move_id, p1(&s).state), (id, 0x14), "{dirs:?}");
+    }
+    assert!(unrecovered(&s).is_empty());
+    for (dirs, id, way) in [(vec![UP], 0x09, 0i32), (vec![UP, RIGHT], 0x0a, 1), (vec![UP, LEFT], 0x0b, -1)] {
+        let mut s = start.clone();
+        // Out from the screen's edge, so a jump back has room.
+        for _ in 0..40 {
+            s.step(hold(&[RIGHT]));
+        }
+        for _ in 0..10 {
+            s.step(idle());
+        }
+        let (_, x0) = p1_grid(&s);
+        s.step(hold(&dirs));
+        s.step(hold(&dirs));
+        assert_eq!(p1(&s).move_id, id);
+        let c0 = p1_centre_y(&s);
+        let mut highest = c0;
+        for _ in 0..90 {
+            s.step(idle());
+            highest = highest.min(p1_centre_y(&s));
+            if p1(&s).move_id == 0x01 {
+                break;
+            }
+        }
+        assert_eq!(p1(&s).move_id, 0x01, "{dirs:?}: landed in his stance");
+        let (top, x) = p1_grid(&s);
+        assert_eq!(top, ground, "{dirs:?}: back on the ground");
+        assert!(c0 - highest >= 60, "{dirs:?}: rose {} pixels", c0 - highest);
+        let moved = x as i32 - x0 as i32;
+        match way {
+            0 => assert_eq!(moved, 0, "straight up"),
+            _ => assert!(moved * way > 40, "{dirs:?}: moved {moved}"),
+        }
+        assert!(unrecovered(&s).is_empty());
+    }
+    // Holding back as Ken attacks blocks standing; down-back crouching.
+    for (guard, id) in [(vec![LEFT], 0x04u8), (vec![DOWN, LEFT], 0x08)] {
+        let mut s = start.clone();
+        for _ in 0..150 {
+            s.step(hold(&[RIGHT]));
+        }
+        let mut seen = BTreeSet::new();
+        let health = p1(&s).health;
+        for f in 0..60 {
+            s.step(with(|i| {
+                guard.iter().for_each(|&d| i.p1.directions[d] = true);
+                if guard.contains(&DOWN) {
+                    i.p2.directions[DOWN] = true;
+                }
+                i.p2.buttons[0] = f < 2;
+            }));
+            seen.insert(p1(&s).move_id);
+        }
+        assert!(seen.contains(&id), "{guard:?}: blocked with {id:#04x}, saw {seen:02x?}");
+        assert_eq!(p1(&s).health, health, "{guard:?}: no damage through the block");
+    }
+}
+
+#[test]
+fn every_normal_comes_out_and_its_frames_match_its_data() {
+    let Some(l) = local_roms() else { return };
+    let start = apart(&l);
+    let bank = start.data_bank().unwrap().clone();
+    let data = Data { rom: &l.a.maincpu, bank: &bank };
+    for (name, inputs, after, id, level) in normals() {
+        let mut s = start.clone();
+        let measured = measure_then(&mut s, &inputs, after, id);
+        let expected = match id {
+            0x20..=0x26 => {
+                let jump = match id {
+                    0x20 | 0x23 | 0x26 => 0x09,
+                    0x21 | 0x24 => 0x0a,
+                    _ => 0x0b,
+                };
+                data.jump_frames(HOST_TABLE, jump, id >= 0x23, level)
+            }
+            _ => data.move_frames(HOST_TABLE, id),
+        };
+        assert!(measured.iter().any(|&a| a), "{name}: an attack");
+        assert_eq!(measured, expected, "{name}: the frames are the move's data");
+        assert!(unrecovered(&s).is_empty(), "{name}");
+    }
+}
+
+#[test]
+fn only_his_own_poses_are_drawn() {
+    let Some(l) = local_roms() else { return };
+    let his = his_codes(&l);
+    let start = apart(&l);
+    let mut scripts: Vec<(Vec<FrameInputs>, FrameInputs)> =
+        normals().into_iter().map(|(_, inputs, after, _, _)| (inputs, after)).collect();
+    scripts.push((vec![hold(&[RIGHT]); 30], idle()));
+    scripts.push((vec![hold(&[LEFT]); 30], idle()));
+    scripts.push((vec![hold(&[DOWN]); 30], idle()));
+    scripts.push((vec![hold(&[UP, RIGHT]); 2], idle()));
+    for (inputs, after) in scripts {
+        let mut s = start.clone();
+        for n in 0..120 {
+            s.step(inputs.get(n).copied().unwrap_or(after));
+            for code in p1_codes(&s) {
+                assert!(his.contains(&code), "a tile not his: {code:#06x} in move {:#04x}", p1(&s).move_id);
+            }
+        }
+    }
+}
+
+fn drawn(p: &Pens, [x0, y0, x1, y1]: [i32; 4]) -> f64 {
+    let mut n = 0;
+    for y in y0..y1 {
+        for x in x0..x1 {
+            if (x as usize) < p.width && (y as usize) < p.height && p.at(x as usize, y as usize) != TRANSPARENT {
+                n += 1;
+            }
+        }
+    }
+    n as f64 / ((x1 - x0) * (y1 - y0)) as f64
+}
+
+fn inside([x0, y0, x1, y1]: [i32; 4], x: usize, y: usize) -> bool {
+    (x0..x1).contains(&(x as i32)) && (y0..y1).contains(&(y as i32))
+}
+
+fn geom(l: &Local, name: &str) -> PoseGeom {
+    let p = l.art.catalogue("bison").unwrap().pose(name).unwrap();
+    PoseGeom {
+        code: p.grid.code,
+        attr: if p.grid.large { 0x40c } else { 0x0c },
+        rows: p.grid.rows,
+        cols: p.grid.cols,
+        anchor: p.anchor,
+    }
+}
+
+#[test]
+fn every_box_matches_the_drawn_pose() {
+    let Some(l) = local_roms() else { return };
+    let mut failures = Vec::new();
+    for (name, boxes) in bison::BOXES {
+        let pens = &l
+            .art
+            .built
+            .iter()
+            .find(|(f, n, _)| f == "bison" && n == name)
+            .unwrap_or_else(|| panic!("{name} drawn"))
+            .2;
+        // A pose whose top is not his head: a fist raised over it
+        // (`crouch-fierce`, `psycho-shot`), his body flat in the air
+        // (`fall`, `knee-press-1`) or upside down (`thrown-2`). The head box
+        // is the top of him, as for his other poses.
+        let least = match name {
+            "crouch-fierce" | "psycho-shot" | "fall" | "knee-press-1" | "thrown-2" => 0.25,
+            _ => 0.5,
+        };
+        let head = drawn(pens, boxes.head);
+        if head < least {
+            failures.push(format!("{name}: head {head:.2}"));
+        }
+        let (mut body, mut all) = (0, 0);
+        for y in 0..pens.height {
+            for x in 0..pens.width {
+                if pens.at(x, y) == TRANSPARENT || boxes.attack.is_some_and(|a| inside(a, x, y)) {
+                    continue;
+                }
+                all += 1;
+                body += usize::from(inside(boxes.body, x, y));
+            }
+        }
+        if (body as f64) < 0.8 * all as f64 {
+            failures.push(format!("{name}: the body box holds {body} of {all} drawn pixels"));
+        }
+        if let Some(a) = boxes.attack {
+            let d = drawn(pens, a);
+            if d < 0.3 {
+                failures.push(format!("{name}: attack {d:.2}"));
+            }
+        }
+        let (hx, hy) = geom(&l, name).half();
+        if !(boxes.push[0] <= hx && hx <= boxes.push[2] && boxes.push[1] <= hy && hy <= boxes.push[3]) {
+            failures.push(format!("{name}: push box {:?} misses the centre ({hx}, {hy})", boxes.push));
+        }
+    }
+    assert!(failures.is_empty(), "{failures:#?}");
+}
+
+#[test]
+fn he_wins_in_his_cape_pose() {
+    let Some(l) = local_roms() else { return };
+    let mut s = bison_local(&l);
+    // Walk in and fierce Ken until the round ends.
+    let mut won = false;
+    for f in 0..6_000u32 {
+        let near = (grid_x(&s, P2_STRUCT) - grid_x(&s, P1_STRUCT)).abs() < 70;
+        s.step(with(|i| {
+            i.p1.directions[RIGHT] = !near;
+            i.p1.buttons[2] = near && f % 30 < 2;
+        }));
+        if p1(&s).move_id == 0x0c {
+            won = true;
+            break;
+        }
+        if s.fight().is_none() {
+            break;
+        }
+    }
+    assert!(won, "he won the round");
+    let mut names = BTreeSet::new();
+    for _ in 0..30 {
+        s.step(idle());
+        if let Some(n) = pose_at(&l, p1_codes(&s)[0]) {
+            names.insert(n);
+        }
+    }
+    assert!(names.contains("win"), "{names:?}");
+}
+
+/// P1's grid bottom on screen.
+fn p1_bottom(s: &GameSession) -> i32 {
+    let o = &s.fight_machine().unwrap().state.objectram;
+    let e = entity(s, P1_STRUCT);
+    let cell = if u16::from_be_bytes([o[e + 2], o[e + 3]]) & 0x400 != 0 { 32 } else { 16 };
+    p1_grid(s).0 as i16 as i32 + (o[e + 0xc] as i32 + 1) * cell
+}
+
+#[test]
+fn his_hit_reactions_are_his_poses_on_his_own_tables() {
+    let Some(l) = local_roms() else { return };
+    let his = his_codes(&l);
+    let start = bison_local(&l);
+    let bank = start.data_bank().unwrap().clone();
+    let (alive, ko) = bank.reaction_tables(TournamentFighter::Sagat).expect("his own reaction tables");
+    assert!(in_bank(alive) && in_bank(ko));
+    // Every entry's stream is in his slot and starts on one of his poses.
+    let data = Data { rom: &l.a.maincpu, bank: &bank };
+    for (table, count) in [(alive, 13u32), (ko, 11)] {
+        for k in 0..count {
+            let stream = sf_engine::data_bank::reaction_stream(table, data.w(table + 4 * k), false);
+            assert_eq!(stream & !0xffff, HOST_TABLE, "entry {k} of {table:#x}");
+            let mut a = stream;
+            while data.b(a) == 0xff {
+                a += 6;
+            }
+            assert!(pose_at(&l, data.w(a + 2)).is_some(), "entry {k} of {table:#x} starts on {:#06x}", data.w(a + 2));
+        }
+    }
+    // Ken attacks him standing, crouching and in the air: every tile he
+    // shows is his, and he is hit.
+    let mut reactions = BTreeSet::new();
+    for (guard, jump) in [(vec![], false), (vec![DOWN], false), (vec![UP], true), (vec![UP, RIGHT], true)] {
+        for button in [0usize, 2, 3, 5] {
+            let mut s = start.clone();
+            for _ in 0..150 {
+                s.step(hold(&[RIGHT]));
+            }
+            for f in 0..150u32 {
+                s.step(with(|i| {
+                    if !jump || f < 2 {
+                        guard.iter().for_each(|&d| i.p1.directions[d] = true);
+                    }
+                    let at = if jump { 14 } else { 0 };
+                    i.p2.buttons[button] = (at..at + 2).contains(&f);
+                    if guard.contains(&DOWN) {
+                        i.p2.directions[DOWN] = true;
+                    }
+                }));
+                let r = p1(&s);
+                if (0x30..=0x3c).contains(&r.move_id) {
+                    reactions.insert(r.move_id);
+                }
+                for code in p1_codes(&s) {
+                    assert!(his.contains(&code), "a tile not his: {code:#06x} in move {:#04x}", r.move_id);
+                }
+            }
+            assert!(unrecovered(&s).is_empty(), "{:05x?}", unrecovered(&s));
+            // Back on his feet, on the ground.
+            assert_eq!(p1(&s).move_id & 0xf0 != 0x30, true, "recovered: {:#04x}", p1(&s).move_id);
+        }
+    }
+    println!("reactions seen: {reactions:02x?}");
+    assert!(reactions.len() >= 3, "standing, crouching and airborne reactions: {reactions:02x?}");
+}
+
+#[test]
+fn his_dizzy_frame_is_his_dizzy_pose_standing_from_his_stance() {
+    let Some(l) = local_roms() else { return };
+    let s = session(&l, true);
+    let bank = s.data_bank().unwrap();
+    let frame = bank.dizzy_frame(TournamentFighter::Sagat).expect("his dizzy frame");
+    let data = Data { rom: &l.a.maincpu, bank };
+    assert_eq!(pose_at(&l, data.w(frame + 2)).as_deref(), Some("dizzy"));
+    // Loaded over his stance, the frame's step stands the pose on the ground.
+    let (stance, dizzy) = (geom(&l, "stance"), geom(&l, "dizzy"));
+    let top = stance.top_on_ground() + stance.half().1 - dizzy.half().1 + i32::from(data.b(frame + 6) as i8);
+    assert_eq!(top, dizzy.top_on_ground());
+    // Without the playtest no fighter has one.
+    let plain = session(&l, false);
+    assert!(plain.data_bank().is_none_or(|b| b.dizzy_frame(TournamentFighter::Sagat).is_none()));
+}
+
+#[test]
+fn knocked_out_he_falls_and_lies_on_the_ground_in_his_poses() {
+    let Some(l) = local_roms() else { return };
+    let his = his_codes(&l);
+    let mut s = bison_local(&l);
+    for _ in 0..150 {
+        s.step(hold(&[RIGHT]));
+    }
+    let mut knocked_out = false;
+    for f in 0..6_000u32 {
+        let near = (grid_x(&s, P2_STRUCT) - grid_x(&s, P1_STRUCT)).abs() < 70;
+        s.step(with(|i| {
+            i.p2.directions[LEFT] = !near;
+            i.p2.buttons[2] = near && f % 30 < 2;
+        }));
+        if s.fight().is_none() {
+            break;
+        }
+        let r = p1(&s);
+        for code in p1_codes(&s) {
+            assert!(his.contains(&code), "a tile not his: {code:#06x} in move {:#04x}", r.move_id);
+        }
+        if (0x40..=0x4a).contains(&r.move_id) {
+            knocked_out = true;
+            for _ in 0..90 {
+                s.step(idle());
+                for code in p1_codes(&s) {
+                    assert!(his.contains(&code), "a tile not his: {code:#06x} knocked out");
+                }
+            }
+            break;
+        }
+    }
+    assert!(knocked_out, "Ken knocked him out");
+    let (top, _) = p1_grid(&s);
+    let lying = l.art.catalogue("bison").unwrap().pose("lying").unwrap();
+    assert_eq!(pose_at(&l, p1_codes(&s)[0]).as_deref(), Some("lying"));
+    let expected = geom(&l, "lying").top_on_ground();
+    assert_eq!(top as i16 as i32, expected, "lying on the ground (grid {} rows)", lying.grid.rows);
+    let _ = p1_bottom(&s);
+    assert!(unrecovered(&s).is_empty(), "{:05x?}", unrecovered(&s));
+}
+
+#[test]
+fn under_definitive_overhaul_in_his_default_style_he_fights_in_his_own_poses() {
+    let Some(l) = local_roms() else { return };
+    let his = his_codes(&l);
+    let a = load_assets(ROMS, MANIFEST).expect("local ROM set assembles");
+    let s = GameSession::new(a, MatchConfig::definitive())
+        .with_sprite_bank(&l.art.bank)
+        .with_bison_playtest()
+        .with_player_tables(&l.art.catalogues);
+    let mut s = local_at_loop(s, 240);
+    assert_eq!(rl(&s, P1_STRUCT + 0x12), HOST_TABLE);
+    let style = s.fight_machine().unwrap().era_fighters()[0].style;
+    println!("his style: {style:?}");
+    // Walk, crouch, jump and press every button while Ken attacks.
+    for f in 0..1_200u32 {
+        s.step(with(|i| {
+            match (f / 60) % 5 {
+                0 => i.p1.directions[RIGHT] = true,
+                1 => i.p1.directions[DOWN] = true,
+                2 => i.p1.directions[UP] = f % 60 < 2,
+                3 => i.p1.directions[LEFT] = true,
+                _ => {}
+            }
+            i.p1.buttons[(f / 13 % 6) as usize] = f % 13 == 0;
+            i.p2.buttons[(f / 40 % 6) as usize] = f % 40 < 2;
+            i.p2.directions[LEFT] = f % 120 < 30;
+        }));
+        if s.fight().is_none() {
+            break;
+        }
+        for code in p1_codes(&s) {
+            assert!(his.contains(&code), "frame {f}: a tile not his: {code:#06x} in move {:#04x}", p1(&s).move_id);
+        }
+        assert!(unrecovered(&s).is_empty(), "frame {f}: {:05x?}", unrecovered(&s));
+    }
+}

@@ -1,0 +1,584 @@
+//! M. Bison's 1987 player table (BC9, #35; his moveset is BC4's, #30).
+//!
+//! M. Bison is a Bonus Challenger with no ROM art. Until the bank widens to
+//! forty fighters (BC1, #27) and he has a slot of his own at `0x1d_0000`, the
+//! `--bison` playtest puts him in his art host's place (Sagat's, as
+//! `art/bonus/bison.json` names him): [`DataBank::build_with_bison`] writes
+//! this table into the host's slot from his approved catalogue
+//! (`art/recipes/bison.json`), and his pens replace the host's sprite
+//! palette row ([`palette_words`]). Nothing here reads the host's ROM art:
+//! every pose is his.
+//!
+//! Boxes ([`BOXES`]) are rectangles in each drawing's own pixels, proposed
+//! from the drawn pens about his centre (the anchor) and checked against
+//! them by `tests/bison_player.rs`.
+
+use super::*;
+
+/// The fighter whose place he takes until he has his own slot.
+pub const HOST: TournamentFighter = TournamentFighter::Sagat;
+
+/// His 15 pens (`art/bonus/bison.json`), pen 0 to 14.
+const BONUS_FILE: &str = include_str!("../../../../art/bonus/bison.json");
+
+/// His 15 pens as the palette RAM's `xRGB_444` words; pen 15 is the host
+/// row's own (transparent).
+pub fn palette_words() -> [u16; 15] {
+    let v: serde_json::Value = serde_json::from_str(BONUS_FILE).expect("art/bonus/bison.json parses");
+    let pens = v["pens"].as_array().expect("his pens");
+    assert_eq!(pens.len(), 15, "his 15 pens");
+    std::array::from_fn(|i| {
+        let hex = pens[i].as_str().expect("a #rrggbb pen").trim_start_matches('#');
+        let rgb = u32::from_str_radix(hex, 16).expect("a #rrggbb pen");
+        let nib = |shift: u32| ((rgb >> shift) & 0xf) as u16;
+        (nib(16) << 8) | (nib(8) << 4) | nib(0)
+    })
+}
+
+/// The ROM's 16 sprite palettes, as the boot's palette upload copies them.
+const ROM_SPRITE_PALETTES: usize = 0x1ba68;
+
+/// Put his pens in his host's sprite palette row of the program ROM `rom`
+/// (the playtest's own copy), as the Evil Ryu playtests recolour Ryu's.
+pub fn apply_palette(rom: &mut [u8]) {
+    let row = usize::from(host_palette_row(rom, HOST));
+    for (pen, word) in palette_words().iter().enumerate() {
+        let at = ROM_SPRITE_PALETTES + row * 32 + pen * 2;
+        rom[at..at + 2].copy_from_slice(&word.to_be_bytes());
+    }
+}
+
+/// The host's sprite palette row: the palette his stance header names.
+pub fn host_palette_row(rom: &[u8], host: TournamentFighter) -> u16 {
+    rom_w(rom, host.move_table() + 0x30 + 2) & 0xff
+}
+
+/// Every pose's boxes, in its own pixels.
+pub const BOXES: [(&str, PixelBoxes); N] = [
+        ("stance", PixelBoxes { push: [21, 8, 49, 107], head: [29, 0, 46, 16], body: [11, 0, 57, 107], attack: None }),
+        ("fierce-punch", PixelBoxes { push: [25, 8, 65, 103], head: [35, 0, 70, 16], body: [25, 0, 76, 103], attack: Some([87, 15, 115, 28]) }),
+        ("crusher-windup", PixelBoxes { push: [26, 8, 54, 90], head: [18, 0, 52, 16], body: [10, 0, 55, 90], attack: None }),
+        ("crusher-torpedo", PixelBoxes { push: [62, 8, 90, 46], head: [90, 0, 117, 16], body: [11, 0, 118, 46], attack: None }),
+        ("walk-1", PixelBoxes { push: [23, 8, 51, 110], head: [32, 0, 49, 16], body: [14, 0, 60, 110], attack: None }),
+        ("walk-2", PixelBoxes { push: [16, 8, 40, 113], head: [22, 0, 38, 16], body: [8, 0, 40, 113], attack: None }),
+        ("walk-3", PixelBoxes { push: [16, 8, 38, 111], head: [22, 0, 38, 16], body: [7, 0, 38, 111], attack: None }),
+        ("walk-4", PixelBoxes { push: [22, 8, 50, 110], head: [33, 0, 50, 16], body: [14, 0, 57, 110], attack: None }),
+        ("block", PixelBoxes { push: [20, 8, 49, 106], head: [29, 0, 47, 16], body: [11, 0, 54, 106], attack: None }),
+        ("crouch", PixelBoxes { push: [20, 8, 49, 86], head: [26, 0, 50, 16], body: [14, 0, 62, 86], attack: None }),
+        ("crouch-block", PixelBoxes { push: [20, 8, 49, 83], head: [26, 0, 59, 16], body: [15, 0, 60, 83], attack: None }),
+        ("jump-up", PixelBoxes { push: [16, 8, 43, 113], head: [22, 0, 38, 16], body: [8, 0, 43, 113], attack: None }),
+        ("jump-tuck", PixelBoxes { push: [13, 8, 41, 72], head: [15, 0, 43, 16], body: [7, 0, 43, 72], attack: None }),
+        ("jab", PixelBoxes { push: [20, 8, 49, 107], head: [28, 0, 46, 16], body: [10, 0, 54, 107], attack: Some([60, 18, 88, 31]) }),
+        ("strong-punch", PixelBoxes { push: [26, 8, 54, 103], head: [39, 0, 57, 16], body: [19, 0, 62, 103], attack: Some([59, 17, 87, 36]) }),
+        ("roundhouse-chamber", PixelBoxes { push: [17, 8, 45, 113], head: [22, 0, 37, 16], body: [17, 0, 55, 113], attack: None }),
+        ("roundhouse", PixelBoxes { push: [20, 8, 49, 109], head: [18, 0, 35, 16], body: [12, 0, 54, 109], attack: Some([66, 13, 94, 36]) }),
+        ("jumping-punch", PixelBoxes { push: [25, 8, 49, 93], head: [18, 0, 48, 16], body: [13, 0, 49, 93], attack: Some([56, 29, 78, 50]) }),
+        ("jumping-kick", PixelBoxes { push: [29, 8, 56, 82], head: [17, 0, 49, 16], body: [11, 0, 56, 82], attack: Some([60, 61, 87, 84]) }),
+        ("crouch-jab", PixelBoxes { push: [21, 8, 49, 92], head: [24, 0, 47, 16], body: [11, 0, 52, 92], attack: Some([53, 18, 81, 30]) }),
+        ("crouch-strong", PixelBoxes { push: [20, 8, 49, 93], head: [29, 0, 47, 16], body: [13, 0, 53, 93], attack: Some([51, 16, 71, 33]) }),
+        ("crouch-fierce", PixelBoxes { push: [20, 8, 48, 110], head: [32, 0, 51, 16], body: [13, 0, 51, 110], attack: Some([51, 7, 62, 110]) }),
+        ("crouch-short", PixelBoxes { push: [20, 8, 49, 81], head: [21, 0, 40, 16], body: [5, 0, 46, 81], attack: Some([51, 60, 74, 81]) }),
+        ("crouch-forward", PixelBoxes { push: [20, 8, 49, 78], head: [23, 0, 40, 16], body: [6, 0, 46, 78], attack: Some([52, 55, 80, 78]) }),
+        ("psycho-axe-windup", PixelBoxes { push: [20, 8, 49, 118], head: [41, 0, 57, 16], body: [10, 0, 57, 118], attack: None }),
+        ("psycho-axe", PixelBoxes { push: [20, 8, 49, 102], head: [27, 0, 56, 16], body: [15, 0, 63, 102], attack: Some([58, 36, 86, 62]) }),
+        ("hit-high", PixelBoxes { push: [20, 8, 49, 107], head: [11, 0, 25, 16], body: [9, 0, 50, 107], attack: None }),
+        ("hit-low", PixelBoxes { push: [20, 8, 48, 96], head: [20, 0, 54, 16], body: [11, 0, 54, 96], attack: None }),
+        ("crouch-hit", PixelBoxes { push: [20, 8, 47, 81], head: [12, 0, 26, 16], body: [9, 0, 47, 81], attack: None }),
+        ("fall", PixelBoxes { push: [35, 8, 65, 64], head: [12, 0, 66, 16], body: [9, 0, 79, 64], attack: None }),
+        ("lying", PixelBoxes { push: [41, 8, 69, 26], head: [27, 0, 99, 16], body: [22, 0, 107, 26], attack: None }),
+        ("get-up-1", PixelBoxes { push: [32, 8, 60, 62], head: [24, 0, 39, 16], body: [5, 0, 67, 62], attack: None }),
+        ("get-up-2", PixelBoxes { push: [17, 8, 45, 84], head: [27, 0, 48, 16], body: [10, 0, 53, 84], attack: None }),
+        ("throw-grab", PixelBoxes { push: [20, 8, 49, 104], head: [35, 0, 54, 16], body: [18, 0, 66, 104], attack: None }),
+        ("throw-toss", PixelBoxes { push: [20, 8, 49, 113], head: [22, 0, 52, 16], body: [20, 0, 67, 113], attack: None }),
+        ("jumping-heavy-kick", PixelBoxes { push: [36, 8, 65, 95], head: [26, 0, 45, 16], body: [11, 0, 59, 95], attack: Some([73, 64, 101, 88]) }),
+        ("skull-diver", PixelBoxes { push: [27, 8, 55, 101], head: [16, 0, 25, 16], body: [16, 0, 73, 101], attack: None }),
+        ("devil-reverse-1", PixelBoxes { push: [23, 8, 51, 77], head: [17, 0, 41, 16], body: [10, 0, 64, 77], attack: None }),
+        ("devil-reverse-2", PixelBoxes { push: [26, 8, 54, 111], head: [20, 0, 36, 16], body: [8, 0, 55, 111], attack: None }),
+        ("psycho-shot-windup", PixelBoxes { push: [20, 8, 49, 98], head: [29, 0, 57, 16], body: [20, 0, 68, 98], attack: None }),
+        ("psycho-shot", PixelBoxes { push: [20, 8, 49, 117], head: [37, 0, 64, 16], body: [19, 0, 64, 117], attack: None }),
+        ("short-kick", PixelBoxes { push: [20, 8, 48, 107], head: [23, 0, 38, 16], body: [16, 0, 49, 107], attack: Some([51, 19, 62, 85]) }),
+        ("forward-kick", PixelBoxes { push: [20, 8, 49, 105], head: [19, 0, 38, 16], body: [17, 0, 55, 105], attack: Some([66, 26, 94, 47]) }),
+        ("slide", PixelBoxes { push: [20, 8, 65, 67], head: [27, 0, 51, 16], body: [11, 0, 57, 67], attack: Some([71, 43, 99, 67]) }),
+        ("head-press", PixelBoxes { push: [36, 8, 65, 114], head: [38, 0, 64, 16], body: [24, 0, 71, 114], attack: None }),
+        ("knee-press-1", PixelBoxes { push: [37, 8, 65, 71], head: [18, 7, 77, 16], body: [5, 0, 77, 71], attack: None }),
+        ("knee-press-2", PixelBoxes { push: [33, 8, 61, 96], head: [33, 0, 66, 16], body: [24, 0, 77, 96], attack: None }),
+        ("close-fierce-windup", PixelBoxes { push: [22, 8, 49, 96], head: [33, 0, 67, 16], body: [22, 0, 71, 96], attack: None }),
+        ("close-fierce", PixelBoxes { push: [24, 8, 65, 103], head: [35, 0, 70, 16], body: [24, 0, 76, 103], attack: Some([80, 1, 108, 22]) }),
+        ("jumping-jab", PixelBoxes { push: [28, 8, 49, 96], head: [22, 0, 45, 16], body: [10, 0, 45, 96], attack: Some([59, 16, 84, 29]) }),
+        ("jumping-strong", PixelBoxes { push: [41, 8, 69, 86], head: [45, 0, 79, 16], body: [27, 0, 80, 86], attack: Some([83, 21, 111, 38]) }),
+        ("jumping-short", PixelBoxes { push: [16, 8, 44, 94], head: [21, 0, 38, 16], body: [10, 0, 46, 94], attack: Some([47, 22, 61, 73]) }),
+        ("jumping-forward", PixelBoxes { push: [29, 8, 49, 94], head: [22, 0, 38, 16], body: [7, 0, 47, 94], attack: Some([60, 40, 86, 61]) }),
+        ("psycho-blast-windup", PixelBoxes { push: [20, 8, 49, 98], head: [23, 0, 51, 16], body: [13, 0, 64, 98], attack: None }),
+        ("psycho-blast", PixelBoxes { push: [23, 8, 49, 100], head: [38, 0, 62, 16], body: [23, 0, 72, 100], attack: None }),
+        ("psycho-inferno-start", PixelBoxes { push: [20, 8, 49, 100], head: [26, 0, 52, 16], body: [11, 0, 59, 100], attack: None }),
+        ("psycho-inferno", PixelBoxes { push: [20, 8, 49, 111], head: [36, 0, 50, 16], body: [19, 0, 70, 111], attack: None }),
+        ("backfist-1", PixelBoxes { push: [21, 8, 49, 103], head: [36, 0, 62, 16], body: [21, 0, 64, 103], attack: None }),
+        ("backfist-2", PixelBoxes { push: [21, 8, 49, 101], head: [40, 0, 60, 16], body: [21, 0, 73, 101], attack: None }),
+        ("warp", PixelBoxes { push: [20, 8, 39, 115], head: [18, 0, 31, 16], body: [10, 0, 39, 115], attack: None }),
+        ("win", PixelBoxes { push: [23, 8, 49, 113], head: [47, 0, 68, 16], body: [23, 0, 74, 113], attack: None }),
+        ("air-hit", PixelBoxes { push: [20, 8, 49, 107], head: [14, 0, 24, 16], body: [14, 0, 59, 107], attack: None }),
+        ("grabbed", PixelBoxes { push: [20, 8, 49, 103], head: [15, 0, 39, 16], body: [4, 0, 42, 103], attack: None }),
+        ("thrown-1", PixelBoxes { push: [23, 8, 51, 82], head: [36, 0, 67, 16], body: [17, 0, 67, 82], attack: None }),
+        ("thrown-2", PixelBoxes { push: [19, 8, 49, 98], head: [9, 0, 43, 16], body: [9, 0, 51, 98], attack: None }),
+        ("intro-1", PixelBoxes { push: [20, 8, 42, 107], head: [21, 0, 36, 16], body: [7, 0, 42, 107], attack: None }),
+        ("intro-2", PixelBoxes { push: [31, 8, 65, 119], head: [31, 0, 46, 16], body: [31, 0, 95, 119], attack: None }),
+        ("dizzy", PixelBoxes { push: [20, 8, 49, 95], head: [24, 0, 58, 16], body: [15, 0, 58, 95], attack: None }),
+];
+
+const N: usize = 68;
+
+fn boxes(name: &str) -> PixelBoxes {
+    boxes_named(&BOXES, name)
+}
+
+/// The 1987 punch and kick sounds.
+const PUNCH_SOUND: u8 = 0xa1;
+const KICK_SOUND: u8 = 0xa2;
+
+/// What the bank keeps of his table besides its bytes.
+pub(crate) struct Entries {
+    pub throw: ThrowEntry,
+    /// His hit and knock-out reaction tables ([`DataBank::reaction_tables`]).
+    pub reactions: (u32, u32),
+    /// His dizzy frame ([`DataBank::dizzy_frame`]).
+    pub dizzy: u32,
+}
+
+/// His table in `host`'s slot, his throw entry and his reaction tables.
+pub(crate) fn build(rom: &[u8], catalogue: &Catalogue, host: TournamentFighter) -> Result<(Region, Entries), String> {
+    let base = table_address(host);
+    let mut region = new_slot(host);
+    let palette = host_palette_row(rom, host);
+    let geom = |name: &str| catalogue_pose(catalogue, name, palette);
+    let pose = |name: &str| -> Result<(PoseGeom, [u8; 16]), String> {
+        let p = geom(name)?;
+        Ok((p, boxes(name).bytes(&p)))
+    };
+    let timing = |mv: &str| -> Result<Vec<u8>, String> {
+        let m = catalogue.moves.iter().find(|m| m.name == mv).ok_or_else(|| format!("his catalogue has no {mv} move"))?;
+        Ok(m.timing.iter().map(|&t| t.clamp(1, 255) as u8).collect())
+    };
+
+    let (stance, stance_boxes) = pose("stance")?;
+    let (crouch, crouch_boxes) = pose("crouch")?;
+
+    // The intro (`0x00`, the round's walk-in): wrapped in his cape, then
+    // throwing it off, in place.
+    let t = timing("intro")?;
+    let (i1, i1b) = pose("intro-1")?;
+    let (i2, i2b) = pose("intro-2")?;
+    let intro = {
+        let mut s = Stream::new(&mut region, i1, i1.top_on_ground());
+        let at = s.hold(i2, i2.top_on_ground(), t[1], i2b, 0, 0);
+        s.hold(stance, stance.top_on_ground(), t[2], stance_boxes, 0, 0);
+        s.end();
+        at
+    };
+    let h = header(&still(i1, t[0], i1b).bytes(), i1.top_on_ground(), 0x80, 0x00, [0; 3], intro);
+    put_header(&mut region, base, 0x00, &h);
+
+    // The held postures: still headers, no stream.
+    let h = header(&still(stance, 1, stance_boxes).bytes(), stance.top_on_ground(), 0x12, 0x01, [0; 3], 0);
+    put_header(&mut region, base, 0x01, &h);
+    let block_sound = rom_b(rom, host.move_table() + 4 * 0x30 + 0x10);
+    let (block, block_boxes) = pose("block")?;
+    let h = header(&still(block, 1, block_boxes).bytes(), block.top_on_ground(), 0x22, 0x04, [block_sound, 0, 0], 0);
+    put_header(&mut region, base, 0x04, &h);
+    for id in [0x05u8, 0x06, 0x07] {
+        let h = header(&still(crouch, 1, crouch_boxes).bytes(), crouch.top_on_ground(), 0x14, id, [0; 3], 0);
+        put_header(&mut region, base, id, &h);
+    }
+    let (cblock, cblock_boxes) = pose("crouch-block")?;
+    let h = header(&still(cblock, 1, cblock_boxes).bytes(), cblock.top_on_ground(), 0x24, 0x08, [block_sound, 0, 0], 0);
+    put_header(&mut region, base, 0x08, &h);
+
+    // The walks (`0x02` forward, `0x03` back): one stride a step, as the
+    // 1987 walk is a step the handler repeats while the stick is held. The
+    // forward stride plays his walk as the recipe orders it (4-3-2-1), the
+    // back stride the other way.
+    let walk_names = catalogue.moves.iter().find(|m| m.name == "walk").map(|m| m.poses.clone()).unwrap_or_default();
+    for (id, forward) in [(0x02u8, true), (0x03, false)] {
+        let mut names: Vec<&str> = walk_names.iter().map(String::as_str).collect();
+        if !forward {
+            names.reverse();
+        }
+        let dx = if forward { walk::SPEED } else { -walk::SPEED };
+        let poses = names.iter().map(|n| pose(n)).collect::<Result<Vec<_>, _>>()?;
+        let stream = {
+            let (p0, _) = poses[0];
+            let mut s = Stream::new(&mut region, p0, p0.top_on_ground());
+            let mut at = None;
+            for &(p, b) in &poses[1..] {
+                let a = s.travel(p, p.top_on_ground(), walk::FRAMES, (0, dx), b, 0, 0);
+                at.get_or_insert(a);
+            }
+            s.hold(stance, stance.top_on_ground(), 1, stance_boxes, 0, 0);
+            s.end();
+            at.expect("a walk has more than one pose")
+        };
+        let (p0, b0) = poses[0];
+        let first = Rec { dx: dx as i8, hold: walk::FRAMES - 1, dur: 0, ..still(p0, 1, b0) };
+        let h = header(&first.bytes(), p0.top_on_ground(), 0x92, id, [0; 3], stream);
+        put_header(&mut region, base, id, &h);
+    }
+
+    // The win (`0x0c`): his cape pose. As the 1987 wins, a busy move whose
+    // stream ends on the pose (the round's end holds it).
+    let (win, win_boxes) = pose("win")?;
+    let win_sound = rom_b(rom, host.move_table() + 0x0c * 0x30 + 0x10);
+    let win_stream = {
+        let mut s = Stream::new(&mut region, win, win.top_on_ground());
+        let at = s.hold(win, win.top_on_ground(), 4, win_boxes, 0, 0);
+        s.end();
+        at
+    };
+    let h = header(&still(win, 4, win_boxes).bytes(), win.top_on_ground(), 0x80, 0x0c, [win_sound, 0, 0], win_stream);
+    put_header(&mut region, base, 0x0c, &h);
+
+    // The standing normals: wind-up from his stance, the strike (active,
+    // with Ryu's hit function, whose damage follows the button's strength),
+    // back to his stance, as the recipe times them.
+    let standing = |region: &mut Region, ids: &[u8], mv: &str, poses: &[&str], strike: usize, sound: u8, hit_fn: u32| -> Result<(), String> {
+        let t = timing(mv)?;
+        let geoms = poses.iter().map(|n| pose(n)).collect::<Result<Vec<_>, _>>()?;
+        let stream = {
+            let mut s = Stream::new(region, stance, stance.top_on_ground());
+            let at = s.call(routine::SOUND, sound);
+            for (i, &(p, b)) in geoms.iter().enumerate().skip(1) {
+                let (flags, hit_fn) = if i == strike { (0xa0, hit_fn) } else { (0, 0) };
+                s.hold(p, p.top_on_ground(), t[i], b, flags, hit_fn);
+            }
+            s.end();
+            at
+        };
+        let (p0, b0) = geoms[0];
+        let mut first = still(p0, t[0], b0);
+        first.flags = 0x20;
+        for &id in ids {
+            let h = header(&first.bytes(), p0.top_on_ground(), if p0 == crouch { 0xc4 } else { 0xc2 }, id, [0; 3], stream);
+            put_header(region, base, id, &h);
+        }
+        Ok(())
+    };
+    standing(&mut region, &[0x0d, 0x0e], "jab", &["stance", "jab", "stance"], 1, PUNCH_SOUND, hit::LIGHT_PUNCH)?;
+    standing(&mut region, &[0x0f], "strong punch", &["stance", "strong-punch", "stance"], 1, PUNCH_SOUND, hit::LIGHT_PUNCH)?;
+    standing(&mut region, &[0x10], "fierce punch", &["stance", "fierce-punch", "stance"], 1, PUNCH_SOUND, hit::LIGHT_PUNCH)?;
+    standing(&mut region, &[0x14], "short kick", &["stance", "short-kick", "stance"], 1, KICK_SOUND, hit::LIGHT_KICK)?;
+    standing(&mut region, &[0x15], "forward kick", &["stance", "forward-kick", "stance"], 1, KICK_SOUND, hit::LIGHT_KICK)?;
+    standing(
+        &mut region,
+        &[0x16],
+        "roundhouse",
+        &["stance", "roundhouse-chamber", "roundhouse", "roundhouse-chamber", "stance"],
+        2,
+        KICK_SOUND,
+        hit::LIGHT_KICK,
+    )?;
+    // The crouching normals: the punches by strength (`0x11..=0x13`, and
+    // `0x1c..=0x1e`), the light and medium kicks (`0x17`, which the two
+    // strengths share: his short), and the slide (`0x18`).
+    standing(&mut region, &[0x11, 0x1c], "crouching jab", &["crouch", "crouch-jab", "crouch"], 1, PUNCH_SOUND, hit::CROUCHING_PUNCH)?;
+    standing(&mut region, &[0x12, 0x1d], "crouching strong", &["crouch", "crouch-strong", "crouch"], 1, PUNCH_SOUND, hit::CROUCHING_PUNCH)?;
+    standing(&mut region, &[0x13, 0x1e], "crouching fierce", &["crouch", "crouch-fierce", "crouch"], 1, PUNCH_SOUND, hit::CROUCHING_PUNCH)?;
+    standing(&mut region, &[0x17], "crouching short", &["crouch", "crouch-short", "crouch"], 1, KICK_SOUND, hit::CROUCHING_KICK)?;
+    {
+        let t = timing("slide")?;
+        let (sl, slb) = pose("slide")?;
+        let stream = {
+            let mut s = Stream::new(&mut region, crouch, crouch.top_on_ground());
+            let at = s.call(routine::SOUND, KICK_SOUND);
+            s.travel(sl, sl.top_on_ground(), t[1], (0, slide::SPEED), slb, 0xa0, hit::SWEEP);
+            s.hold(crouch, crouch.top_on_ground(), t[2], crouch_boxes, 0, 0);
+            s.end();
+            at
+        };
+        let mut first = still(crouch, t[0], crouch_boxes);
+        first.flags = 0x20;
+        let h = header(&first.bytes(), crouch.top_on_ground(), 0xc4, 0x18, [0; 3], stream);
+        put_header(&mut region, base, 0x18, &h);
+    }
+
+    // His jumps (`0x09` neutral, `0x0a` forward, `0x0b` back): a crouch to
+    // take off and land, rising and falling in his jump-up pose, tucked at
+    // the top.
+    let (rising, rising_boxes) = (crouch, crouch_boxes);
+    let (lift, lift_boxes) = pose("jump-up")?;
+    let (tuck, tuck_boxes) = pose("jump-tuck")?;
+    let air = Air {
+        rom,
+        jump_top: tuck,
+        top_boxes: tuck_boxes,
+        fall: lift,
+        fall_boxes: lift_boxes,
+        landing: rising,
+        landing_boxes: rising_boxes,
+        stance,
+        stance_boxes,
+    };
+    let apex = 24;
+    let jump_attack = |region: &mut Region, name: &str, hit_fn: u32, step_dx: i32, sound: u8| -> Result<u32, String> {
+        let (p, b) = pose(name)?;
+        air.attack(region, apex, p, b, hit_fn, step_dx, [3, 4, 0], sound)
+    };
+    let mut rows = [[(0u8, 0u32); 3]; 6];
+    for (row, (id, step_dx)) in [(0x20u8, 0), (0x21, 4), (0x22, -4)].into_iter().enumerate() {
+        for (level, name) in ["jumping-jab", "jumping-strong", "jumping-punch"].into_iter().enumerate() {
+            rows[row][level] = (id, jump_attack(&mut region, name, hit::JUMP_PUNCH, step_dx, PUNCH_SOUND)?);
+        }
+    }
+    for (row, (id, step_dx, heavy)) in
+        [(0x23u8, 0, "jumping-heavy-kick"), (0x24, 4, "jumping-kick"), (0x25, -4, "jumping-kick")].into_iter().enumerate()
+    {
+        for (level, name) in ["jumping-short", "jumping-forward", heavy].into_iter().enumerate() {
+            let id = if row == 0 && level == 2 { 0x26 } else { id };
+            rows[3 + row][level] = (id, jump_attack(&mut region, name, hit::JUMP_KICK, step_dx, KICK_SOUND)?);
+        }
+    }
+    let landing_centre = air.landing.top_on_ground() + air.landing.half().1;
+    let apex_routine = put_apex_record(&mut region, base, landing_centre, rows);
+    for (id, step_dx) in [(0x09u8, 0), (0x0a, 4), (0x0b, -4)] {
+        let jump_stream = {
+            let mut s = Stream::new(&mut region, rising, rising.top_on_ground());
+            let at = s.call(routine::RISING, 0);
+            s.hold(rising, rising.top_on_ground(), 3, rising_boxes, 0, 0);
+            s.travel(lift, rising.top_on_ground() + rising.half().1 - lift.half().1, 5, (-8, step_dx), lift_boxes, 0, 0);
+            let tuck_top = s.top + s.pose.half().1 - tuck.half().1;
+            s.travel(tuck, tuck_top, 5, (-8, step_dx), tuck_boxes, 0, 0);
+            s.call(apex_routine, 0xff);
+            let apex_top = s.top;
+            s.travel(tuck, apex_top, 4, (0, step_dx), tuck_boxes, 0, 0);
+            s.travel(tuck, apex_top, 5, (8, step_dx), tuck_boxes, 0, 0);
+            s.call(routine::FALLING, 0);
+            let fall_top = s.top + s.pose.half().1 - lift.half().1;
+            s.travel(lift, fall_top, 5, (8, step_dx), lift_boxes, 0, 0);
+            s.hold(rising, rising.top_on_ground(), 1, rising_boxes, 0, 0);
+            s.call(routine::LANDING, 0);
+            s.hold(rising, rising.top_on_ground(), 3, rising_boxes, 0, 0);
+            s.hold(stance, stance.top_on_ground(), 1, stance_boxes, 0, 0);
+            s.end();
+            at
+        };
+        let h = header(&still(rising, 1, rising_boxes).bytes(), rising.top_on_ground(), 0x80, id, [0x82, 0x05, 0x19], jump_stream);
+        put_header(&mut region, base, id, &h);
+    }
+
+    // His throw, his being thrown and getting up from it: the recipe's
+    // throw and thrown moves, and his knockdown's last poses as the get-up.
+    let mut with_get_up = catalogue.clone();
+    if let Some(knockdown) = catalogue.moves.iter().find(|m| m.name == "knockdown") {
+        let at = knockdown.poses.iter().position(|p| p == "lying").ok_or("his knockdown has no lying pose")?;
+        with_get_up.moves.push(sf_video::art::Move {
+            name: "get-up".to_owned(),
+            poses: knockdown.poses[at..].to_vec(),
+            timing: knockdown.timing[at..].to_vec(),
+            note: String::new(),
+        });
+    }
+    let throw = build_throws(rom, &mut region, host, &with_get_up)?;
+    let reactions = build_reactions(rom, &mut region, host, &pose)?;
+    // His dizzy: the stun styles' sway shows this frame in place of a hit
+    // reaction's, from his stance, standing on the ground.
+    let dizzy = {
+        let (d, b) = pose("dizzy")?;
+        let mut s = Stream::new(&mut region, stance, stance.top_on_ground());
+        let at = s.hold(d, d.top_on_ground(), 1, b, 0, 0);
+        s.end();
+        at
+    };
+    Ok((region, Entries { throw, reactions, dizzy }))
+}
+
+/// One item of a 1987 reaction stream.
+#[derive(Clone, Copy, Debug)]
+enum Item {
+    Frame { hold: u8, dur: u8, code: u16, dy: i8, dx: i8 },
+    Call(u32, u8),
+    /// Stand the next frame's pose on the ground (where he lands).
+    Ground,
+    End,
+}
+
+/// The host's 1987 pose (by its ROM code) that a reaction frame shows, as
+/// his: Sagat's stagger (`0x2e00`), recovery and stance (`0x2c04`,
+/// `0x2c00`), crouched (`0x2e06`), airborne (`0x2e0c`) and lying (`0x2e88`)
+/// frames. The heavy stagger (`0x32`) and the low knock-out (`0x48`) take his
+/// low hit; a crouching reaction (`0x3a..=0x3c`, `0x49`) his crouching hit,
+/// rising through his crouch; a knock-out falling (stepping down) his fall.
+fn reaction_pose(id: u8, code: u16, dy: i8) -> Result<&'static str, String> {
+    let crouching = (0x3a..=0x3c).contains(&id) || id == 0x49;
+    Ok(match code {
+        0x2e00 if crouching => "crouch",
+        0x2e00 if id == 0x32 || id == 0x48 => "hit-low",
+        0x2e00 => "hit-high",
+        0x2c00 | 0x2c04 => "stance",
+        0x2e06 if crouching => "crouch-hit",
+        0x2e06 => "crouch",
+        0x2e0c if id >= 0x40 && dy > 0 => "fall",
+        0x2e0c => "air-hit",
+        0x2e88 => "lying",
+        _ => return Err(format!("reaction {id:#04x} shows ROM frame {code:#06x}, which has no pose of his")),
+    })
+}
+
+/// A 1987 reaction stream's items, with [`Item::Ground`] where he lands: before
+/// the landing call that follows his airborne frames (whose knock-out load
+/// takes the next frame at once), or before the first frame on the ground.
+fn reaction_items(rom: &[u8], mut a: u32) -> Result<Vec<Item>, String> {
+    let mut items = Vec::new();
+    for _ in 0..32 {
+        match rom_b(rom, a) {
+            0xff => {
+                items.push(Item::Call(rom_l(rom, a + 2), rom_b(rom, a + 1)));
+                a += 6;
+            }
+            0xfd => {
+                items.push(Item::End);
+                break;
+            }
+            0xfe => return Err(format!("a reaction stream jumps at {a:#x}")),
+            hold => {
+                let code = rom_w(rom, a + 2);
+                items.push(Item::Frame { hold, dur: rom_b(rom, a + 1), code, dy: rom_b(rom, a + 6) as i8, dx: rom_b(rom, a + 7) as i8 });
+                a += 0x20;
+            }
+        }
+    }
+    let airborne = |item: &Item| matches!(item, Item::Frame { code: 0x2e0c, .. });
+    let mut out = Vec::with_capacity(items.len() + 1);
+    let mut in_air = false;
+    for (k, item) in items.iter().enumerate() {
+        match item {
+            Item::Call(routine::LANDING, _) if in_air => {
+                out.push(Item::Ground);
+                in_air = false;
+            }
+            Item::Frame { .. } if in_air && !airborne(item) => {
+                out.push(Item::Ground);
+                in_air = false;
+            }
+            Item::Frame { .. } => in_air |= airborne(item) && k + 1 < items.len(),
+            _ => {}
+        }
+        out.push(*item);
+    }
+    Ok(out)
+}
+
+/// His hit (`0x30..=0x3c`) and knock-out (`0x40..=0x4a`) reaction tables: his
+/// host's 1987 CPU tables, entry for entry (posture, sound), each stream
+/// frame for frame (its timing and its knockback), in his poses. A reaction
+/// on the ground starts with his pose standing on it; an airborne one keeps
+/// the centre he was hit at and falls until he lands, where his next pose
+/// stands on the ground. The entries' stream words are offsets in his slot
+/// ([`reaction_stream`]).
+fn build_reactions(
+    rom: &[u8],
+    region: &mut Region,
+    host: TournamentFighter,
+    pose: &dyn Fn(&str) -> Result<(PoseGeom, [u8; 16]), String>,
+) -> Result<(u32, u32), String> {
+    let (alive_rom, ko_rom) = host.reaction_tables().ok_or("his host has no reaction tables")?;
+    let slot = table_address(host);
+    let centre_record = |region: &mut Region, p: &PoseGeom| {
+        let centre = (p.top_on_ground() + p.half().1) as u16;
+        let [hi, lo] = centre.to_be_bytes();
+        region.put(&[ROUTINE_CENTRE_Y, 0, hi, lo])
+    };
+    let mut entries = Vec::new();
+    for (table, count, first) in [(alive_rom, 13u8, 0x30u8), (ko_rom, 11, 0x40)] {
+        for k in 0..count {
+            let e = table + 4 * u32::from(k);
+            let id = first + k;
+            let items = reaction_items(rom, u32::from(rom_w(rom, e)))?;
+            let frames: Vec<(PoseGeom, [u8; 16])> = items
+                .iter()
+                .filter_map(|item| match *item {
+                    Item::Frame { code, dy, .. } => Some(reaction_pose(id, code, dy).and_then(|n| pose(n))),
+                    _ => None,
+                })
+                .collect::<Result<_, _>>()?;
+            let (first_pose, _) = *frames.first().ok_or_else(|| format!("reaction {id:#04x} has no frame"))?;
+            let grounded = rom_b(rom, e + 2) != 0x89;
+            // The routine records his landings call, before the stream.
+            let mut grounds = Vec::new();
+            let mut next = 0;
+            for item in &items {
+                match item {
+                    Item::Frame { .. } => next += 1,
+                    Item::Ground => grounds.push(centre_record(region, &frames[next].0)),
+                    _ => {}
+                }
+            }
+            let lead = grounded.then(|| centre_record(region, &first_pose));
+            let mut s = Stream::new(region, first_pose, if grounded { first_pose.top_on_ground() } else { 0 });
+            let start = match lead {
+                Some(routine) => s.call(routine, 0),
+                None => s.region.here(),
+            };
+            let (mut frame, mut ground) = (0, 0);
+            let mut on_ground = grounded;
+            let mut placed = grounded;
+            for item in &items {
+                match *item {
+                    Item::Frame { hold, dur, dy, dx, .. } => {
+                        let (p, b) = frames[frame];
+                        frame += 1;
+                        let rec = |dy: i32, hold: u8| Rec { hold, dur, pose: p, dy: dy as i8, dx, boxes: b, flags: 0x08, x_offset: p.x_offset(), hit: 0 };
+                        if !on_ground {
+                            // In the air: about the kept centre, stepping as
+                            // the 1987 frame does.
+                            s.region.put(&rec(i32::from(dy), hold).bytes());
+                            s.top = s.top + s.pose.half().1 - p.half().1 + i32::from(dy) * (i32::from(hold) + 1);
+                        } else {
+                            let offset = if placed { 0 } else { s.offset_to(&p, p.top_on_ground()) };
+                            if offset == 0 || hold == 0 {
+                                s.region.put(&rec(offset, hold).bytes());
+                            } else {
+                                s.region.put(&rec(offset, 0).bytes());
+                                s.region.put(&rec(0, hold - 1).bytes());
+                            }
+                            s.top = p.top_on_ground();
+                        }
+                        s.pose = p;
+                        placed = false;
+                    }
+                    Item::Ground => {
+                        s.call(grounds[ground], 0);
+                        ground += 1;
+                        on_ground = true;
+                        placed = true;
+                    }
+                    Item::Call(r, arg) => {
+                        s.call(r, arg);
+                    }
+                    Item::End => {
+                        s.end();
+                    }
+                }
+            }
+            let word = start.checked_sub(slot).filter(|&w| w < FIGHTER_SPAN).ok_or("a reaction stream outside his slot")?;
+            entries.push([(word >> 8) as u8, word as u8, rom_b(rom, e + 2), rom_b(rom, e + 3)]);
+        }
+    }
+    let alive = region.here();
+    for entry in &entries[..13] {
+        region.put(entry);
+    }
+    let ko = region.here();
+    for entry in &entries[13..] {
+        region.put(entry);
+    }
+    Ok((alive, ko))
+}
+
+/// His walk: each pose of the stride held [`FRAMES`] frames moving
+/// [`SPEED`] pixels a frame.
+pub mod walk {
+    pub const FRAMES: u8 = 3;
+    pub const SPEED: i32 = 2;
+}
+
+/// His slide (`0x18`): forward [`SPEED`] pixels a frame while it is out.
+pub mod slide {
+    pub const SPEED: i32 = 2;
+}

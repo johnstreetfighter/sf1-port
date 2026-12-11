@@ -286,6 +286,9 @@ pub struct GameSession {
     bank_assets: Option<Arc<Assets>>,
     /// Alternate sprite art for the active Arcade awakening.
     satsui_art: Option<Arc<SatsuiArt>>,
+    /// The `--bison` playtest (BC9, #35): M. Bison plays in Sagat's place in
+    /// overhaul fights ([`Self::with_bison_playtest`]).
+    bison_playtest: bool,
     /// The developer-only switch for the stronger Fair CPU (spec `#192`):
     /// stamped on every offline fight's match configuration.
     stronger_cpu: bool,
@@ -414,6 +417,7 @@ impl GameSession {
             assets: Arc::new(assets),
             bank_assets: None,
             satsui_art: None,
+            bison_playtest: false,
             stronger_cpu: false,
             backgrounds: None,
             data_bank: None,
@@ -748,8 +752,39 @@ impl GameSession {
     /// given by [`Self::with_sprite_bank`] holds): the bosses whose poses
     /// loaded play on 1987 player tables in fights under an overhaul preset.
     /// Its notes (who has a table, and why anyone does not) go to the log.
+    /// Builder: the `--bison` playtest (BC9, #35). M. Bison takes Sagat's
+    /// place in overhaul fights: his pens go in Sagat's sprite palette row
+    /// of the overhaul graphics (Faithful 1987 keeps the ROM's), and
+    /// [`Self::with_player_tables`], which must come after, writes his table
+    /// into Sagat's slot of the extended data bank.
+    pub fn with_bison_playtest(mut self) -> Self {
+        self.bison_playtest = true;
+        let base = self.bank_assets.as_deref().unwrap_or(&self.assets);
+        let mut maincpu = base.maincpu.clone();
+        crate::data_bank::bison::apply_palette(&mut maincpu);
+        let assets = Assets {
+            maincpu,
+            gfx1: base.gfx1.clone(),
+            gfx2: base.gfx2.clone(),
+            gfx3: base.gfx3.clone(),
+            gfx4: base.gfx4.clone(),
+            tilerom: base.tilerom.clone(),
+        };
+        self.bank_assets = Some(Arc::new(assets));
+        self
+    }
+
+    /// Whether this is the `--bison` playtest.
+    pub fn bison_playtest(&self) -> bool {
+        self.bison_playtest
+    }
+
     pub fn with_player_tables(mut self, catalogues: &[sf_video::art::Catalogue]) -> Self {
-        let bank = DataBank::build(&self.assets.maincpu, catalogues);
+        let bank = if self.bison_playtest {
+            DataBank::build_with_bison(&self.assets.maincpu, catalogues)
+        } else {
+            DataBank::build(&self.assets.maincpu, catalogues)
+        };
         for note in bank.notes() {
             self.log.push(format!("fighters: {note}"));
         }

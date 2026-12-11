@@ -12,6 +12,7 @@
 //!   cargo run -p sf-game --release [-- --roms <folder>] [--stage <name>]
 //!   cargo run -p sf-game --release -- --console  # live diagnostic log
 //!   cargo run -p sf-game --release -- --stronger-cpu  # developer only: the stronger Fair CPU (spec #192)
+//!   cargo run -p sf-game --release -- --bison  # playtest: M. Bison in Sagat's place (BC9, #35)
 //!   cargo run -p sf-game --release -- --version
 //!   cargo run -p sf-game --release -- smoke [--roms <folder>]   # the host smoke check
 //!
@@ -73,6 +74,15 @@ fn evil_ryu_title(playtest: EvilRyuPlaytest) -> &'static str {
         EvilRyuPlaytest::Sf6 => "SF6 What-If Playtest - Evil Ryu vs. Sagat",
     }
 }
+
+/// The `--bison` playtest (BC9, #35): the normal menus, with M. Bison
+/// playing wherever Sagat's tile is picked for a human side, until he has
+/// his own slot (BC1, #27). Its settings, replays and log live apart.
+fn bison_playtest(args: &[String]) -> bool {
+    args.iter().any(|arg| arg == "--bison")
+}
+
+const BISON_TITLE: &str = "Street Fighter 1987 playtest: M. Bison in Sagat's place";
 
 /// The `--roms` directory or archive, when given.
 fn roms_arg(args: &[String]) -> Option<PathBuf> {
@@ -195,6 +205,7 @@ fn main() {
         Some(EvilRyuPlaytest::Kage) => normal_app_dir.join("kage-sfv"),
         Some(EvilRyuPlaytest::KageII) => normal_app_dir.join("kage-sfv-ii"),
         Some(EvilRyuPlaytest::Sf6) => normal_app_dir.join("evil-ryu-sf6"),
+        None if bison_playtest(&args) => normal_app_dir.join("bison-playtest"),
         None => normal_app_dir.clone(),
     };
     let mut log = Log::create(&files::log_path(&app_dir));
@@ -249,6 +260,8 @@ fn main() {
     }
     let title = if let Some(playtest) = evil_ryu_playtest {
         evil_ryu_title(playtest).to_owned()
+    } else if bison_playtest(&game.args) {
+        BISON_TITLE.to_owned()
     } else {
         format!("{} (v{})", sf_engine::version::EDITION_NAME, sf_engine::version::VERSION)
     };
@@ -402,7 +415,12 @@ impl Game {
             session.look_failed(&id, &error);
         }
         if let Some(art) = &art {
-            session = session.with_sprite_bank(&art.bank).with_player_tables(&art.catalogues);
+            session = session.with_sprite_bank(&art.bank);
+            if bison_playtest(&self.args) {
+                session = session.with_bison_playtest();
+                log.line("playtest", BISON_TITLE);
+            }
+            session = session.with_player_tables(&art.catalogues);
         } else {
             session = session.with_player_tables(&[]);
         }

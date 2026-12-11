@@ -101,6 +101,7 @@ use crate::era::{EraFamily, Revision};
 use crate::roster::TournamentFighter;
 
 pub(crate) mod arcade_text;
+pub mod bison;
 pub mod command_normals;
 mod st_ryu_air;
 pub(crate) mod st_ken_normals;
@@ -273,6 +274,10 @@ pub const ROUTINE_ST_KEN_KICK_STEP: u8 = 25;
 /// Birdie's Break Time: load the eating stream at +8 where move effects draw
 /// his snack, else the plain stream at +4 (ES12, #17).
 pub const ROUTINE_BREAK_TIME: u8 = 26;
+/// Put the fighter's centre at the record's y (`kind, 0, y.w`) before the
+/// next frame loads: a bank reaction's grounded pose stands on the ground
+/// whatever pose he was hit in or landed from (BC9, #35).
+pub const ROUTINE_CENTRE_Y: u8 = 27;
 
 /// Private SF6 Ashura travel frame. This leaves the ordinary hurtbox active.
 pub(crate) const SF6_ASHURA_GLIDE: u8 = 0x04;
@@ -410,6 +415,20 @@ pub const fn in_bank(addr: u32) -> bool {
     a >= DATA_BANK_BASE && a <= DATA_BANK_END
 }
 
+/// The stream a reaction table entry's word names. A 1987 CPU table's word
+/// is the stream's address (zero-extended, or sign-extended for the
+/// players' tables when `signed`); a bank table's is the stream's offset in
+/// the fighter's slot the table is in, so the word reaches the bank.
+pub const fn reaction_stream(table: u32, word: u16, signed: bool) -> u32 {
+    if in_bank(table) {
+        (table & !(FIGHTER_SPAN - 1)) | word as u32
+    } else if signed {
+        word as i16 as i32 as u32
+    } else {
+        word as u32
+    }
+}
+
 /// Find a move's 1987-format header. ROM tables store headers inline.
 /// The bank stores pointers to headers within the fighter's own slot.
 pub fn move_header(read_long: impl Fn(u32) -> u32, table: u32, id: u8) -> Option<u32> {
@@ -446,6 +465,11 @@ pub struct DataBank {
     bytes: Vec<u8>,
     tables: Vec<TournamentFighter>,
     throws: [Option<ThrowEntry>; 12],
+    /// A fighter's own hit and knock-out reaction tables in his slot, in
+    /// place of his 1987 CPU's ([`Self::reaction_tables`]).
+    reactions: [Option<(u32, u32)>; 12],
+    /// A fighter's own dizzy frame in his slot ([`Self::dizzy_frame`]).
+    dizzy: [Option<u32>; 12],
     /// Lines for the game's log: what was built, and what was not and why.
     notes: Vec<String>,
 }
@@ -455,7 +479,7 @@ impl DataBank {
     /// Build notes are local diagnostics and do not identify the bank.
     pub(crate) fn encode_compatibility(&self, out: &mut crate::canonical::CanonicalHasher) {
         use crate::canonical::Canonical;
-        let Self { bytes, tables, throws, notes: _ } = self;
+        let Self { bytes, tables, throws, reactions, dizzy, notes: _ } = self;
         out.tag("data-bank-compatibility/v1");
         bytes.encode(out);
         tables.encode(out);
@@ -467,6 +491,30 @@ impl DataBank {
                     throw_header.encode(out);
                     thrown_header.encode(out);
                     back_turned_poses.encode(out);
+                }
+            }
+        }
+        // Only the `--bison` playtest's bank has its own reaction tables;
+        // every other bank encodes as before.
+        if reactions.iter().any(Option::is_some) {
+            out.tag("data-bank-reactions/v1");
+            for entry in reactions {
+                match entry {
+                    None => 0u8.encode(out),
+                    Some((alive, ko)) => {
+                        1u8.encode(out);
+                        alive.encode(out);
+                        ko.encode(out);
+                    }
+                }
+            }
+            for frame in dizzy {
+                match frame {
+                    None => 0u8.encode(out),
+                    Some(frame) => {
+                        1u8.encode(out);
+                        frame.encode(out);
+                    }
                 }
             }
         }
@@ -620,6 +668,23 @@ impl DataBank {
     }
 
     /// `fighter`'s `"throw"` and `"thrown"` headers in the bank (SP19, `#263`).
+    /// The fighter's own hit (`0x30..=0x3c`) and knock-out (`0x40..=0x4a`)
+    /// reaction tables in his slot, when his table has them (M. Bison's,
+    /// BC9 #35). Their entries are the 1987 CPU tables' (a stream word, the
+    /// posture and the sound), the stream word read within the slot the
+    /// table is in ([`reaction_stream`]).
+    pub fn reaction_tables(&self, fighter: TournamentFighter) -> Option<(u32, u32)> {
+        let idx = TournamentFighter::ALL.iter().position(|&f| f == fighter)?;
+        self.reactions[idx]
+    }
+
+    /// The frame the stun styles' dizzy sway shows for the fighter, when his
+    /// table has his own dizzy pose (M. Bison's, BC9 #35).
+    pub fn dizzy_frame(&self, fighter: TournamentFighter) -> Option<u32> {
+        let idx = TournamentFighter::ALL.iter().position(|&f| f == fighter)?;
+        self.dizzy[idx]
+    }
+
     pub fn throw_entry(&self, fighter: TournamentFighter) -> Option<ThrowEntry> {
         let idx = TournamentFighter::ALL.iter().position(|&f| f == fighter)?;
         self.throws[idx]
@@ -645,6 +710,18 @@ impl DataBank {
     /// his catalogue is loaded with every pose his moves need; the others
     /// are listed in [`Self::notes`].
     pub fn build(rom: &[u8], catalogues: &[Catalogue]) -> DataBank {
+        Self::build_hosting(rom, catalogues, false)
+    }
+
+    /// As [`Self::build`], but with M. Bison in his art host's place (the
+    /// `--bison` playtest, BC9 #35): Sagat's slot holds Bison's table, built
+    /// from the catalogue named `"bison"` ([`bison`]). Without that
+    /// catalogue Sagat's slot stays empty and the notes say why.
+    pub fn build_with_bison(rom: &[u8], catalogues: &[Catalogue]) -> DataBank {
+        Self::build_hosting(rom, catalogues, true)
+    }
+
+    fn build_hosting(rom: &[u8], catalogues: &[Catalogue], bison: bool) -> DataBank {
         let mut bank = DataBank::default();
         let put_slot = |bank: &mut DataBank, fighter: TournamentFighter, bytes: &[u8]| {
             let at = (table_address(fighter) - DATA_BANK_BASE) as usize;
@@ -655,6 +732,30 @@ impl DataBank {
             bank.bytes.extend_from_slice(bytes);
         };
         for (idx, fighter) in TournamentFighter::ALL.into_iter().enumerate() {
+            if bison && fighter == bison::HOST {
+                match catalogues.iter().find(|c| c.fighter == "bison") {
+                    Some(catalogue) => match bison::build(rom, catalogue, fighter).and_then(|(region, entry)| {
+                        validate_specials(&region)?;
+                        fits(region).map(|region| (region, entry))
+                    }) {
+                        Ok((region, entry)) => {
+                            put_slot(&mut bank, fighter, &region.bytes);
+                            bank.notes.push(format!(
+                                "M. Bison plays a 1987 player table in {}'s place ({} bytes of the extended data bank)",
+                                fighter.name(),
+                                region.bytes.len()
+                            ));
+                            bank.tables.push(fighter);
+                            bank.throws[idx] = Some(entry.throw);
+                            bank.reactions[idx] = Some(entry.reactions);
+                            bank.dizzy[idx] = Some(entry.dizzy);
+                        }
+                        Err(why) => bank.notes.push(format!("M. Bison has no 1987 player table: {why}")),
+                    },
+                    None => bank.notes.push("M. Bison has no 1987 player table: his poses are not loaded".to_owned()),
+                }
+                continue;
+            }
             let slug = fighter.name().to_ascii_lowercase();
             let catalogue = catalogues.iter().find(|c| c.fighter == slug);
             let Some(builder) = fighter_builder(fighter) else {

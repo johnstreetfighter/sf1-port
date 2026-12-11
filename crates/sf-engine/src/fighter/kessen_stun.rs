@@ -125,7 +125,7 @@ impl Bus<'_> {
             self.start_move(me, ps, 1);
             return;
         }
-        let Some(frame) = self.standing_reaction_frame(ps) else { return };
+        let Some(frame) = self.bank_dizzy_frame(ps).or_else(|| self.standing_reaction_frame(ps)) else { return };
         self.load_frame(me, frame);
         // Hold the pose for the sway's half; the stance stream resumes after.
         self.set_eb(me, 0xe, KESSEN_SWAY_FRAMES);
@@ -134,6 +134,17 @@ impl Bus<'_> {
         self.set_eb(me, 0xf, self.eb(me, 0xf) & !0x08);
         self.set_eb(me, 0x14, 0);
         self.set_eb(me, 0x15, 0);
+    }
+
+    /// The fighter's own dizzy frame, when his bank table has one (M. Bison's
+    /// dizzy pose, BC9 #35): the sway shows it in place of his hit reaction.
+    fn bank_dizzy_frame(&self, ps: u32) -> Option<u32> {
+        let table = self.rl(ps + 0x12);
+        if !crate::data_bank::in_bank(table) {
+            return None;
+        }
+        let fighter = crate::roster::TournamentFighter::from_move_table(table)?;
+        self.data_bank.as_deref()?.dizzy_frame(fighter)
     }
 
     /// The frame the fighter's light standing hit reaction (move
@@ -147,8 +158,7 @@ impl Bus<'_> {
                 None if self.kens_side(ps) => (0x4473a, true),
                 None => (0x44662, true),
             };
-            let word = self.rw(table + LIGHT_REACTION);
-            Some(if signed { word as i16 as i32 as u32 } else { u32::from(word) })
+            Some(crate::data_bank::reaction_stream(table, self.rw(table + LIGHT_REACTION), signed))
         } else {
             let mut d2 = u16::from(self.rb(0xffc003)) << 1;
             d2 = (d2 & 0xff00) | u16::from((d2 as u8).wrapping_add(self.rb(0xffc004)));

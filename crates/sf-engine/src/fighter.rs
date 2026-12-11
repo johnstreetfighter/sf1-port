@@ -1074,6 +1074,10 @@ impl Bus<'_> {
             return None;
         }
         let (alive_table, _) = self.bound_boss_tables(ps)?;
+        if crate::data_bank::in_bank(alive_table) {
+            // A bank reaction stands its poses on the ground itself.
+            return None;
+        }
         let entry = alive_table + u32::from(mv - 0x30) * 4;
         if frame != u32::from(self.rw(entry)) {
             return None;
@@ -1844,6 +1848,11 @@ impl Bus<'_> {
             }
             crate::data_bank::ROUTINE_ST_SHORYUREPPA_POSTURE => {
                 self.set_eb(me, 9, self.rb(r + 1));
+                Some(Resume::Control)
+            }
+            crate::data_bank::ROUTINE_CENTRE_Y => {
+                let centre = self.rw(r + 2);
+                self.shift_grid_y(me, centre.wrapping_sub(self.center_y(me)));
                 Some(Resume::Control)
             }
             crate::data_bank::ROUTINE_POSE_ORIGIN => {
@@ -4080,18 +4089,13 @@ impl Bus<'_> {
                     None if self.kens_side(ps) => (0x4473a, 0x4479c, true),
                     None => (0x44662u32, 0x446cau32, true),
                 };
-                let stream = |w: u16| {
-                    if signed {
-                        w as i16 as i32 as u32
-                    } else {
-                        w as u32
-                    }
-                };
+                let (alive_base, ko_base) = (alive_table, ko_table);
+                let stream = |table: u32, w: u16| crate::data_bank::reaction_stream(table, w, signed);
                 if alive {
                     self.set_eb(other, 0xa, lo);
                     let idx = ((lo as u16).wrapping_sub(0x30) << 2) as i16;
                     let te = alive_table.wrapping_add(idx as i32 as u32);
-                    self.set_el(other, 0x2c, stream(self.rw(te)));
+                    self.set_el(other, 0x2c, stream(alive_base, self.rw(te)));
                     self.set_eb(other, 9, self.rb(te + 2));
                     if self.rb(te + 2) & 1 != 0 {
                         self.set_eb(other, 0x12, 0x19);
@@ -4103,7 +4107,7 @@ impl Bus<'_> {
                     self.set_eb(other, 0xa, hi);
                     let idx = ((hi as u16).wrapping_sub(0x40) << 2) as i16;
                     let te = ko_table.wrapping_add(idx as i32 as u32);
-                    self.set_el(other, 0x2c, stream(self.rw(te)));
+                    self.set_el(other, 0x2c, stream(ko_base, self.rw(te)));
                     self.set_eb(other, 9, self.rb(te + 2));
                     self.set_eb(other, 0x12, 9);
                     te
@@ -6396,7 +6400,8 @@ impl Bus<'_> {
             return None;
         }
         let fighter = crate::roster::TournamentFighter::from_move_table(self.rl(ps + 0x12))?;
-        fighter.reaction_tables()
+        let bank = self.data_bank.as_deref().filter(|_| crate::data_bank::in_bank(self.rl(ps + 0x12)));
+        bank.and_then(|bank| bank.reaction_tables(fighter)).or_else(|| fighter.reaction_tables())
     }
 
     /// Bind each human side's move table to its selected fighter under the
