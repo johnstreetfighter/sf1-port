@@ -4286,6 +4286,409 @@
         }
       ],
       "note": "Candidate 2's second figure picked by the maintainer: reach 68 from his body's centre (target 76). Approved on the review page, 2026-12-11."
+    },
+    {
+      "at": "2026-12-12T07:00:00Z",
+      "move": "fierce punch + roundhouse (heavies 1)",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "UUZG8f7MJTjlszKtv7xT",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1493,
+        640
+      ],
+      "seed": 0,
+      "palette": [
+        "#440011",
+        "#221122",
+        "#550022",
+        "#771122",
+        "#333344",
+        "#881122",
+        "#662233",
+        "#aa1133",
+        "#774422",
+        "#555555",
+        "#bb7744",
+        "#888888",
+        "#aaaabb",
+        "#ddaa77",
+        "#dddddd"
+      ],
+      "references": [
+        {
+          "upload": "RUNOyvCq0OwlIKsLeFPx: his stance and fierce punch (fierce-punch round, candidate 2)",
+          "usage": "his design, colours and pixel size",
+          "note": ""
+        },
+        {
+          "upload": "KROd6xRt6YbgfTUdtIU4: ROM stances of Ryu, Mike and Sagat side by side",
+          "usage": "the 1987 style",
+          "note": ""
+        },
+        {
+          "upload": "BtWHyZTuY4JSbR76SnjL: SFA3 M. Bison stance, fierce punch and roundhouse (idle, fierce1, roundhouse1) (SuperCombo wiki, Street_Fighter_Alpha_3/M._Bison, Sfa3_Dictator_*.png), hitbox overlays removed",
+          "usage": "posture and reach only",
+          "note": "official Capcom sprites, posture only (ADR-0030)"
+        }
+      ],
+      "prompt": "Summary (exact text in OpenArt's history under this job): 21:9, stance, deep-lunge fierce punch and head-high roundhouse.",
+      "candidates": 2,
+      "kept": [],
+      "note": "Heavies round 1, after the playtest found his heavies shorter than the redrawn mediums. Not kept: every candidate fell short of its medium (fierce 81/85 vs strong 86, roundhouse 70/65 vs forward 76, jumping 58-65 vs 68/70). Candidate 1's roundhouse has bare fists."
+    },
+    {
+      "at": "2026-12-12T07:00:00Z",
+      "move": "jumping punch + jumping kick (heavies 1)",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "jBTTeaZ7Oy0bG86xHREH",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1493,
+        640
+      ],
+      "seed": 0,
+      "palette": [
+        "#440011",
+        "#221122",
+        "#550022",
+        "#771122",
+        "#333344",
+        "#881122",
+        "#662233",
+        "#aa1133",
+        "#774422",
+        "#555555",
+        "#bb7744",
+        "#888888",
+        "#aaaabb",
+        "#ddaa77",
+        "#dddddd"
+      ],
+      "references": [
+        {
+          "upload": "RUNOyvCq0OwlIKsLeFPx: his stance and fierce punch (fierce-punch round, candidate 2)",
+          "usage": "his design, colours and pixel size",
+          "note": ""
+        },
+        {
+          "upload": "KROd6xRt6YbgfTUdtIU4: ROM stances of Ryu, Mike and Sagat side by side",
+          "usage": "the 1987 style",
+          "note": ""
+        },
+        {
+          "upload": "MrfQzxGj0D2XVoA4tKet: SFA3 M. Bison stance, neutral jumping fierce and roundhouse (idle, njfierce1, njroundhouse) (SuperCombo wiki, Street_Fighter_Alpha_3/M._Bison, Sfa3_Dictator_*.png), hitbox overlays removed",
+          "usage": "posture and reach only",
+          "note": "official Capcom sprites, posture only (ADR-0030)"
+        }
+      ],
+      "prompt": "Summary (exact text in OpenArt's history under this job): 21:9, stance, jumping fierce punch and jumping kick.",
+      "candidates": 2,
+      "kept": [],
+      "note": "Heavies round 1, after the playtest found his heavies shorter than the redrawn mediums. Not kept: every candidate fell short of its medium (fierce 81/85 vs strong 86, roundhouse 70/65 vs forward 76, jumping 58-65 vs 68/70)."
+    },
+    {
+      "at": "2026-12-12T07:00:00Z",
+      "move": "jumping heavy kick (heavies 1)",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "w019RaH7vFkT3wtvtRYe",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1493,
+        640
+      ],
+      "seed": 0,
+      "palette": [
+        "#440011",
+        "#221122",
+        "#550022",
+        "#771122",
+        "#333344",
+        "#881122",
+        "#662233",
+        "#aa1133",
+        "#774422",
+        "#555555",
+        "#bb7744",
+        "#888888",
+        "#aaaabb",
+        "#ddaa77",
+        "#dddddd"
+      ],
+      "references": [
+        {
+          "upload": "RUNOyvCq0OwlIKsLeFPx: his stance and fierce punch (fierce-punch round, candidate 2)",
+          "usage": "his design, colours and pixel size",
+          "note": ""
+        },
+        {
+          "upload": "KROd6xRt6YbgfTUdtIU4: ROM stances of Ryu, Mike and Sagat side by side",
+          "usage": "the 1987 style",
+          "note": ""
+        },
+        {
+          "upload": "KkeRcCMGAdNh2NvA4Q9y: SFA3 M. Bison stance and neutral jumping roundhouse (idle, njroundhouse) (SuperCombo wiki, Street_Fighter_Alpha_3/M._Bison, Sfa3_Dictator_*.png), hitbox overlays removed",
+          "usage": "posture and reach only",
+          "note": "official Capcom sprites, posture only (ADR-0030)"
+        }
+      ],
+      "prompt": "Summary (exact text in OpenArt's history under this job): 21:9, stance and two jumping heavy kicks.",
+      "candidates": 2,
+      "kept": [],
+      "note": "Heavies round 1, after the playtest found his heavies shorter than the redrawn mediums. Not kept: every candidate fell short of its medium (fierce 81/85 vs strong 86, roundhouse 70/65 vs forward 76, jumping 58-65 vs 68/70)."
+    },
+    {
+      "at": "2026-12-12T08:00:00Z",
+      "move": "fierce punch + roundhouse (heavies 2)",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "DSjNT7GY6PLFr5ubcvRJ",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1493,
+        640
+      ],
+      "seed": 0,
+      "palette": [
+        "#440011",
+        "#221122",
+        "#550022",
+        "#771122",
+        "#333344",
+        "#881122",
+        "#662233",
+        "#aa1133",
+        "#774422",
+        "#555555",
+        "#bb7744",
+        "#888888",
+        "#aaaabb",
+        "#ddaa77",
+        "#dddddd"
+      ],
+      "references": [
+        {
+          "upload": "Y2AXsqfAH2SZOS8kKbfN: his stance, redrawn strong punch and forward kick, shown at the 4.45 pitch",
+          "usage": "his design, colours, pixel size, and the length to beat",
+          "note": ""
+        },
+        {
+          "upload": "KROd6xRt6YbgfTUdtIU4: ROM stances of Ryu, Mike and Sagat side by side",
+          "usage": "the 1987 style",
+          "note": ""
+        },
+        {
+          "upload": "BtWHyZTuY4JSbR76SnjL: SFA3 M. Bison stance, fierce punch and roundhouse (idle, fierce1, roundhouse1) (SuperCombo wiki, Street_Fighter_Alpha_3/M._Bison, Sfa3_Dictator_*.png), hitbox overlays removed",
+          "usage": "posture and reach only",
+          "note": "official Capcom sprites, posture only (ADR-0030)"
+        }
+      ],
+      "prompt": "Summary (exact text in OpenArt's history under this job): 21:9, a copy of his strong as the bar, a deep-lunge fierce, and a head-high roundhouse.",
+      "candidates": 2,
+      "kept": [
+        {
+          "candidate": 0,
+          "pose": "fierce-punch",
+          "crc32": "8a00cb4d",
+          "touch_ups": [
+            "Recovered from its 4.45-pixel grid (one colour per cell; faint edge shading kept where it touches him), mapped to his pens; small enclosed holes filled."
+          ]
+        }
+      ],
+      "note": "Heavies round 2. Fierce candidate 1 kept (reach 92). Candidate 1's roundhouse (74) was lengthened by hand to 84 and rejected on the review page; candidate 2 is drawn smaller than him. Approved on the review page, 2026-12-11."
+    },
+    {
+      "at": "2026-12-12T08:00:00Z",
+      "move": "jumping fierce + kick + heavy kick (heavies 2)",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "P1SbphfFKCkI9B4XDpb3",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1493,
+        640
+      ],
+      "seed": 0,
+      "palette": [
+        "#440011",
+        "#221122",
+        "#550022",
+        "#771122",
+        "#333344",
+        "#881122",
+        "#662233",
+        "#aa1133",
+        "#774422",
+        "#555555",
+        "#bb7744",
+        "#888888",
+        "#aaaabb",
+        "#ddaa77",
+        "#dddddd"
+      ],
+      "references": [
+        {
+          "upload": "E8GpP6IGL9DN93oqe5NH: his stance, redrawn jumping strong and jumping forward, shown at the 4.45 pitch",
+          "usage": "his design, colours, pixel size, and the length to beat",
+          "note": ""
+        },
+        {
+          "upload": "KROd6xRt6YbgfTUdtIU4: ROM stances of Ryu, Mike and Sagat side by side",
+          "usage": "the 1987 style",
+          "note": ""
+        },
+        {
+          "upload": "MrfQzxGj0D2XVoA4tKet: SFA3 M. Bison stance, neutral jumping fierce and roundhouse (idle, njfierce1, njroundhouse) (SuperCombo wiki, Street_Fighter_Alpha_3/M._Bison, Sfa3_Dictator_*.png), hitbox overlays removed",
+          "usage": "posture and reach only",
+          "note": "official Capcom sprites, posture only (ADR-0030)"
+        }
+      ],
+      "prompt": "Summary (exact text in OpenArt's history under this job): 21:9, a laid-out jumping fierce, a jumping kick and a jumping heavy kick.",
+      "candidates": 2,
+      "kept": [
+        {
+          "candidate": 0,
+          "pose": "jumping-punch",
+          "crc32": "a948bb09",
+          "touch_ups": [
+            "Recovered from its 4.45-pixel grid (one colour per cell; faint edge shading kept where it touches him), mapped to his pens; small enclosed holes filled.",
+            "Arm lengthened by hand: everything past a cut across the sleeve moved 8 pixels right, the gap filled by repeating the sleeve's cross-section (reach 68 to 74)."
+          ]
+        }
+      ],
+      "note": "Heavies round 2. Approved on the review page, 2026-12-11."
+    },
+    {
+      "at": "2026-12-12T08:00:00Z",
+      "move": "jumping fierce + kick + heavy kick (heavies 2b)",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "OQ9L5JcpVnOY5bbO9gqx",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1493,
+        640
+      ],
+      "seed": 0,
+      "palette": [
+        "#440011",
+        "#221122",
+        "#550022",
+        "#771122",
+        "#333344",
+        "#881122",
+        "#662233",
+        "#aa1133",
+        "#774422",
+        "#555555",
+        "#bb7744",
+        "#888888",
+        "#aaaabb",
+        "#ddaa77",
+        "#dddddd"
+      ],
+      "references": [
+        {
+          "upload": "E8GpP6IGL9DN93oqe5NH: his stance, redrawn jumping strong and jumping forward, shown at the 4.45 pitch",
+          "usage": "his design, colours, pixel size, and the length to beat",
+          "note": ""
+        },
+        {
+          "upload": "KROd6xRt6YbgfTUdtIU4: ROM stances of Ryu, Mike and Sagat side by side",
+          "usage": "the 1987 style",
+          "note": ""
+        },
+        {
+          "upload": "MrfQzxGj0D2XVoA4tKet: SFA3 M. Bison stance, neutral jumping fierce and roundhouse (idle, njfierce1, njroundhouse) (SuperCombo wiki, Street_Fighter_Alpha_3/M._Bison, Sfa3_Dictator_*.png), hitbox overlays removed",
+          "usage": "posture and reach only",
+          "note": "official Capcom sprites, posture only (ADR-0030)"
+        }
+      ],
+      "prompt": "Summary (exact text in OpenArt's history under this job): 21:9, a hunched jumping fierce, a jumping kick and a far-leaning jumping heavy kick.",
+      "candidates": 2,
+      "kept": [
+        {
+          "candidate": 0,
+          "pose": "jumping-kick",
+          "crc32": "54bf6cc0",
+          "touch_ups": [
+            "Recovered from its 4.45-pixel grid (one colour per cell; faint edge shading kept where it touches him), mapped to his pens; small enclosed holes filled."
+          ]
+        },
+        {
+          "candidate": 1,
+          "pose": "jumping-heavy-kick",
+          "crc32": "3da88677",
+          "touch_ups": [
+            "Recovered from its 4.45-pixel grid (one colour per cell; faint edge shading kept where it touches him), mapped to his pens; small enclosed holes filled."
+          ]
+        }
+      ],
+      "note": "Heavies round 2. Third figures kept: candidate 1's as the jumping kick (74), candidate 2's as the jumping heavy kick (84). Approved on the review page, 2026-12-11."
+    },
+    {
+      "at": "2026-12-12T08:00:00Z",
+      "move": "roundhouse (heavies 3)",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "9R9s1rcXZD7F2EJLoIkm",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1493,
+        640
+      ],
+      "seed": 0,
+      "palette": [
+        "#440011",
+        "#221122",
+        "#550022",
+        "#771122",
+        "#333344",
+        "#881122",
+        "#662233",
+        "#aa1133",
+        "#774422",
+        "#555555",
+        "#bb7744",
+        "#888888",
+        "#aaaabb",
+        "#ddaa77",
+        "#dddddd"
+      ],
+      "references": [
+        {
+          "upload": "Y2AXsqfAH2SZOS8kKbfN: his stance, redrawn strong punch and forward kick, shown at the 4.45 pitch",
+          "usage": "his design, colours, pixel size, and the length to beat",
+          "note": ""
+        },
+        {
+          "upload": "KROd6xRt6YbgfTUdtIU4: ROM stances of Ryu, Mike and Sagat side by side",
+          "usage": "the 1987 style",
+          "note": ""
+        },
+        {
+          "upload": "BtWHyZTuY4JSbR76SnjL: SFA3 M. Bison stance, fierce punch and roundhouse (idle, fierce1, roundhouse1) (SuperCombo wiki, Street_Fighter_Alpha_3/M._Bison, Sfa3_Dictator_*.png), hitbox overlays removed",
+          "usage": "posture and reach only",
+          "note": "official Capcom sprites, posture only (ADR-0030)"
+        }
+      ],
+      "prompt": "Summary (exact text in OpenArt's history under this job): 21:9, a copy of his forward kick as the bar and two leaning-back head-high roundhouses.",
+      "candidates": 2,
+      "kept": [
+        {
+          "candidate": 1,
+          "pose": "roundhouse",
+          "crc32": "43c7410b",
+          "touch_ups": [
+            "Recovered from its 4.45-pixel grid (one colour per cell; faint edge shading kept where it touches him), mapped to his pens; small enclosed holes filled.",
+            "Floor line trimmed to the strip under his standing foot."
+          ]
+        }
+      ],
+      "note": "Heavies round 3, after the maintainer rejected the hand-lengthened roundhouse. No candidate out-reached his forward kick (68 to 76); candidates 1's second and third figures have bare fists. Candidate 2's third figure (76) kept as drawn, by the maintainer's pick."
     }
   ]
 }

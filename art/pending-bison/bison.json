@@ -15,13 +15,13 @@
     {
       "name": "fierce-punch",
       "pack": {
-        "crc32": "5867f013"
+        "crc32": "8a00cb4d"
       },
       "anchor": [
         -34,
-        -103
+        -89
       ],
-      "note": "Standing fierce punch, candidate 2; anchored on his body, not the reach. Nano Banana 3 (OpenArt, Project 1987), recovered from its 5.25-pixel grid and mapped to his pens in art/bonus/bison.json."
+      "note": "Heavies redo (the maintainer's playtest, 2026-12-11: after the reach redo his heavies were shorter than his mediums): reach 92 (strong 86), a deep lunge; his back foot 34 pixels behind the anchor, as in his stance. Job DSjNT7GY6PLFr5ubcvRJ, candidate 1. Posture from his Street Fighter Alpha 3 frame (Sfa3_Dictator_fierce1, SuperCombo wiki, Street_Fighter_Alpha_3/M._Bison), given to Nano Banana 3 as a posture-only reference (ADR-0030), with his redrawn mediums as the length to beat. Nano Banana 3 (OpenArt, Project 1987) at 21:9, recovered from its 4.45-pixel grid and mapped to his pens in art/bonus/bison.json; faint edge shading kept where it touches him, small enclosed holes filled."
     },
     {
       "name": "crusher-windup",
@@ -180,35 +180,35 @@
     {
       "name": "roundhouse",
       "pack": {
-        "crc32": "8c7aa291"
+        "crc32": "43c7410b"
       },
       "anchor": [
-        -34,
-        -109
+        -37,
+        -98
       ],
-      "note": "Roundhouse kick, candidate 1. Nano Banana 3 (OpenArt, Project 1987), recovered from its 5.25-pixel grid and mapped to his pens in art/bonus/bison.json."
+      "note": "Heavies redo (the maintainer's playtest, 2026-12-11: after the reach redo his heavies were shorter than his mediums): reach 76, the same as his forward kick (Nano Banana 3 would not draw it longer in three rounds; the maintainer kept it as drawn, so its attack box carries the extra reach), anchored on his standing foot. Job 9R9s1rcXZD7F2EJLoIkm, candidate 2, third figure. Posture from his Street Fighter Alpha 3 frame (Sfa3_Dictator_roundhouse1, SuperCombo wiki, Street_Fighter_Alpha_3/M._Bison), given to Nano Banana 3 as a posture-only reference (ADR-0030), with his redrawn forward kick as the length to beat. Nano Banana 3 (OpenArt, Project 1987) at 21:9, recovered from its 4.45-pixel grid and mapped to his pens in art/bonus/bison.json; faint edge shading kept where it touches him, small enclosed holes filled. The floor line is trimmed to the strip under his standing foot."
     },
     {
       "name": "jumping-punch",
       "pack": {
-        "crc32": "82ee0814"
+        "crc32": "a948bb09"
       },
       "anchor": [
-        -39,
-        -133
+        -68,
+        -129
       ],
-      "note": "Jumping punch, candidate 1; shown 40 pixels up. Nano Banana 3 (OpenArt, Project 1987), recovered from its 5.25-pixel grid and mapped to his pens in art/bonus/bison.json."
+      "note": "Heavies redo (the maintainer's playtest, 2026-12-11: after the reach redo his heavies were shorter than his mediums): reach 74 (jumping strong 68), anchored on his body's centre, shown 45 pixels up. Job P1SbphfFKCkI9B4XDpb3, candidate 1, first figure. Posture from his Street Fighter Alpha 3 frame (Sfa3_Dictator_njfierce1, SuperCombo wiki, Street_Fighter_Alpha_3/M._Bison), given to Nano Banana 3 as a posture-only reference (ADR-0030), with his redrawn mediums as the length to beat. Nano Banana 3 (OpenArt, Project 1987) at 21:9, recovered from its 4.45-pixel grid and mapped to his pens in art/bonus/bison.json; faint edge shading kept where it touches him, small enclosed holes filled. Lengthened by hand: everything past a cut across the sleeve moves 8 pixels along the limb, and the gap repeats the limb's cross-section, so no pixel is resampled (listed in docs/planning/art-upgrades.md)."
     },
     {
       "name": "jumping-kick",
       "pack": {
-        "crc32": "176d9faa"
+        "crc32": "54bf6cc0"
       },
       "anchor": [
-        -43,
-        -129
+        -45,
+        -122
       ],
-      "note": "Jumping kick, candidate 2; shown 45 pixels up. Nano Banana 3 (OpenArt, Project 1987), recovered from its 5.25-pixel grid and mapped to his pens in art/bonus/bison.json."
+      "note": "Heavies redo (the maintainer's playtest, 2026-12-11: after the reach redo his heavies were shorter than his mediums): reach 74 (jumping forward 70), anchored on his body's centre, shown 45 pixels up. Job OQ9L5JcpVnOY5bbO9gqx, candidate 1, third figure. Posture from his Street Fighter Alpha 3 frame (Sfa3_Dictator_njroundhouse, SuperCombo wiki, Street_Fighter_Alpha_3/M._Bison), given to Nano Banana 3 as a posture-only reference (ADR-0030), with his redrawn mediums as the length to beat. Nano Banana 3 (OpenArt, Project 1987) at 21:9, recovered from its 4.45-pixel grid and mapped to his pens in art/bonus/bison.json; faint edge shading kept where it touches him, small enclosed holes filled."
     },
     {
       "name": "crouch-jab",
@@ -389,13 +389,13 @@
     {
       "name": "jumping-heavy-kick",
       "pack": {
-        "crc32": "3f25625f"
+        "crc32": "3da88677"
       },
       "anchor": [
         -50,
         -140
       ],
-      "note": "Jumping heavy kick, candidate 1; shown 45 pixels up. Nano Banana 3 (OpenArt, Project 1987), recovered from its 5.25-pixel grid and mapped to his pens in art/bonus/bison.json."
+      "note": "Heavies redo (the maintainer's playtest, 2026-12-11: after the reach redo his heavies were shorter than his mediums): reach 84, anchored on his body's centre, shown 45 pixels up. Job OQ9L5JcpVnOY5bbO9gqx, candidate 2, third figure. Posture from his Street Fighter Alpha 3 frame (Sfa3_Dictator_njroundhouse, SuperCombo wiki, Street_Fighter_Alpha_3/M._Bison), given to Nano Banana 3 as a posture-only reference (ADR-0030), with his redrawn mediums as the length to beat. Nano Banana 3 (OpenArt, Project 1987) at 21:9, recovered from its 4.45-pixel grid and mapped to his pens in art/bonus/bison.json; faint edge shading kept where it touches him, small enclosed holes filled."
     },
     {
       "name": "skull-diver",
