@@ -1,0 +1,502 @@
+{
+  "fighter": "kage",
+  "poses": {
+    "rom-0000": {
+      "origin": "generated",
+      "crc32": "a8d84271",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "rom-0003": {
+      "origin": "generated",
+      "crc32": "8be502f4",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "rom-0006": {
+      "origin": "generated",
+      "crc32": "c7f6748b",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "rom-0009": {
+      "origin": "generated",
+      "crc32": "5817219a",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "rom-000c": {
+      "origin": "generated",
+      "crc32": "143a0b0d",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "rom-0060": {
+      "origin": "generated",
+      "crc32": "be942028",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "rom-0063": {
+      "origin": "generated",
+      "crc32": "30fb1cdb",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "rom-00c0": {
+      "origin": "generated",
+      "crc32": "f97b8c51",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "rom-00c4": {
+      "origin": "generated",
+      "crc32": "16622237",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "rom-00c8": {
+      "origin": "generated",
+      "crc32": "652251ea",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "rom-00cb": {
+      "origin": "generated",
+      "crc32": "2a73c5f3",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "rom-00cd": {
+      "origin": "generated",
+      "crc32": "210dfb16",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "rom-010d": {
+      "origin": "generated",
+      "crc32": "1b99c0f0",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "rom-0120": {
+      "origin": "generated",
+      "crc32": "3639fef0",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "rom-0123": {
+      "origin": "generated",
+      "crc32": "1f6796b2",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "rom-0126": {
+      "origin": "generated",
+      "crc32": "6c244d26",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "rom-0129": {
+      "origin": "generated",
+      "crc32": "fb481319",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "rom-0159": {
+      "origin": "generated",
+      "crc32": "6f01e1e3",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "rom-015c": {
+      "origin": "generated",
+      "crc32": "e5fb68f8",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "rom-0160": {
+      "origin": "generated",
+      "crc32": "eb054873",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "rom-0163": {
+      "origin": "generated",
+      "crc32": "d78f5261",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "rom-0166": {
+      "origin": "generated",
+      "crc32": "578e638d",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "rom-018a": {
+      "origin": "generated",
+      "crc32": "311bfbc4",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "rom-01a0": {
+      "origin": "generated",
+      "crc32": "86e4cbb8",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "rom-01a3": {
+      "origin": "generated",
+      "crc32": "d186d8c6",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "rom-01a6": {
+      "origin": "generated",
+      "crc32": "5e468ce0",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "rom-01eb": {
+      "origin": "generated",
+      "crc32": "3e3540b8",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "rom-0220": {
+      "origin": "generated",
+      "crc32": "cf76349f",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "rom-0224": {
+      "origin": "generated",
+      "crc32": "9ba1c583",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "rom-022a": {
+      "origin": "generated",
+      "crc32": "dc51eeac",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "rom-0280": {
+      "origin": "generated",
+      "crc32": "399017dc",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "rom-0284": {
+      "origin": "generated",
+      "crc32": "f193b757",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "rom-0288": {
+      "origin": "generated",
+      "crc32": "659f3474",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "rom-028c": {
+      "origin": "generated",
+      "crc32": "b1ee2460",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "rom-02e0": {
+      "origin": "generated",
+      "crc32": "d73df68a",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "rom-02e6": {
+      "origin": "generated",
+      "crc32": "a081fb93",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "rom-02ec": {
+      "origin": "generated",
+      "crc32": "9c092cc8",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "rom-0340": {
+      "origin": "generated",
+      "crc32": "8152b06c",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "rom-0344": {
+      "origin": "generated",
+      "crc32": "8b26ac06",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "rom-0348": {
+      "origin": "generated",
+      "crc32": "f5e9b282",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "rom-034c": {
+      "origin": "generated",
+      "crc32": "8304f359",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "rom-03a0": {
+      "origin": "generated",
+      "crc32": "00994016",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "rom-03a6": {
+      "origin": "generated",
+      "crc32": "f9024f6a",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "rom-03a9": {
+      "origin": "generated",
+      "crc32": "1ff04b55",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "rom-03e0": {
+      "origin": "generated",
+      "crc32": "edcbd75e",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "rom-03e5": {
+      "origin": "generated",
+      "crc32": "b95bee5f",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "rom-03ea": {
+      "origin": "generated",
+      "crc32": "d889cdc1",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "rom-0420": {
+      "origin": "generated",
+      "crc32": "1df3e8db",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "rom-0426": {
+      "origin": "generated",
+      "crc32": "5d5ec6e6",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "rom-042a": {
+      "origin": "generated",
+      "crc32": "09370a9a",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "rom-0480": {
+      "origin": "generated",
+      "crc32": "f844019c",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "rom-0484": {
+      "origin": "generated",
+      "crc32": "21cd8590",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "rom-048c": {
+      "origin": "generated",
+      "crc32": "41518081",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "rom-04a4": {
+      "origin": "generated",
+      "crc32": "80a17d38",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "rom-04a8": {
+      "origin": "generated",
+      "crc32": "d30a5bde",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "rom-04c0": {
+      "origin": "generated",
+      "crc32": "af35909f",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "rom-0504": {
+      "origin": "generated",
+      "crc32": "8c062986",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "rom-0508": {
+      "origin": "generated",
+      "crc32": "11884777",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "rom-050c": {
+      "origin": "generated",
+      "crc32": "b63504e9",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "rom-0540": {
+      "origin": "generated",
+      "crc32": "8cbc0662",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "rom-0548": {
+      "origin": "generated",
+      "crc32": "65a27f1f",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "rom-054b": {
+      "origin": "generated",
+      "crc32": "3af72c74",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "rom-058a": {
+      "origin": "generated",
+      "crc32": "2c37d56a",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "rom-05a0": {
+      "origin": "generated",
+      "crc32": "62657503",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "rom-05a6": {
+      "origin": "generated",
+      "crc32": "4875423c",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "rom-0600": {
+      "origin": "generated",
+      "crc32": "0e8f12a3",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "rom-0604": {
+      "origin": "generated",
+      "crc32": "4d2fe41b",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "rom-0608": {
+      "origin": "generated",
+      "crc32": "fcfe7a16",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "rom-060c": {
+      "origin": "generated",
+      "crc32": "2697ee41",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "rom-0660": {
+      "origin": "generated",
+      "crc32": "dc8cb081",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "rom-0664": {
+      "origin": "generated",
+      "crc32": "99936ace",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    }
+  }
+}

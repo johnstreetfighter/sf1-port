@@ -160,7 +160,7 @@ The coach's fixes and the strip's second line (spec #226, ticket #232).
 
 ## Bonus Challengers
 
-M. Bison's frames and stage (BC9 #35, BC10 #36), drawn by Nano Banana 3 and recovered from its pixel grid. Each entry names the element, what ships now and the better version.
+M. Bison's frames and stage (BC9 #35, BC10 #36), and Evil Ryu's and Kage's frames (BC8 #34), drawn by Nano Banana 3 and recovered from its pixel grid. Each entry names the element, what ships now and the better version.
 
 | Element | What ships now | Better later | Approved |
 | --- | --- | --- | --- |
@@ -172,3 +172,6 @@ M. Bison's frames and stage (BC9 #35, BC10 #36), drawn by Nano Banana 3 and reco
 | M. Bison VS bust and nameplate | His VS bust (96x96, 15 colours on the #111 backdrop) and a BISON nameplate built from the ROM's own letters are drawn, but Bonus Challengers have no VS bust path yet, so the VS screen does not show them. | Pack the bust and plate into the VS screens once a Bonus Challenger bust path exists. | the maintainer's pick, 2026-12-11 (BC9) |
 | Shadaloo Temple foreground, left edge | Its first 33 columns are a repeated stretch of plain balustrade and floor, added to reach the 768 columns a fight shows. A faint step in the floor shows where it joins, with the camera at the left end only. | Those columns drawn as part of the scene (another statue or the courtyard's corner). | Listed by the builder, 2026-12-11 (BC10 art) |
 | Shadaloo Temple floor | The flagstones recede to a vanishing point in the middle of the stage, where the 1987 stages' floors are flatter. | A flatter floor with level courses of stone. | Listed by the builder, 2026-12-11 (BC10 art) |
+| Kage jumping punches (`0x01a0`, `0x03ea`, `0x0160`, `0x03e5`) | Nano Banana 3 drew the four frames about 10% taller than wide. Their rows are read at a coarser pitch to bring them to Ryu's height (within 1 to 4 pixels), so a few rows of pixels are dropped. | The four frames redrawn at a square pixel grid, or the dropped rows cleaned up by hand. | the maintainer, on the review page, 2026-12-11 (BC8) |
+| Kage Hadoken push (`0x04a4`, `0x04a8`, `0x042a`) | His arms reach 5 to 7 pixels shorter than Ryu's. The fireball still starts at Ryu's point, so it can appear a little ahead of his palms. | The push frames redrawn at Ryu's full reach. | the maintainer, on the review page, 2026-12-11 (BC8) |
+| Kage Shoryuken rise (`0x048c`, `0x04c0`) | 3 to 9 pixels wider than Ryu's frames (the trailing headband and a wider stance in the air). Ryu's boxes are kept, so the extra pixels have no hurtbox. | The rise redrawn to Ryu's silhouette. | the maintainer, on the review page, 2026-12-11 (BC8) |

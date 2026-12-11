@@ -1,0 +1,1539 @@
+{
+  "fighter": "kage",
+  "calls": [
+    {
+      "at": "2026-12-11T10:40:00Z",
+      "move": "design",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "sn3XyPsgsWChFeA8tiH5",
+      "cost": 90,
+      "unit": "openart-credits",
+      "canvas": [
+        1344,
+        756
+      ],
+      "seed": 0,
+      "palette": [
+        "#000000",
+        "#443311",
+        "#665544",
+        "#887766",
+        "#aa8866",
+        "#ddbb99",
+        "#ff6633",
+        "#775566",
+        "#220011",
+        "#440022",
+        "#771133",
+        "#111122",
+        "#222244",
+        "#443366",
+        "#665577"
+      ],
+      "references": [
+        {
+          "upload": "qdR0R0fdPPBKPQ9hEnBm: Kage's official Street Fighter V render (Street Fighter wiki)",
+          "usage": "his design",
+          "note": ""
+        },
+        {
+          "upload": "KROd6xRt6YbgfTUdtIU4: ROM stances of Ryu, Mike and Sagat side by side",
+          "usage": "the 1987 style",
+          "note": ""
+        }
+      ],
+      "prompt": "Summary (exact text in OpenArt's history under this job): three design sheets of SFV Kage in 1987 arcade pixel art: side stance, front stance, walk step, bust.",
+      "candidates": 3,
+      "kept": [],
+      "note": "All three on a 5.25-pixel grid, stance about 93 pixels (Ryu is 92). The maintainer: sheet 3 is closest to the official Kage, but the style must match Ryu's ROM sprite, changing only the outfit and head; none kept. Seeds are not exposed by OpenArt; seed 0 means none. Palette: the Kage pens of his ROM re-palette (KAGE_PENS in evil_ryu_art.rs); his own pens come from the chosen design."
+    },
+    {
+      "at": "2026-12-11T11:00:00Z",
+      "move": "design",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "nuh5SPkkDae191DnaIyl",
+      "cost": 90,
+      "unit": "openart-credits",
+      "canvas": [
+        1344,
+        756
+      ],
+      "seed": 0,
+      "palette": [
+        "#000000",
+        "#443311",
+        "#665544",
+        "#887766",
+        "#aa8866",
+        "#ddbb99",
+        "#ff6633",
+        "#775566",
+        "#220011",
+        "#440022",
+        "#771133",
+        "#111122",
+        "#222244",
+        "#443366",
+        "#665577"
+      ],
+      "references": [
+        {
+          "upload": "Es6HW48UGvQIsmDXaETj: Ryu's ROM stance, 5x",
+          "usage": "the sprite edited",
+          "note": ""
+        },
+        {
+          "candidate": "sn3XyPsgsWChFeA8tiH5#2",
+          "usage": "his look (design sheet 3)",
+          "note": ""
+        }
+      ],
+      "prompt": "Summary (exact text in OpenArt's history under this job): Ryu's ROM stance beside the same sprite edited into Kage, changing only outfit and head.",
+      "candidates": 3,
+      "kept": [],
+      "note": "Each image is Ryu's stance beside Kage's, both 92 pixels tall. The maintainer chose candidate 3: it keeps Ryu's silhouette closest."
+    },
+    {
+      "at": "2026-12-11T11:30:00Z",
+      "move": "walk",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "MgA42WmGMxVKXtc50avB",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1344,
+        756
+      ],
+      "seed": 0,
+      "palette": [
+        "#111122",
+        "#332211",
+        "#223344",
+        "#880022",
+        "#553333",
+        "#224466",
+        "#664444",
+        "#cc1111",
+        "#553366",
+        "#226677",
+        "#775555",
+        "#996666",
+        "#aa8877",
+        "#aa66bb",
+        "#ccbbbb"
+      ],
+      "references": [
+        {
+          "upload": "qicI1EHpTcCJZuRpvIHQ: Ryu's ROM stance and walk 0x0604, 0x0608, 0x060c, 5x",
+          "usage": "the ROM poses edited",
+          "note": ""
+        },
+        {
+          "candidate": "nuh5SPkkDae191DnaIyl#2",
+          "usage": "his look (the approved redesign)",
+          "note": ""
+        }
+      ],
+      "prompt": "Summary (exact text in OpenArt's history under this job): Ryu's ROM frames redrawn as Kage, keeping pose, silhouette and pixel size, changing only outfit and head.",
+      "candidates": 2,
+      "kept": [
+        {
+          "candidate": 1,
+          "pose": "rom-0063",
+          "crc32": "30fb1cdb",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Placed on Ryu's ROM grid for 0x0063 where Ryu's frame sits (best silhouette overlap), so play keeps Ryu's boxes."
+          ]
+        },
+        {
+          "candidate": 1,
+          "pose": "rom-0604",
+          "crc32": "4d2fe41b",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Placed on Ryu's ROM grid for 0x0604 where Ryu's frame sits (best silhouette overlap), so play keeps Ryu's boxes."
+          ]
+        },
+        {
+          "candidate": 1,
+          "pose": "rom-0608",
+          "crc32": "fcfe7a16",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Placed on Ryu's ROM grid for 0x0608 where Ryu's frame sits (best silhouette overlap), so play keeps Ryu's boxes."
+          ]
+        },
+        {
+          "candidate": 1,
+          "pose": "rom-060c",
+          "crc32": "2697ee41",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Placed on Ryu's ROM grid for 0x060c where Ryu's frame sits (best silhouette overlap), so play keeps Ryu's boxes."
+          ]
+        }
+      ],
+      "note": "Every figure at its ROM pose's height. The maintainer picked candidate 2. Approved on the review page."
+    },
+    {
+      "at": "2026-12-11T11:30:00Z",
+      "move": "crouch, blocks",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "keGeuaBRO5xuBienTQzG",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1344,
+        756
+      ],
+      "seed": 0,
+      "palette": [
+        "#111122",
+        "#332211",
+        "#223344",
+        "#880022",
+        "#553333",
+        "#224466",
+        "#664444",
+        "#cc1111",
+        "#553366",
+        "#226677",
+        "#775555",
+        "#996666",
+        "#aa8877",
+        "#aa66bb",
+        "#ccbbbb"
+      ],
+      "references": [
+        {
+          "upload": "uWY7YR3Y3umTu0C769TV: Ryu's ROM stance, crouch 0x0120, standing block 0x0288, crouching block 0x0123, 5x",
+          "usage": "the ROM poses edited",
+          "note": ""
+        },
+        {
+          "candidate": "nuh5SPkkDae191DnaIyl#2",
+          "usage": "his look (the approved redesign)",
+          "note": ""
+        }
+      ],
+      "prompt": "Summary (exact text in OpenArt's history under this job): Ryu's ROM frames redrawn as Kage, keeping pose, silhouette and pixel size, changing only outfit and head.",
+      "candidates": 2,
+      "kept": [
+        {
+          "candidate": 1,
+          "pose": "rom-0120",
+          "crc32": "3639fef0",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Placed on Ryu's ROM grid for 0x0120 where Ryu's frame sits (best silhouette overlap), so play keeps Ryu's boxes."
+          ]
+        },
+        {
+          "candidate": 1,
+          "pose": "rom-0288",
+          "crc32": "659f3474",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Placed on Ryu's ROM grid for 0x0288 where Ryu's frame sits (best silhouette overlap), so play keeps Ryu's boxes."
+          ]
+        },
+        {
+          "candidate": 1,
+          "pose": "rom-0123",
+          "crc32": "1f6796b2",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Placed on Ryu's ROM grid for 0x0123 where Ryu's frame sits (best silhouette overlap), so play keeps Ryu's boxes."
+          ]
+        }
+      ],
+      "note": "Every figure at its ROM pose's height. The maintainer picked candidate 2. Approved on the review page."
+    },
+    {
+      "at": "2026-12-11T11:30:00Z",
+      "move": "jump",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "dG3NPNP2FXMd680g9Mgp",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1344,
+        756
+      ],
+      "seed": 0,
+      "palette": [
+        "#111122",
+        "#332211",
+        "#223344",
+        "#880022",
+        "#553333",
+        "#224466",
+        "#664444",
+        "#cc1111",
+        "#553366",
+        "#226677",
+        "#775555",
+        "#996666",
+        "#aa8877",
+        "#aa66bb",
+        "#ccbbbb"
+      ],
+      "references": [
+        {
+          "upload": "VK0x7rCZwNU771p07x8z: Ryu's ROM stance and jump 0x010d, 0x00cb, 0x00cd, 5x",
+          "usage": "the ROM poses edited",
+          "note": ""
+        },
+        {
+          "candidate": "nuh5SPkkDae191DnaIyl#2",
+          "usage": "his look (the approved redesign)",
+          "note": ""
+        }
+      ],
+      "prompt": "Summary (exact text in OpenArt's history under this job): Ryu's ROM frames redrawn as Kage, keeping pose, silhouette and pixel size, changing only outfit and head.",
+      "candidates": 2,
+      "kept": [
+        {
+          "candidate": 1,
+          "pose": "rom-010d",
+          "crc32": "1b99c0f0",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Placed on Ryu's ROM grid for 0x010d where Ryu's frame sits (best silhouette overlap), so play keeps Ryu's boxes."
+          ]
+        },
+        {
+          "candidate": 1,
+          "pose": "rom-00cb",
+          "crc32": "2a73c5f3",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Placed on Ryu's ROM grid for 0x00cb where Ryu's frame sits (best silhouette overlap), so play keeps Ryu's boxes."
+          ]
+        },
+        {
+          "candidate": 1,
+          "pose": "rom-00cd",
+          "crc32": "210dfb16",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Placed on Ryu's ROM grid for 0x00cd where Ryu's frame sits (best silhouette overlap), so play keeps Ryu's boxes."
+          ]
+        }
+      ],
+      "note": "Every figure at its ROM pose's height. The maintainer picked candidate 2. Approved on the review page."
+    },
+    {
+      "at": "2026-12-11T11:30:00Z",
+      "move": "jab, strong punch",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "n8bMfnMlM375QHPqmDTo",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1344,
+        756
+      ],
+      "seed": 0,
+      "palette": [
+        "#111122",
+        "#332211",
+        "#223344",
+        "#880022",
+        "#553333",
+        "#224466",
+        "#664444",
+        "#cc1111",
+        "#553366",
+        "#226677",
+        "#775555",
+        "#996666",
+        "#aa8877",
+        "#aa66bb",
+        "#ccbbbb"
+      ],
+      "references": [
+        {
+          "upload": "T3rYvhI4sa9z3pcSoZmT: Ryu's ROM stance, jab 0x0220, 0x0224 and strong 0x022a, 5x",
+          "usage": "the ROM poses edited",
+          "note": ""
+        },
+        {
+          "candidate": "nuh5SPkkDae191DnaIyl#2",
+          "usage": "his look (the approved redesign)",
+          "note": ""
+        }
+      ],
+      "prompt": "Summary (exact text in OpenArt's history under this job): Ryu's ROM frames redrawn as Kage, keeping pose, silhouette and pixel size, changing only outfit and head.",
+      "candidates": 2,
+      "kept": [
+        {
+          "candidate": 1,
+          "pose": "rom-0224",
+          "crc32": "9ba1c583",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Placed on Ryu's ROM grid for 0x0224 where Ryu's frame sits (best silhouette overlap), so play keeps Ryu's boxes."
+          ]
+        },
+        {
+          "candidate": 1,
+          "pose": "rom-022a",
+          "crc32": "dc51eeac",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Placed on Ryu's ROM grid for 0x022a where Ryu's frame sits (best silhouette overlap), so play keeps Ryu's boxes."
+          ]
+        }
+      ],
+      "note": "Every figure at its ROM pose's height. The maintainer picked candidate 2. Approved on the review page. Both candidates drew the jab 0x0220 as a guard; it is redrawn in round 2."
+    },
+    {
+      "at": "2026-12-11T12:30:00Z",
+      "move": "jab, strong punch (redo)",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "ydpbLeD2IyrPXL4gTN2W",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1344,
+        756
+      ],
+      "seed": 0,
+      "palette": [
+        "#111122",
+        "#332211",
+        "#223344",
+        "#880022",
+        "#553333",
+        "#224466",
+        "#664444",
+        "#cc1111",
+        "#553366",
+        "#226677",
+        "#775555",
+        "#996666",
+        "#aa8877",
+        "#aa66bb",
+        "#ccbbbb"
+      ],
+      "references": [
+        {
+          "upload": "a63fiNAbSSMCIXRPuksF: Ryu's ROM punch frames 0x0220, 0x0426, 0x0280, 0x0284, 5x",
+          "usage": "the ROM poses edited",
+          "note": ""
+        },
+        {
+          "candidate": "nuh5SPkkDae191DnaIyl#2",
+          "usage": "his look (the approved redesign)",
+          "note": ""
+        }
+      ],
+      "prompt": "Summary (exact text in OpenArt's history under this job): Ryu's ROM frames redrawn as Kage, keeping pose, silhouette and pixel size, changing only outfit and head.",
+      "candidates": 2,
+      "kept": [
+        {
+          "candidate": 1,
+          "pose": "rom-0220",
+          "crc32": "cf76349f",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Placed on Ryu's ROM grid for 0x0220 where Ryu's frame sits (best silhouette overlap), so play keeps Ryu's boxes."
+          ]
+        },
+        {
+          "candidate": 1,
+          "pose": "rom-0426",
+          "crc32": "5d5ec6e6",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Placed on Ryu's ROM grid for 0x0426 where Ryu's frame sits (best silhouette overlap), so play keeps Ryu's boxes."
+          ]
+        },
+        {
+          "candidate": 1,
+          "pose": "rom-0280",
+          "crc32": "399017dc",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Placed on Ryu's ROM grid for 0x0280 where Ryu's frame sits (best silhouette overlap), so play keeps Ryu's boxes."
+          ]
+        },
+        {
+          "candidate": 1,
+          "pose": "rom-0284",
+          "crc32": "f193b757",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Placed on Ryu's ROM grid for 0x0284 where Ryu's frame sits (best silhouette overlap), so play keeps Ryu's boxes."
+          ]
+        }
+      ],
+      "note": "5.4-pixel grid; every figure at its ROM height (92). Ryu's own 0x0220 is a near-guard wind-up, so round 1's frame was right after all. The maintainer picked candidate 2. Approved on the review page."
+    },
+    {
+      "at": "2026-12-11T12:30:00Z",
+      "move": "crouch moves, crouching punch",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "OzSAljcnemWAaVE2Hp91",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1344,
+        756
+      ],
+      "seed": 0,
+      "palette": [
+        "#111122",
+        "#332211",
+        "#223344",
+        "#880022",
+        "#553333",
+        "#224466",
+        "#664444",
+        "#cc1111",
+        "#553366",
+        "#226677",
+        "#775555",
+        "#996666",
+        "#aa8877",
+        "#aa66bb",
+        "#ccbbbb"
+      ],
+      "references": [
+        {
+          "upload": "mxaCBRH6pkeiA0TAtUwu: Ryu's ROM frames 0x0126, 0x0163, 0x0166, 0x01eb, 5x",
+          "usage": "the ROM poses edited",
+          "note": ""
+        },
+        {
+          "candidate": "nuh5SPkkDae191DnaIyl#2",
+          "usage": "his look (the approved redesign)",
+          "note": ""
+        }
+      ],
+      "prompt": "Summary (exact text in OpenArt's history under this job): Ryu's ROM frames redrawn as Kage, keeping pose, silhouette and pixel size, changing only outfit and head.",
+      "candidates": 2,
+      "kept": [
+        {
+          "candidate": 1,
+          "pose": "rom-0126",
+          "crc32": "6c244d26",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Placed on Ryu's ROM grid for 0x0126 where Ryu's frame sits (best silhouette overlap), so play keeps Ryu's boxes."
+          ]
+        },
+        {
+          "candidate": 1,
+          "pose": "rom-0163",
+          "crc32": "d78f5261",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Placed on Ryu's ROM grid for 0x0163 where Ryu's frame sits (best silhouette overlap), so play keeps Ryu's boxes."
+          ]
+        },
+        {
+          "candidate": 1,
+          "pose": "rom-0166",
+          "crc32": "578e638d",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Placed on Ryu's ROM grid for 0x0166 where Ryu's frame sits (best silhouette overlap), so play keeps Ryu's boxes."
+          ]
+        },
+        {
+          "candidate": 1,
+          "pose": "rom-01eb",
+          "crc32": "3e3540b8",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Placed on Ryu's ROM grid for 0x01eb where Ryu's frame sits (best silhouette overlap), so play keeps Ryu's boxes."
+          ]
+        }
+      ],
+      "note": "4.8-pixel grid; candidate 2 at the exact ROM sizes, candidate 1 within 1-4 pixels. The maintainer picked candidate 2. Approved on the review page."
+    },
+    {
+      "at": "2026-12-11T12:30:00Z",
+      "move": "light kick, medium kick",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "YpZ28qSWzbYRXaz4xnxT",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1344,
+        756
+      ],
+      "seed": 0,
+      "palette": [
+        "#111122",
+        "#332211",
+        "#223344",
+        "#880022",
+        "#553333",
+        "#224466",
+        "#664444",
+        "#cc1111",
+        "#553366",
+        "#226677",
+        "#775555",
+        "#996666",
+        "#aa8877",
+        "#aa66bb",
+        "#ccbbbb"
+      ],
+      "references": [
+        {
+          "upload": "YIhuuHqh2ZVHWvbWOdaG: Ryu's ROM kick frames 0x028c, 0x02e0, 0x034c, 0x02ec, 0x0340, 5x",
+          "usage": "the ROM poses edited",
+          "note": ""
+        },
+        {
+          "candidate": "nuh5SPkkDae191DnaIyl#2",
+          "usage": "his look (the approved redesign)",
+          "note": ""
+        }
+      ],
+      "prompt": "Summary (exact text in OpenArt's history under this job): Ryu's ROM frames redrawn as Kage, keeping pose, silhouette and pixel size, changing only outfit and head.",
+      "candidates": 2,
+      "kept": [
+        {
+          "candidate": 0,
+          "pose": "rom-028c",
+          "crc32": "b1ee2460",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Placed on Ryu's ROM grid for 0x028c where Ryu's frame sits (best silhouette overlap), so play keeps Ryu's boxes."
+          ]
+        },
+        {
+          "candidate": 0,
+          "pose": "rom-02e0",
+          "crc32": "d73df68a",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Placed on Ryu's ROM grid for 0x02e0 where Ryu's frame sits (best silhouette overlap), so play keeps Ryu's boxes."
+          ]
+        },
+        {
+          "candidate": 0,
+          "pose": "rom-034c",
+          "crc32": "8304f359",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Placed on Ryu's ROM grid for 0x034c where Ryu's frame sits (best silhouette overlap), so play keeps Ryu's boxes."
+          ]
+        },
+        {
+          "candidate": 0,
+          "pose": "rom-02ec",
+          "crc32": "9c092cc8",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Placed on Ryu's ROM grid for 0x02ec where Ryu's frame sits (best silhouette overlap), so play keeps Ryu's boxes."
+          ]
+        },
+        {
+          "candidate": 0,
+          "pose": "rom-0340",
+          "crc32": "8152b06c",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Placed on Ryu's ROM grid for 0x0340 where Ryu's frame sits (best silhouette overlap), so play keeps Ryu's boxes."
+          ]
+        }
+      ],
+      "note": "3.9-pixel grid; heights within 1-2 pixels. Candidate 2 drew 0x034c (a bent-knee chamber) as a plain standing pose; candidate 1 keeps it. The maintainer picked candidate 1. Approved on the review page."
+    },
+    {
+      "at": "2026-12-11T12:30:00Z",
+      "move": "heavy kick, crouching kicks",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "nCoaR6Cu7igBGidBp6GZ",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1344,
+        756
+      ],
+      "seed": 0,
+      "palette": [
+        "#111122",
+        "#332211",
+        "#223344",
+        "#880022",
+        "#553333",
+        "#224466",
+        "#664444",
+        "#cc1111",
+        "#553366",
+        "#226677",
+        "#775555",
+        "#996666",
+        "#aa8877",
+        "#aa66bb",
+        "#ccbbbb"
+      ],
+      "references": [
+        {
+          "upload": "unPAXIJOIMAI6QZHiv0N: Ryu's ROM kick frames 0x02e6, 0x0344, 0x0348, 0x01a6, 0x03a0, 5x",
+          "usage": "the ROM poses edited",
+          "note": ""
+        },
+        {
+          "candidate": "nuh5SPkkDae191DnaIyl#2",
+          "usage": "his look (the approved redesign)",
+          "note": ""
+        }
+      ],
+      "prompt": "Summary (exact text in OpenArt's history under this job): Ryu's ROM frames redrawn as Kage, keeping pose, silhouette and pixel size, changing only outfit and head.",
+      "candidates": 2,
+      "kept": [
+        {
+          "candidate": 1,
+          "pose": "rom-02e6",
+          "crc32": "a081fb93",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Placed on Ryu's ROM grid for 0x02e6 where Ryu's frame sits (best silhouette overlap), so play keeps Ryu's boxes."
+          ]
+        },
+        {
+          "candidate": 1,
+          "pose": "rom-0344",
+          "crc32": "8b26ac06",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Placed on Ryu's ROM grid for 0x0344 where Ryu's frame sits (best silhouette overlap), so play keeps Ryu's boxes."
+          ]
+        },
+        {
+          "candidate": 1,
+          "pose": "rom-0348",
+          "crc32": "f5e9b282",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Placed on Ryu's ROM grid for 0x0348 where Ryu's frame sits (best silhouette overlap), so play keeps Ryu's boxes."
+          ]
+        },
+        {
+          "candidate": 1,
+          "pose": "rom-01a6",
+          "crc32": "5e468ce0",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Placed on Ryu's ROM grid for 0x01a6 where Ryu's frame sits (best silhouette overlap), so play keeps Ryu's boxes."
+          ]
+        },
+        {
+          "candidate": 1,
+          "pose": "rom-03a0",
+          "crc32": "00994016",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Placed on Ryu's ROM grid for 0x03a0 where Ryu's frame sits (best silhouette overlap), so play keeps Ryu's boxes."
+          ]
+        }
+      ],
+      "note": "3.4-pixel grid; heights within 1-3 pixels (headband tails). The maintainer picked candidate 2. Approved on the review page."
+    },
+    {
+      "at": "2026-12-11T12:30:00Z",
+      "move": "sweep",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "x1GYN4z03lTcDhA5vdmY",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1344,
+        756
+      ],
+      "seed": 0,
+      "palette": [
+        "#111122",
+        "#332211",
+        "#223344",
+        "#880022",
+        "#553333",
+        "#224466",
+        "#664444",
+        "#cc1111",
+        "#553366",
+        "#226677",
+        "#775555",
+        "#996666",
+        "#aa8877",
+        "#aa66bb",
+        "#ccbbbb"
+      ],
+      "references": [
+        {
+          "upload": "feQyL6oPDJENCIweXqyT: Ryu's ROM sweep frames 0x03a6, 0x03a9, 0x054b, 0x050c, 0x0508, 5x",
+          "usage": "the ROM poses edited",
+          "note": ""
+        },
+        {
+          "candidate": "nuh5SPkkDae191DnaIyl#2",
+          "usage": "his look (the approved redesign)",
+          "note": ""
+        }
+      ],
+      "prompt": "Summary (exact text in OpenArt's history under this job): Ryu's ROM frames redrawn as Kage, keeping pose, silhouette and pixel size, changing only outfit and head.",
+      "candidates": 2,
+      "kept": [
+        {
+          "candidate": 1,
+          "pose": "rom-03a6",
+          "crc32": "f9024f6a",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Placed on Ryu's ROM grid for 0x03a6 where Ryu's frame sits (best silhouette overlap), so play keeps Ryu's boxes."
+          ]
+        },
+        {
+          "candidate": 1,
+          "pose": "rom-03a9",
+          "crc32": "1ff04b55",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Placed on Ryu's ROM grid for 0x03a9 where Ryu's frame sits (best silhouette overlap), so play keeps Ryu's boxes."
+          ]
+        },
+        {
+          "candidate": 1,
+          "pose": "rom-054b",
+          "crc32": "3af72c74",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Placed on Ryu's ROM grid for 0x054b where Ryu's frame sits (best silhouette overlap), so play keeps Ryu's boxes."
+          ]
+        },
+        {
+          "candidate": 1,
+          "pose": "rom-050c",
+          "crc32": "b63504e9",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Placed on Ryu's ROM grid for 0x050c where Ryu's frame sits (best silhouette overlap), so play keeps Ryu's boxes."
+          ]
+        },
+        {
+          "candidate": 1,
+          "pose": "rom-0508",
+          "crc32": "11884777",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Placed on Ryu's ROM grid for 0x0508 where Ryu's frame sits (best silhouette overlap), so play keeps Ryu's boxes."
+          ]
+        }
+      ],
+      "note": "Candidate 2 on a 3.73-pixel grid at the ROM sizes; candidate 1 came back stretched (3.78 by 4.2), about 12 pixels too tall. The maintainer picked candidate 2. Approved on the review page."
+    },
+    {
+      "at": "2026-12-11T13:30:00Z",
+      "move": "intro walk-in",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "1TIsMdq1XJ2SZhBYoadK",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1344,
+        756
+      ],
+      "seed": 0,
+      "palette": [
+        "#111122",
+        "#332211",
+        "#223344",
+        "#880022",
+        "#553333",
+        "#224466",
+        "#664444",
+        "#cc1111",
+        "#553366",
+        "#226677",
+        "#775555",
+        "#996666",
+        "#aa8877",
+        "#aa66bb",
+        "#ccbbbb"
+      ],
+      "references": [
+        {
+          "upload": "w4mwYD8hPEuuLJS8flwa: Ryu's ROM frames 0x0000, 0x0003, 0x0006, 0x0009, 0x000c, 0x0060, 5x",
+          "usage": "the ROM poses edited",
+          "note": ""
+        },
+        {
+          "candidate": "nuh5SPkkDae191DnaIyl#2",
+          "usage": "his look (the approved redesign)",
+          "note": ""
+        }
+      ],
+      "prompt": "Summary (exact text in OpenArt's history under this job): Ryu's ROM frames redrawn as Kage, keeping pose, silhouette and pixel size, changing only outfit and head.",
+      "candidates": 2,
+      "kept": [
+        {
+          "candidate": 1,
+          "pose": "rom-0000",
+          "crc32": "a8d84271",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Placed on Ryu's ROM grid for 0x0000 where Ryu's frame sits (best silhouette overlap), so play keeps Ryu's boxes."
+          ]
+        },
+        {
+          "candidate": 1,
+          "pose": "rom-0003",
+          "crc32": "8be502f4",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Placed on Ryu's ROM grid for 0x0003 where Ryu's frame sits (best silhouette overlap), so play keeps Ryu's boxes."
+          ]
+        },
+        {
+          "candidate": 1,
+          "pose": "rom-0006",
+          "crc32": "c7f6748b",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Placed on Ryu's ROM grid for 0x0006 where Ryu's frame sits (best silhouette overlap), so play keeps Ryu's boxes."
+          ]
+        },
+        {
+          "candidate": 1,
+          "pose": "rom-0009",
+          "crc32": "5817219a",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Placed on Ryu's ROM grid for 0x0009 where Ryu's frame sits (best silhouette overlap), so play keeps Ryu's boxes."
+          ]
+        },
+        {
+          "candidate": 1,
+          "pose": "rom-000c",
+          "crc32": "143a0b0d",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Placed on Ryu's ROM grid for 0x000c where Ryu's frame sits (best silhouette overlap), so play keeps Ryu's boxes."
+          ]
+        },
+        {
+          "candidate": 1,
+          "pose": "rom-0060",
+          "crc32": "be942028",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Placed on Ryu's ROM grid for 0x0060 where Ryu's frame sits (best silhouette overlap), so play keeps Ryu's boxes."
+          ]
+        }
+      ],
+      "note": "3.95-pixel grid; heights within 1-4 pixels of the ROM's. The maintainer picked candidate 2. Approved on the review page."
+    },
+    {
+      "at": "2026-12-11T13:30:00Z",
+      "move": "win pose, hadoken",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "OLr6tWhR8IEGhk9XOjZv",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1344,
+        756
+      ],
+      "seed": 0,
+      "palette": [
+        "#111122",
+        "#332211",
+        "#223344",
+        "#880022",
+        "#553333",
+        "#224466",
+        "#664444",
+        "#cc1111",
+        "#553366",
+        "#226677",
+        "#775555",
+        "#996666",
+        "#aa8877",
+        "#aa66bb",
+        "#ccbbbb"
+      ],
+      "references": [
+        {
+          "upload": "9yaTIBe5x7VXeWe0JD8f: Ryu's ROM frames 0x0660, 0x0664, 0x04a4, 0x04a8, 0x042a, 5x",
+          "usage": "the ROM poses edited",
+          "note": ""
+        },
+        {
+          "candidate": "nuh5SPkkDae191DnaIyl#2",
+          "usage": "his look (the approved redesign)",
+          "note": ""
+        }
+      ],
+      "prompt": "Summary (exact text in OpenArt's history under this job): Ryu's ROM frames redrawn as Kage, keeping pose, silhouette and pixel size, changing only outfit and head.",
+      "candidates": 2,
+      "kept": [
+        {
+          "candidate": 1,
+          "pose": "rom-0660",
+          "crc32": "dc8cb081",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Placed on Ryu's ROM grid for 0x0660 where Ryu's frame sits (best silhouette overlap), so play keeps Ryu's boxes."
+          ]
+        },
+        {
+          "candidate": 1,
+          "pose": "rom-0664",
+          "crc32": "99936ace",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Placed on Ryu's ROM grid for 0x0664 where Ryu's frame sits (best silhouette overlap), so play keeps Ryu's boxes."
+          ]
+        },
+        {
+          "candidate": 1,
+          "pose": "rom-04a4",
+          "crc32": "80a17d38",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Placed on Ryu's ROM grid for 0x04a4 where Ryu's frame sits (best silhouette overlap), so play keeps Ryu's boxes."
+          ]
+        },
+        {
+          "candidate": 1,
+          "pose": "rom-04a8",
+          "crc32": "d30a5bde",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Placed on Ryu's ROM grid for 0x04a8 where Ryu's frame sits (best silhouette overlap), so play keeps Ryu's boxes."
+          ]
+        },
+        {
+          "candidate": 1,
+          "pose": "rom-042a",
+          "crc32": "09370a9a",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Placed on Ryu's ROM grid for 0x042a where Ryu's frame sits (best silhouette overlap), so play keeps Ryu's boxes."
+          ]
+        }
+      ],
+      "note": "4.2-pixel grid; heights match, the Hadoken frames 5-7 pixels narrower than Ryu's (shorter reach). The maintainer picked candidate 2. Approved on the review page."
+    },
+    {
+      "at": "2026-12-11T13:30:00Z",
+      "move": "forward jump",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "s7XORpxpqh8RFBLM9Xuf",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1344,
+        756
+      ],
+      "seed": 0,
+      "palette": [
+        "#111122",
+        "#332211",
+        "#223344",
+        "#880022",
+        "#553333",
+        "#224466",
+        "#664444",
+        "#cc1111",
+        "#553366",
+        "#226677",
+        "#775555",
+        "#996666",
+        "#aa8877",
+        "#aa66bb",
+        "#ccbbbb"
+      ],
+      "references": [
+        {
+          "upload": "PGZahAts7uuqEV7UASyS: Ryu's ROM frames 0x00c8, 0x0159, 0x0129, 0x015c, 5x",
+          "usage": "the ROM poses edited",
+          "note": ""
+        },
+        {
+          "candidate": "nuh5SPkkDae191DnaIyl#2",
+          "usage": "his look (the approved redesign)",
+          "note": ""
+        }
+      ],
+      "prompt": "Summary (exact text in OpenArt's history under this job): Ryu's ROM frames redrawn as Kage, keeping pose, silhouette and pixel size, changing only outfit and head.",
+      "candidates": 2,
+      "kept": [
+        {
+          "candidate": 1,
+          "pose": "rom-00c8",
+          "crc32": "652251ea",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Placed on Ryu's ROM grid for 0x00c8 where Ryu's frame sits (best silhouette overlap), so play keeps Ryu's boxes."
+          ]
+        },
+        {
+          "candidate": 1,
+          "pose": "rom-0159",
+          "crc32": "6f01e1e3",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Placed on Ryu's ROM grid for 0x0159 where Ryu's frame sits (best silhouette overlap), so play keeps Ryu's boxes."
+          ]
+        },
+        {
+          "candidate": 1,
+          "pose": "rom-0129",
+          "crc32": "fb481319",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Placed on Ryu's ROM grid for 0x0129 where Ryu's frame sits (best silhouette overlap), so play keeps Ryu's boxes."
+          ]
+        },
+        {
+          "candidate": 1,
+          "pose": "rom-015c",
+          "crc32": "e5fb68f8",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Placed on Ryu's ROM grid for 0x015c where Ryu's frame sits (best silhouette overlap), so play keeps Ryu's boxes."
+          ]
+        }
+      ],
+      "note": "5.45-pixel grid; within 1-3 pixels. The maintainer picked candidate 2. Approved on the review page."
+    },
+    {
+      "at": "2026-12-11T13:30:00Z",
+      "move": "jump punches",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "pnPD8Zle6boL6sLlsmZJ",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1344,
+        756
+      ],
+      "seed": 0,
+      "palette": [
+        "#111122",
+        "#332211",
+        "#223344",
+        "#880022",
+        "#553333",
+        "#224466",
+        "#664444",
+        "#cc1111",
+        "#553366",
+        "#226677",
+        "#775555",
+        "#996666",
+        "#aa8877",
+        "#aa66bb",
+        "#ccbbbb"
+      ],
+      "references": [
+        {
+          "upload": "2Bi3g62peEP2rag8mt8o: Ryu's ROM frames 0x01a0, 0x03ea, 0x0160, 0x03e5, 5x",
+          "usage": "the ROM poses edited",
+          "note": ""
+        },
+        {
+          "candidate": "nuh5SPkkDae191DnaIyl#2",
+          "usage": "his look (the approved redesign)",
+          "note": ""
+        }
+      ],
+      "prompt": "Summary (exact text in OpenArt's history under this job): Ryu's ROM frames redrawn as Kage, keeping pose, silhouette and pixel size, changing only outfit and head.",
+      "candidates": 2,
+      "kept": [
+        {
+          "candidate": 1,
+          "pose": "rom-01a0",
+          "crc32": "86e4cbb8",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Placed on Ryu's ROM grid for 0x01a0 where Ryu's frame sits (best silhouette overlap), so play keeps Ryu's boxes.",
+            "Drawn about 10% taller than wide; its rows read at a coarser pitch to bring it to Ryu's height."
+          ]
+        },
+        {
+          "candidate": 1,
+          "pose": "rom-03ea",
+          "crc32": "d889cdc1",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Placed on Ryu's ROM grid for 0x03ea where Ryu's frame sits (best silhouette overlap), so play keeps Ryu's boxes.",
+            "Drawn about 10% taller than wide; its rows read at a coarser pitch to bring it to Ryu's height."
+          ]
+        },
+        {
+          "candidate": 1,
+          "pose": "rom-0160",
+          "crc32": "eb054873",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Placed on Ryu's ROM grid for 0x0160 where Ryu's frame sits (best silhouette overlap), so play keeps Ryu's boxes.",
+            "Drawn about 10% taller than wide; its rows read at a coarser pitch to bring it to Ryu's height."
+          ]
+        },
+        {
+          "candidate": 1,
+          "pose": "rom-03e5",
+          "crc32": "b95bee5f",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Placed on Ryu's ROM grid for 0x03e5 where Ryu's frame sits (best silhouette overlap), so play keeps Ryu's boxes.",
+            "Drawn about 10% taller than wide; its rows read at a coarser pitch to bring it to Ryu's height."
+          ]
+        }
+      ],
+      "note": "Drawn about 10% taller than wide (4.85 across, 5.1 down); read at 5.3-5.7 down to bring the heights to within 1-4 pixels of the ROM's. The maintainer picked candidate 2. Approved on the review page."
+    },
+    {
+      "at": "2026-12-11T13:30:00Z",
+      "move": "jump kicks, standing hit",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "p4FLA6PE7IL1I4XdBit8",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1344,
+        756
+      ],
+      "seed": 0,
+      "palette": [
+        "#111122",
+        "#332211",
+        "#223344",
+        "#880022",
+        "#553333",
+        "#224466",
+        "#664444",
+        "#cc1111",
+        "#553366",
+        "#226677",
+        "#775555",
+        "#996666",
+        "#aa8877",
+        "#aa66bb",
+        "#ccbbbb"
+      ],
+      "references": [
+        {
+          "upload": "EGClywwSovY5fCIKuxYg: Ryu's ROM frames 0x058a, 0x018a, 0x03e0, 0x00c0, 5x",
+          "usage": "the ROM poses edited",
+          "note": ""
+        },
+        {
+          "candidate": "nuh5SPkkDae191DnaIyl#2",
+          "usage": "his look (the approved redesign)",
+          "note": ""
+        }
+      ],
+      "prompt": "Summary (exact text in OpenArt's history under this job): Ryu's ROM frames redrawn as Kage, keeping pose, silhouette and pixel size, changing only outfit and head.",
+      "candidates": 2,
+      "kept": [
+        {
+          "candidate": 1,
+          "pose": "rom-058a",
+          "crc32": "2c37d56a",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Placed on Ryu's ROM grid for 0x058a where Ryu's frame sits (best silhouette overlap), so play keeps Ryu's boxes."
+          ]
+        },
+        {
+          "candidate": 1,
+          "pose": "rom-018a",
+          "crc32": "311bfbc4",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Placed on Ryu's ROM grid for 0x018a where Ryu's frame sits (best silhouette overlap), so play keeps Ryu's boxes."
+          ]
+        },
+        {
+          "candidate": 1,
+          "pose": "rom-03e0",
+          "crc32": "edcbd75e",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Placed on Ryu's ROM grid for 0x03e0 where Ryu's frame sits (best silhouette overlap), so play keeps Ryu's boxes."
+          ]
+        },
+        {
+          "candidate": 1,
+          "pose": "rom-00c0",
+          "crc32": "f97b8c51",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Placed on Ryu's ROM grid for 0x00c0 where Ryu's frame sits (best silhouette overlap), so play keeps Ryu's boxes."
+          ]
+        }
+      ],
+      "note": "3.81 across, 4.0 down; within 0-2 pixels. The maintainer picked candidate 2. Approved on the review page."
+    },
+    {
+      "at": "2026-12-11T13:30:00Z",
+      "move": "shoryuken",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "SCy4TrBpb4nKUEqBMhM0",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1344,
+        756
+      ],
+      "seed": 0,
+      "palette": [
+        "#111122",
+        "#332211",
+        "#223344",
+        "#880022",
+        "#553333",
+        "#224466",
+        "#664444",
+        "#cc1111",
+        "#553366",
+        "#226677",
+        "#775555",
+        "#996666",
+        "#aa8877",
+        "#aa66bb",
+        "#ccbbbb"
+      ],
+      "references": [
+        {
+          "upload": "GJXyMKOJkWMTbgYAzhSB: Ryu's ROM frames 0x0504, 0x048c, 0x04c0, 5x",
+          "usage": "the ROM poses edited",
+          "note": ""
+        },
+        {
+          "candidate": "nuh5SPkkDae191DnaIyl#2",
+          "usage": "his look (the approved redesign)",
+          "note": ""
+        }
+      ],
+      "prompt": "Summary (exact text in OpenArt's history under this job): Ryu's ROM frames redrawn as Kage, keeping pose, silhouette and pixel size, changing only outfit and head.",
+      "candidates": 2,
+      "kept": [
+        {
+          "candidate": 1,
+          "pose": "rom-0504",
+          "crc32": "8c062986",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Placed on Ryu's ROM grid for 0x0504 where Ryu's frame sits (best silhouette overlap), so play keeps Ryu's boxes."
+          ]
+        },
+        {
+          "candidate": 1,
+          "pose": "rom-048c",
+          "crc32": "41518081",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Placed on Ryu's ROM grid for 0x048c where Ryu's frame sits (best silhouette overlap), so play keeps Ryu's boxes."
+          ]
+        },
+        {
+          "candidate": 1,
+          "pose": "rom-04c0",
+          "crc32": "af35909f",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Placed on Ryu's ROM grid for 0x04c0 where Ryu's frame sits (best silhouette overlap), so play keeps Ryu's boxes."
+          ]
+        }
+      ],
+      "note": "Heights within 1-4 pixels; the rising frames 3-9 pixels wider than Ryu's. The maintainer picked candidate 2. Approved on the review page."
+    },
+    {
+      "at": "2026-12-11T13:30:00Z",
+      "move": "tatsumaki",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "nxZS3HpBnqDb8F4Wofl3",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1344,
+        756
+      ],
+      "seed": 0,
+      "palette": [
+        "#111122",
+        "#332211",
+        "#223344",
+        "#880022",
+        "#553333",
+        "#224466",
+        "#664444",
+        "#cc1111",
+        "#553366",
+        "#226677",
+        "#775555",
+        "#996666",
+        "#aa8877",
+        "#aa66bb",
+        "#ccbbbb"
+      ],
+      "references": [
+        {
+          "upload": "Tl8FuUD6g3Mc5prETULk: Ryu's ROM frames 0x01a3, 0x05a0, 0x0600, 0x05a6, 5x",
+          "usage": "the ROM poses edited",
+          "note": ""
+        },
+        {
+          "candidate": "nuh5SPkkDae191DnaIyl#2",
+          "usage": "his look (the approved redesign)",
+          "note": ""
+        }
+      ],
+      "prompt": "Summary (exact text in OpenArt's history under this job): Ryu's ROM frames redrawn as Kage, keeping pose, silhouette and pixel size, changing only outfit and head.",
+      "candidates": 2,
+      "kept": [
+        {
+          "candidate": 1,
+          "pose": "rom-01a3",
+          "crc32": "d186d8c6",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Placed on Ryu's ROM grid for 0x01a3 where Ryu's frame sits (best silhouette overlap), so play keeps Ryu's boxes."
+          ]
+        },
+        {
+          "candidate": 1,
+          "pose": "rom-05a0",
+          "crc32": "62657503",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Placed on Ryu's ROM grid for 0x05a0 where Ryu's frame sits (best silhouette overlap), so play keeps Ryu's boxes."
+          ]
+        },
+        {
+          "candidate": 1,
+          "pose": "rom-0600",
+          "crc32": "0e8f12a3",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Placed on Ryu's ROM grid for 0x0600 where Ryu's frame sits (best silhouette overlap), so play keeps Ryu's boxes."
+          ]
+        },
+        {
+          "candidate": 1,
+          "pose": "rom-05a6",
+          "crc32": "4875423c",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Placed on Ryu's ROM grid for 0x05a6 where Ryu's frame sits (best silhouette overlap), so play keeps Ryu's boxes."
+          ]
+        }
+      ],
+      "note": "4.3-pixel grid; within 0-3 pixels. The maintainer picked candidate 2. Approved on the review page."
+    },
+    {
+      "at": "2026-12-11T13:30:00Z",
+      "move": "hits, knockdown",
+      "tool": "OpenArt nano-banana-3 image2image",
+      "job": "p8G91kSfya8gSzyEsQOb",
+      "cost": 60,
+      "unit": "openart-credits",
+      "canvas": [
+        1344,
+        756
+      ],
+      "seed": 0,
+      "palette": [
+        "#111122",
+        "#332211",
+        "#223344",
+        "#880022",
+        "#553333",
+        "#224466",
+        "#664444",
+        "#cc1111",
+        "#553366",
+        "#226677",
+        "#775555",
+        "#996666",
+        "#aa8877",
+        "#aa66bb",
+        "#ccbbbb"
+      ],
+      "references": [
+        {
+          "upload": "nusuMSG1odF8RyYGwnac: Ryu's ROM frames 0x00c4, 0x0420, 0x0540, 0x0480, 0x0548, 0x0484 (two rows), 5x",
+          "usage": "the ROM poses edited",
+          "note": ""
+        },
+        {
+          "candidate": "nuh5SPkkDae191DnaIyl#2",
+          "usage": "his look (the approved redesign)",
+          "note": ""
+        }
+      ],
+      "prompt": "Summary (exact text in OpenArt's history under this job): Ryu's ROM frames redrawn as Kage, keeping pose, silhouette and pixel size, changing only outfit and head.",
+      "candidates": 2,
+      "kept": [
+        {
+          "candidate": 0,
+          "pose": "rom-00c4",
+          "crc32": "16622237",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Placed on Ryu's ROM grid for 0x00c4 where Ryu's frame sits (best silhouette overlap), so play keeps Ryu's boxes."
+          ]
+        },
+        {
+          "candidate": 0,
+          "pose": "rom-0420",
+          "crc32": "1df3e8db",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Placed on Ryu's ROM grid for 0x0420 where Ryu's frame sits (best silhouette overlap), so play keeps Ryu's boxes."
+          ]
+        },
+        {
+          "candidate": 0,
+          "pose": "rom-0540",
+          "crc32": "8cbc0662",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Placed on Ryu's ROM grid for 0x0540 where Ryu's frame sits (best silhouette overlap), so play keeps Ryu's boxes."
+          ]
+        },
+        {
+          "candidate": 0,
+          "pose": "rom-0480",
+          "crc32": "f844019c",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Placed on Ryu's ROM grid for 0x0480 where Ryu's frame sits (best silhouette overlap), so play keeps Ryu's boxes."
+          ]
+        },
+        {
+          "candidate": 0,
+          "pose": "rom-0548",
+          "crc32": "65a27f1f",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Placed on Ryu's ROM grid for 0x0548 where Ryu's frame sits (best silhouette overlap), so play keeps Ryu's boxes."
+          ]
+        },
+        {
+          "candidate": 0,
+          "pose": "rom-0484",
+          "crc32": "21cd8590",
+          "touch_ups": [
+            "Recovered from its pixel grid (one colour per cell), mapped to his pens; holes of 40 pixels or fewer enclosed by his outline filled, faint edge cells touching his body kept (BC9's recovery).",
+            "Placed on Ryu's ROM grid for 0x0484 where Ryu's frame sits (best silhouette overlap), so play keeps Ryu's boxes."
+          ]
+        }
+      ],
+      "note": "4.1-pixel grid; within 0-2 pixels. Candidate 2 drew the fall 0x0480 kneeling rather than falling back. The maintainer picked candidate 1. Approved on the review page."
+    }
+  ]
+}
