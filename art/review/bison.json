@@ -143,7 +143,7 @@
     },
     "fierce-punch": {
       "origin": "generated",
-      "crc32": "5867f013",
+      "crc32": "8a00cb4d",
       "verdict": "approved",
       "rejections": 1,
       "next": "none"
@@ -241,7 +241,7 @@
     },
     "jumping-heavy-kick": {
       "origin": "generated",
-      "crc32": "3f25625f",
+      "crc32": "3da88677",
       "verdict": "approved",
       "rejections": 0,
       "next": "none"
@@ -255,14 +255,14 @@
     },
     "jumping-kick": {
       "origin": "generated",
-      "crc32": "176d9faa",
+      "crc32": "54bf6cc0",
       "verdict": "approved",
       "rejections": 0,
       "next": "none"
     },
     "jumping-punch": {
       "origin": "generated",
-      "crc32": "82ee0814",
+      "crc32": "a948bb09",
       "verdict": "approved",
       "rejections": 0,
       "next": "none"
@@ -360,9 +360,9 @@
     },
     "roundhouse": {
       "origin": "generated",
-      "crc32": "8c7aa291",
+      "crc32": "43c7410b",
       "verdict": "approved",
-      "rejections": 0,
+      "rejections": 1,
       "next": "none"
     },
     "roundhouse-chamber": {

@@ -43,7 +43,7 @@ pub fn host_palette_row(rom: &[u8], host: TournamentFighter) -> u16 {
 /// Every pose's boxes, in its own pixels.
 pub const BOXES: [(&str, PixelBoxes); N] = [
         ("stance", PixelBoxes { push: [21, 8, 49, 107], head: [29, 0, 46, 16], body: [11, 0, 57, 107], attack: None }),
-        ("fierce-punch", PixelBoxes { push: [25, 8, 65, 103], head: [35, 0, 70, 16], body: [25, 0, 76, 103], attack: Some([87, 15, 115, 28]) }),
+        ("fierce-punch", PixelBoxes { push: [37, 8, 65, 89], head: [59, 0, 87, 16], body: [37, 0, 93, 89], attack: Some([98, 16, 126, 29]) }),
         ("crusher-windup", PixelBoxes { push: [26, 8, 54, 90], head: [18, 0, 52, 16], body: [10, 0, 55, 90], attack: None }),
         ("crusher-torpedo", PixelBoxes { push: [62, 8, 90, 46], head: [90, 0, 117, 16], body: [11, 0, 118, 46], attack: None }),
         ("walk-1", PixelBoxes { push: [23, 8, 51, 110], head: [32, 0, 49, 16], body: [14, 0, 60, 110], attack: None }),
@@ -58,9 +58,11 @@ pub const BOXES: [(&str, PixelBoxes); N] = [
         ("jab", PixelBoxes { push: [24, 8, 65, 103], head: [35, 0, 70, 16], body: [24, 0, 76, 103], attack: Some([87, 15, 115, 28]) }),
         ("strong-punch", PixelBoxes { push: [32, 8, 65, 103], head: [54, 0, 77, 16], body: [32, 0, 85, 103], attack: Some([92, 16, 120, 29]) }),
         ("roundhouse-chamber", PixelBoxes { push: [17, 8, 45, 113], head: [22, 0, 37, 16], body: [17, 0, 55, 113], attack: None }),
-        ("roundhouse", PixelBoxes { push: [20, 8, 49, 109], head: [18, 0, 35, 16], body: [12, 0, 54, 109], attack: Some([66, 13, 94, 36]) }),
-        ("jumping-punch", PixelBoxes { push: [25, 8, 49, 93], head: [18, 0, 48, 16], body: [13, 0, 49, 93], attack: Some([56, 29, 78, 50]) }),
-        ("jumping-kick", PixelBoxes { push: [29, 8, 56, 82], head: [17, 0, 49, 16], body: [11, 0, 56, 82], attack: Some([60, 61, 87, 84]) }),
+        // The roundhouse reaches 14 pixels past its drawn foot (90 from his
+        // centre, past the forward kick's 76), as Alpha 3 has it: the owner's call.
+        ("roundhouse", PixelBoxes { push: [23, 8, 65, 98], head: [12, 0, 35, 16], body: [10, 0, 61, 98], attack: Some([85, 6, 127, 22]) }),
+        ("jumping-punch", PixelBoxes { push: [54, 8, 82, 84], head: [69, 0, 102, 16], body: [33, 0, 102, 84], attack: Some([114, 18, 142, 31]) }),
+        ("jumping-kick", PixelBoxes { push: [31, 8, 65, 77], head: [16, 0, 37, 16], body: [14, 0, 67, 77], attack: Some([91, 26, 119, 39]) }),
         ("crouch-jab", PixelBoxes { push: [21, 8, 65, 85], head: [28, 0, 61, 16], body: [21, 0, 68, 85], attack: Some([74, 15, 102, 27]) }),
         ("crouch-strong", PixelBoxes { push: [20, 8, 65, 83], head: [29, 0, 64, 16], body: [20, 0, 69, 83], attack: Some([78, 14, 106, 27]) }),
         ("crouch-fierce", PixelBoxes { push: [20, 8, 48, 110], head: [32, 0, 51, 16], body: [13, 0, 51, 110], attack: Some([51, 7, 62, 110]) }),
@@ -77,7 +79,7 @@ pub const BOXES: [(&str, PixelBoxes); N] = [
         ("get-up-2", PixelBoxes { push: [17, 8, 45, 84], head: [27, 0, 48, 16], body: [10, 0, 53, 84], attack: None }),
         ("throw-grab", PixelBoxes { push: [20, 8, 49, 104], head: [35, 0, 54, 16], body: [18, 0, 66, 104], attack: None }),
         ("throw-toss", PixelBoxes { push: [20, 8, 49, 113], head: [22, 0, 52, 16], body: [20, 0, 67, 113], attack: None }),
-        ("jumping-heavy-kick", PixelBoxes { push: [36, 8, 65, 95], head: [26, 0, 45, 16], body: [11, 0, 59, 95], attack: Some([73, 64, 101, 88]) }),
+        ("jumping-heavy-kick", PixelBoxes { push: [36, 8, 81, 95], head: [5, 0, 22, 16], body: [4, 0, 68, 95], attack: Some([106, 35, 134, 51]) }),
         ("skull-diver", PixelBoxes { push: [27, 8, 55, 101], head: [16, 0, 25, 16], body: [16, 0, 73, 101], attack: None }),
         ("devil-reverse-1", PixelBoxes { push: [23, 8, 51, 77], head: [17, 0, 41, 16], body: [10, 0, 64, 77], attack: None }),
         ("devil-reverse-2", PixelBoxes { push: [26, 8, 54, 111], head: [20, 0, 36, 16], body: [8, 0, 55, 111], attack: None }),
