@@ -406,6 +406,12 @@ impl Game {
                 player_tables.extend(report.catalogue);
                 sprite_bank = Some(bank);
             }
+            let frames = evil_ryu_art::apply_evil_ryu_frames(&assets, sprite_bank.as_ref(), &player_tables, playtest);
+            if let Some((bank, catalogue)) = frames {
+                log.line("playtest", &format!("Evil Ryu draws {} Satsui poses in his moves", catalogue.poses.len()));
+                player_tables.push(catalogue);
+                sprite_bank = Some(bank);
+            }
         }
         let saved_world_tour = files::load_world_tour(&self.app_dir, log);
         let mut session = GameSession::new(assets, config)

@@ -1096,10 +1096,22 @@ impl Bus<'_> {
         else {
             return false;
         };
-        let stream = self.rl(entry.throw_header + 0x2c);
-        let Some(offset) = frame.checked_sub(stream) else { return false; };
-        offset % 0x20 == 0 && entry.back_turned_poses.checked_shr(offset / 0x20)
-            .is_some_and(|mask| mask & 1 != 0)
+        // Evil Ryu's demon throws with a copy of his throw (BC8, #34).
+        let demon = self.data_bank.and_then(|bank| bank.evil_ryu_demon_throw())
+            .filter(|_| self.fighter_of_entity(e) == Some(crate::roster::TournamentFighter::Ryu));
+        [Some(entry), demon].into_iter().flatten().any(|entry| {
+            let stream = self.rl(entry.throw_header + 0x2c);
+            frame.checked_sub(stream).is_some_and(|offset| {
+                offset % 0x20 == 0 && entry.back_turned_poses.checked_shr(offset / 0x20)
+                    .is_some_and(|mask| mask & 1 != 0)
+            })
+        })
+    }
+
+    /// The record drawing Evil Ryu in place of the 1987 record at `rom` in
+    /// his playtests (BC8, #34); `rom` otherwise.
+    fn evil_ryu_frame(&self, rom: u32) -> u32 {
+        self.data_bank.map_or(rom, |bank| bank.evil_ryu_frame(rom))
     }
 
     /// 0x442e2: load the stream frame at `a1` (0x20 bytes: hold, duration,
@@ -1318,7 +1330,8 @@ impl Bus<'_> {
 
     fn load_evil_ryu_glide_pose(&mut self, me: u16) {
         let x = self.center_x(me);
-        self.load_frame(me, 0x00e20); // Ryu's raised-knee kick chamber.
+        // Ryu's raised-knee kick chamber, or Evil Ryu's glide drawing.
+        self.load_frame(me, self.evil_ryu_frame(0x00e20));
         self.teleport_to(me, x);
         self.set_eb(me, 0x26, 0);
     }
@@ -1403,6 +1416,8 @@ impl Bus<'_> {
             let travelled = DEMON_RUSH_FRAMES + DEMON_WHIFF_FRAMES - remaining;
             if travelled >= 2 && gap >= 0 && self.can_throw_at_range(me, other, range) {
                 if let Some((thrower, victim)) = self.throw_entries(me, other) {
+                    // Evil Ryu's playtests grab with his own Shun Goku Satsu.
+                    let thrower = self.data_bank.and_then(|bank| bank.evil_ryu_demon_throw()).unwrap_or(thrower);
                     self.start_throw(ps, me, other, thrower.throw_header, victim.thrown_header, false);
                     let victim_slot = self.combo_slot(other);
                     self.toggle_state.throw.crosses[victim_slot] = false;
@@ -1423,7 +1438,7 @@ impl Bus<'_> {
     fn reveal_raging_demon(&mut self, thrower: u16, victim: u16) {
         // The native victory header supplies the ground origin for the tall pose.
         self.start_move(thrower, self.el(thrower, 0x38), 0x0c);
-        self.load_frame(thrower, RYU_VICTORY_POSE);
+        self.load_frame(thrower, self.evil_ryu_frame(RYU_VICTORY_POSE));
         self.set_eb(thrower, 8, 2);
         self.set_eb(thrower, 9, 0x82);
         self.set_eb(thrower, 0xf, 0x08);
