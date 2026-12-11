@@ -37,11 +37,12 @@
 //!   kick fires it rather than a punch. The input handler fires the slot
 //!   when its tracker is done and its button is pressed holding the
 //!   command's last direction (or, under lenient commands, any direction it
-//!   allows). The byte can grow: the low seven bits are a command *kind*, and
-//!   only the three tracker offsets are kinds yet, so a new kind (Gen's
-//!   mashed Hyakurenko, a press counter) takes another value, its recogniser
-//!   in the input handler and its case in [`validate_specials`], which
-//!   rejects any value it does not know.
+//!   allows). The byte can grow: the low seven bits are a command *kind*.
+//!   Besides the three tracker offsets there are the two charges,
+//!   [`CHARGE_BACK_FORWARD`] and [`CHARGE_DOWN_UP`] (M. Bison, BC9 #35),
+//!   so a new kind (Gen's mashed Hyakurenko, a press counter) takes another
+//!   value, its recogniser in the input handler and its case in
+//!   [`validate_specials`], which rejects any value it does not know.
 //! - `+1` **flags**: [`SPECIAL_MELEE`] (it lands by its own hit function, so
 //!   a hit through a guard is clean; without it, it is a projectile or
 //!   chips, as the Hadoken and Tatsumaki do: the fight reader's chip rule)
@@ -200,6 +201,21 @@ pub const SPECIAL_MELEE: u8 = 1;
 pub const SPECIAL_LOW_IN_AIR: u8 = 2;
 /// The command tracker offsets a special's command byte may name.
 pub const TRACKERS: [u32; 3] = [0x16, 0x19, 0x1c];
+/// A special's command kind: back (or down-back, up-back) held for
+/// [`CHARGE_FRAMES`], then forward and the button (M. Bison's Psycho
+/// Crusher and Knee Press, BC9 #35).
+pub const CHARGE_BACK_FORWARD: u32 = 0x01;
+/// A special's command kind: down (or a down diagonal) held for
+/// [`CHARGE_FRAMES`], then up and the button (his Head Press and Devil
+/// Reverse).
+pub const CHARGE_DOWN_UP: u32 = 0x02;
+/// The frames a charge is held for before it is full: Super Turbo's 60-tick
+/// charge count (`docs/research/bison-super-turbo-bonus-audit.md`).
+pub const CHARGE_FRAMES: u8 = 60;
+/// The frames a full charge lasts once it is let go of. Super Turbo opens a
+/// random 8 to 15 tick window; this is its middle, fixed so the fight stays
+/// deterministic.
+pub const CHARGE_RELEASE_WINDOW: u8 = 11;
 /// The ground line: the bottom of every standing and crouching pose (a
 /// standing large pose's header y is `0x88`, 96 pixels above it).
 pub const GROUND: i32 = 0xe8;
@@ -374,7 +390,8 @@ pub struct ThrowEntry {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SpecialSlot {
     /// The command's kind: a tracker's player structure offset (`0x16`,
-    /// `0x19`, `0x1c`).
+    /// `0x19`, `0x1c`), or a charge ([`CHARGE_BACK_FORWARD`],
+    /// [`CHARGE_DOWN_UP`]).
     pub tracker: u32,
     /// A kick fires it, not a punch.
     pub kick: bool,
@@ -447,7 +464,8 @@ fn validate_specials(region: &Region) -> Result<(), String> {
         }
         let a = region.base + SPECIALS + (slot - 0x19) as u32 * SPECIAL_SLOT_SIZE;
         let (command, flags) = (rb(a), rb(a + 1));
-        if !TRACKERS.contains(&((command & 0x7f) as u32)) {
+        let kind = (command & 0x7f) as u32;
+        if !TRACKERS.contains(&kind) && kind != CHARGE_BACK_FORWARD && kind != CHARGE_DOWN_UP {
             return Err(format!("special {slot:#04x} has no command it knows (command byte {command:#04x})"));
         }
         if flags & !(SPECIAL_MELEE | SPECIAL_LOW_IN_AIR) != 0 {

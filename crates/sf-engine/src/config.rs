@@ -307,7 +307,7 @@ impl crate::canonical::Canonical for CoreToggleState {
             utility, scripted_cpu_pad, cpu_drive_reserve: _, schemes,
             ashura_motion, raging_demon, satsui_awakening, missing_ryu_theme: _,
             selected_theme: _, queued_themes: _, latched_theme: _, next_theme_event: _,
-            impact_contacts: _,
+            impact_contacts: _, charge,
         } = self;
         out.tag("CoreToggleState.v4");
         neg_edge_latch.encode(out);
@@ -336,6 +336,10 @@ impl crate::canonical::Canonical for CoreToggleState {
         }
         if let Some(awakening) = satsui_awakening {
             awakening.encode(out);
+        }
+        if *charge != [ChargeState::default(); 3] {
+            out.tag("charge-specials/v1");
+            charge.encode(out);
         }
         // A pending music-pack fallback log note is local diagnostic state.
     }
@@ -1710,6 +1714,23 @@ crate::canonical::canonical_struct!(RagingDemonState, "evil-ryu-raging-demon/v5"
     progress, age, held, active, blackout_frames, victory_pose,
 });
 
+/// A fighter's charges for the charge specials (M. Bison, BC9 #35): the
+/// frames back (with down-back and up-back) and down (with its diagonals)
+/// have been held, and, once a full charge is let go of, the frames left to
+/// fire it in ([`crate::data_bank::CHARGE_FRAMES`],
+/// [`crate::data_bank::CHARGE_RELEASE_WINDOW`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) struct ChargeState {
+    pub(crate) back: u8,
+    pub(crate) back_left: u8,
+    pub(crate) down: u8,
+    pub(crate) down_left: u8,
+}
+
+crate::canonical::canonical_struct!(ChargeState, "charge/v1", {
+    back, back_left, down, down_left,
+});
+
 /// Per-session runtime state for Tier 1 core overhaul toggles (`#94` `O3` through `#97` `O6`),
 /// snapshotted alongside [`crate::fighter::Program`] for deterministic replay takeover.
 /// Fighter slots follow object RAM order. In Dramatic Battle that order is
@@ -1785,6 +1806,9 @@ pub struct CoreToggleState {
     pub(crate) next_theme_event: u32,
     /// This frame's presentation contact for each affected fighter.
     pub(crate) impact_contacts: [Option<crate::impact::ImpactContact>; 3],
+    /// Each player's charges, counted only for a fighter whose table has a
+    /// charge special (BC9 #35), so every other fight hashes as before.
+    pub(crate) charge: [ChargeState; 3],
 }
 
 #[cfg(test)]

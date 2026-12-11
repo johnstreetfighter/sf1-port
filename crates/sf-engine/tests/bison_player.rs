@@ -1208,3 +1208,58 @@ fn under_definitive_overhaul_his_intro_throws_the_cape_up_and_away() {
     assert!(x1 < x0, "drifts back: {x0} then {x1}");
 }
 
+
+/// Hold `dirs` for `frames` frames: a charge.
+fn charge(s: &mut GameSession, dirs: &[usize], frames: u32) {
+    for _ in 0..frames {
+        s.step(hold(dirs));
+    }
+}
+
+/// The gap between the two fighters' grid centres on screen.
+fn gap(s: &GameSession) -> i32 {
+    centre_x(s, P2_STRUCT) - centre_x(s, P1_STRUCT)
+}
+
+#[test]
+fn back_charged_then_forward_and_a_punch_is_his_psycho_crusher() {
+    let Some(l) = local_roms() else { return };
+    let start = apart(&l);
+    let bank = start.data_bank().unwrap().clone();
+    let data = Data { rom: &l.a.maincpu, bank: &bank };
+    // Back or down-back charges, and any punch fires it.
+    for (held, b) in [(vec![LEFT], 0), (vec![DOWN, LEFT], 1), (vec![LEFT], 2)] {
+        let mut s = start.clone();
+        charge(&mut s, &held, 64);
+        let gap0 = gap(&s);
+        let ken = s.fight().unwrap().fight_read().fighters[1].health;
+        let measured = measure_then(&mut s, &[press(&[RIGHT], b), press(&[RIGHT], b)], idle(), 0x1a);
+        assert!(measured.iter().any(|&a| a), "{held:?} button {b}: an attack");
+        // The move's data, but a hit ends the attack (clears its bit).
+        let expected = data.move_frames(HOST_TABLE, 0x1a);
+        assert_eq!(measured.len(), expected.len(), "{held:?} button {b}: the move's length");
+        let hit = (1..measured.len()).find(|&f| measured[f - 1] && !measured[f] && expected[f]);
+        let mut cut = expected.clone();
+        if let Some(f) = hit {
+            cut[f..].fill(false);
+            assert!(s.fight().unwrap().fight_read().fighters[1].health < ken, "{held:?} button {b}: it hit Ken");
+        }
+        assert_eq!(measured, cut, "{held:?} button {b}: the frames are the move's data");
+        if hit.is_none() {
+            assert!(gap(&s) < gap0 - 80, "{held:?} button {b}: he flies at Ken: {gap0} then {}", gap(&s));
+        }
+        assert!(unrecovered(&s).is_empty(), "{held:?} button {b}");
+    }
+    // Charged too briefly, or let go of too long before, it is no Crusher.
+    for (frames, wait) in [(40, 0), (64, 20)] {
+        let mut s = start.clone();
+        charge(&mut s, &[LEFT], frames);
+        for _ in 0..wait {
+            s.step(idle());
+        }
+        for f in 0..30 {
+            s.step(if f < 2 { press(&[RIGHT], 0) } else { idle() });
+            assert_ne!(p1(&s).move_id, 0x1a, "charged {frames}, waited {wait}");
+        }
+    }
+}

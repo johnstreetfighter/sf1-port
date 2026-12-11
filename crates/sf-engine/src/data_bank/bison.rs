@@ -45,7 +45,8 @@ pub const BOXES: [(&str, PixelBoxes); N] = [
         ("stance", PixelBoxes { push: [21, 8, 49, 107], head: [29, 0, 46, 16], body: [11, 0, 57, 107], attack: None }),
         ("fierce-punch", PixelBoxes { push: [37, 8, 65, 89], head: [59, 0, 87, 16], body: [37, 0, 93, 89], attack: Some([98, 16, 126, 29]) }),
         ("crusher-windup", PixelBoxes { push: [26, 8, 54, 90], head: [18, 0, 52, 16], body: [10, 0, 55, 90], attack: None }),
-        ("crusher-torpedo", PixelBoxes { push: [62, 8, 90, 46], head: [90, 0, 117, 16], body: [11, 0, 118, 46], attack: None }),
+        // The torpedo strikes with its front: his head and fists.
+        ("crusher-torpedo", PixelBoxes { push: [62, 8, 90, 46], head: [90, 0, 117, 16], body: [11, 0, 118, 46], attack: Some([96, 10, 152, 36]) }),
         ("walk-1", PixelBoxes { push: [23, 8, 51, 110], head: [32, 0, 49, 16], body: [14, 0, 60, 110], attack: None }),
         ("walk-2", PixelBoxes { push: [16, 8, 40, 113], head: [22, 0, 38, 16], body: [8, 0, 40, 113], attack: None }),
         ("walk-3", PixelBoxes { push: [16, 8, 38, 111], head: [22, 0, 38, 16], body: [7, 0, 38, 111], attack: None }),
@@ -123,6 +124,17 @@ fn boxes(name: &str) -> PixelBoxes {
 /// The 1987 punch and kick sounds.
 const PUNCH_SOUND: u8 = 0xa1;
 const KICK_SOUND: u8 = 0xa2;
+
+/// The Psycho Crusher (`0x1a`): back charged, then forward and a punch, as
+/// Super Turbo has it (BC9, #35). His wind-up and the torpedo's flight are
+/// the recipe's timing; the flight crosses [`crusher::SPEED`] pixels a frame.
+/// It lands with the boxers' lunging hook's hit (16 deep, 10 otherwise) and
+/// scores as the Hadoken, whose slot it takes.
+mod crusher {
+    pub const SPEED: i32 = 5;
+    pub const HIT: u32 = 0x46a0a;
+    pub const SCORE: u32 = 0x4345e;
+}
 
 /// What the bank keeps of his table besides its bytes.
 pub(crate) struct Entries {
@@ -299,6 +311,28 @@ pub(crate) fn build(rom: &[u8], catalogue: &Catalogue, host: TournamentFighter) 
         first.flags = 0x20;
         let h = header(&first.bytes(), crouch.top_on_ground(), 0xc4, 0x18, [0; 3], stream);
         put_header(&mut region, base, 0x18, &h);
+    }
+
+    // The Psycho Crusher ([`crusher`]): the wind-up from his stance, the
+    // torpedo flying at the opponent, then his stance.
+    {
+        let t = timing("psycho crusher")?;
+        let (wind, wind_boxes) = pose("crusher-windup")?;
+        let (torpedo, torpedo_boxes) = pose("crusher-torpedo")?;
+        let stream = {
+            let mut s = Stream::new(&mut region, wind, wind.top_on_ground());
+            let at = s.call(routine::SOUND, PUNCH_SOUND);
+            s.travel(torpedo, torpedo.top_on_ground(), t[1], (0, crusher::SPEED), torpedo_boxes, 0xa0, crusher::HIT);
+            s.hold(stance, stance.top_on_ground(), t[2], stance_boxes, 0, 0);
+            s.end();
+            at
+        };
+        let mut first = still(wind, t[0], wind_boxes);
+        first.flags = 0x20;
+        let h = header(&first.bytes(), wind.top_on_ground(), 0xc2, 0x1a, [0; 3], stream);
+        put_header(&mut region, base, 0x1a, &h);
+        let command = SpecialSlot { tracker: CHARGE_BACK_FORWARD, kick: false, melee: true, low_in_air: false, score: crusher::SCORE };
+        set_special(&mut region, base, 0x1a, command);
     }
 
     // His jumps (`0x09` neutral, `0x0a` forward, `0x0b` back): a crouch to

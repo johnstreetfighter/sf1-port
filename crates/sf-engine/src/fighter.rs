@@ -6326,6 +6326,7 @@ impl Bus<'_> {
                 self.toggle_state.neg_edge_latch[1] = self.toggle_state.neg_edge_latch[3];
                 self.toggle_state.recovery_buffer[0] = self.toggle_state.recovery_buffer[1];
                 self.toggle_state.tracker_release_age[0] = self.toggle_state.tracker_release_age[1];
+                self.toggle_state.charge[0] = self.toggle_state.charge[1];
                 self.toggle_state.schemes[0] = self.toggle_state.schemes[1];
                 // CPU_STRUCT's pending punch/kick word belongs to this same
                 // recorded command stream and is deliberately retained.
@@ -6337,6 +6338,7 @@ impl Bus<'_> {
                 for at in 0xff8690..0xff86a0 { self.wb(at, 0); }
                 self.toggle_state.recovery_buffer[0] = None;
                 self.toggle_state.tracker_release_age[0] = [0; 3];
+                self.toggle_state.charge[0] = Default::default();
                 self.toggle_state.schemes[0] = Default::default();
                 self.toggle_state.schemes[0].scaled_move = self.toggle_state.schemes[1].scaled_move;
             }
@@ -8170,6 +8172,76 @@ impl Bus<'_> {
         for (tracker, pattern) in [(0x16, 0x4038e), (0x19, 0x403a2), (0x1c, 0x403ba)] {
             self.track_command(self.tracker_base(ps) + tracker, pattern, dir);
         }
+        self.track_charge(ps, me, d0);
+    }
+
+    /// Count a player's charges (BC9 #35), only while his table has a
+    /// charge special, so no other fight's state changes: back held (with
+    /// its diagonals) and down held (with its), each up to its full charge
+    /// and, once a full charge is let go of, the frames left to fire it in.
+    fn track_charge(&mut self, ps: u32, me: u16, d0: u8) {
+        let Some(i) = self.player_slot_index(ps) else { return };
+        if !self.has_charge_special(ps) {
+            self.toggle_state.charge[i] = Default::default();
+            return;
+        }
+        let relative = self.relative_directions(me, d0);
+        fn count(held: &mut u8, left: &mut u8, now: bool) {
+            if now {
+                *held = held.saturating_add(1);
+                *left = 0;
+                return;
+            }
+            if *held >= crate::data_bank::CHARGE_FRAMES {
+                *left = crate::data_bank::CHARGE_RELEASE_WINDOW;
+            } else {
+                *left = left.saturating_sub(1);
+            }
+            *held = 0;
+        }
+        let c = &mut self.toggle_state.charge[i];
+        count(&mut c.back, &mut c.back_left, relative & 2 != 0);
+        count(&mut c.down, &mut c.down_left, relative & 4 != 0);
+    }
+
+    /// The table bound to `ps` is a bank table with a special on a charge.
+    fn has_charge_special(&self, ps: u32) -> bool {
+        let table = self.rl(ps + 0x12);
+        crate::data_bank::in_bank(table)
+            && crate::data_bank::SPECIAL_SLOTS.into_iter().any(|slot| {
+                let kind = self.special_slot(ps, slot).tracker;
+                kind == crate::data_bank::CHARGE_BACK_FORWARD || kind == crate::data_bank::CHARGE_DOWN_UP
+            })
+    }
+
+    /// With an attack strength latched, the special the full charge of
+    /// `kind` fires with the button (punch, or `kick`), if the fighter has
+    /// one; firing spends the charge.
+    fn charge_special(&mut self, me: u16, ps: u32, kind: u32, kick: bool) -> Option<u8> {
+        if self.eb(me, 0x34) < 1 || self.world_tour_pure_footsies() {
+            return None;
+        }
+        let i = self.player_slot_index(ps)?;
+        let c = self.toggle_state.charge[i];
+        let full = crate::data_bank::CHARGE_FRAMES;
+        let charged = match kind {
+            crate::data_bank::CHARGE_BACK_FORWARD => c.back >= full || c.back_left > 0,
+            _ => c.down >= full || c.down_left > 0,
+        };
+        if !charged {
+            return None;
+        }
+        let special = crate::data_bank::SPECIAL_SLOTS.into_iter().find(|&slot| {
+            let s = self.special_slot(ps, slot);
+            (s.tracker, s.kick) == (kind, kick) && self.move_in_table(ps, slot)
+        })?;
+        let c = &mut self.toggle_state.charge[i];
+        if kind == crate::data_bank::CHARGE_BACK_FORWARD {
+            (c.back, c.back_left) = (0, 0);
+        } else {
+            (c.down, c.down_left) = (0, 0);
+        }
+        Some(special)
     }
 
     /// 0x40ae4: advance one command tracker. Stage 0 waits for the first
@@ -8387,14 +8459,18 @@ impl Bus<'_> {
     fn input_right(&mut self, ps: u32, me: u16, other: u16) {
         if (self.eb(me, 0x37) as i8) < 4 {
             if let Some(mut mv) = self.pick_by_strength(ps, 0x406de, me) {
-                if let Some(sp) = self.lenient_punch_special(me, ps) {
+                if let Some(sp) = self.charge_special(me, ps, crate::data_bank::CHARGE_BACK_FORWARD, false) {
+                    mv = sp;
+                } else if let Some(sp) = self.lenient_punch_special(me, ps) {
                     mv = sp;
                 } else if let Some(sp) = self.special_ready(me, ps, 0x1c, false) {
                     mv = sp;
                 }
                 self.start_walk_attack(me, ps, mv);
             } else if let Some(mut mv) = self.pick_by_strength(ps + 1, 0x406e6, me) {
-                if let Some(sp) = self.lenient_kick_special(me, ps) {
+                if let Some(sp) = self.charge_special(me, ps, crate::data_bank::CHARGE_BACK_FORWARD, true) {
+                    mv = sp;
+                } else if let Some(sp) = self.lenient_kick_special(me, ps) {
                     mv = sp;
                 } else if let Some(sp) = self.special_ready(me, ps, 0x1c, true) {
                     // A boss's special on the Hadoken's command and a kick.
@@ -8460,7 +8536,9 @@ impl Bus<'_> {
             }
         } else if let Some(mut mv) = self.pick_by_strength(ps, 0x40802, me) {
             // Forward punch: 0x40798.
-            if let Some(sp) = self.lenient_punch_special(me, ps) {
+            if let Some(sp) = self.charge_special(me, ps, crate::data_bank::CHARGE_BACK_FORWARD, false) {
+                mv = sp;
+            } else if let Some(sp) = self.lenient_punch_special(me, ps) {
                 mv = sp;
             } else if let Some(sp) = self.special_ready(me, ps, 0x1c, false) {
                 mv = sp;
@@ -8474,7 +8552,9 @@ impl Bus<'_> {
             }
             self.start_walk_attack(me, ps, mv);
         } else if let Some(mut mv) = self.pick_by_strength(ps + 1, 0x4080a, me) {
-            if let Some(sp) = self.lenient_kick_special(me, ps) {
+            if let Some(sp) = self.charge_special(me, ps, crate::data_bank::CHARGE_BACK_FORWARD, true) {
+                mv = sp;
+            } else if let Some(sp) = self.lenient_kick_special(me, ps) {
                 mv = sp;
             } else if let Some(sp) = self.special_ready(me, ps, 0x1c, true) {
                 // A boss's special on the Hadoken's command and a kick.
