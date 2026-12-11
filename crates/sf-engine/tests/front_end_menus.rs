@@ -650,7 +650,10 @@ fn the_main_menu_shows_the_title_logo_inside_an_unbroken_frame() {
 
     let edition = sf_engine::version::EDITION_NAME;
     let has_prime = edition.starts_with("Street Fighter':");
-    if has_prime || edition == "Street Fighter: The World Tournament" {
+    // Street Fighter' adds the prime and its subtitle; the Anniversary
+    // Edition adds only its subtitle.
+    let has_subtitle = has_prime || edition.ends_with("— Anniversary Edition");
+    if has_subtitle || edition == "Street Fighter: The World Tournament" {
         let mut rom_ink = 0;
         let mut prime_ink = 0;
         // The whole logo block, down to its last row, y=111.
@@ -670,6 +673,8 @@ fn the_main_menu_shows_the_title_logo_inside_an_unbroken_frame() {
         assert!(rom_ink > 2_000, "the ROM logo is drawn ({rom_ink} pixels)");
         if has_prime {
             assert!(prime_ink > 15, "the prime is drawn ({prime_ink} pixels)");
+        }
+        if has_subtitle {
             let mut subtitle_ink = 0;
             for y in 116..124 {
                 for x in 110..276 {

@@ -1,4 +1,4 @@
-# Street Fighter': The World Tournament
+# Street Fighter: The World Tournament — Anniversary Edition
 
 <p align="center">
   <img src="docs/media/key-art-illustrated-banner.png" alt="Key art in pencil and watercolour: Sagat looms behind Ryu's Hadoken and Ken's Shoryuken, with Adon beside them; framed panels show Retsu and Geki, Joe and Mike, Lee and Gen, and Birdie and Eagle at their stages" width="100%" />
@@ -6,7 +6,7 @@
   <sub>Fan-made key art, not affiliated with or endorsed by Capcom.</sub>
 </p>
 
-**Street Fighter': The World Tournament** is a PC port of Capcom's original 1987 arcade **Street Fighter**, expanded so that all twelve tournament fighters are playable, with online play, training tools and fighting styles from the later games.
+**Street Fighter: The World Tournament — Anniversary Edition** is a PC port of Capcom's original 1987 arcade **Street Fighter**, expanded so that all twelve tournament fighters are playable, with online play, training tools and fighting styles from the later games.
 
 The original game is still inside it, untouched: the 1987 arcade program was translated to run natively instead of in an emulator, and you can boot that cabinet from the Main Menu at any time.
 
@@ -15,7 +15,7 @@ The original game is still inside it, untouched: the 1987 arcade program was tra
 The game does not include Capcom's ROM files. You need your own copy of the arcade `sf` ROM set to play.
 
 <p align="center">
-  <img src="docs/media/main-menu.png" alt="The Main Menu under the Street Fighter' logo: Single Player, Multi Player, Replays, Settings, 1987 and Exit" width="49%" />
+  <img src="docs/media/main-menu.png" alt="The Main Menu under the Street Fighter logo and its Anniversary Edition subtitle: Single Player, Multi Player, Replays, Settings, 1987 and Exit" width="49%" />
   <img src="docs/media/local-fight.png" alt="A Local fight on the USA stage: Ken lands a kick on a second Ken in his mirror palette" width="49%" />
 </p>
 

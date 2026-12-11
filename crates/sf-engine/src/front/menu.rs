@@ -213,7 +213,7 @@ const ROW_STEP: usize = 2;
 /// Give the full-size logo a tile of space below the top border.
 const MAIN_FRAME_ROW: usize = FRAME_ROW - 1;
 /// The logo's descenders reach y=111: the subtitle stands four pixels clear.
-const SF1_PLUS_SUBTITLE_Y: usize = 116;
+const EDITION_SUBTITLE_Y: usize = 116;
 /// Fit all six choices, close together, low between the subtitle and the
 /// notice row.
 const MAIN_FIRST_ITEM_Y: usize = 132;
@@ -445,8 +445,11 @@ impl MenuScreen {
             let mut argb = vec![BLACK; WIDTH * HEIGHT];
             if let Some(logo) = logo {
                 logo.draw_at(font, &mut argb, 16 - title_offset);
-                if let Some(subtitle) = EDITION_NAME.strip_prefix("Street Fighter': ") {
-                    draw_sf1_plus_branding(font, &mut argb, subtitle, title_offset);
+                if let Some((prime, subtitle)) = edition_branding(EDITION_NAME) {
+                    if prime {
+                        draw_prime(&mut argb, title_offset);
+                    }
+                    draw_edition_subtitle(font, &mut argb, subtitle, title_offset);
                 }
                 // Clip the title's lift to the frame interior.
                 argb[(16 - title_offset) * WIDTH..16 * WIDTH].fill(BLACK);
@@ -486,7 +489,16 @@ impl MenuScreen {
     }
 }
 
-fn draw_sf1_plus_branding(font: &RomFont<'_>, argb: &mut [u32], subtitle: &str, rise: usize) {
+/// What the Main Menu adds to the 1987 logo for an edition: the prime
+/// accent (Street Fighter' only) and the subtitle under the logo.
+fn edition_branding(edition: &str) -> Option<(bool, &str)> {
+    if let Some(subtitle) = edition.strip_prefix("Street Fighter': ") {
+        return Some((true, subtitle));
+    }
+    edition.strip_prefix("Street Fighter: The World Tournament — ").map(|subtitle| (false, subtitle))
+}
+
+fn draw_prime(argb: &mut [u32], rise: usize) {
     // The accent sits just above and to the right of the ROM logo's final R.
     const PRIME_X: usize = 304;
     const PRIME_Y: usize = 33;
@@ -515,18 +527,34 @@ fn draw_sf1_plus_branding(font: &RomFont<'_>, argb: &mut [u32], subtitle: &str, 
             argb[(PRIME_Y - rise + dy) * WIDTH + PRIME_X + dx] = color;
         }
     }
+}
 
+fn draw_edition_subtitle(font: &RomFont<'_>, argb: &mut [u32], subtitle: &str, rise: usize) {
     // A shallow shear gives the cream subtitle an italic slant at native resolution.
     const PENS: [u32; 3] = [0xffff_f3cb, 0xff7d_4919, 0xffec_d99c];
     let width = subtitle.chars().count() * 8;
     let left = (WIDTH - width - 3) / 2;
     for (i, ch) in subtitle.chars().enumerate() {
-        font.glyph_in(argb, left + i * 8, SF1_PLUS_SUBTITLE_Y - rise, ch.to_ascii_uppercase(), PENS);
+        font.glyph_in(argb, left + i * 8, EDITION_SUBTITLE_Y - rise, ch.to_ascii_uppercase(), PENS);
     }
     for dy in 0..8 {
         let shift = (7 - dy) / 2;
-        let start = (SF1_PLUS_SUBTITLE_Y - rise + dy) * WIDTH + left;
+        let start = (EDITION_SUBTITLE_Y - rise + dy) * WIDTH + left;
         argb.copy_within(start..start + width, start + shift);
         argb[start..start + shift].fill(0xff00_0000);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::edition_branding;
+    use crate::version::edition_name;
+
+    #[test]
+    fn each_edition_brands_the_logo_its_own_way() {
+        assert_eq!(edition_branding(edition_name("1.0.0")), None);
+        assert_eq!(edition_branding(edition_name("1.5.33")), Some((true, "The World Tournament")));
+        assert_eq!(edition_branding(edition_name("2.0.0")), Some((false, "Anniversary Edition")));
+        assert_eq!(edition_branding(edition_name("3.0.0")), None);
     }
 }
