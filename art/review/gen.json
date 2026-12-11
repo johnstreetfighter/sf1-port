@@ -188,6 +188,20 @@
       "verdict": "approved",
       "rejections": 0,
       "next": "none"
+    },
+    "crane_idle": {
+      "origin": "generated",
+      "crc32": "5f09470b",
+      "verdict": "approved",
+      "rejections": 1,
+      "next": "none"
+    },
+    "crane_crouch": {
+      "origin": "generated",
+      "crc32": "0a8ac5e7",
+      "verdict": "approved",
+      "rejections": 1,
+      "next": "none"
     }
   }
 }

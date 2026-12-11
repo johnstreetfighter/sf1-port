@@ -4,7 +4,7 @@
 #[path = "support/alpha.rs"]
 mod alpha;
 
-use alpha::{local_fight, local_select_with_fighter, pad, DOWN, LEFT, LP, RIGHT, UP};
+use alpha::{load_fighter_art, local_fight, local_select_with_fighter, pad, DOWN, LEFT, LP, RIGHT, UP};
 use sf_engine::data_bank::GROUND;
 use sf_engine::era::{GaugeMode, Loadout, Revision};
 use sf_engine::era_fight::SUB_HP_PER_POINT;
@@ -24,7 +24,6 @@ const QCF_X2: &[u8] = &[DOWN, DOWN | RIGHT, RIGHT, DOWN, DOWN | RIGHT, RIGHT];
 const QCB_X2: &[u8] = &[DOWN, DOWN | LEFT, LEFT, DOWN, DOWN | LEFT, LEFT];
 const QCF_DP: &[u8] = &[DOWN, DOWN | RIGHT, RIGHT, DOWN, DOWN | RIGHT];
 const DP: &[u8] = &[RIGHT, DOWN, DOWN | RIGHT];
-const CRANE_GUARD: u16 = 0x212c;
 const MANTIS_GUARD: u16 = 0x2000;
 const FULL_A_ISM: u8 = 144;
 
@@ -43,6 +42,15 @@ fn local_gen(loadout: Loadout) -> Option<(GameSession, Fight)> {
         Some(TournamentFighter::Gen)
     );
     Some((session, fight))
+}
+
+/// One of his approved poses' sprite code, as his loaded art places it:
+/// his Crane stance (ES13, #18) is `crane_idle`, his Crane crouch
+/// `crane_crouch`.
+fn pose_code(assets: &Assets, pose: &str) -> u16 {
+    let art = load_fighter_art(assets, TournamentFighter::Gen);
+    let catalogue = art.catalogue("gen").expect("his approved set");
+    catalogue.pose(pose).unwrap_or_else(|| panic!("his catalogue has {pose}")).grid.code
 }
 
 fn step(fight: &mut Fight, assets: &Assets, p1: PlayerInputs) -> FightFrame {
@@ -138,7 +146,7 @@ fn stance_chords_and_crane_charge_specials_use_the_native_bank() {
     };
     assert_eq!(grid(&fight).0, MANTIS_GUARD);
     assert_eq!(switch(&mut fight, session.assets(), true), 0x1f);
-    assert_eq!(grid(&fight).0, CRANE_GUARD);
+    assert_eq!(grid(&fight).0, pose_code(session.assets(), "crane_idle"));
 
     for (charge, release, button, slot, flies) in
         [(LEFT, RIGHT, LP, 0x2d, false), (DOWN, UP, HK, 0x2f, true)]
@@ -286,7 +294,7 @@ fn a_real_next_round_returns_gen_to_mantis() {
         return;
     };
     switch(&mut fight, session.assets(), true);
-    assert_eq!(grid(&fight).0, CRANE_GUARD);
+    assert_eq!(grid(&fight).0, pose_code(session.assets(), "crane_idle"));
     let mut saved = fight.save_netplay_snapshot(0);
     let health = (P2_STRUCT + 6 - WORK_BASE) as usize;
     saved.machine.work[health] = 1;
@@ -306,4 +314,50 @@ fn a_real_next_round_returns_gen_to_mantis() {
         }
     }
     panic!("round two did not reach idle");
+}
+
+#[test]
+fn crane_walks_and_crouches_in_his_crane_drawings() {
+    let Some((session, mut fight)) = local_gen(Loadout::AIsm) else {
+        return;
+    };
+    let assets = session.assets();
+    let (idle, crouch) = (pose_code(assets, "crane_idle"), pose_code(assets, "crane_crouch"));
+    // Mantis walks in his ROM walk.
+    rest(&mut fight, assets, 2);
+    step(&mut fight, assets, pad(RIGHT, None));
+    assert_eq!(move_id(&fight), 2);
+    assert_ne!(grid(&fight).0, idle, "Mantis walks his ROM walk");
+    rest(&mut fight, assets, 4);
+
+    assert_eq!(switch(&mut fight, assets, true), 0x1f);
+    assert_eq!(grid(&fight).0, idle);
+    for (direction, slot) in [(RIGHT, 2u8), (LEFT, 3)] {
+        let mut hopped = false;
+        for _ in 0..40 {
+            step(&mut fight, assets, pad(direction, None));
+            assert_eq!(move_id(&fight), slot, "Crane walk {slot}");
+            let (code, bottom) = grid(&fight);
+            assert_eq!(code, idle, "Crane walk {slot} shows his Crane stance");
+            assert!((GROUND - 2..=GROUND).contains(&bottom), "Crane walk {slot} draws down to {bottom}");
+            hopped |= bottom == GROUND - 2;
+        }
+        assert!(hopped, "Crane walk {slot} hops");
+        rest(&mut fight, assets, 4);
+        assert_eq!(move_id(&fight), 1);
+        assert_eq!(grid(&fight), (idle, GROUND), "back on the floor in his Crane stance");
+    }
+    for _ in 0..30 {
+        step(&mut fight, assets, pad(DOWN, None));
+        assert!((5..=7).contains(&move_id(&fight)), "crouching: {:#04x}", move_id(&fight));
+        assert_eq!(grid(&fight), (crouch, GROUND), "his Crane crouch on the floor");
+    }
+    rest(&mut fight, assets, 4);
+    assert_eq!(grid(&fight), (idle, GROUND));
+
+    // Back in Mantis, his ordinary crouch.
+    assert_eq!(switch(&mut fight, assets, false), 0x1f);
+    step(&mut fight, assets, pad(DOWN, None));
+    rest(&mut fight, assets, 0);
+    assert_ne!(grid(&fight).0, crouch, "Mantis crouches his ordinary crouch");
 }

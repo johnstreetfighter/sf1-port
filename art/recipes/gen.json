@@ -180,6 +180,18 @@
       "rom": { "code": "0x2240", "large": true, "rows": 2, "cols": 2 },
       "anchor": [-48, -96],
       "note": "The flurry's raise (stream 0x10b4e): leaning forward, his front arm swung up high over his head before the strikes."
+    },
+    {
+      "name": "crane_idle",
+      "pack": { "crc32": "5f09470b" },
+      "anchor": [-24, -128],
+      "note": "His Crane (Ki-ryu) stance after Street Fighter Alpha, redrawn whole from his kick chamber (0x212c, stream 0x104f0, x-offset 8) in his own style: standing tall on one leg with the knee drawn up, his rear arm raised straight up to a fist above his head, the bare forearm showing where the wide sleeve has slid down to hang in folds at his shoulder, his front forearm before his chest with a short grey cuff and the sleeve hanging beneath. Its canvas keeps the chamber's grid centre (ES13, #18)."
+    },
+    {
+      "name": "crane_crouch",
+      "pack": { "crc32": "0a8ac5e7" },
+      "anchor": [-44, -96],
+      "note": "His crouch in the Crane stance, redrawn whole from his approved crouch in his own style: crane_idle's upper body (raised arm and fist, front hand before his chest) on his crouched legs (ES13, #18)."
     }
   ],
   "moves": [
@@ -266,6 +278,24 @@
       "poses": ["hyaku_cross", "hyaku_low", "hyaku_spread", "hyaku_raise", "throw_spin", "throw_palm", "throw_spin", "hyaku_raise", "hyaku_spread", "hyaku_low", "hyaku_cross", "stance"],
       "timing": [3, 3, 6, 3, 3, 3, 16, 3, 3, 3, 3, 10],
       "note": "Quarter-circle forward and punch (AP2's stand-in, nothing new): his ROM arm flurry (stream 0x10b4e) as the ROM plays it, its strikes the wheeling strike (0x2246) and lunging palm (0x22a0) at x-offset 8, stepping 8 pixels forward and back as the stream does. SF1+ re-times it and may repeat the two strikes for a rapid open-hand flurry. Every pose is his ROM art."
+    },
+    {
+      "name": "crane stance",
+      "poses": ["stance", "crane_idle"],
+      "timing": [30, 90],
+      "note": "Triple kick switches him to Crane (Alpha, SF4 and the What-If styles): he holds the stance still. Jasen keeps his ROM roll (ES13, #18)."
+    },
+    {
+      "name": "crane walk",
+      "poses": ["crane_idle", "crane_idle", "crane_idle", "crane_idle"],
+      "timing": [4, 4, 3, 4],
+      "note": "Walking in Crane keeps his ROM walk's timing and steps (8 pixels a step) on the held stance, raised 2 pixels in a small hop on the standing leg every other step (the hop is drawn by the engine; this page shows it flat)."
+    },
+    {
+      "name": "crane crouch",
+      "poses": ["crane_idle", "crane_crouch"],
+      "timing": [40, 60],
+      "note": "Crouching in Crane: low on both legs, the fist still raised over his head. His crouching block and crouching attacks keep his Mantis art."
     }
   ]
 }

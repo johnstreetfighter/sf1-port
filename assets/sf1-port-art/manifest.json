@@ -217,6 +217,14 @@
       "size": 1779,
       "crc32": "2732dd00"
     },
+    "gen/crane_crouch.png": {
+      "size": 1740,
+      "crc32": "0a8ac5e7"
+    },
+    "gen/crane_idle.png": {
+      "size": 2171,
+      "crc32": "5f09470b"
+    },
     "gen/crouch.png": {
       "size": 1386,
       "crc32": "a026300c"

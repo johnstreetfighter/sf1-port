@@ -278,7 +278,7 @@ pub const ROUTINE_BREAK_TIME: u8 = 26;
 pub(crate) const SF6_ASHURA_GLIDE: u8 = 0x04;
 
 mod alpha_england;
-mod alpha_gen;
+pub(crate) mod alpha_gen;
 mod alpha_thailand;
 mod evil_ryu_alpha2;
 mod evil_ryu_alpha3;
@@ -729,7 +729,7 @@ impl DataBank {
                         TournamentFighter::Adon => alpha_thailand::write_adon(rom, &mut region),
                         TournamentFighter::Birdie => alpha_england::build_birdie(rom, &mut region, catalogue)?,
                         TournamentFighter::Eagle => alpha_england::build_eagle(rom, &mut region, catalogue)?,
-                        TournamentFighter::Gen => alpha_gen::build(rom, &mut region),
+                        TournamentFighter::Gen => alpha_gen::build(rom, &mut region, catalogue),
                         TournamentFighter::Sagat => {
                             st_sagat_melee::build(rom, &mut region);
                             st_sagat_normals::build(rom, &mut region, catalogue)?;

@@ -1652,6 +1652,783 @@
         }
       ],
       "note": "Inpainting takes no palette: these are his 15 opaque pens, the ones its pixels were reduced to afterwards."
+    },
+    {
+      "at": "2026-12-11T01:47:59Z",
+      "move": "crane stance",
+      "tool": "PixelLab inpaint_image_pro_flash",
+      "job": "37a5e17a-7af6-441b-9a6a-097e87124089",
+      "cost": 5,
+      "canvas": [
+        96,
+        96
+      ],
+      "seed": 1,
+      "palette": [
+        "#000000",
+        "#664400",
+        "#996655",
+        "#cc9977",
+        "#ddaa88",
+        "#ddccaa",
+        "#880000",
+        "#660000",
+        "#bbbbbb",
+        "#888888",
+        "#555555",
+        "#442266",
+        "#552277",
+        "#772299",
+        "#8822aa"
+      ],
+      "references": [
+        {
+          "rom": {
+            "code": "0x212c",
+            "large": true,
+            "rows": 2,
+            "cols": 1
+          },
+          "usage": "his kick chamber on a 96x96 canvas (world -40,-96), its claws cleared from his chest, crude wing arms raised up and out to beak hands drawn by hand; the mask covered rows 2-36 but his head"
+        }
+      ],
+      "prompt": "Crane stance with both arms raised out like wings, beak hands pointing down.",
+      "candidates": 1,
+      "note": "ES13 (#18) round one: the inpainting kept the crude guide almost unchanged. Not shown; the maintainer then asked for the stance as in Street Fighter Alpha (rear arm raised overhead, front hand before the chest)."
+    },
+    {
+      "at": "2026-12-11T02:07:59Z",
+      "move": "crane stance",
+      "tool": "PixelLab inpaint_image_pro_flash",
+      "job": "3734aaa0-a2fa-43e1-a59e-d4a58b9fd9e6",
+      "cost": 6,
+      "canvas": [
+        64,
+        128
+      ],
+      "seed": 1,
+      "palette": [
+        "#000000",
+        "#664400",
+        "#996655",
+        "#cc9977",
+        "#ddaa88",
+        "#ddccaa",
+        "#880000",
+        "#660000",
+        "#bbbbbb",
+        "#888888",
+        "#555555",
+        "#442266",
+        "#552277",
+        "#772299",
+        "#8822aa"
+      ],
+      "references": [
+        {
+          "rom": {
+            "code": "0x212c",
+            "large": true,
+            "rows": 2,
+            "cols": 1
+          },
+          "usage": "his kick chamber on a 64x128 canvas (world -24,-128), the rear hand taken off his chest (his robe from 14 rows lower), the rear arm raised overhead from the flurry's raised hand, cuff and sleeve (0x2240, x64-84 rows 16-27) mirrored and lengthened; the mask covered the raised sleeve below the cuff, the shoulder and chest"
+        },
+        {
+          "rom": {
+            "code": "0x2240",
+            "large": true,
+            "rows": 2,
+            "cols": 2
+          },
+          "usage": "the raised hand, cuff and sleeve"
+        }
+      ],
+      "prompt": "Crane stance as in Alpha: rear arm raised straight up behind his head, front hand before his chest.",
+      "candidates": 1,
+      "note": "ES13 (#18) round two: kept the stretched sleeve almost unchanged."
+    },
+    {
+      "at": "2026-12-11T02:17:59Z",
+      "move": "crane stance",
+      "tool": "PixelLab inpaint_image_pro_flash",
+      "job": "d34df23c-08d2-4279-9825-90e9ca195497",
+      "cost": 6,
+      "canvas": [
+        64,
+        128
+      ],
+      "seed": 2,
+      "palette": [
+        "#000000",
+        "#664400",
+        "#996655",
+        "#cc9977",
+        "#ddaa88",
+        "#ddccaa",
+        "#880000",
+        "#660000",
+        "#bbbbbb",
+        "#888888",
+        "#555555",
+        "#442266",
+        "#552277",
+        "#772299",
+        "#8822aa"
+      ],
+      "references": [
+        {
+          "candidate": "3734aaa0-a2fa-43e1-a59e-d4a58b9fd9e6#0",
+          "usage": "round two with the raised sleeve redrawn by hand: tapering from the shoulder (rows 58-60) to the cuff (row 31), outline, dark back edge, lit front edge, a crease at the elbow; same mask"
+        }
+      ],
+      "prompt": "Redraw the raised sleeve as soft cloth with folds, light front edge, dark behind.",
+      "candidates": 1,
+      "kept": [
+        {
+          "candidate": 0,
+          "pose": "crane_idle",
+          "crc32": "61abb0a8",
+          "touch_ups": [
+            "none: packed as returned, 366 pixels to the nearest of his pens"
+          ],
+          "note": "Rejected by the maintainer in round one of ES13 (2026-12-10): the pose was right but the drawing read as stitched and misclipped, with no cohesion. Replaced in round two by a whole-figure redraw."
+        }
+      ],
+      "note": "ES13 (#18) round three: the arm straight up; chosen by the maintainer over round four (2026-12-10)."
+    },
+    {
+      "at": "2026-12-11T02:27:59Z",
+      "move": "crane stance",
+      "tool": "PixelLab inpaint_image_pro_flash",
+      "job": "b61fecbb-bee4-49db-b90f-b13fdf21c060",
+      "cost": 6,
+      "canvas": [
+        96,
+        128
+      ],
+      "seed": 3,
+      "palette": [
+        "#000000",
+        "#664400",
+        "#996655",
+        "#cc9977",
+        "#ddaa88",
+        "#ddccaa",
+        "#880000",
+        "#660000",
+        "#bbbbbb",
+        "#888888",
+        "#555555",
+        "#442266",
+        "#552277",
+        "#772299",
+        "#8822aa"
+      ],
+      "references": [
+        {
+          "rom": {
+            "code": "0x212c",
+            "large": true,
+            "rows": 2,
+            "cols": 1
+          },
+          "usage": "his kick chamber on a 96x128 canvas (world -40,-128) with the rear arm drawn by hand as an L after Alpha: upper arm out behind at shoulder height to a rounded elbow, forearm up to the flurry's raised hand (0x2240) mirrored; shaded light on top and front, dark in the sleeve's droop"
+        }
+      ],
+      "prompt": "Rear arm out behind at shoulder height, bent, forearm up, a wide drooping sleeve.",
+      "candidates": 1,
+      "note": "ES13 (#18) round four: a wide wing-like sleeve; the maintainer chose round three's arm."
+    },
+    {
+      "at": "2026-12-11T02:42:59Z",
+      "move": "crane crouch",
+      "tool": "PixelLab inpaint_image_pro_flash",
+      "job": "f3d30c4a-0d29-4f68-8cae-433452bd80ec",
+      "cost": 5,
+      "canvas": [
+        80,
+        96
+      ],
+      "seed": 1,
+      "palette": [
+        "#000000",
+        "#664400",
+        "#996655",
+        "#cc9977",
+        "#ddaa88",
+        "#ddccaa",
+        "#880000",
+        "#660000",
+        "#bbbbbb",
+        "#888888",
+        "#555555",
+        "#442266",
+        "#552277",
+        "#772299",
+        "#8822aa"
+      ],
+      "references": [
+        {
+          "candidate": "d34df23c-08d2-4279-9825-90e9ca195497#0",
+          "usage": "the kept Crane idle's raised arm and fist laid on his approved crouch (world -21,-64) by the head (9 left, 28 lower), the crouch's rear hand taken off his chest; canvas 80x96 at world -36,-96; the mask covered the shoulder join and chest"
+        }
+      ],
+      "prompt": "Crouching crane stance, rear arm raised straight up, plain robe chest.",
+      "candidates": 1,
+      "kept": [
+        {
+          "candidate": 0,
+          "pose": "crane_crouch",
+          "crc32": "3c5f4555",
+          "touch_ups": [
+            "the canvas padded 8 pixels on each side to 96x96 (world -44,-96), whole 32-pixel cells"
+          ],
+          "note": "Rejected by the maintainer in round one of ES13 (2026-12-10): the pose was right but the drawing read as stitched and misclipped, with no cohesion. Replaced in round two by a whole-figure redraw."
+        }
+      ],
+      "note": "ES13 (#18) crouch round one."
+    },
+    {
+      "at": "2026-12-11T02:58:00Z",
+      "move": "crane stance",
+      "tool": "PixelLab edit_image_pro_flash",
+      "job": "30308dd8-d9ff-4aa7-a364-e2df532d2b5f",
+      "cost": 6,
+      "canvas": [
+        64,
+        128
+      ],
+      "seed": 5,
+      "palette": [
+        "#000000",
+        "#664400",
+        "#996655",
+        "#cc9977",
+        "#ddaa88",
+        "#ddccaa",
+        "#880000",
+        "#660000",
+        "#bbbbbb",
+        "#888888",
+        "#555555",
+        "#442266",
+        "#552277",
+        "#772299",
+        "#8822aa"
+      ],
+      "references": [
+        {
+          "candidate": "d34df23c-08d2-4279-9825-90e9ca195497#0",
+          "usage": "the rejected round-one idle as the source, redrawn whole by text (palette correction on)"
+        }
+      ],
+      "prompt": "Redraw as one cohesive 16-bit sprite, same pose, size and position; sleeve, shoulders, chest and front arm flowing together.",
+      "candidates": 1,
+      "kept": [],
+      "note": "ES13 (#18) round two: whole-image edit; barely changed, not kept."
+    },
+    {
+      "at": "2026-12-11T02:58:00Z",
+      "move": "crane stance",
+      "tool": "PixelLab inpaint_image_pro_flash",
+      "job": "7f7294e2-d95d-4bf1-94c9-abd9eb524ed4",
+      "cost": 6,
+      "canvas": [
+        64,
+        128
+      ],
+      "seed": 5,
+      "palette": [
+        "#000000",
+        "#664400",
+        "#996655",
+        "#cc9977",
+        "#ddaa88",
+        "#ddccaa",
+        "#880000",
+        "#660000",
+        "#bbbbbb",
+        "#888888",
+        "#555555",
+        "#442266",
+        "#552277",
+        "#772299",
+        "#8822aa"
+      ],
+      "references": [
+        {
+          "candidate": "d34df23c-08d2-4279-9825-90e9ca195497#0",
+          "usage": "the rejected round-one idle; the mask covered everything above his hips (rows 0-74)"
+        }
+      ],
+      "prompt": "Crane stance, rear arm straight up, front hand before his chest; the whole upper body redrawn as one figure.",
+      "candidates": 1,
+      "kept": [],
+      "note": "ES13 (#18) round two: the upper body redrawn; shown to the maintainer, who asked for the raised sleeve to hang low as in Alpha and the front sleeve fixed. Not kept."
+    },
+    {
+      "at": "2026-12-11T03:04:00Z",
+      "move": "crane stance",
+      "tool": "PixelLab inpaint_image_pro_flash",
+      "job": "c0eeb623-4da4-4c8f-99b4-bcf8a68065f2",
+      "cost": 6,
+      "canvas": [
+        64,
+        128
+      ],
+      "seed": 7,
+      "palette": [
+        "#000000",
+        "#664400",
+        "#996655",
+        "#cc9977",
+        "#ddaa88",
+        "#ddccaa",
+        "#880000",
+        "#660000",
+        "#bbbbbb",
+        "#888888",
+        "#555555",
+        "#442266",
+        "#552277",
+        "#772299",
+        "#8822aa"
+      ],
+      "references": [
+        {
+          "candidate": "7f7294e2-d95d-4bf1-94c9-abd9eb524ed4#0",
+          "usage": "the upper-body redraw with the sleeves drawn by hand: the raised sleeve slid down to mid-forearm (bare forearm, grey opening) and bunched in a bell at his shoulder; the front arm's hanging grey stripe replaced by a sleeve draped under the forearm; the mask covered both sleeves but the fist and head"
+        }
+      ],
+      "prompt": "Sleeve slid down the raised arm, bare forearm, cloth hanging low to the shoulder; front sleeve under the forearm, grey cuff.",
+      "candidates": 1,
+      "kept": [],
+      "note": "ES13 (#18) round two: sleeve pass, seed 7; not kept."
+    },
+    {
+      "at": "2026-12-11T03:04:00Z",
+      "move": "crane stance",
+      "tool": "PixelLab inpaint_image_pro_flash",
+      "job": "424facef-88c6-4268-9aff-669a50189eee",
+      "cost": 6,
+      "canvas": [
+        64,
+        128
+      ],
+      "seed": 8,
+      "palette": [
+        "#000000",
+        "#664400",
+        "#996655",
+        "#cc9977",
+        "#ddaa88",
+        "#ddccaa",
+        "#880000",
+        "#660000",
+        "#bbbbbb",
+        "#888888",
+        "#555555",
+        "#442266",
+        "#552277",
+        "#772299",
+        "#8822aa"
+      ],
+      "references": [
+        {
+          "candidate": "7f7294e2-d95d-4bf1-94c9-abd9eb524ed4#0",
+          "usage": "as seed 7's call: the same hand-drawn sleeve guide and mask"
+        }
+      ],
+      "prompt": "Sleeve slid down the raised arm, bare forearm, cloth hanging low to the shoulder; front sleeve under the forearm, grey cuff.",
+      "candidates": 1,
+      "kept": [],
+      "note": "ES13 (#18) round two: sleeve pass, seed 8; shown to the maintainer, who asked for another pass on the forearm, both sleeves and the cohesion. Not kept."
+    },
+    {
+      "at": "2026-12-11T03:10:00Z",
+      "move": "crane stance",
+      "tool": "PixelLab edit_image_pro_flash",
+      "job": "a0f3e08b-c675-4e52-998c-08e1b1c68680",
+      "cost": 6,
+      "canvas": [
+        64,
+        128
+      ],
+      "seed": 11,
+      "palette": [
+        "#000000",
+        "#664400",
+        "#996655",
+        "#cc9977",
+        "#ddaa88",
+        "#ddccaa",
+        "#880000",
+        "#660000",
+        "#bbbbbb",
+        "#888888",
+        "#555555",
+        "#442266",
+        "#552277",
+        "#772299",
+        "#8822aa"
+      ],
+      "references": [
+        {
+          "rom": {
+            "code": "0x212c",
+            "large": true,
+            "rows": 2,
+            "cols": 1
+          },
+          "usage": "his kick chamber on a 64x128 canvas (world -24,-128) as the source image, redrawn whole in his own style into the reference's pose (edit, method reference, palette correction on)"
+        },
+        {
+          "candidate": "424facef-88c6-4268-9aff-669a50189eee#0",
+          "usage": "the sleeve pass as the reference image: the target pose and layout"
+        }
+      ],
+      "prompt": "Redraw him in his own sprite style into the reference's crane stance: rear arm straight up, bare forearm, sleeve slid down in soft folds at his shoulder; front sleeve beneath the forearm, grey cuff. One cohesive sprite.",
+      "candidates": 1,
+      "kept": [],
+      "note": "ES13 (#18) round two: whole-figure redraw; cohesive, but his face lost. Not kept."
+    },
+    {
+      "at": "2026-12-11T03:10:00Z",
+      "move": "crane stance",
+      "tool": "PixelLab edit_image_pro_flash",
+      "job": "155e39e9-ea67-418a-9f9d-709f6768d04f",
+      "cost": 6,
+      "canvas": [
+        64,
+        128
+      ],
+      "seed": 12,
+      "palette": [
+        "#000000",
+        "#664400",
+        "#996655",
+        "#cc9977",
+        "#ddaa88",
+        "#ddccaa",
+        "#880000",
+        "#660000",
+        "#bbbbbb",
+        "#888888",
+        "#555555",
+        "#442266",
+        "#552277",
+        "#772299",
+        "#8822aa"
+      ],
+      "references": [
+        {
+          "rom": {
+            "code": "0x212c",
+            "large": true,
+            "rows": 2,
+            "cols": 1
+          },
+          "usage": "his kick chamber on a 64x128 canvas (world -24,-128) as the source image, redrawn whole in his own style into the reference's pose (edit, method reference, palette correction on)"
+        },
+        {
+          "candidate": "424facef-88c6-4268-9aff-669a50189eee#0",
+          "usage": "the sleeve pass as the reference image: the target pose and layout"
+        }
+      ],
+      "prompt": "Redraw him in his own sprite style into the reference's crane stance: rear arm straight up, bare forearm, sleeve slid down in soft folds at his shoulder; front sleeve beneath the forearm, grey cuff. One cohesive sprite.",
+      "candidates": 1,
+      "kept": [],
+      "note": "ES13 (#18) round two: whole-figure redraw; cohesive, but his face lost. Not kept."
+    },
+    {
+      "at": "2026-12-11T03:14:00Z",
+      "move": "crane stance",
+      "tool": "PixelLab edit_image_pro_flash",
+      "job": "1b1e9a60-c775-4acb-8519-d85a7bf7fed1",
+      "cost": 6,
+      "canvas": [
+        64,
+        128
+      ],
+      "seed": 11,
+      "palette": [
+        "#000000",
+        "#664400",
+        "#996655",
+        "#cc9977",
+        "#ddaa88",
+        "#ddccaa",
+        "#880000",
+        "#660000",
+        "#bbbbbb",
+        "#888888",
+        "#555555",
+        "#442266",
+        "#552277",
+        "#772299",
+        "#8822aa"
+      ],
+      "references": [
+        {
+          "rom": {
+            "code": "0x212c",
+            "large": true,
+            "rows": 2,
+            "cols": 1
+          },
+          "usage": "his kick chamber on a 64x128 canvas (world -24,-128) as the source image, redrawn whole in his own style into the reference's pose (edit, method reference, palette correction on)"
+        },
+        {
+          "candidate": "424facef-88c6-4268-9aff-669a50189eee#0",
+          "usage": "the sleeve pass as the reference image: the target pose and layout"
+        }
+      ],
+      "prompt": "Redraw this old kung fu master, keeping his face: white-grey hair, bushy brows, long beard, same height, into the reference's crane stance: rear arm straight up, bare forearm, sleeve slid down hanging in folds at his shoulder; front forearm before his chest, sleeve beneath, grey cuff. One cohesive sprite.",
+      "candidates": 1,
+      "kept": [],
+      "note": "ES13 (#18) round two: whole-figure redraw keeping his face (A); not picked."
+    },
+    {
+      "at": "2026-12-11T03:14:00Z",
+      "move": "crane stance",
+      "tool": "PixelLab edit_image_pro_flash",
+      "job": "26f30355-834d-4030-b5ab-b8fe19dbe0f1",
+      "cost": 6,
+      "canvas": [
+        64,
+        128
+      ],
+      "seed": 21,
+      "palette": [
+        "#000000",
+        "#664400",
+        "#996655",
+        "#cc9977",
+        "#ddaa88",
+        "#ddccaa",
+        "#880000",
+        "#660000",
+        "#bbbbbb",
+        "#888888",
+        "#555555",
+        "#442266",
+        "#552277",
+        "#772299",
+        "#8822aa"
+      ],
+      "references": [
+        {
+          "rom": {
+            "code": "0x212c",
+            "large": true,
+            "rows": 2,
+            "cols": 1
+          },
+          "usage": "his kick chamber on a 64x128 canvas (world -24,-128) as the source image, redrawn whole in his own style into the reference's pose (edit, method reference, palette correction on)"
+        },
+        {
+          "candidate": "424facef-88c6-4268-9aff-669a50189eee#0",
+          "usage": "the sleeve pass as the reference image: the target pose and layout"
+        }
+      ],
+      "prompt": "Redraw this old kung fu master, keeping his face: white-grey hair, bushy brows, long beard, same height, into the reference's crane stance: rear arm straight up, bare forearm, sleeve slid down hanging in folds at his shoulder; front forearm before his chest, sleeve beneath, grey cuff. One cohesive sprite.",
+      "candidates": 1,
+      "kept": [
+        {
+          "candidate": 0,
+          "pose": "crane_idle",
+          "crc32": "5f09470b",
+          "touch_ups": [
+            "the front sleeve's grey lining, hanging below the wrist, turned to robe purple shade for shade from 6 rows under the cuff's top (row 49) down: a short grey cuff left at the wrist (51 pixels)",
+            "the whole figure one pixel lower, his standing foot on the ground row (127)",
+            "taken to his nearest pens by the pack"
+          ]
+        }
+      ],
+      "note": "ES13 (#18) round two: whole-figure redraw keeping his face; the maintainer picked seed 21 (B)."
+    },
+    {
+      "at": "2026-12-11T03:18:00Z",
+      "move": "crane crouch",
+      "tool": "PixelLab edit_image_pro_flash",
+      "job": "9fb01ad2-0fb6-4076-acc4-b4898bd6431a",
+      "cost": 5,
+      "canvas": [
+        96,
+        96
+      ],
+      "seed": 21,
+      "palette": [
+        "#000000",
+        "#664400",
+        "#996655",
+        "#cc9977",
+        "#ddaa88",
+        "#ddccaa",
+        "#880000",
+        "#660000",
+        "#bbbbbb",
+        "#888888",
+        "#555555",
+        "#442266",
+        "#552277",
+        "#772299",
+        "#8822aa"
+      ],
+      "references": [
+        {
+          "candidate": "9c6213f5-865c-40dc-b001-6253f9af523e#0",
+          "usage": "his approved crouch on the 96x96 crouch canvas (world -44,-96) as the source image"
+        },
+        {
+          "candidate": "26f30355-834d-4030-b5ab-b8fe19dbe0f1#0",
+          "usage": "the reference image: the kept idle's upper body (rows 0-63, raised arm, head, front arm) laid on his approved crouch by the head (B canvas to crouch canvas x+11, y-1), the crouch's own hands taken off"
+        }
+      ],
+      "prompt": "Redraw this crouching old kung fu master, keeping his face, into the reference's crouching crane stance: rear arm straight up, bare forearm, sleeve hanging in folds at his shoulder; front forearm before his chest, grey cuff. One cohesive sprite.",
+      "candidates": 1,
+      "kept": [],
+      "note": "ES13 (#18) round two crouch, palette correction on: it merged his skin, hair and beard into two tones. Not kept."
+    },
+    {
+      "at": "2026-12-11T03:18:00Z",
+      "move": "crane crouch",
+      "tool": "PixelLab edit_image_pro_flash",
+      "job": "5eb0fed6-764b-43e9-aacf-7f8008d5159f",
+      "cost": 5,
+      "canvas": [
+        96,
+        96
+      ],
+      "seed": 11,
+      "palette": [
+        "#000000",
+        "#664400",
+        "#996655",
+        "#cc9977",
+        "#ddaa88",
+        "#ddccaa",
+        "#880000",
+        "#660000",
+        "#bbbbbb",
+        "#888888",
+        "#555555",
+        "#442266",
+        "#552277",
+        "#772299",
+        "#8822aa"
+      ],
+      "references": [
+        {
+          "candidate": "9c6213f5-865c-40dc-b001-6253f9af523e#0",
+          "usage": "his approved crouch on the 96x96 crouch canvas (world -44,-96) as the source image"
+        },
+        {
+          "candidate": "26f30355-834d-4030-b5ab-b8fe19dbe0f1#0",
+          "usage": "the reference image: the kept idle's upper body (rows 0-63, raised arm, head, front arm) laid on his approved crouch by the head (B canvas to crouch canvas x+11, y-1), the crouch's own hands taken off"
+        }
+      ],
+      "prompt": "Redraw this crouching old kung fu master, keeping his face, into the reference's crouching crane stance: rear arm straight up, bare forearm, sleeve hanging in folds at his shoulder; front forearm before his chest, grey cuff. One cohesive sprite.",
+      "candidates": 1,
+      "kept": [],
+      "note": "ES13 (#18) round two crouch, palette correction on: it merged his skin, hair and beard into two tones. Not kept."
+    },
+    {
+      "at": "2026-12-11T03:18:00Z",
+      "move": "crane crouch",
+      "tool": "PixelLab edit_image_pro_flash",
+      "job": "2d8d3d3d-9fed-4998-83fa-61b9e03cdf76",
+      "cost": 5,
+      "canvas": [
+        96,
+        96
+      ],
+      "seed": 21,
+      "palette": [
+        "#000000",
+        "#664400",
+        "#996655",
+        "#cc9977",
+        "#ddaa88",
+        "#ddccaa",
+        "#880000",
+        "#660000",
+        "#bbbbbb",
+        "#888888",
+        "#555555",
+        "#442266",
+        "#552277",
+        "#772299",
+        "#8822aa"
+      ],
+      "references": [
+        {
+          "candidate": "9c6213f5-865c-40dc-b001-6253f9af523e#0",
+          "usage": "his approved crouch on the 96x96 crouch canvas (world -44,-96) as the source image"
+        },
+        {
+          "candidate": "26f30355-834d-4030-b5ab-b8fe19dbe0f1#0",
+          "usage": "the reference image: the kept idle's upper body (rows 0-63, raised arm, head, front arm) laid on his approved crouch by the head (B canvas to crouch canvas x+11, y-1), the crouch's own hands taken off"
+        }
+      ],
+      "prompt": "Redraw this crouching old kung fu master, keeping his face, into the reference's crouching crane stance: rear arm straight up, bare forearm, sleeve hanging in folds at his shoulder; front forearm before his chest, grey cuff. One cohesive sprite.",
+      "candidates": 1,
+      "kept": [
+        {
+          "candidate": 0,
+          "pose": "crane_crouch",
+          "crc32": "0a8ac5e7",
+          "touch_ups": [
+            "the whole figure one pixel lower, his feet on the ground row (95)",
+            "taken to his nearest pens by the pack"
+          ]
+        }
+      ],
+      "note": "ES13 (#18) round two crouch, palette correction off: kept."
+    },
+    {
+      "at": "2026-12-11T03:18:00Z",
+      "move": "crane crouch",
+      "tool": "PixelLab edit_image_pro_flash",
+      "job": "5078553f-ebb1-4e55-b3e1-2c33eea65eb4",
+      "cost": 5,
+      "canvas": [
+        96,
+        96
+      ],
+      "seed": 31,
+      "palette": [
+        "#000000",
+        "#664400",
+        "#996655",
+        "#cc9977",
+        "#ddaa88",
+        "#ddccaa",
+        "#880000",
+        "#660000",
+        "#bbbbbb",
+        "#888888",
+        "#555555",
+        "#442266",
+        "#552277",
+        "#772299",
+        "#8822aa"
+      ],
+      "references": [
+        {
+          "candidate": "9c6213f5-865c-40dc-b001-6253f9af523e#0",
+          "usage": "his approved crouch on the 96x96 crouch canvas (world -44,-96) as the source image"
+        },
+        {
+          "candidate": "26f30355-834d-4030-b5ab-b8fe19dbe0f1#0",
+          "usage": "the reference image: the kept idle's upper body (rows 0-63, raised arm, head, front arm) laid on his approved crouch by the head (B canvas to crouch canvas x+11, y-1), the crouch's own hands taken off"
+        }
+      ],
+      "prompt": "Redraw this crouching old kung fu master, keeping his face, into the reference's crouching crane stance: rear arm straight up, bare forearm, sleeve hanging in folds at his shoulder; front forearm before his chest, grey cuff. One cohesive sprite.",
+      "candidates": 1,
+      "kept": [],
+      "note": "ES13 (#18) round two crouch, palette correction off; not kept."
     }
   ]
 }

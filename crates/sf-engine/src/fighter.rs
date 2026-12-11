@@ -913,11 +913,15 @@ impl Bus<'_> {
         let ken_jump = self.st_ken_jump_header(ps, mv);
         let ken_tatsu = self.st_ken_ground_tatsumaki_header(ps, mv, self.eb(e, 0x34));
         let ken_dp = self.st_ken_shoryuken_header(ps, mv, self.eb(e, 0x34));
+        // Gen's Crane walks and crouch (ES13, #18), when his bank has them.
+        let crane_posture = self.gen_crane_posture(ps, mv);
         let family_move = self.era_state(ps)
             .filter(|state| {
                 state.alpha_move_active(mv) && (state.uses_family_bank()
                     || (mv == crate::data_bank::ALPHA_COUNTER_SLOT && state.custom_combo_active()))
             });
+        // A Crane posture keeps the native move's identity, as the ST crouches do.
+        let crane_native = family_move.is_none();
         let src = if let Some(state) = family_move {
             self.family_move_header(state, e, mv)
         } else if let Some(header) = command_normal.or(paced_jab).or(st_crouching).or(ken_crouching).or(shinku).or(shoryureppa).or(sagat_special).or(sagat_normal).or(ken_kick).or(ken_jump).or(ken_tatsu).or(ken_dp)
@@ -926,10 +930,10 @@ impl Bus<'_> {
             Some(header)
         } else if mv == crate::data_bank::ALPHA_COUNTER_SLOT {
             self.alpha_counter_header(ps)
-        } else if mv == 1 && self.era_state(ps).is_some_and(|era| {
-            (era.is_alpha() || era.is_sf4() || era.what_if_active()) && era.gen_stance() == crate::alpha::Stance::Crane
-        }) {
+        } else if mv == 1 && self.gen_in_crane(ps) {
             self.data_bank.and_then(|bank| bank.move_header(crate::roster::TournamentFighter::Gen, 0x28))
+        } else if let Some(header) = crane_posture {
+            Some(header)
         } else if let Some(fighter) = self.alpha_state(ps).filter(|era| era.alpha_move_active(mv))
             .and_then(|era| era.fighter)
         {
@@ -959,7 +963,7 @@ impl Bus<'_> {
             let b = self.rb(src + i);
             self.set_eb(e, i, b);
         }
-        if st_crouching == Some(src) || sagat_normal == Some(src) {
+        if st_crouching == Some(src) || sagat_normal == Some(src) || (crane_native && crane_posture == Some(src)) {
             // Keep the native input dispatch's directional move identity.
             self.set_eb(e, 0xa, mv);
         }
@@ -7590,6 +7594,31 @@ impl Bus<'_> {
 
     fn can_alpha_counter(&self, ps: u32) -> bool {
         self.alpha_state(ps).is_some_and(|era| era.alpha_counter_enabled())
+    }
+
+    /// Whether `ps` is Gen in his Crane stance, in a style that has it
+    /// (Alpha, SF4 and the What-If kits).
+    fn gen_in_crane(&self, ps: u32) -> bool {
+        self.era_state(ps).is_some_and(|era| {
+            (era.is_alpha() || era.is_sf4() || era.what_if_active()) && era.gen_stance() == crate::alpha::Stance::Crane
+        })
+    }
+
+    /// Gen's Crane walk or crouch header (ES13, #18) for his walk (`2`, `3`)
+    /// or crouch (`5..=7`) while he is in Crane; `None` otherwise, or when
+    /// his bank has no Crane drawings (his ordinary walk and crouch play).
+    fn gen_crane_posture(&self, ps: u32, mv: u8) -> Option<u32> {
+        use crate::data_bank::alpha_gen::{CRANE_CROUCH, CRANE_WALK_BACK, CRANE_WALK_FORWARD};
+        let slot = match mv {
+            2 => CRANE_WALK_FORWARD,
+            3 => CRANE_WALK_BACK,
+            5..=7 => CRANE_CROUCH,
+            _ => return None,
+        };
+        if !self.gen_in_crane(ps) {
+            return None;
+        }
+        self.data_bank?.move_header(crate::roster::TournamentFighter::Gen, slot)
     }
 
     fn alpha_counter_header(&self, ps: u32) -> Option<u32> {
