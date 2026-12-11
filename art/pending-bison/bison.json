@@ -539,6 +539,215 @@
         -103
       ],
       "note": "Close fierce uppercut in the lunge, fist far out in front; near-arm round candidate 2 (it drew the far arm, matching the wind-up). Nano Banana 3 (OpenArt, Project 1987), recovered from its 5.25-pixel grid and mapped to his pens in art/bonus/bison.json. Reference: SuperCombo wiki, Street Fighter Alpha 3 M. Bison close fierce frames (deep lunge, arm swung up in front)."
+    },
+    {
+      "name": "jumping-jab",
+      "pack": {
+        "crc32": "4bb5792e"
+      },
+      "anchor": [
+        -42,
+        -141
+      ],
+      "note": "Jumping jab, candidate 1; shown 45 pixels up. Reference: SuperCombo wiki SFA3 jumping jab frames. Nano Banana 3 (OpenArt, Project 1987), recovered from its 5.25-pixel grid and mapped to his pens in art/bonus/bison.json."
+    },
+    {
+      "name": "jumping-strong",
+      "pack": {
+        "crc32": "611d9011"
+      },
+      "anchor": [
+        -55,
+        -131
+      ],
+      "note": "Jumping strong (diagonal, diving), candidate 1; shown 45 pixels up. Reference: SuperCombo wiki SFA3 diagonal-jump strong frames. Nano Banana 3 (OpenArt, Project 1987), recovered from its 5.25-pixel grid and mapped to his pens in art/bonus/bison.json."
+    },
+    {
+      "name": "jumping-short",
+      "pack": {
+        "crc32": "7aa8c30b"
+      },
+      "anchor": [
+        -30,
+        -139
+      ],
+      "note": "Jumping short, candidate 1; shown 45 pixels up. Reference: SuperCombo wiki SFA3 jumping short frames. Nano Banana 3 (OpenArt, Project 1987), recovered from its 5.25-pixel grid and mapped to his pens in art/bonus/bison.json."
+    },
+    {
+      "name": "jumping-forward",
+      "pack": {
+        "crc32": "484dfab0"
+      },
+      "anchor": [
+        -43,
+        -139
+      ],
+      "note": "Jumping forward, candidate 1; shown 45 pixels up. Reference: SuperCombo wiki SFA3 jumping forward frames. Nano Banana 3 (OpenArt, Project 1987), recovered from its 5.25-pixel grid and mapped to his pens in art/bonus/bison.json."
+    },
+    {
+      "name": "psycho-blast-windup",
+      "pack": {
+        "crc32": "4981891d"
+      },
+      "anchor": [
+        -34,
+        -98
+      ],
+      "note": "Psycho Blast wind-up, candidate 2; floor line removed. Reference: SuperCombo wiki SFV 46P frames. Nano Banana 3 (OpenArt, Project 1987), recovered from its 5.25-pixel grid and mapped to his pens in art/bonus/bison.json."
+    },
+    {
+      "name": "psycho-blast",
+      "pack": {
+        "crc32": "2e0849da"
+      },
+      "anchor": [
+        -34,
+        -100
+      ],
+      "note": "Psycho Blast palm thrust, candidate 2; floor line removed; the purple burst is a move effect (not drawn yet). Reference: SuperCombo wiki SFV 46P frames. Nano Banana 3 (OpenArt, Project 1987), recovered from its 5.25-pixel grid and mapped to his pens in art/bonus/bison.json."
+    },
+    {
+      "name": "psycho-inferno-start",
+      "pack": {
+        "crc32": "1611f296"
+      },
+      "anchor": [
+        -34,
+        -100
+      ],
+      "note": "Psycho Inferno start, candidate 2; floor line removed. Reference: SuperCombo wiki SFV 214P frames. Nano Banana 3 (OpenArt, Project 1987), recovered from its 5.25-pixel grid and mapped to his pens in art/bonus/bison.json."
+    },
+    {
+      "name": "psycho-inferno",
+      "pack": {
+        "crc32": "cdd1430a"
+      },
+      "anchor": [
+        -34,
+        -111
+      ],
+      "note": "Psycho Inferno, hands raised, candidate 2; floor line removed; the pillar is a move effect (px/psycho-inferno-pillar-*.png, not packed yet). Reference: SuperCombo wiki SFV 214P frames. Nano Banana 3 (OpenArt, Project 1987), recovered from its 5.25-pixel grid and mapped to his pens in art/bonus/bison.json."
+    },
+    {
+      "name": "backfist-1",
+      "pack": {
+        "crc32": "5f7514e1"
+      },
+      "anchor": [
+        -34,
+        -103
+      ],
+      "note": "Backfist Combo backhand, candidate 1; floor line removed. Reference: SuperCombo wiki SF6 214P frames. Nano Banana 3 (OpenArt, Project 1987), recovered from its 5.25-pixel grid and mapped to his pens in art/bonus/bison.json."
+    },
+    {
+      "name": "backfist-2",
+      "pack": {
+        "crc32": "3b8dcdd2"
+      },
+      "anchor": [
+        -34,
+        -101
+      ],
+      "note": "Backfist Combo palm strike, candidate 1; floor line removed. Reference: SuperCombo wiki SF6 214P frames. Nano Banana 3 (OpenArt, Project 1987), recovered from its 5.25-pixel grid and mapped to his pens in art/bonus/bison.json."
+    },
+    {
+      "name": "warp",
+      "pack": {
+        "crc32": "adb8637d"
+      },
+      "anchor": [
+        -34,
+        -115
+      ],
+      "note": "Bison Warp: arms folded, laughing, candidate 1; the fade is done in game. Reference: Street Fighter wiki Bison Warp page (Alpha). Nano Banana 3 (OpenArt, Project 1987), recovered from its 5.25-pixel grid and mapped to his pens in art/bonus/bison.json."
+    },
+    {
+      "name": "win",
+      "pack": {
+        "crc32": "97df1f26"
+      },
+      "anchor": [
+        -34,
+        -113
+      ],
+      "note": "Victory pose with his cape, hand at the cap brim, candidate 1. Reference: official SFA3 win-quote art. Nano Banana 3 (OpenArt, Project 1987), recovered from its 5.25-pixel grid and mapped to his pens in art/bonus/bison.json."
+    },
+    {
+      "name": "air-hit",
+      "pack": {
+        "crc32": "a37995f3"
+      },
+      "anchor": [
+        -34,
+        -137
+      ],
+      "note": "Hit in the air, knocked back, candidate 1; shown 30 pixels up. Nano Banana 3 (OpenArt, Project 1987), recovered from its 5.25-pixel grid and mapped to his pens in art/bonus/bison.json."
+    },
+    {
+      "name": "grabbed",
+      "pack": {
+        "crc32": "2227d250"
+      },
+      "anchor": [
+        -34,
+        -103
+      ],
+      "note": "Being thrown: grabbed, candidate 2. Poses follow the ROM fighters' own thrown set (grabbed, lifted, over the top, lying). Nano Banana 3 (OpenArt, Project 1987), recovered from its 5.25-pixel grid and mapped to his pens in art/bonus/bison.json."
+    },
+    {
+      "name": "thrown-1",
+      "pack": {
+        "crc32": "ef8535c5"
+      },
+      "anchor": [
+        -37,
+        -112
+      ],
+      "note": "Being thrown: lifted head first, candidate 2; shown 30 pixels up. Nano Banana 3 (OpenArt, Project 1987), recovered from its 5.25-pixel grid and mapped to his pens in art/bonus/bison.json."
+    },
+    {
+      "name": "thrown-2",
+      "pack": {
+        "crc32": "260b1242"
+      },
+      "anchor": [
+        -33,
+        -128
+      ],
+      "note": "Being thrown: over the top, upside down, candidate 2; shown 30 pixels up. Nano Banana 3 (OpenArt, Project 1987), recovered from its 5.25-pixel grid and mapped to his pens in art/bonus/bison.json."
+    },
+    {
+      "name": "intro-1",
+      "pack": {
+        "crc32": "f5d72893"
+      },
+      "anchor": [
+        -34,
+        -107
+      ],
+      "note": "Intro: wrapped in his cape, candidate 2. Reference: his SF2 intro sprite (Street Fighter wiki, M. Bison/Sprites). Nano Banana 3 (OpenArt, Project 1987), recovered from its 5.25-pixel grid and mapped to his pens in art/bonus/bison.json."
+    },
+    {
+      "name": "intro-2",
+      "pack": {
+        "crc32": "87ceab27"
+      },
+      "anchor": [
+        -34,
+        -119
+      ],
+      "note": "Intro: flinging the cape off into his stance, candidate 1. Reference: his SF2 intro sprite. Nano Banana 3 (OpenArt, Project 1987), recovered from its 5.25-pixel grid and mapped to his pens in art/bonus/bison.json."
+    },
+    {
+      "name": "dizzy",
+      "pack": {
+        "crc32": "c5848f20"
+      },
+      "anchor": [
+        -34,
+        -95
+      ],
+      "note": "Dizzy: hunched in a deep slump, knees wide, head bowed, one hand clutching his brow; candidate 2, the slump frame (one dizzy frame for this project); floor line removed. Reference: his Street Fighter Alpha 3 dizzy (Nerdemia's 'Street Fighter Alpha 3 stun animations' video, 0:55-0:57). The stars are a shared effect, not drawn. Nano Banana 3 (OpenArt, Project 1987), recovered from its 5.25-pixel grid and mapped to his pens in art/bonus/bison.json."
     }
   ],
   "moves": [
@@ -1003,6 +1212,180 @@
         10
       ],
       "note": "Devil Reverse (Super SF2 version): flip, upside-down strike, land."
+    },
+    {
+      "name": "jumping jab",
+      "poses": [
+        "jump-tuck",
+        "jumping-jab"
+      ],
+      "timing": [
+        10,
+        20
+      ],
+      "note": "jumping jab."
+    },
+    {
+      "name": "jumping strong",
+      "poses": [
+        "jump-tuck",
+        "jumping-strong"
+      ],
+      "timing": [
+        10,
+        20
+      ],
+      "note": "jumping strong."
+    },
+    {
+      "name": "jumping short",
+      "poses": [
+        "jump-tuck",
+        "jumping-short"
+      ],
+      "timing": [
+        10,
+        20
+      ],
+      "note": "jumping short."
+    },
+    {
+      "name": "jumping forward",
+      "poses": [
+        "jump-tuck",
+        "jumping-forward"
+      ],
+      "timing": [
+        10,
+        20
+      ],
+      "note": "jumping forward."
+    },
+    {
+      "name": "Psycho Blast",
+      "poses": [
+        "stance",
+        "psycho-blast-windup",
+        "psycho-blast",
+        "stance"
+      ],
+      "timing": [
+        4,
+        10,
+        20,
+        8
+      ],
+      "note": "Psycho Blast."
+    },
+    {
+      "name": "Psycho Inferno",
+      "poses": [
+        "stance",
+        "psycho-inferno-start",
+        "psycho-inferno",
+        "stance"
+      ],
+      "timing": [
+        4,
+        10,
+        30,
+        8
+      ],
+      "note": "Psycho Inferno."
+    },
+    {
+      "name": "Backfist Combo",
+      "poses": [
+        "stance",
+        "backfist-1",
+        "backfist-2",
+        "stance"
+      ],
+      "timing": [
+        4,
+        10,
+        16,
+        8
+      ],
+      "note": "Backfist Combo."
+    },
+    {
+      "name": "Bison Warp",
+      "poses": [
+        "stance",
+        "warp",
+        "stance"
+      ],
+      "timing": [
+        4,
+        30,
+        8
+      ],
+      "note": "Bison Warp."
+    },
+    {
+      "name": "win",
+      "poses": [
+        "win"
+      ],
+      "timing": [
+        120
+      ],
+      "note": "win."
+    },
+    {
+      "name": "intro",
+      "poses": [
+        "intro-1",
+        "intro-2",
+        "stance"
+      ],
+      "timing": [
+        60,
+        20,
+        8
+      ],
+      "note": "intro."
+    },
+    {
+      "name": "air hit",
+      "poses": [
+        "air-hit",
+        "fall",
+        "lying"
+      ],
+      "timing": [
+        12,
+        12,
+        30
+      ],
+      "note": "air hit."
+    },
+    {
+      "name": "thrown",
+      "poses": [
+        "grabbed",
+        "thrown-1",
+        "thrown-2",
+        "lying"
+      ],
+      "timing": [
+        8,
+        8,
+        8,
+        30
+      ],
+      "note": "thrown."
+    },
+    {
+      "name": "dizzy",
+      "poses": [
+        "dizzy"
+      ],
+      "timing": [
+        60
+      ],
+      "note": "dizzy."
     }
   ]
 }
