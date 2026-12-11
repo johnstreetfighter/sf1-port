@@ -1131,3 +1131,73 @@ fn an_early_jump_attack_under_definitive_overhaul_arcs_through_the_air() {
     }
 }
 
+
+
+/// P1's move and the first code of the grid he shows, in a fight screen.
+fn fight_p1(f: &sf_engine::front::fight::Fight) -> (u8, u16, i32) {
+    let m = f.machine();
+    let w = m.work_ram();
+    let a = (P1_STRUCT + 0x10 - 0xff8000) as usize;
+    let e = u16::from_be_bytes([w[a], w[a + 1]]) as usize;
+    let o = &m.state.objectram;
+    let x = u16::from_be_bytes([o[e + 6], o[e + 7]]) as i16 as i32;
+    (o[e + 0xa], u16::from_be_bytes([o[e], o[e + 1]]), x)
+}
+
+#[test]
+fn under_definitive_overhaul_his_intro_throws_the_cape_up_and_away() {
+    let Some(l) = local_roms() else { return };
+    let a = load_assets(ROMS, MANIFEST).expect("local ROM set assembles");
+    let s = GameSession::new(a, MatchConfig::definitive())
+        .with_sprite_bank(&l.art.bank)
+        .with_bison_playtest()
+        .with_player_tables(&l.art.catalogues);
+    let s = to_fight_screen(s);
+    let assets = s.fight_assets().unwrap();
+    let stance = geom(&l, "stance").code;
+    let mut preview = s.fight().unwrap().clone();
+    let mut stock = preview.clone();
+    stock.set_stock_move_effects(true);
+    assert!(preview.move_effects_on() && !stock.move_effects_on());
+    let idle = sf_engine::front::PlayerInputs::default();
+    // Where the effect's pixels differ from the stock frame, frame by frame
+    // from the one his stance replaces the throw on.
+    let mut thrown: Option<usize> = None;
+    let mut spans = Vec::new();
+    let mut his_x = 0;
+    for n in 0..900 {
+        let with = preview.step(assets, idle, idle, false);
+        let without = stock.step(assets, idle, idle, false);
+        assert_eq!(preview.state_checksum(), stock.state_checksum(), "the cape changes nothing in the game");
+        let (move_id, code, x) = fight_p1(&preview);
+        let diff: Vec<(usize, usize)> = with.frame.argb.iter().zip(&without.frame.argb).enumerate()
+            .filter(|(_, (a, b))| a != b)
+            .map(|(i, _)| (i % sf_video::render::WIDTH, i / sf_video::render::WIDTH))
+            .collect();
+        if thrown.is_none() {
+            if move_id == 0 && code == stance && x != 0 {
+                thrown = Some(n);
+                his_x = x;
+            } else {
+                assert!(diff.is_empty(), "frame {n}: effect pixels before the cape leaves his hand");
+                continue;
+            }
+        }
+        if diff.is_empty() {
+            break;
+        }
+        let (xs, ys): (Vec<usize>, Vec<usize>) = diff.into_iter().unzip();
+        spans.push((*xs.iter().min().unwrap() as i32, *ys.iter().min().unwrap() as i32, *ys.iter().max().unwrap() as i32, xs.len()));
+    }
+    assert!(thrown.is_some(), "his intro reaches his stance");
+    assert!(spans.len() >= 20, "the cape flies for {} frames", spans.len());
+    let (x0, top0, bottom0, _) = spans[0];
+    let (x1, top1, _, _) = spans[15];
+    println!("cape: thrown at {his_x}, spans {spans:?}");
+    // It starts at his raised hand, above his waist, and rises behind him
+    // (he faces right).
+    assert!(bottom0 < sf_video::render::HEIGHT as i32 - 60, "starts above his waist: {:?}", spans[0]);
+    assert!(top1 < top0 - 20, "rises: {top0} then {top1}");
+    assert!(x1 < x0, "drifts back: {x0} then {x1}");
+}
+

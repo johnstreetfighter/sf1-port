@@ -31,6 +31,8 @@ static DRIVE_GUARD: LazyLock<Strip> =
     LazyLock::new(|| Strip::decode(include_bytes!("drive-impact-guard.png"), 5, (24, 23)));
 static SLAM_DUST: LazyLock<Strip> =
     LazyLock::new(|| Strip::decode(include_bytes!("slam-dust.png"), 7, (39, 24)));
+static BISON_CAPE: LazyLock<Strip> =
+    LazyLock::new(|| Strip::decode(include_bytes!("bison-cape.png"), 2, (48, 40)));
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ProjectileKind {
@@ -58,6 +60,9 @@ pub enum ImpactKind {
     DriveImpactHit,
     DriveImpactGuard,
     SlamDust,
+    /// M. Bison's cape, thrown off at the end of his intro (BC9, #35): it
+    /// leaves his raised hand and flies up and back off the screen.
+    BisonCape,
 }
 
 impl ImpactKind {
@@ -73,6 +78,7 @@ impl ImpactKind {
             Self::HeavyHit | Self::DriveImpactHit => 12,
             Self::DriveImpactGuard => 10,
             Self::SlamDust => 14,
+            Self::BisonCape => BISON_CAPE_TICKS,
         }
     }
 }
@@ -128,11 +134,26 @@ pub fn signature_impact(
         ImpactKind::DriveImpactHit => (&*DRIVE_HIT, 2),
         ImpactKind::DriveImpactGuard => (&*DRIVE_GUARD, 2),
         ImpactKind::SlamDust => (&*SLAM_DUST, 2),
+        ImpactKind::BisonCape => return bison_cape(age, x, y, flip),
         ImpactKind::Shinku | ImpactKind::Metsu | ImpactKind::Shakunetsu => {
             return power_impact(kind, age, x, y, flip);
         }
     };
     strip.place(usize::from(age / hold), x, y, flip)
+}
+
+/// How long the thrown cape flies: long enough to leave the top of the
+/// screen from his raised hand.
+const BISON_CAPE_TICKS: u8 = 60;
+
+/// The thrown cape `age` ticks after it leaves his hand at `(x, y)`: hanging
+/// from the throw for its first 10 ticks, then folded in the air, rising 3
+/// pixels a tick and drifting back (away from where he faces) 1.5.
+fn bison_cape(age: u8, x: i32, y: i32, flip: bool) -> Vec<IndexedSprite> {
+    let age = i32::from(age);
+    let back = age * 3 / 2;
+    let x = if flip { x + back } else { x - back };
+    BISON_CAPE.place(usize::from(age >= 10), x, y - 3 * age, flip)
 }
 
 pub(super) struct Strip {

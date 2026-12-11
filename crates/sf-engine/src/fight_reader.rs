@@ -222,6 +222,9 @@ pub(crate) struct MoveEffectCues {
     /// Confirmed Drive Impact contacts by attacker.
     pub drive_impact_contacts: [Option<SignatureImpact>; 2],
     pub slam_dust: [Option<SignatureImpact>; 2],
+    /// A cape thrown off at the end of an intro, by side, in screen pixels
+    /// plus the camera (BC9, #35). Raised before the fight loop starts.
+    pub capes: [Option<SignatureImpact>; 2],
     /// Signed camera scroll. Subtract its frame-to-frame change from stage-anchored effects.
     pub camera_x: i32,
 }

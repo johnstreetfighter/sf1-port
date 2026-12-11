@@ -1236,6 +1236,8 @@ pub struct EraCombatState {
     pub(crate) player_parry_contacts: u8,
     pub(crate) move_effects: crate::fight_reader::MoveEffectCues,
     pub(crate) pending_slam_dust: [bool; 2],
+    /// Whether a side's intro has thrown its cape this round (BC9, #35).
+    pub(crate) cape_thrown: [bool; 2],
     pub(crate) signature_projectiles: [Option<sf_video::move_effects::signature::ProjectileKind>; PROJECTILE_SLOTS],
     pub(crate) projectile_sparks: [Option<sf_video::move_effects::signature::ImpactKind>; PROJECTILE_SLOTS],
     projectiles: [EraProjectileState; PROJECTILE_SLOTS],
@@ -1368,6 +1370,7 @@ impl crate::canonical::Canonical for EraCombatState {
             player_parry_contacts: _,
             move_effects: _,
             pending_slam_dust: _,
+            cape_thrown: _,
             signature_projectiles: _,
             projectile_sparks: _,
             projectiles,

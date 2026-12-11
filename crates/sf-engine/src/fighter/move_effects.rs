@@ -74,12 +74,17 @@ impl Bus<'_> {
     }
 
     pub(crate) fn finish_move_effects(&mut self, in_fight: bool, settling_knockout: bool, before: [Option<bool>; 2]) {
+        let capes = if self.move_effects_enabled() { self.throw_capes() } else { [None; 2] };
         if !self.move_effects_enabled() || !(in_fight || settling_knockout) {
-            self.toggle_state.era.move_effects = MoveEffectCues::default();
+            // Before the fight loop only an intro's cape is drawn.
+            let camera = i32::from(self.rw(CAMERA));
+            let camera_x = if *self.flip_screen { -camera } else { camera };
+            self.toggle_state.era.move_effects = MoveEffectCues { capes, camera_x, ..MoveEffectCues::default() };
             self.toggle_state.era.pending_slam_dust = [false; 2];
             return;
         }
         let mut cues = self.toggle_state.era.move_effects;
+        cues.capes = capes;
         let camera = i32::from(self.rw(CAMERA));
         let flipped = *self.flip_screen;
         cues.camera_x = if flipped { -camera } else { camera };
@@ -165,6 +170,51 @@ impl Bus<'_> {
             impact.flip ^= flipped;
         }
         self.toggle_state.era.move_effects = cues;
+    }
+
+    /// The capes thrown this frame (BC9, #35): a side playing the slot of a
+    /// bank's hosted fighter throws his cape on the first frame his intro
+    /// (move 0) shows the pose it leaves his hand on, from where his throw
+    /// pose holds it. Each round's intro throws it once.
+    fn throw_capes(&mut self) -> [Option<SignatureImpact>; 2] {
+        let mut out = [None; 2];
+        let Some(cape) = self.data_bank.and_then(|bank| bank.cape()) else {
+            return out;
+        };
+        let table = crate::data_bank::table_address(cape.host);
+        let camera = i32::from(self.rw(CAMERA));
+        let camera_x = if *self.flip_screen { -camera } else { camera };
+        for side in Side::BOTH {
+            let index = side.index();
+            let Some(entity) = self.effect_fighter(side) else { continue };
+            let ps = self.el(entity, 0x38);
+            if self.rl(ps + 0x12) != table || self.eb(entity, 0xa) != 0 {
+                continue;
+            }
+            // The grid's first entry: the pose's first code, or facing left
+            // the end of its first row.
+            let span = u16::from(self.eb(entity, 0xd)) << u8::from(self.is_big(entity));
+            let first = self.ew(entity, 0);
+            if first != cape.release && first != cape.release.wrapping_add(span) {
+                self.toggle_state.era.cape_thrown[index] = false;
+                continue;
+            }
+            if std::mem::replace(&mut self.toggle_state.era.cape_thrown[index], true) || !self.move_effects_for(ps) {
+                continue;
+            }
+            let facing_left = self.eb(entity, 0x37) & 4 != 0;
+            let (dx, dy) = (i32::from(cape.from_centre.0), i32::from(cape.from_centre.1));
+            let cx = i32::from(self.center_x(entity) as i16) + if facing_left { -dx } else { dx };
+            let cy = i32::from(self.center_y(entity) as i16) + dy;
+            let (x, y) = self.effect_screen_point(cx, cy);
+            out[index] = Some(SignatureImpact {
+                kind: ImpactKind::BisonCape,
+                world_x: x + camera_x,
+                y,
+                flip: facing_left ^ *self.flip_screen,
+            });
+        }
+        out
     }
 
     /// Keep the attacker's style until the victim reaches the mat.

@@ -125,6 +125,10 @@ const KICK_SOUND: u8 = 0xa2;
 /// What the bank keeps of his table besides its bytes.
 pub(crate) struct Entries {
     pub throw: ThrowEntry,
+    /// His intro's cape: the pose code that shows once it is thrown and
+    /// where it leaves his hand from that pose's grid centre
+    /// ([`super::DataBank::cape`]).
+    pub cape: (u16, (i16, i16)),
     /// His hit and knock-out reaction tables ([`DataBank::reaction_tables`]).
     pub reactions: (u32, u32),
     /// His dizzy frame ([`DataBank::dizzy_frame`]).
@@ -389,7 +393,17 @@ pub(crate) fn build(rom: &[u8], catalogue: &Catalogue, host: TournamentFighter) 
         s.end();
         at
     };
-    Ok((region, Entries { throw, reactions, dizzy }))
+    // The cape leaves his hand as his stance replaces the throw: its centre
+    // is where the cape is drawn in the throw pose ([`CAPE_IN_THROW`]),
+    // measured from the stance grid's centre.
+    let cape = {
+        let (throw, _) = pose("intro-2")?;
+        let at = |p: &PoseGeom, (x, y): (i32, i32)| (i32::from(p.anchor[0]) + x, i32::from(p.anchor[1]) + y);
+        let (cx, cy) = at(&throw, CAPE_IN_THROW);
+        let (sx, sy) = at(&stance, stance.half());
+        (stance.code, ((cx - sx) as i16, (cy - sy) as i16))
+    };
+    Ok((region, Entries { throw, reactions, dizzy, cape }))
 }
 
 /// One item of a 1987 reaction stream.
@@ -593,6 +607,10 @@ fn build_reactions(
 /// in from the left of the screen as Ken's walk-in stops from the right
 /// (the first 46 pixels only bring him off the stage's wall).
 pub const ARRIVAL: i16 = 113;
+
+/// The centre of the cape he holds up in his throw pose (`intro-2`), in that
+/// pose's pixels: where the thrown cape's frames start.
+const CAPE_IN_THROW: (i32, i32) = (33, 24);
 
 /// The pose he wins in: without the cape (his recipe's `win` wears it).
 pub const WIN_POSE: &str = "warp";

@@ -27,12 +27,38 @@ pub(super) struct MoveEffects {
     burn_left: [u8; 2],
     accent_age: [u8; 2],
     signature_impacts: Vec<(SignatureImpact, u8)>,
+    /// Thrown capes in flight (BC9, #35): kept from the intro, before the
+    /// fight loop, into its first frames.
+    capes: Vec<(SignatureImpact, u8)>,
     replaced_impacts: [Option<ImpactCue>; 2],
     pub(super) zanei_trails: [AfterimageTrail; 2],
 }
 
 impl MoveEffects {
+    /// Age the capes in flight and throw this frame's.
+    fn fly_capes(&mut self, cues: &MoveEffectCues) {
+        self.capes.retain_mut(|(cape, age)| {
+            *age += 1;
+            *age < cape.kind.lifetime()
+        });
+        self.capes.extend(cues.capes.into_iter().flatten().map(|cape| (cape, 0)));
+    }
+
+    /// A frame before the fight loop (the intro): only thrown capes draw,
+    /// and every other effect is dropped.
+    pub(super) fn intro(&mut self, cues: MoveEffectCues) {
+        *self = self.keep_capes();
+        self.fly_capes(&cues);
+        self.cues = MoveEffectCues { camera_x: cues.camera_x, ..MoveEffectCues::default() };
+    }
+
+    /// No effects but the capes in flight.
+    pub(super) fn keep_capes(&self) -> Self {
+        Self { capes: self.capes.clone(), cues: self.cues, ..Self::default() }
+    }
+
     pub(super) fn step(&mut self, mut cues: MoveEffectCues, contacts: &[ImpactCue]) {
+        self.fly_capes(&cues);
         // The preview is limited to two combatants. Substitute its art for
         // the same defender's contact while retaining shared recoil and shake.
         for &contact in contacts {
@@ -224,7 +250,7 @@ impl MoveEffects {
                 flight.flip,
             ));
         }
-        for (impact, age) in &self.signature_impacts {
+        for (impact, age) in self.capes.iter().chain(&self.signature_impacts) {
             sprites.extend(signature_impact(
                 impact.kind,
                 *age,

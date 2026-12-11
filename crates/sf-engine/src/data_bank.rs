@@ -470,6 +470,20 @@ pub struct Recolour {
     pub pens: [u16; 15],
 }
 
+/// A hosted fighter's thrown cape ([`DataBank::cape`]): the move effect his
+/// intro releases (M. Bison's, BC9 #35).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Cape {
+    /// Whose slot he plays in.
+    pub host: TournamentFighter,
+    /// The pose code his intro (move 0) shows once the cape has left his
+    /// hand: the frame the cape is thrown.
+    pub release: u16,
+    /// Where the cape's centre leaves his hand, from his grid's centre on
+    /// that frame, facing right.
+    pub from_centre: (i16, i16),
+}
+
 /// The bank: bytes from [`DATA_BANK_BASE`], and which fighters have a table.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct DataBank {
@@ -484,6 +498,8 @@ pub struct DataBank {
     /// The pens a hosted fighter wears in his host's sprite palette row
     /// ([`Self::recolour`]).
     recolour: Option<Recolour>,
+    /// A hosted fighter's thrown cape ([`Self::cape`]).
+    cape: Option<Cape>,
     /// Lines for the game's log: what was built, and what was not and why.
     notes: Vec<String>,
 }
@@ -493,7 +509,7 @@ impl DataBank {
     /// Build notes are local diagnostics and do not identify the bank.
     pub(crate) fn encode_compatibility(&self, out: &mut crate::canonical::CanonicalHasher) {
         use crate::canonical::Canonical;
-        let Self { bytes, tables, throws, reactions, dizzy, recolour, notes: _ } = self;
+        let Self { bytes, tables, throws, reactions, dizzy, recolour, cape, notes: _ } = self;
         out.tag("data-bank-compatibility/v1");
         bytes.encode(out);
         tables.encode(out);
@@ -540,6 +556,16 @@ impl DataBank {
                         frame.encode(out);
                     }
                 }
+            }
+            // The cape draws nothing the fight reads, but it is the bank's.
+            if let Some(Cape { host, release, from_centre: (dx, dy) }) = cape {
+                1u8.encode(out);
+                (TournamentFighter::ALL.iter().position(|f| f == host).unwrap_or(0) as u8).encode(out);
+                release.encode(out);
+                (*dx as u16).encode(out);
+                (*dy as u16).encode(out);
+            } else {
+                0u8.encode(out);
             }
         }
     }
@@ -709,6 +735,12 @@ impl DataBank {
         self.recolour
     }
 
+    /// The cape a fighter playing in his host's slot throws off at the end
+    /// of his intro (M. Bison's, BC9 #35), drawn as a move effect.
+    pub fn cape(&self) -> Option<Cape> {
+        self.cape
+    }
+
     /// The frame the stun styles' dizzy sway shows for the fighter, when his
     /// table has his own dizzy pose (M. Bison's, BC9 #35).
     pub fn dizzy_frame(&self, fighter: TournamentFighter) -> Option<u32> {
@@ -785,6 +817,7 @@ impl DataBank {
                                 row: bison::host_palette_row(rom, fighter) as u8,
                                 pens: bison::palette_words(),
                             });
+                            bank.cape = Some(Cape { host: fighter, release: entry.cape.0, from_centre: entry.cape.1 });
                         }
                         Err(why) => bank.notes.push(format!("M. Bison has no 1987 player table: {why}")),
                     },

@@ -2473,14 +2473,19 @@ impl Fight {
             } else if self.setup.config.preset == RulesetPreset::DefinitiveOverhaul && m.settling_knockout() {
                 self.move_effects.settle_knockout(m.move_effect_cues(), &impacts);
             } else if flow != FIGHT_LOOP {
-                self.move_effects = MoveEffects::default();
+                if self.setup.config.preset == RulesetPreset::DefinitiveOverhaul && self.setup.config.dramatic.is_none() {
+                    // The intro's thrown capes fly before the fight loop.
+                    self.move_effects.intro(m.move_effect_cues());
+                } else {
+                    self.move_effects = MoveEffects::default();
+                }
             }
             if self.country.is_none() && flow == STAGE_START {
                 self.country = Some(chosen_country(m));
             }
             if flow == ROUND_START && self.last_flow != ROUND_START {
                 self.round_start = Some(m.save_snapshot());
-                self.move_effects = MoveEffects::default();
+                self.move_effects = self.move_effects.keep_capes();
                 self.impact_visuals.fill(None);
                 clear_impacts = true;
                 self.moments.new_round();

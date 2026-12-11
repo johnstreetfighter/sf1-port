@@ -14,4 +14,5 @@ The Denjin, Tiger Cannon, and Zan'ei sheets are original art for the preview. Ea
 - `zanei-impact.png` gives Gen's strike a thin pale slash with a violet edge and a short dissipating tail.
 - `hit-light.png`, `hit-medium.png`, and `hit-heavy.png` are original contact sparks. Their silhouettes and duration grow with hit strength.
 - The original Drive Impact strips use red-orange paint on startup, swing, and clean contact, plus a cool guard arc. [Capcom's SF6 paint and graffiti reference](https://news.capcomusa.com/2022/06/02/street-fighter-6-redefines-the-genre-in-2023/)
+- `bison-cape.png` is M. Bison's thrown cape (BC9): his two approved cape frames from `assets/sf1-port-art/candidates/bison/effects/cape-1.png` and `cape-2.png`, each centred in a 96 x 80 cell, pixels unchanged.
 - `slam-dust.png` is original art for hard ground contacts. Its low dust clouds spread to either side of the fighter on landing.
