@@ -240,8 +240,28 @@
       ],
       "prompt": "Summary (exact text in OpenArt's history under this job): his stance for scale beside two flicker frames of the Shakunetsu hit burst.",
       "candidates": 2,
-      "kept": [],
-      "note": "A move effect in its own fire pens (not chosen yet; the palette listed is a placeholder of the burst's colours). Picked by the maintainer; waiting for review."
+      "kept": [
+        {
+          "candidate": 1,
+          "pose": "effect shakunetsu-hit-1",
+          "crc32": "ac77dc8c",
+          "touch_ups": [
+            "Read on its pixel grid at 5.13 screen pixels, where his stance in the same image is 46x92 (Ryu's ROM stance).",
+            "Mapped to a seven-step 12-bit fire ramp of its own (in shakunetsu_pal.json), the maintainer's choice over the playtest's pinker Shakunetsu pens.",
+            "A stray ember from the second frame dropped from the first frame's box."
+          ]
+        },
+        {
+          "candidate": 1,
+          "pose": "effect shakunetsu-hit-2",
+          "crc32": "3a88b59d",
+          "touch_ups": [
+            "Read on its pixel grid at 5.13 screen pixels, where his stance in the same image is 46x92 (Ryu's ROM stance).",
+            "Mapped to a seven-step 12-bit fire ramp of its own (in shakunetsu_pal.json), the maintainer's choice over the playtest's pinker Shakunetsu pens."
+          ]
+        }
+      ],
+      "note": "A move effect in its own fire colours: two flicker frames kept as candidates (assets/sf1-port-art/candidates/evil-ryu/effects), since Bonus Challengers have no move-effect path yet. The maintainer picked candidate 2 and its own colours."
     },
     {
       "at": "2026-12-11T17:10:00Z",
