@@ -56,7 +56,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::data_bank::{in_bank, ROUTINE_KAGE_SENHA, ROUTINE_RYUSOKYAKU_VARIANT};
+use crate::data_bank::{in_bank, ROUTINE_BREAK_TIME, ROUTINE_KAGE_SENHA, ROUTINE_RYUSOKYAKU_VARIANT};
 use crate::fighter::pose_grid_entries;
 use crate::roster::TournamentFighter;
 use sf_video::decode::decode_sprite_tile;
@@ -424,7 +424,7 @@ pub struct StreamWalk {
 
 fn dispatches_stream(rom: &[u8], routine: u32) -> bool {
     in_bank(routine)
-        && matches!(rb(rom, routine), ROUTINE_RYUSOKYAKU_VARIANT | ROUTINE_KAGE_SENHA)
+        && matches!(rb(rom, routine), ROUTINE_RYUSOKYAKU_VARIANT | ROUTINE_KAGE_SENHA | ROUTINE_BREAK_TIME)
 }
 
 /// Walk the stream at `start`, after `header` (the move table's first

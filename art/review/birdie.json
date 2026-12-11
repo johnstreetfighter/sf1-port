@@ -1,11 +1,53 @@
 {
   "fighter": "birdie",
   "poses": {
+    "break_eat": {
+      "origin": "generated",
+      "crc32": "d48942f0",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
     "bull_horn": {
       "origin": "generated",
       "crc32": "8abb498e",
       "verdict": "approved",
       "rejections": 1,
+      "next": "none"
+    },
+    "chain_lash": {
+      "origin": "generated",
+      "crc32": "b89efbf2",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "chain_rise": {
+      "origin": "generated",
+      "crc32": "dcf8caab",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "chain_slack": {
+      "origin": "generated",
+      "crc32": "5231bce4",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "chain_throw": {
+      "origin": "generated",
+      "crc32": "136dd15b",
+      "verdict": "approved",
+      "rejections": 0,
+      "next": "none"
+    },
+    "chain_windup": {
+      "origin": "generated",
+      "crc32": "7a0952dd",
+      "verdict": "approved",
+      "rejections": 0,
       "next": "none"
     },
     "crouch": {

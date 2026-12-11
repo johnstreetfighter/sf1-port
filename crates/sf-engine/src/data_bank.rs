@@ -270,6 +270,9 @@ pub const ROUTINE_AIRBORNE_REACTION_LAND: u8 = 22;
 pub const ROUTINE_ST_SHORYUREPPA_POSTURE: u8 = 23;
 pub const ROUTINE_ST_KEN_KICK_BRANCH: u8 = 24;
 pub const ROUTINE_ST_KEN_KICK_STEP: u8 = 25;
+/// Birdie's Break Time: load the eating stream at +8 where move effects draw
+/// his snack, else the plain stream at +4 (ES12, #17).
+pub const ROUTINE_BREAK_TIME: u8 = 26;
 
 /// Private SF6 Ashura travel frame. This leaves the ordinary hurtbox active.
 pub(crate) const SF6_ASHURA_GLIDE: u8 = 0x04;
@@ -664,7 +667,8 @@ impl DataBank {
                     write_alpha_shoto_overhead(rom, &mut region, fighter);
                     sf3::build(rom, &mut region, fighter);
                     sf4::build(rom, &mut region, fighter);
-                    sf5::build(rom, &mut region, fighter);
+                    // No 1987 player table here, so no catalogue art.
+                    let _ = sf5::build(rom, &mut region, fighter, None);
                     sf6::build(rom, &mut region, fighter);
                 }
                 let entry = match catalogue {
@@ -723,7 +727,7 @@ impl DataBank {
                     write_alpha_custom(rom, &mut region, fighter);
                     match fighter {
                         TournamentFighter::Adon => alpha_thailand::write_adon(rom, &mut region),
-                        TournamentFighter::Birdie => alpha_england::build_birdie(rom, &mut region),
+                        TournamentFighter::Birdie => alpha_england::build_birdie(rom, &mut region, catalogue)?,
                         TournamentFighter::Eagle => alpha_england::build_eagle(rom, &mut region, catalogue)?,
                         TournamentFighter::Gen => alpha_gen::build(rom, &mut region),
                         TournamentFighter::Sagat => {
@@ -736,7 +740,7 @@ impl DataBank {
                         _ => {}
                     }
                     sf4::build(rom, &mut region, fighter);
-                    sf5::build(rom, &mut region, fighter);
+                    sf5::build(rom, &mut region, fighter, Some(catalogue))?;
                     sf6::build(rom, &mut region, fighter);
                     what_if::build(rom, &mut region, fighter);
                     what_if_others::build(rom, &mut region, fighter, catalogue)?;

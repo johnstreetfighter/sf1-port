@@ -152,6 +152,8 @@ fn the_page_serves_every_move_and_saves_verdicts() {
     let page = String::from_utf8(page).unwrap();
     assert_eq!((status, kind), (200, "text/html; charset=utf-8"));
     assert!(page.contains("\"get-up\"") && page.contains("\"thrown\"") && page.contains("[60,12,10,60]"));
+    // It shows only the moves with poses to review, unless asked for all.
+    assert!(page.contains("id=\"all\"> show all moves") && page.contains("MOVES.filter(m => all || awaiting.has(m.name))"));
     for f in ["/rom.bmp", "/pose/rising.bmp", "/pose/rising-left.bmp", "/pose/thrown_1.bmp"] {
         let (status, kind, body) = site.handle("GET", f, "");
         assert_eq!((status, kind, body.len()), (200, "image/bmp", 54 + WIDTH * 3 * HEIGHT), "{f}");

@@ -45,9 +45,33 @@
       "size": 1570,
       "crc32": "c880c885"
     },
+    "birdie/break_eat.png": {
+      "size": 2775,
+      "crc32": "d48942f0"
+    },
     "birdie/bull_horn.png": {
       "size": 2772,
       "crc32": "8abb498e"
+    },
+    "birdie/chain_lash.png": {
+      "size": 3126,
+      "crc32": "b89efbf2"
+    },
+    "birdie/chain_rise.png": {
+      "size": 3793,
+      "crc32": "dcf8caab"
+    },
+    "birdie/chain_slack.png": {
+      "size": 3240,
+      "crc32": "5231bce4"
+    },
+    "birdie/chain_throw.png": {
+      "size": 3225,
+      "crc32": "136dd15b"
+    },
+    "birdie/chain_windup.png": {
+      "size": 3330,
+      "crc32": "7a0952dd"
     },
     "birdie/crouch.png": {
       "size": 2291,

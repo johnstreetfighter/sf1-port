@@ -948,6 +948,238 @@
         }
       ],
       "note": "Inpainting takes no palette: these are his 15 opaque pens, the ones its pixels were reduced to afterwards (pens 7 and 14 are the same grey; packing gives it pen 14, which his stance draws more)."
+    },
+    {
+      "at": "2026-12-10T23:50:00Z",
+      "move": "break time",
+      "tool": "PixelLab inpaint_image_pro_flash",
+      "job": "5b22b9e4-79ee-4925-8f88-e6a488a04369",
+      "cost": 5,
+      "canvas": [
+        64,
+        64
+      ],
+      "seed": 1210,
+      "palette": [
+        "#000000",
+        "#664400",
+        "#996655",
+        "#cc9977",
+        "#ddaa88",
+        "#ddccaa",
+        "#bbbbbb",
+        "#777777",
+        "#995500",
+        "#888855",
+        "#bbbb77",
+        "#444444",
+        "#555555",
+        "#666666",
+        "#777777"
+      ],
+      "references": [
+        {
+          "rom": {
+            "code": "0x2820",
+            "large": true,
+            "rows": 3,
+            "cols": 1
+          },
+          "usage": "his headbutt wind-up's top 64 rows, fists by his chin, with his near fist (x0-13, y33-50) moved 9 right and 2 up onto his mouth and its old place cleared; the mask covers x0-11, y28-57 and the fist's seam with his face"
+        }
+      ],
+      "prompt": "Pixel art fighting game sprite of a muscular punk brawler with a blond mohawk and black vest, hunched forward. His near arm is bent sharply: the forearm rises almost straight up from the elbow tucked low at his side to the fist held at his mouth, as if biting a snack held in that fist. Draw the forearm and elbow in the same tanned skin shading, dark brown outline and chunky 1980s arcade pixel style as the rest of the sprite; keep the vest black at his side.",
+      "candidates": 1,
+      "kept": [],
+      "note": "ES12 (#17) round two of Break Time: the cleared space read as background and came back nearly empty, the fist floating with no forearm. Not kept."
+    },
+    {
+      "at": "2026-12-10T23:53:00Z",
+      "move": "break time",
+      "tool": "PixelLab inpaint_image_pro_flash",
+      "job": "32e29b04-8699-491e-8840-05981dde98a4",
+      "cost": 5,
+      "canvas": [
+        64,
+        64
+      ],
+      "seed": 1211,
+      "palette": [
+        "#000000",
+        "#664400",
+        "#996655",
+        "#cc9977",
+        "#ddaa88",
+        "#ddccaa",
+        "#bbbbbb",
+        "#777777",
+        "#995500",
+        "#888855",
+        "#bbbb77",
+        "#444444",
+        "#555555",
+        "#666666",
+        "#777777"
+      ],
+      "references": [
+        {
+          "rom": {
+            "code": "0x2820",
+            "large": true,
+            "rows": 3,
+            "cols": 1
+          },
+          "usage": "the same guide with a crude upper arm (shoulder to elbow at his side) and forearm (elbow up to the fist at his mouth) painted in his skin pens; the mask covers x0-21, y30-62 except the fist's top 15 rows"
+        }
+      ],
+      "prompt": "Pixel art fighting game sprite of a muscular punk brawler with a blond mohawk and black vest, hunched forward. Redraw his near arm cleanly: a thick muscular upper arm hanging from the shoulder down to the elbow at his side, and the forearm rising from the elbow straight up to the fist held at his mouth, as if biting a snack in that fist. Same tanned skin shading, dark brown outline and chunky 1980s arcade pixel style as the rest of the sprite.",
+      "candidates": 1,
+      "kept": [],
+      "note": "ES12 (#17): the arm reads, the fist at his mouth. Shown to the maintainer 2026-12-10; kept once approved."
+    },
+    {
+      "at": "2026-12-11T00:05:00Z",
+      "move": "break time",
+      "tool": "PixelLab inpaint_image_pro_flash",
+      "job": "aa033409-e669-4c78-9528-dbbc8b0682fa",
+      "cost": 5,
+      "canvas": [
+        64,
+        64
+      ],
+      "seed": 1212,
+      "palette": [
+        "#000000",
+        "#664400",
+        "#996655",
+        "#cc9977",
+        "#ddaa88",
+        "#ddccaa",
+        "#bbbbbb",
+        "#777777",
+        "#995500",
+        "#888855",
+        "#bbbb77",
+        "#444444",
+        "#555555",
+        "#666666",
+        "#777777"
+      ],
+      "references": [
+        {
+          "rom": {
+            "code": "0x2820",
+            "large": true,
+            "rows": 3,
+            "cols": 1
+          },
+          "usage": "his headbutt wind-up's top 64 rows with the near fist (x0-13, y33-47) moved 9 right and 2 up onto his mouth, a studded black wristband under it, a crude forearm angled down and back to a rounded elbow at x1-9, y57-63, and the upper arm behind it; the mask covers x0-21, y32-63 except the fist"
+        }
+      ],
+      "prompt": "Pixel art fighting game sprite of a muscular punk brawler with a blond mohawk and black vest, hunched forward, eating. His near arm is bent: the fist at his mouth, a black studded wristband just below the fist, the forearm running down and back from the wrist to a rounded elbow low at his side, and the upper arm behind it rising to the shoulder. Clean the arm up into the same tanned skin shading, dark brown outline and chunky 1980s arcade pixel style as the rest of the sprite; keep the fist and the wristband.",
+      "candidates": 1,
+      "kept": [],
+      "note": "ES12 (#17) round three, after the maintainer asked for another round on round two's arm: wristband, forearm to a low elbow, upper arm behind. Shown 2026-12-11."
+    },
+    {
+      "at": "2026-12-11T00:20:00Z",
+      "move": "break time",
+      "tool": "PixelLab inpaint_image_pro_flash",
+      "job": "6d27fb96-023d-4369-ba12-7fe7983c61e8",
+      "cost": 5,
+      "canvas": [
+        64,
+        64
+      ],
+      "seed": 1213,
+      "palette": [
+        "#000000",
+        "#664400",
+        "#996655",
+        "#cc9977",
+        "#ddaa88",
+        "#ddccaa",
+        "#bbbbbb",
+        "#777777",
+        "#995500",
+        "#888855",
+        "#bbbb77",
+        "#444444",
+        "#555555",
+        "#666666",
+        "#777777"
+      ],
+      "references": [
+        {
+          "rom": {
+            "code": "0x2820",
+            "large": true,
+            "rows": 3,
+            "cols": 1
+          },
+          "usage": "round three's result (job aa033409) as the source; the mask covers the forearm and elbow below the wristband (x0-21, y50-63) and the upper arm behind (x0-9, y32-50)"
+        }
+      ],
+      "prompt": "Pixel art fighting game sprite of a muscular punk brawler with a blond mohawk and black vest, eating from the fist held at his mouth. Redraw only his near arm below the black studded wristband: a thick, muscular forearm angled down and back to a bent elbow at his side, with rounded muscle shapes, a bright highlight along its top edge and darker shading underneath, and the big upper arm behind it rising to his shoulder. Same tanned skin pens, dark brown outline and chunky 1980s arcade pixel style as his other arm.",
+      "candidates": 1,
+      "kept": [],
+      "note": "ES12 (#17) round four, after the maintainer asked for another round on round three: shaded, rounded forearm and elbow. Shown 2026-12-11."
+    },
+    {
+      "at": "2026-12-11T00:45:00Z",
+      "move": "break time",
+      "tool": "PixelLab inpaint_image_pro_flash",
+      "job": "745f8f25-3fc2-4590-ae8d-ded5c7e726d4",
+      "cost": 5,
+      "canvas": [
+        64,
+        64
+      ],
+      "seed": 1214,
+      "palette": [
+        "#000000",
+        "#664400",
+        "#996655",
+        "#cc9977",
+        "#ddaa88",
+        "#ddccaa",
+        "#bbbbbb",
+        "#777777",
+        "#995500",
+        "#888855",
+        "#bbbb77",
+        "#444444",
+        "#555555",
+        "#666666",
+        "#777777"
+      ],
+      "references": [
+        {
+          "rom": {
+            "code": "0x2820",
+            "large": true,
+            "rows": 3,
+            "cols": 1
+          },
+          "usage": "round four's result (job 6d27fb96) kept above the wristband; below it a hand-painted guide in his skin pens: the forearm lit and upright from the wristband (x9-20, y51-60) with a double outline against his chest, the upper arm in shadow on the left (x1-10, y44-60), a rounded elbow across the bottom (y59-63), the ROM torso restored behind; the mask covers x0-22, y51-63 and x0-9, y44-50"
+        }
+      ],
+      "prompt": "Pixel art fighting game sprite of a muscular punk brawler with a blond mohawk, eating from the fist held at his mouth. Below the black studded wristband, clean up his near arm as two clear forms: the forearm in front, lit, running straight down over his bare chest to a rounded elbow, with a dark brown outline that separates it from the chest; and the upper arm behind it on the left in darker shadow, joining the forearm at the elbow. Keep the light-and-shadow contrast between the two so the bent arm reads clearly. Same tanned skin pens, dark brown outline and chunky 1980s arcade pixel style.",
+      "candidates": 1,
+      "kept": [
+        {
+          "candidate": 0,
+          "pose": "break_eat",
+          "crc32": "d48942f0",
+          "touch_ups": [
+            "the fist moved from his ROM pose carried a strip of his vest: 25 black and grey pixels at x14-24, y28-46 given the ROM chin and chest behind them, or his brown outline where the fist's edge meets them",
+            "the 64 rows above laid on his ROM pose 0x2820's grid, whose lower 64 rows (legs) are the ROM's own",
+            "148 pixels the inpainting drew off his palette taken to his nearest pens"
+          ],
+          "note": "Approved as a preview by the maintainer 2026-12-11 (\"Yes, build it\") after rounds two to five; approved on the review page by the maintainer 2026-12-10. Round one's six hand-drawn food poses (the food in his own pens) were rejected for contrast and removed; the snacks are now move-effect overlays in their own colours."
+        }
+      ],
+      "note": "ES12 (#17) round five, after the maintainer said the arm read as a blob and the food lay on the fist: the forearm and upper arm as two forms. The food is now gripped by fingers drawn into its overlay. Shown 2026-12-11."
     }
   ],
   "derived": [
@@ -1042,6 +1274,83 @@
         "the kicking leg lengthened 5 pixels along its own line, by hand: across the shin at right angles to the leg (through x84, y46) the rest of the shin, the cuff and the boot moved 4 pixels out and 3 up, and the gap filled with the 5 pixels of shin just inside the cut, repeated, so the outline and dither run on; the boot's pixels, the thigh and the hip join are round two's"
       ],
       "note": "fix_ap22_r3.py in the pack's candidates/birdie/tools. The maintainer, round two: \"Nearly perfect. The kicking leg could just be a slight bit longer.\""
+    }
+  ],
+  "drawn": [
+    {
+      "pose": "chain_windup",
+      "crc32": "7a0952dd",
+      "rom": {
+        "code": "0x250c",
+        "large": true,
+        "rows": 3,
+        "cols": 1
+      },
+      "touch_ups": [
+        "a chain of alternating face-on and edge-on links, 4 pixels apart, in his steel pens (black outline, pens 6, 14 and 11) from his raised rear fist, curving back and down behind him, drawn only where his ROM pose is clear",
+        "laid on a canvas of whole 32-pixel cells centred on his ROM pose's grid centre, its top at the ROM grid's top where the drawing fits under it, and packed with its transparent margins kept (sf-art pack --canvas keep), so every box he keeps from the ROM pose stays valid about the same centre; the drawing is pixel for pixel the one approved"
+      ],
+      "note": "ES12 (#17), round one, free first (the maintainer, 2026-12-10). Approved by the maintainer as first packed (CRC-32 617c24f1, cropped); re-packed with its margins, the same drawing."
+    },
+    {
+      "pose": "chain_throw",
+      "crc32": "136dd15b",
+      "rom": {
+        "code": "0x26a0",
+        "large": true,
+        "rows": 3,
+        "cols": 2
+      },
+      "touch_ups": [
+        "a chain of alternating face-on and edge-on links, 4 pixels apart, in his steel pens (black outline, pens 6, 14 and 11) from his fists 30 pixels forward, rising and curling back into an open loop at neck height",
+        "laid on a canvas of whole 32-pixel cells centred on his ROM pose's grid centre, its top at the ROM grid's top where the drawing fits under it, and packed with its transparent margins kept (sf-art pack --canvas keep), so every box he keeps from the ROM pose stays valid about the same centre; the drawing is pixel for pixel the one approved"
+      ],
+      "note": "ES12 (#17), round one, free first (the maintainer, 2026-12-10). Approved by the maintainer as first packed (CRC-32 2cd793c0, cropped); re-packed with its margins, the same drawing."
+    },
+    {
+      "pose": "chain_slack",
+      "crc32": "5231bce4",
+      "rom": {
+        "code": "0x26a0",
+        "large": true,
+        "rows": 3,
+        "cols": 2
+      },
+      "touch_ups": [
+        "a chain of alternating face-on and edge-on links, 4 pixels apart, in his steel pens (black outline, pens 6, 14 and 11) from his fists, sagging forward and down to knee height",
+        "laid on a canvas of whole 32-pixel cells centred on his ROM pose's grid centre, its top at the ROM grid's top where the drawing fits under it, and packed with its transparent margins kept (sf-art pack --canvas keep), so every box he keeps from the ROM pose stays valid about the same centre; the drawing is pixel for pixel the one approved"
+      ],
+      "note": "ES12 (#17), round one, free first (the maintainer, 2026-12-10). Approved by the maintainer as first packed (CRC-32 5162448a, cropped); re-packed with its margins, the same drawing."
+    },
+    {
+      "pose": "chain_lash",
+      "crc32": "b89efbf2",
+      "rom": {
+        "code": "0x2500",
+        "large": true,
+        "rows": 3,
+        "cols": 3
+      },
+      "touch_ups": [
+        "a chain of alternating face-on and edge-on links, 4 pixels apart, in his steel pens (black outline, pens 6, 14 and 11) from his fist, 26 pixels straight forward at shoulder height",
+        "laid on a canvas of whole 32-pixel cells centred on his ROM pose's grid centre, its top at the ROM grid's top where the drawing fits under it, and packed with its transparent margins kept (sf-art pack --canvas keep), so every box he keeps from the ROM pose stays valid about the same centre; the drawing is pixel for pixel the one approved"
+      ],
+      "note": "ES12 (#17), round one, free first (the maintainer, 2026-12-10). Approved by the maintainer as first packed (CRC-32 4c6fd6d4, cropped); re-packed with its margins, the same drawing."
+    },
+    {
+      "pose": "chain_rise",
+      "crc32": "dcf8caab",
+      "rom": {
+        "code": "0x246c",
+        "large": true,
+        "rows": 4,
+        "cols": 1
+      },
+      "touch_ups": [
+        "a chain of alternating face-on and edge-on links, 4 pixels apart, in his steel pens (black outline, pens 6, 14 and 11) from his raised fist, 42 pixels up and forward on a diagonal",
+        "laid on a canvas of whole 32-pixel cells centred on his ROM pose's grid centre, its top at the ROM grid's top where the drawing fits under it, and packed with its transparent margins kept (sf-art pack --canvas keep), so every box he keeps from the ROM pose stays valid about the same centre; the drawing is pixel for pixel the one approved"
+      ],
+      "note": "ES12 (#17), round one, free first (the maintainer, 2026-12-10). Approved by the maintainer as first packed (CRC-32 f7227a2a, cropped); re-packed with its margins, the same drawing."
     }
   ]
 }

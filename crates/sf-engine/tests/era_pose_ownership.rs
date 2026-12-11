@@ -7,7 +7,7 @@ use sf_engine::{
     box_audit::{fighter_moves, walk_stream, FrameRecord, PathEnd, Pose},
     data_bank::{
         in_bank, DataBank, DATA_BANK_BASE, DATA_BANK_END, PLAYER_MOVES, ROUTINE_ALPHA_HOLD_P,
-        ROUTINE_ALPHA_REPEAT_K, ROUTINE_ALPHA_WALL_REBOUND, ROUTINE_KAGE_SENHA,
+        ROUTINE_ALPHA_REPEAT_K, ROUTINE_ALPHA_WALL_REBOUND, ROUTINE_BREAK_TIME, ROUTINE_KAGE_SENHA,
         ROUTINE_RYUSOKYAKU_VARIANT, ROUTINE_SF6_TIGER_NEXUS,
     },
     era::EraFamily,
@@ -93,13 +93,14 @@ fn bank_frames(program: &[u8], header: u32) -> (Vec<FrameRecord>, Vec<(u32, Path
                 ROUTINE_ALPHA_HOLD_P | ROUTINE_ALPHA_REPEAT_K | ROUTINE_ALPHA_WALL_REBOUND => 1,
                 ROUTINE_SF6_TIGER_NEXUS => 3,
                 ROUTINE_RYUSOKYAKU_VARIANT => 5,
+                ROUTINE_BREAK_TIME => 2,
                 ROUTINE_KAGE_SENHA => 4,
                 _ => 0,
             };
             for index in 0..target_count {
                 let target = read_long(program, routine + 4 + 4 * index);
                 let valid = match kind {
-                    ROUTINE_RYUSOKYAKU_VARIANT => in_bank(target)
+                    ROUTINE_RYUSOKYAKU_VARIANT | ROUTINE_BREAK_TIME => in_bank(target)
                         && FrameRecord::from_stream(program, target).is_some(),
                     ROUTINE_KAGE_SENHA => in_bank(target),
                     _ => true,

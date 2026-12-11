@@ -1887,6 +1887,10 @@ impl Bus<'_> {
                 };
                 Some(Resume::LoadAt(self.rl(r + 4 + variant * 4)))
             }
+            crate::data_bank::ROUTINE_BREAK_TIME => {
+                let eating = u32::from(self.move_effects_for(self.el(me, 0x38)));
+                Some(Resume::LoadAt(self.rl(r + 4 + eating * 4)))
+            }
             crate::data_bank::ROUTINE_KAGE_SENHA => {
                 let owner = self.el(me, 0x38);
                 Some(match self.sf5_kage_senha_branch(owner) {

@@ -29,11 +29,39 @@ fn catch_record(region: &mut Region, range: u8, damage: u8) -> u32 {
     region.put(&[ROUTINE_ALPHA_CATCH, 0, 0, 0, range, damage, 0, 0])
 }
 
-pub(super) fn build_birdie(rom: &[u8], region: &mut Region) {
+pub(super) fn build_birdie(rom: &[u8], region: &mut Region, catalogue: &Catalogue) -> Result<(), String> {
     write_the_birdie(rom, region);
     write_bull_revenger(rom, region);
-    write_chain(rom, region, 0x2c, 0x11562);
-    write_chain(rom, region, 0x2d, 0x114b2);
+    let windup = birdie_art_pose(rom, catalogue, "chain_windup", CHAIN_WINDUP_FRAME)?;
+    let throw = birdie_art_pose(rom, catalogue, "chain_throw", MURDERER_REACH_FRAME)?;
+    let slack = birdie_art_pose(rom, catalogue, "chain_slack", MURDERER_REACH_FRAME)?;
+    let lash = birdie_art_pose(rom, catalogue, "chain_lash", BANDIT_REACH_FRAME)?;
+    write_chain(rom, region, 0x2c, windup, throw, slack);
+    write_chain(rom, region, 0x2d, windup, lash, lash);
+    Ok(())
+}
+
+/// His overhead wind-up (`0x250c`), which every chain move starts from.
+pub(super) const CHAIN_WINDUP_FRAME: u32 = 0x1151c;
+/// His two-handed reach (`0x26a0`), Murderer Chain's throw and slack.
+pub(super) const MURDERER_REACH_FRAME: u32 = 0x11562;
+/// His one-armed straight (`0x2500`), Bandit Chain's lash.
+const BANDIT_REACH_FRAME: u32 = 0x114b2;
+
+/// One of Birdie's catalogue poses (ES12, #17) standing in for his ROM
+/// frame `rom_frame`, with that frame's boxes kept where they were about
+/// him: his chain drawn on his ROM wind-up and reach, or Break Time's poses
+/// in place of its wind-up. The art changes, the move plays as it did.
+pub(super) fn birdie_art_pose(
+    rom: &[u8],
+    catalogue: &Catalogue,
+    name: &str,
+    rom_frame: u32,
+) -> Result<(PoseGeom, [u8; 16]), String> {
+    let palette = rom_w(rom, TournamentFighter::Birdie.move_table() + MOVE_HEADER_SIZE + 2) & 0x3ff;
+    let pose = catalogue_pose(catalogue, name, palette)?;
+    let from = rom_pose(rom, rom_frame);
+    Ok((pose, rebase_boxes(rom_boxes(rom, rom_frame), &from, &pose)))
 }
 
 fn write_the_birdie(rom: &[u8], region: &mut Region) {
@@ -138,43 +166,29 @@ fn write_bull_revenger(rom: &[u8], region: &mut Region) {
     );
 }
 
-fn write_chain(rom: &[u8], region: &mut Region, id: u8, reach_frame: u32) {
+fn write_chain(
+    rom: &[u8],
+    region: &mut Region,
+    id: u8,
+    (windup, windup_boxes): (PoseGeom, [u8; 16]),
+    (reach, reach_boxes): (PoseGeom, [u8; 16]),
+    (recoil, recoil_boxes): (PoseGeom, [u8; 16]),
+) {
     let (stance, stance_boxes) = header_pose(
         rom,
         TournamentFighter::Birdie.move_table() + MOVE_HEADER_SIZE,
     );
-    let windup = rom_pose(rom, 0x1151c);
-    let reach = rom_pose(rom, reach_frame);
     let catch = catch_record(region, 54, 12);
     let stream = region.here();
-    // Birdie's ROM hammer and hook stand in for his reaching arm until
-    // the chain artwork is available. A successful catch starts his head slam.
+    // The chain whirled overhead, then flung out: a catch in reach starts
+    // his head slam; a miss holds the chain's recoil before his stance.
     let mut s = Stream::new(region, windup, windup.top_on_ground());
-    s.hold(
-        reach,
-        reach.top_on_ground(),
-        3,
-        rom_boxes(rom, reach_frame),
-        0,
-        0,
-    );
+    s.hold(reach, reach.top_on_ground(), 3, reach_boxes, 0, 0);
     s.call(catch, 0);
-    s.hold(
-        reach,
-        reach.top_on_ground(),
-        6,
-        rom_boxes(rom, reach_frame),
-        0,
-        0,
-    );
+    s.hold(recoil, recoil.top_on_ground(), 6, recoil_boxes, 0, 0);
     s.hold(stance, stance.top_on_ground(), 16, stance_boxes, 0, 0);
     s.end();
-    bind_move(
-        region,
-        id,
-        still(windup, 4, rom_boxes(rom, 0x1151c)),
-        stream,
-    );
+    bind_move(region, id, still(windup, 4, windup_boxes), stream);
 }
 
 pub(super) fn build_eagle(

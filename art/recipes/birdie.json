@@ -166,6 +166,42 @@
       "rom": { "code": "0x282a", "large": true, "rows": 3, "cols": 2 },
       "anchor": [-48, -128],
       "note": "His headbutt's recovery (stream 0x11b42): back up on guard, the rear foot coming forward."
+    },
+    {
+      "name": "chain_windup",
+      "pack": { "crc32": "7a0952dd" },
+      "anchor": [-48, -128],
+      "note": "His overhead wind-up (0x250c, stream 0x1151c), the chain whirled from his raised rear fist, looping back behind his head and down past his shoulder. His ROM pose on its whole grid, with the drawing below; nothing generated (ES12, #17)."
+    },
+    {
+      "name": "chain_throw",
+      "pack": { "crc32": "136dd15b" },
+      "anchor": [-64, -128],
+      "note": "His two-handed reach (0x26a0, stream 0x11562), the chain flung from his fists in a short open loop at neck height, closing round a neck: Murderer Chain is a close grab (catch range 54, centre to centre). His ROM pose on its whole grid, with the drawing below; nothing generated (ES12, #17)."
+    },
+    {
+      "name": "chain_slack",
+      "pack": { "crc32": "5231bce4" },
+      "anchor": [-48, -128],
+      "note": "The same reach as the grab misses: the chain drops slack from his fists and hangs in a sag before him. His ROM pose on its whole grid, with the drawing below; nothing generated (ES12, #17)."
+    },
+    {
+      "name": "chain_lash",
+      "pack": { "crc32": "b89efbf2" },
+      "anchor": [-80, -128],
+      "note": "His one-armed straight (0x2500, stream 0x114b2), the chain lashed straight out from his fist at shoulder height (Bandit Chain). His ROM pose on its whole grid, with the drawing below; nothing generated (ES12, #17)."
+    },
+    {
+      "name": "chain_rise",
+      "pack": { "crc32": "dcf8caab" },
+      "anchor": [-64, -186],
+      "note": "His arms driven up (0x246c, the top of his hammer), the chain swung up and forward from his raised fist on a diagonal (Hanging Chain). His ROM pose on its whole grid, with the drawing below; nothing generated (ES12, #17)."
+    },
+    {
+      "name": "break_eat",
+      "pack": { "crc32": "d48942f0" },
+      "anchor": [-32, -128],
+      "note": "Break Time's bite: his headbutt wind-up (0x2820) with his near fist brought up to his mouth, a studded wristband under it, the forearm upright in front of his chest down to the elbow and the upper arm in shadow behind. The snack itself is a move effect in its own colours, drawn over this pose with his fist on top of it (ES12, #17)."
     }
   ],
   "moves": [
@@ -258,6 +294,30 @@
       "poses": ["stance", "headbutt_windup", "headbutt_lunge", "bull_horn", "headbutt_recover", "stance"],
       "timing": [4, 6, 8, 16, 6, 10],
       "note": "Quarter-circle back and kick (AP2): a low charge. He hunches, lowers his head and lunges in, then drives both fists forward like horns at waist height, head down between his shoulders; then back up on guard. His headbutt's own wind-up, lunge and recovery (stream 0x11b42) around one new pose, the horns, as his headbutt strikes in one lunge; AP2 proposed three new poses, and his ROM art holds the other two. SF1+ carries him forward. Bull Head (AP2's stand-in) is his ROM headbutt stream 0x11b42 itself, nothing new, and is not in the catalogue."
+    },
+    {
+      "name": "murderer chain",
+      "poses": ["stance", "chain_windup", "chain_throw", "chain_slack", "stance"],
+      "timing": [6, 8, 8, 14, 10],
+      "note": "Alpha (0x2c), and the What-If (0x1b) and SF5 V-Trigger's Bull Capture through it: he whirls the chain overhead, flings it in a short loop round the opponent's neck, and a catch starts his head slam; a miss lets it fall slack. ES12 (#17): hand-drawn chain over his ROM wind-up and reach."
+    },
+    {
+      "name": "bandit chain",
+      "poses": ["stance", "chain_windup", "chain_lash", "stance"],
+      "timing": [6, 8, 14, 10],
+      "note": "Alpha 2 and 3 (0x2d), and the What-If (0x21) through it: the chain whirled overhead, then lashed straight out from one fist at shoulder height. ES12 (#17)."
+    },
+    {
+      "name": "hanging chain",
+      "poses": ["stance", "chain_windup", "chain_rise", "stance"],
+      "timing": [6, 8, 14, 10],
+      "note": "SF5 (EX Hanging Chain): the chain whirled overhead, then swung up and forward on a diagonal against a jumping opponent. ES12 (#17)."
+    },
+    {
+      "name": "break time",
+      "poses": ["stance", "headbutt_windup", "break_eat", "headbutt_windup", "stance"],
+      "timing": [2, 6, 11, 6, 7],
+      "note": "SF5 V-Skill I: he holds up a snack by his chin, bites or drinks, and lowers it, gaining V-meter as today. The donut, can or banana is a move effect in its own colours over his fist, so it shows only where move effects draw (Definitive Overhaul outside Dramatic Battle); elsewhere Break Time keeps its plain pose. ES12 (#17); the banana peel and the can as objects in play are #279."
     }
   ]
 }

@@ -18,7 +18,7 @@
 use std::path::Path;
 
 use sf_art::ledger::{self, cycle, Ledger, CAP};
-use sf_art::pack::{crop_to_opaque, default_anchor, reduce, stance_pens, Rgba};
+use sf_art::pack::{crop_to_opaque, default_anchor, reduce, reduce_canvas, stance_pens, Rgba};
 use sf_engine::roster::TournamentFighter;
 use sf_video::romset::load_assets;
 use sf_video::art::{Pens, TRANSPARENT};
@@ -58,6 +58,18 @@ fn a_candidate_is_reduced_to_his_pens_and_cropped() {
     assert_eq!(default_anchor(&tall), [-31, -91]);
     let blank = Pens { width: 3, height: 3, pens: vec![TRANSPARENT; 9] };
     assert_eq!(crop_to_opaque(&blank).pens, Vec::<u8>::new());
+}
+
+/// A drawing laid on a ROM pose's whole grid keeps its canvas, transparent
+/// margins and all, so its grid centre can stay the ROM pose's (ES12).
+#[test]
+fn a_kept_canvas_is_reduced_without_cropping() {
+    const CLEAR: [u8; 4] = [0, 0, 0, 0];
+    let picture = rgba(3, &[CLEAR, CLEAR, CLEAR, CLEAR, [0x66, 0x44, 0x00, 255], CLEAR]);
+    let r = reduce_canvas(&picture, &COLOURS, &[0; 16]).unwrap();
+    assert_eq!(r.pens, Pens { width: 3, height: 2, pens: vec![TRANSPARENT, TRANSPARENT, TRANSPARENT, TRANSPARENT, 1, TRANSPARENT] });
+    assert_eq!(reduce(&picture, &COLOURS, &[0; 16]).unwrap().pens, Pens { width: 1, height: 1, pens: vec![1] });
+    assert!(reduce_canvas(&rgba(1, &[CLEAR]), &COLOURS, &[0; 16]).is_err(), "nothing opaque");
 }
 
 /// Ticket #175 (`AP11`): where two of his pens share a colour, a pixel of
@@ -195,4 +207,20 @@ fn a_derived_pose_must_come_from_a_kept_one() {
     assert!(stale.contains("which no call kept"), "{stale}");
     let silent = ledger::check(&[source, derived("cc3890e5", "")]).unwrap_err();
     assert!(silent.contains("must be recorded"), "{silent}");
+}
+
+#[test]
+fn a_drawn_pose_must_name_its_rom_pose_and_what_was_drawn() {
+    let ledger = |code: &str, touch_ups: &str| -> Ledger {
+        serde_json::from_str(&format!(
+            r#"{{ "fighter": "birdie", "calls": [], "drawn": [{{ "pose": "chain_throw", "crc32": "0badf00d",
+                 "rom": {{ "code": "{code}", "large": true, "rows": 3, "cols": 2 }}, "touch_ups": [{touch_ups}] }}] }}"#
+        ))
+        .unwrap()
+    };
+    let good = ledger("0x26a0", r#""his chain drawn from his fists in his steel pens""#);
+    ledger::check(std::slice::from_ref(&good)).unwrap();
+    assert!(ledger::recorded(&[good], "birdie", "chain_throw", "0badf00d"));
+    let silent = ledger::check(&[ledger("0x26a0", "")]).unwrap_err();
+    assert!(silent.contains("what was drawn"), "{silent}");
 }

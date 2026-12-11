@@ -45,9 +45,16 @@ pub(super) fn kage_header_slot(slot: u8, airborne: bool) -> Option<u8> {
     })
 }
 
-pub(super) fn build(rom: &[u8], region: &mut Region, fighter: TournamentFighter) {
+/// `catalogue` is the fighter's approved art, where he plays a 1987 player
+/// table: Birdie's EX Hanging Chain shows his chain poses from it (ES12).
+pub(super) fn build(
+    rom: &[u8],
+    region: &mut Region,
+    fighter: TournamentFighter,
+    catalogue: Option<&Catalogue>,
+) -> Result<(), String> {
     if !matches!(fighter, Ryu | Ken | Birdie | Sagat) || rom.len() < 0x48000 {
-        return;
+        return Ok(());
     }
     let table = fighter.move_table();
     let stance = header_pose(rom, table + MOVE_HEADER_SIZE);
@@ -94,7 +101,11 @@ pub(super) fn build(rom: &[u8], region: &mut Region, fighter: TournamentFighter)
             alias(region, TRIGGER_ATTACK, ALPHA_SUPER_SECOND_SLOT);
         }
         Birdie => {
-            write_wait(region, SKILL_ONE, chamber, stance, 23, 0);
+            // Without his eating pose (art not loaded), Break Time keeps its stand-in.
+            match catalogue.filter(|catalogue| catalogue.pose("break_eat").is_some()) {
+                Some(catalogue) => write_break_time(rom, region, catalogue, chamber, stance)?,
+                None => write_wait(region, SKILL_ONE, chamber, stance, 23, 0),
+            }
             write_strike(region, SKILL_TWO, chamber, punch, stance, 1, standard_hit);
             write_strike(region, TRIGGER_ATTACK, chamber, punch, stance, 4, knockdown);
             alias(region, TRIGGER_FORWARD, 0x2c);
@@ -118,7 +129,10 @@ pub(super) fn build(rom: &[u8], region: &mut Region, fighter: TournamentFighter)
     } else {
         alias(region, EX_FORWARD, 0x1a);
         if fighter == Birdie {
-            write_strike(region, EX_KICK, chamber, punch, stance, 2, knockdown);
+            match catalogue {
+                Some(catalogue) => write_hanging_chain(rom, region, catalogue, stance, knockdown)?,
+                None => write_strike(region, EX_KICK, chamber, punch, stance, 2, knockdown),
+            }
         } else {
             alias(region, UPPERCUT, SF2_SPECIAL_SLOT);
             alias(region, EX_RISE, SF2_SPECIAL_SLOT);
@@ -136,7 +150,73 @@ pub(super) fn build(rom: &[u8], region: &mut Region, fighter: TournamentFighter)
     if fighter == Ryu {
         write_kage(rom, region, stance, punch);
     }
+    Ok(())
 }
+
+/// EX Hanging Chain: the chain whirled overhead, then swung up and forward
+/// (ES12, #17). It strikes with the stand-in's boxes, its two-handed
+/// reach's with the fixed attack box, kept where they were about him; the
+/// attack box following the drawn chain is #278.
+fn write_hanging_chain(
+    rom: &[u8],
+    region: &mut Region,
+    catalogue: &Catalogue,
+    stance: Pose,
+    knockdown: u32,
+) -> Result<(), String> {
+    use super::alpha_england::{birdie_art_pose, CHAIN_WINDUP_FRAME, MURDERER_REACH_FRAME};
+    let windup = birdie_art_pose(rom, catalogue, "chain_windup", CHAIN_WINDUP_FRAME)?;
+    let (rise, _) = birdie_art_pose(rom, catalogue, "chain_rise", MURDERER_REACH_FRAME)?;
+    let mut reach = frame(rom, MURDERER_REACH_FRAME);
+    reach.1[12..16].copy_from_slice(&STRIKE_BOX);
+    let boxes = rebase_boxes(reach.1, &reach.0, &rise);
+    write_strike_with_boxes(region, EX_KICK, windup, (rise, boxes), stance, 2, knockdown);
+    Ok(())
+}
+
+/// Birdie's Break Time (V-Skill I) with his approved art (ES12, #17): he
+/// holds a snack up by his chin (his headbutt wind-up), bites (`break_eat`,
+/// his fist at his mouth) and lowers it. The snack is a move effect in its
+/// own colours, so [`ROUTINE_BREAK_TIME`] plays the eating stream only where
+/// move effects draw; elsewhere the plain stream, his wind-up held as
+/// before. Both last as long as the stand-in did and keep its boxes where
+/// they were about him; the move opens on his stance.
+fn write_break_time(
+    rom: &[u8],
+    region: &mut Region,
+    catalogue: &Catalogue,
+    chamber: Pose,
+    stance: Pose,
+) -> Result<(), String> {
+    use super::alpha_england::{birdie_art_pose, CHAIN_WINDUP_FRAME};
+    let (hold, hold_boxes) = birdie_art_pose(rom, catalogue, "headbutt_windup", CHAIN_WINDUP_FRAME)?;
+    let (eat, eat_boxes) = birdie_art_pose(rom, catalogue, "break_eat", CHAIN_WINDUP_FRAME)?;
+    let first_boxes = rebase_boxes(chamber.1, &chamber.0, &stance.0);
+
+    let plain = region.here();
+    let mut s = Stream::new(region, stance.0, stance.0.top_on_ground());
+    s.travel(chamber.0, chamber.0.top_on_ground(), 23, (0, 0), chamber.1, 0, 0);
+    s.hold(stance.0, stance.0.top_on_ground(), 7, stance.1, 0, 0);
+    s.end();
+
+    let eating = region.here();
+    let mut s = Stream::new(region, stance.0, stance.0.top_on_ground());
+    s.hold(hold, hold.top_on_ground(), BREAK_HOLD_FRAMES, hold_boxes, 0, 0);
+    s.hold(eat, eat.top_on_ground(), 23 - 2 * BREAK_HOLD_FRAMES, eat_boxes, 0, 0);
+    s.hold(hold, hold.top_on_ground(), BREAK_HOLD_FRAMES, hold_boxes, 0, 0);
+    s.hold(stance.0, stance.0.top_on_ground(), 7, stance.1, 0, 0);
+    s.end();
+
+    let select = region.put(&[ROUTINE_BREAK_TIME, 0, 0, 0]);
+    region.put_l(plain);
+    region.put_l(eating);
+    let stream = region.call(select, 0);
+    bind(region, SKILL_ONE, still(stance.0, 2, first_boxes), stream);
+    Ok(())
+}
+
+/// Break Time shows the snack held by his chin this long before and after the bite.
+const BREAK_HOLD_FRAMES: u8 = 6;
 
 fn put_kage_header(region: &mut Region, slot: u8, mut move_header: [u8; 0x30]) {
     move_header[0xa] = slot;
@@ -442,7 +522,23 @@ fn write_strike(
     step: i32,
     entry: u32,
 ) {
-    attack.1[12..16].copy_from_slice(&[3, 25, 31, 28]);
+    attack.1[12..16].copy_from_slice(&STRIKE_BOX);
+    write_strike_with_boxes(region, slot, chamber, attack, stance, step, entry);
+}
+
+/// The attack box every composed SF5 strike uses, about its pose's centre.
+const STRIKE_BOX: [u8; 4] = [3, 25, 31, 28];
+
+/// [`write_strike`] with the attack's boxes as given.
+fn write_strike_with_boxes(
+    region: &mut Region,
+    slot: u8,
+    chamber: Pose,
+    attack: Pose,
+    stance: Pose,
+    step: i32,
+    entry: u32,
+) {
     let (origin, dy) = ground_origin_record(region, chamber.0, attack.0);
     let stream = region.here();
     let mut animation = Stream::new(region, chamber.0, chamber.0.top_on_ground());

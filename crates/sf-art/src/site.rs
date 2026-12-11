@@ -210,15 +210,28 @@ button { font: inherit; border: 0; border-radius: 6px; padding: 4px 12px; cursor
 <p class="dim">Each move plays in a real fight frame, drawn by the game. On the left is his own ROM art in the same frame. This page is local and never published.</p>
 <p id="status"></p>
 <label><input type="checkbox" id="left"> facing left</label>
+<label><input type="checkbox" id="all"> show all moves</label>
+<p id="shown" class="dim"></p>
 <div id="moves"></div>
 <script>
 const FIGHTER = "__FIGHTER__", MOVES = __MOVES__, NOTES = __NOTES__;
 document.getElementById("fighter").textContent = FIGHTER;
 let state = { poses: {}, approved: false };
 const facing = () => document.getElementById("left").checked ? "-left" : "";
+// The moves with a pose still to approve (pending, or rejected and awaiting
+// its retry) when the page loaded. The list holds while reviewing, so a move
+// stays in view after its last pose is approved, until the page is reloaded.
+let awaiting = null;
+const settled = m => m.poses.every(p => (state.poses[p] || {}).verdict === "approved");
 function render() {
   const root = document.getElementById("moves"); root.innerHTML = "";
-  for (const m of MOVES) {
+  if (awaiting === null) awaiting = new Set(MOVES.filter(m => !settled(m)).map(m => m.name));
+  const all = document.getElementById("all").checked;
+  const shown = MOVES.filter(m => all || awaiting.has(m.name));
+  document.getElementById("shown").textContent = all
+    ? `All ${MOVES.length} moves.`
+    : shown.length ? `${shown.length} of ${MOVES.length} moves have poses to review; the approved ones are hidden.` : `Every move is approved; nothing to review.`;
+  for (const m of shown) {
     const div = document.createElement("div"); div.className = "move";
     div.innerHTML = `<h2>${m.name}</h2><p class="dim">${m.note}</p>
       <div class="frames"><figure><img class="screen" src="/rom.bmp"><figcaption>ROM: his own art in this fight</figcaption></figure>
@@ -259,6 +272,7 @@ async function decide(pose, verdict) {
   if (r.ok) { state = await r.json(); timers.forEach(clearTimeout); timers.length = 0; render(); } else { alert(await r.text()); }
 }
 document.getElementById("left").onchange = () => { timers.forEach(clearTimeout); timers.length = 0; render(); };
+document.getElementById("all").onchange = document.getElementById("left").onchange;
 fetch("/state").then(r => r.json()).then(s => { state = s; render(); });
 </script></body></html>
 "#;

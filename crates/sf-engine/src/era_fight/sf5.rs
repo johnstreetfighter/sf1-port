@@ -220,6 +220,11 @@ impl VSystem {
         self.rising = MotionTracker::default();
     }
 
+    /// The V-meter, in the gauge's own units.
+    pub(crate) fn meter(&self) -> u8 {
+        self.meter
+    }
+
     fn gain(&mut self, amount: u8) {
         if self.trigger_left == 0 {
             self.meter = self.meter.saturating_add(amount).min(self.capacity);

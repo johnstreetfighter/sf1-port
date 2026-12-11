@@ -123,6 +123,14 @@ pub fn stance_pens(rom: &Assets, fighter: TournamentFighter) -> [usize; 16] {
 /// pens are equally near, the one `drawn` counts more of (his stance's)
 /// wins, then the lower.
 pub fn reduce(picture: &Rgba, colours: &[u32; 16], drawn: &[usize; 16]) -> Result<Reduced, String> {
+    let r = reduce_canvas(picture, colours, drawn)?;
+    Ok(Reduced { pens: crop_to_opaque(&r.pens), ..r })
+}
+
+/// [`reduce`] keeping the whole canvas, transparent margins and all: for a
+/// drawing on a ROM pose's grid whose grid centre must stay the ROM pose's,
+/// since the fighter's boxes are kept about it (ES12).
+pub fn reduce_canvas(picture: &Rgba, colours: &[u32; 16], drawn: &[usize; 16]) -> Result<Reduced, String> {
     let (mut exact, mut nearest, mut soft_alpha) = (0, 0, 0);
     let mut pens = Vec::with_capacity(picture.width * picture.height);
     for p in picture.bytes.chunks(4) {
@@ -152,7 +160,7 @@ pub fn reduce(picture: &Rgba, colours: &[u32; 16], drawn: &[usize; 16]) -> Resul
     if exact + nearest == 0 {
         return Err("the picture has no opaque pixels".to_owned());
     }
-    Ok(Reduced { pens: crop_to_opaque(&all), exact, nearest, soft_alpha })
+    Ok(Reduced { pens: all, exact, nearest, soft_alpha })
 }
 
 /// The smallest rectangle holding every opaque pixel.

@@ -29,7 +29,7 @@ impl Bus<'_> {
 
     /// A cue follows the style of the fighter that produces it, even when it
     /// lands on an opponent using a different style.
-    fn move_effects_for(&self, player_struct: u32) -> bool {
+    pub(crate) fn move_effects_for(&self, player_struct: u32) -> bool {
         self.move_effects_enabled()
             && self
                 .era_state(player_struct)

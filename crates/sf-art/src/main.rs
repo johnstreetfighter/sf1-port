@@ -20,9 +20,11 @@
 //!   is held to.
 //! - `reference <fighter> <code> <large|small> <rows> <cols> <out.png>`
 //!   writes one of his ROM poses as a reference picture.
-//! - `pack <fighter> <pose> <picture.png>` reduces a generated picture to
-//!   his pens and puts it in the art pack, then prints what his recipe and
-//!   the generation ledger need.
+//! - `pack <fighter> <pose> <picture.png> [--canvas keep]` reduces a
+//!   generated picture to his pens and puts it in the art pack, then prints
+//!   what his recipe and the generation ledger need. It is cropped to its
+//!   opaque pixels unless `--canvas keep`, for a drawing on a ROM pose's
+//!   grid whose centre must stay put (ES12).
 //! - `budget` totals the generation ledgers: each move's spend, and each
 //!   month's against the cap.
 //!
@@ -34,7 +36,7 @@ use std::net::TcpListener;
 use std::path::{Path, PathBuf};
 
 use sf_art::ledger::{self, Ledger};
-use sf_art::pack::{default_anchor, fighter_colours, hex, reduce, reference, stance_pens, Rgba};
+use sf_art::pack::{default_anchor, fighter_colours, hex, reduce, reduce_canvas, reference, stance_pens, Rgba};
 use sf_art::palette_site::PaletteSite;
 use sf_art::site::{serve, Site};
 use sf_engine::roster::TournamentFighter;
@@ -46,7 +48,7 @@ const USAGE: &str = "usage: sf-art review <fighter> [--port 8787] [--recipes <di
        sf-art palettes [--port 8788] [--dump <folder>]
        sf-art palette <fighter>
        sf-art reference <fighter> <code> <large|small> <rows> <cols> <out.png>
-       sf-art pack <fighter> <pose> <picture.png>
+       sf-art pack <fighter> <pose> <picture.png> [--canvas keep]
        sf-art budget
   (each also takes --roms <folder> and --pack <folder>)";
 
@@ -140,7 +142,8 @@ fn main() {
         }
         Some(&"pack") => {
             let (Some(pose), Some(picture)) = (positional.get(2), positional.get(3)) else { usage() };
-            pack(&rom(), fighter(), pose, Path::new(picture), &pack_dir);
+            let keep = flag(&args, "--canvas").as_deref() == Some("keep");
+            pack(&rom(), fighter(), pose, Path::new(picture), &pack_dir, keep);
         }
         _ => usage(),
     }
@@ -201,10 +204,11 @@ fn palettes(rom: &Assets, pack_dir: &Path, port: String, dump: Option<String>) {
     serve(site, listener);
 }
 
-fn pack(rom: &Assets, fighter: TournamentFighter, pose: &str, picture: &Path, pack_dir: &Path) {
+fn pack(rom: &Assets, fighter: TournamentFighter, pose: &str, picture: &Path, pack_dir: &Path, keep_canvas: bool) {
     let colours = fighter_colours(rom, fighter).unwrap_or_else(|e| fail(e));
     let bytes = std::fs::read(picture).unwrap_or_else(|e| fail(format!("{}: {e}", picture.display())));
     let rgba = Rgba::read_png(&bytes).unwrap_or_else(|e| fail(format!("{}: {e}", picture.display())));
+    let reduce = if keep_canvas { reduce_canvas } else { reduce };
     let reduced = reduce(&rgba, &colours, &stance_pens(rom, fighter)).unwrap_or_else(|e| fail(e));
     let name = fighter.name().to_ascii_lowercase();
     let crc = write_pose(pack_dir, &name, pose, &reduced.pens, &colours).unwrap_or_else(|e| fail(e));
