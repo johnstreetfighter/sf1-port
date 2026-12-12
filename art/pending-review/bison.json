@@ -3,9 +3,9 @@
   "poses": {
     "air-hit": {
       "origin": "generated",
-      "crc32": "a37995f3",
+      "crc32": "2eb86398",
       "verdict": "approved",
-      "rejections": 0,
+      "rejections": 1,
       "next": "none"
     },
     "backfist-1": {
@@ -24,7 +24,7 @@
     },
     "block": {
       "origin": "generated",
-      "crc32": "3d77f49d",
+      "crc32": "0e703171",
       "verdict": "approved",
       "rejections": 1,
       "next": "none"
@@ -59,49 +59,49 @@
     },
     "crouch-fierce": {
       "origin": "generated",
-      "crc32": "c0a0526e",
+      "crc32": "8e4703f7",
       "verdict": "approved",
       "rejections": 0,
       "next": "none"
     },
     "crouch-forward": {
       "origin": "generated",
-      "crc32": "112c485c",
+      "crc32": "72b00238",
       "verdict": "approved",
       "rejections": 0,
       "next": "none"
     },
     "crouch-hit": {
       "origin": "generated",
-      "crc32": "342416a4",
+      "crc32": "dc99ff7e",
       "verdict": "approved",
       "rejections": 0,
       "next": "none"
     },
     "crouch-jab": {
       "origin": "generated",
-      "crc32": "661fd512",
+      "crc32": "1592120c",
       "verdict": "approved",
       "rejections": 0,
       "next": "none"
     },
     "crouch-short": {
       "origin": "generated",
-      "crc32": "d790e757",
+      "crc32": "1b621845",
       "verdict": "approved",
       "rejections": 0,
       "next": "none"
     },
     "crouch-strong": {
       "origin": "generated",
-      "crc32": "603a40de",
+      "crc32": "aae38290",
       "verdict": "approved",
       "rejections": 1,
       "next": "none"
     },
     "crusher-torpedo": {
       "origin": "generated",
-      "crc32": "6578e41d",
+      "crc32": "0affc4d7",
       "verdict": "approved",
       "rejections": 0,
       "next": "none"
@@ -115,14 +115,14 @@
     },
     "devil-reverse-1": {
       "origin": "generated",
-      "crc32": "a36dbfae",
+      "crc32": "eddacb83",
       "verdict": "approved",
       "rejections": 0,
       "next": "none"
     },
     "devil-reverse-2": {
       "origin": "generated",
-      "crc32": "b89380e2",
+      "crc32": "764ad751",
       "verdict": "approved",
       "rejections": 0,
       "next": "none"
@@ -143,21 +143,21 @@
     },
     "fierce-punch": {
       "origin": "generated",
-      "crc32": "8a00cb4d",
+      "crc32": "31f69a59",
       "verdict": "approved",
       "rejections": 1,
       "next": "none"
     },
     "forward-kick": {
       "origin": "generated",
-      "crc32": "bddad896",
+      "crc32": "0ae8d1a9",
       "verdict": "approved",
       "rejections": 0,
       "next": "none"
     },
     "get-up-1": {
       "origin": "generated",
-      "crc32": "28c5c23e",
+      "crc32": "55042e4f",
       "verdict": "approved",
       "rejections": 0,
       "next": "none"
@@ -171,14 +171,14 @@
     },
     "grabbed": {
       "origin": "generated",
-      "crc32": "2227d250",
+      "crc32": "6d493f72",
       "verdict": "approved",
       "rejections": 0,
       "next": "none"
     },
     "head-press": {
       "origin": "generated",
-      "crc32": "87aa6cf6",
+      "crc32": "d37fd7d7",
       "verdict": "approved",
       "rejections": 0,
       "next": "none"
@@ -199,7 +199,7 @@
     },
     "intro-1": {
       "origin": "generated",
-      "crc32": "f5d72893",
+      "crc32": "eccebbac",
       "verdict": "approved",
       "rejections": 0,
       "next": "none"
@@ -220,70 +220,70 @@
     },
     "jump-tuck": {
       "origin": "generated",
-      "crc32": "5052f5a6",
+      "crc32": "4b2cdd16",
       "verdict": "approved",
       "rejections": 0,
       "next": "none"
     },
     "jump-up": {
       "origin": "generated",
-      "crc32": "ce38b423",
+      "crc32": "25f8f1f7",
       "verdict": "approved",
       "rejections": 0,
       "next": "none"
     },
     "jumping-forward": {
       "origin": "generated",
-      "crc32": "cbf72ea3",
+      "crc32": "7e680329",
       "verdict": "approved",
       "rejections": 0,
       "next": "none"
     },
     "jumping-heavy-kick": {
       "origin": "generated",
-      "crc32": "3da88677",
+      "crc32": "8f17dee4",
       "verdict": "approved",
       "rejections": 0,
       "next": "none"
     },
     "jumping-jab": {
       "origin": "generated",
-      "crc32": "d129f4cc",
+      "crc32": "79df2ec7",
       "verdict": "approved",
       "rejections": 0,
       "next": "none"
     },
     "jumping-kick": {
       "origin": "generated",
-      "crc32": "54bf6cc0",
+      "crc32": "801563c0",
       "verdict": "approved",
       "rejections": 0,
       "next": "none"
     },
     "jumping-punch": {
       "origin": "generated",
-      "crc32": "a948bb09",
+      "crc32": "206ecffa",
       "verdict": "approved",
       "rejections": 0,
       "next": "none"
     },
     "jumping-short": {
       "origin": "generated",
-      "crc32": "f65be1b5",
+      "crc32": "ba2e9866",
       "verdict": "approved",
       "rejections": 0,
       "next": "none"
     },
     "jumping-strong": {
       "origin": "generated",
-      "crc32": "e5644817",
+      "crc32": "1507b634",
       "verdict": "approved",
       "rejections": 0,
       "next": "none"
     },
     "knee-press-1": {
       "origin": "generated",
-      "crc32": "6e10c7bd",
+      "crc32": "f0900764",
       "verdict": "approved",
       "rejections": 0,
       "next": "none"
@@ -332,7 +332,7 @@
     },
     "psycho-inferno": {
       "origin": "generated",
-      "crc32": "cdd1430a",
+      "crc32": "31853d22",
       "verdict": "approved",
       "rejections": 0,
       "next": "none"
@@ -346,7 +346,7 @@
     },
     "psycho-shot": {
       "origin": "generated",
-      "crc32": "8add0a4c",
+      "crc32": "06369380",
       "verdict": "approved",
       "rejections": 0,
       "next": "none"
@@ -360,7 +360,7 @@
     },
     "roundhouse": {
       "origin": "generated",
-      "crc32": "43c7410b",
+      "crc32": "fdddaa1d",
       "verdict": "approved",
       "rejections": 1,
       "next": "none"
@@ -374,7 +374,7 @@
     },
     "short-kick": {
       "origin": "generated",
-      "crc32": "cf72026e",
+      "crc32": "ac5e7835",
       "verdict": "approved",
       "rejections": 1,
       "next": "none"
@@ -395,84 +395,84 @@
     },
     "stance": {
       "origin": "generated",
-      "crc32": "023035c5",
+      "crc32": "4d20d0d2",
       "verdict": "approved",
       "rejections": 1,
       "next": "none"
     },
     "strong-punch": {
       "origin": "generated",
-      "crc32": "2215a48b",
+      "crc32": "ffb6a331",
       "verdict": "approved",
       "rejections": 0,
       "next": "none"
     },
     "throw-grab": {
       "origin": "generated",
-      "crc32": "6e33710e",
+      "crc32": "75ce9029",
       "verdict": "approved",
       "rejections": 0,
       "next": "none"
     },
     "throw-toss": {
       "origin": "generated",
-      "crc32": "7ce23b0f",
+      "crc32": "522c3b68",
       "verdict": "approved",
       "rejections": 0,
       "next": "none"
     },
     "thrown-1": {
       "origin": "generated",
-      "crc32": "ef8535c5",
+      "crc32": "87e62d56",
       "verdict": "approved",
       "rejections": 0,
       "next": "none"
     },
     "thrown-2": {
       "origin": "generated",
-      "crc32": "260b1242",
+      "crc32": "14b08724",
       "verdict": "approved",
       "rejections": 0,
       "next": "none"
     },
     "walk-1": {
       "origin": "generated",
-      "crc32": "98df0f99",
+      "crc32": "cfa4afaa",
       "verdict": "approved",
       "rejections": 1,
       "next": "none"
     },
     "walk-2": {
       "origin": "generated",
-      "crc32": "9eb2f219",
+      "crc32": "470f1e06",
       "verdict": "approved",
       "rejections": 0,
       "next": "none"
     },
     "walk-3": {
       "origin": "generated",
-      "crc32": "1c51cc40",
+      "crc32": "63b670d0",
       "verdict": "approved",
       "rejections": 1,
       "next": "none"
     },
     "walk-4": {
       "origin": "generated",
-      "crc32": "55fa2e3f",
+      "crc32": "fc5a990a",
       "verdict": "approved",
       "rejections": 1,
       "next": "none"
     },
     "warp": {
       "origin": "generated",
-      "crc32": "adb8637d",
+      "crc32": "28a318af",
       "verdict": "approved",
-      "rejections": 0,
+      "rejections": 1,
       "next": "none"
     },
     "win": {
       "origin": "generated",
-      "crc32": "97df1f26",
+      "crc32": "a921e580",
       "verdict": "approved",
       "rejections": 0,
       "next": "none"

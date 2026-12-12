@@ -4,7 +4,7 @@
     {
       "name": "stance",
       "pack": {
-        "crc32": "023035c5"
+        "crc32": "4d20d0d2"
       },
       "anchor": [
         -35,
@@ -15,7 +15,7 @@
     {
       "name": "fierce-punch",
       "pack": {
-        "crc32": "8a00cb4d"
+        "crc32": "31f69a59"
       },
       "anchor": [
         -34,
@@ -37,7 +37,7 @@
     {
       "name": "crusher-torpedo",
       "pack": {
-        "crc32": "6578e41d"
+        "crc32": "0affc4d7"
       },
       "anchor": [
         -76,
@@ -48,7 +48,7 @@
     {
       "name": "walk-1",
       "pack": {
-        "crc32": "98df0f99"
+        "crc32": "cfa4afaa"
       },
       "anchor": [
         -37,
@@ -59,7 +59,7 @@
     {
       "name": "walk-2",
       "pack": {
-        "crc32": "9eb2f219"
+        "crc32": "470f1e06"
       },
       "anchor": [
         -30,
@@ -70,7 +70,7 @@
     {
       "name": "walk-3",
       "pack": {
-        "crc32": "1c51cc40"
+        "crc32": "63b670d0"
       },
       "anchor": [
         -30,
@@ -81,7 +81,7 @@
     {
       "name": "walk-4",
       "pack": {
-        "crc32": "55fa2e3f"
+        "crc32": "fc5a990a"
       },
       "anchor": [
         -36,
@@ -92,7 +92,7 @@
     {
       "name": "block",
       "pack": {
-        "crc32": "3d77f49d"
+        "crc32": "0e703171"
       },
       "anchor": [
         -34,
@@ -125,7 +125,7 @@
     {
       "name": "jump-up",
       "pack": {
-        "crc32": "ce38b423"
+        "crc32": "25f8f1f7"
       },
       "anchor": [
         -30,
@@ -136,7 +136,7 @@
     {
       "name": "jump-tuck",
       "pack": {
-        "crc32": "5052f5a6"
+        "crc32": "4b2cdd16"
       },
       "anchor": [
         -27,
@@ -158,7 +158,7 @@
     {
       "name": "strong-punch",
       "pack": {
-        "crc32": "2215a48b"
+        "crc32": "ffb6a331"
       },
       "anchor": [
         -34,
@@ -180,7 +180,7 @@
     {
       "name": "roundhouse",
       "pack": {
-        "crc32": "43c7410b"
+        "crc32": "fdddaa1d"
       },
       "anchor": [
         -37,
@@ -191,7 +191,7 @@
     {
       "name": "jumping-punch",
       "pack": {
-        "crc32": "a948bb09"
+        "crc32": "206ecffa"
       },
       "anchor": [
         -68,
@@ -202,7 +202,7 @@
     {
       "name": "jumping-kick",
       "pack": {
-        "crc32": "54bf6cc0"
+        "crc32": "801563c0"
       },
       "anchor": [
         -45,
@@ -213,7 +213,7 @@
     {
       "name": "crouch-jab",
       "pack": {
-        "crc32": "661fd512"
+        "crc32": "1592120c"
       },
       "anchor": [
         -34,
@@ -224,7 +224,7 @@
     {
       "name": "crouch-strong",
       "pack": {
-        "crc32": "603a40de"
+        "crc32": "aae38290"
       },
       "anchor": [
         -34,
@@ -235,7 +235,7 @@
     {
       "name": "crouch-fierce",
       "pack": {
-        "crc32": "c0a0526e"
+        "crc32": "8e4703f7"
       },
       "anchor": [
         -34,
@@ -246,7 +246,7 @@
     {
       "name": "crouch-short",
       "pack": {
-        "crc32": "d790e757"
+        "crc32": "1b621845"
       },
       "anchor": [
         -36,
@@ -257,7 +257,7 @@
     {
       "name": "crouch-forward",
       "pack": {
-        "crc32": "112c485c"
+        "crc32": "72b00238"
       },
       "anchor": [
         -40,
@@ -312,7 +312,7 @@
     {
       "name": "crouch-hit",
       "pack": {
-        "crc32": "342416a4"
+        "crc32": "dc99ff7e"
       },
       "anchor": [
         -34,
@@ -345,7 +345,7 @@
     {
       "name": "get-up-1",
       "pack": {
-        "crc32": "28c5c23e"
+        "crc32": "55042e4f"
       },
       "anchor": [
         -46,
@@ -367,7 +367,7 @@
     {
       "name": "throw-grab",
       "pack": {
-        "crc32": "6e33710e"
+        "crc32": "75ce9029"
       },
       "anchor": [
         -34,
@@ -378,7 +378,7 @@
     {
       "name": "throw-toss",
       "pack": {
-        "crc32": "7ce23b0f"
+        "crc32": "522c3b68"
       },
       "anchor": [
         -34,
@@ -389,13 +389,13 @@
     {
       "name": "jumping-heavy-kick",
       "pack": {
-        "crc32": "3da88677"
+        "crc32": "8f17dee4"
       },
       "anchor": [
-        -50,
-        -140
+        -44,
+        -129
       ],
-      "note": "Heavies redo (the maintainer's playtest, 2026-12-11: after the reach redo his heavies were shorter than his mediums): reach 84, anchored on his body's centre, shown 45 pixels up. Job OQ9L5JcpVnOY5bbO9gqx, candidate 2, third figure. Posture from his Street Fighter Alpha 3 frame (Sfa3_Dictator_njroundhouse, SuperCombo wiki, Street_Fighter_Alpha_3/M._Bison), given to Nano Banana 3 as a posture-only reference (ADR-0030), with his redrawn mediums as the length to beat. Nano Banana 3 (OpenArt, Project 1987) at 21:9, recovered from its 4.45-pixel grid and mapped to his pens in art/bonus/bison.json; faint edge shading kept where it touches him, small enclosed holes filled."
+      "note": "Heavies redo (the maintainer's playtest, 2026-12-11: after the reach redo his heavies were shorter than his mediums): reach 74 (redrawn at 87% scale on 2026-12-11 after the maintainer found it too big beside his other jumps; first cut reached 84), anchored on his body's centre, shown 45 pixels up. Job OQ9L5JcpVnOY5bbO9gqx, candidate 2, third figure. Posture from his Street Fighter Alpha 3 frame (Sfa3_Dictator_njroundhouse, SuperCombo wiki, Street_Fighter_Alpha_3/M._Bison), given to Nano Banana 3 as a posture-only reference (ADR-0030), with his redrawn mediums as the length to beat. Nano Banana 3 (OpenArt, Project 1987) at 21:9, recovered from its grid sampled at 4.15 pixels (its own grid is 3.65, which drew him 15% too big) and mapped to his pens in art/bonus/bison.json; faint edge shading kept where it touches him, small enclosed holes filled."
     },
     {
       "name": "skull-diver",
@@ -411,7 +411,7 @@
     {
       "name": "devil-reverse-1",
       "pack": {
-        "crc32": "a36dbfae"
+        "crc32": "eddacb83"
       },
       "anchor": [
         -37,
@@ -422,7 +422,7 @@
     {
       "name": "devil-reverse-2",
       "pack": {
-        "crc32": "b89380e2"
+        "crc32": "764ad751"
       },
       "anchor": [
         -40,
@@ -444,7 +444,7 @@
     {
       "name": "psycho-shot",
       "pack": {
-        "crc32": "8add0a4c"
+        "crc32": "06369380"
       },
       "anchor": [
         -34,
@@ -455,7 +455,7 @@
     {
       "name": "short-kick",
       "pack": {
-        "crc32": "cf72026e"
+        "crc32": "ac5e7835"
       },
       "anchor": [
         -22,
@@ -466,7 +466,7 @@
     {
       "name": "forward-kick",
       "pack": {
-        "crc32": "bddad896"
+        "crc32": "0ae8d1a9"
       },
       "anchor": [
         -34,
@@ -488,7 +488,7 @@
     {
       "name": "head-press",
       "pack": {
-        "crc32": "87aa6cf6"
+        "crc32": "d37fd7d7"
       },
       "anchor": [
         -50,
@@ -499,7 +499,7 @@
     {
       "name": "knee-press-1",
       "pack": {
-        "crc32": "6e10c7bd"
+        "crc32": "f0900764"
       },
       "anchor": [
         -51,
@@ -543,7 +543,7 @@
     {
       "name": "jumping-jab",
       "pack": {
-        "crc32": "d129f4cc"
+        "crc32": "79df2ec7"
       },
       "anchor": [
         -54,
@@ -554,7 +554,7 @@
     {
       "name": "jumping-strong",
       "pack": {
-        "crc32": "e5644817"
+        "crc32": "1507b634"
       },
       "anchor": [
         -66,
@@ -565,7 +565,7 @@
     {
       "name": "jumping-short",
       "pack": {
-        "crc32": "f65be1b5"
+        "crc32": "ba2e9866"
       },
       "anchor": [
         -33,
@@ -576,7 +576,7 @@
     {
       "name": "jumping-forward",
       "pack": {
-        "crc32": "cbf72ea3"
+        "crc32": "7e680329"
       },
       "anchor": [
         -37,
@@ -620,7 +620,7 @@
     {
       "name": "psycho-inferno",
       "pack": {
-        "crc32": "cdd1430a"
+        "crc32": "31853d22"
       },
       "anchor": [
         -34,
@@ -653,7 +653,7 @@
     {
       "name": "warp",
       "pack": {
-        "crc32": "adb8637d"
+        "crc32": "28a318af"
       },
       "anchor": [
         -34,
@@ -664,7 +664,7 @@
     {
       "name": "win",
       "pack": {
-        "crc32": "97df1f26"
+        "crc32": "a921e580"
       },
       "anchor": [
         -34,
@@ -675,7 +675,7 @@
     {
       "name": "air-hit",
       "pack": {
-        "crc32": "a37995f3"
+        "crc32": "2eb86398"
       },
       "anchor": [
         -34,
@@ -686,7 +686,7 @@
     {
       "name": "grabbed",
       "pack": {
-        "crc32": "2227d250"
+        "crc32": "6d493f72"
       },
       "anchor": [
         -34,
@@ -697,7 +697,7 @@
     {
       "name": "thrown-1",
       "pack": {
-        "crc32": "ef8535c5"
+        "crc32": "87e62d56"
       },
       "anchor": [
         -37,
@@ -708,7 +708,7 @@
     {
       "name": "thrown-2",
       "pack": {
-        "crc32": "260b1242"
+        "crc32": "14b08724"
       },
       "anchor": [
         -33,
@@ -719,7 +719,7 @@
     {
       "name": "intro-1",
       "pack": {
-        "crc32": "f5d72893"
+        "crc32": "eccebbac"
       },
       "anchor": [
         -34,
