@@ -170,3 +170,11 @@ The maintainer chose A on 2026-12-12.
 - The full frame lists and the order of NB3 rounds.
 - The exact reference for each move.
 - Their voices and where those come from.
+
+## 11. Settled in the grilling (2026-12-12)
+
+- **ADR-0032** records §6's line with SNK, and applies it to any later fighter that draws on another company's character.
+- **Glossary:** no new terms. Gou's and Dan's pairs are lineage moves (a teacher or relative).
+- **Later work:**
+  - Gou's mask effects in later eras go to his later design.
+  - Dan's desperation rush and its low-health rule go on his KESSEN kit sheet.
