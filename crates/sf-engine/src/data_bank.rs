@@ -11,8 +11,9 @@
 //! extended background bank's); without one the region still reads `0xff`,
 //! so Faithful 1987 reads exactly what it always did. Each fighter's data
 //! sits in a fixed [`FIGHTER_SPAN`] slot by his place in
-//! [`TournamentFighter::ALL`], his move table first, so a table address names
-//! its fighter ([`fighter_of_table`]).
+//! [`RosterFighter::ALL`] (the twelve tournament fighters, then the 28 bonus
+//! challengers; [`roster_table_address`]), his move table first, so a table
+//! address names its fighter ([`fighter_of_table`], for the twelve built so far).
 //!
 //! **What a table holds.** 64 big-endian pointers indexed by move ID. Each
 //! populated entry names a `0x30`-byte move header in the fighter's slot,
@@ -99,7 +100,7 @@
 use sf_video::art::Catalogue;
 
 use crate::era::{EraFamily, Revision};
-use crate::roster::TournamentFighter;
+use crate::roster::{RosterFighter, TournamentFighter};
 
 pub(crate) mod arcade_text;
 pub mod bison;
@@ -120,8 +121,10 @@ mod st_ken_throws;
 
 /// The first address of the bank.
 pub const DATA_BANK_BASE: u32 = 0x10_0000;
-/// The last address of the bank.
-pub const DATA_BANK_END: u32 = 0x1f_ffff;
+/// The last address of the bank: forty [`FIGHTER_SPAN`] slots, one for
+/// each [`RosterFighter`]. Only the twelve tournament fighters' slots are
+/// built so far.
+pub const DATA_BANK_END: u32 = 0x37_ffff;
 /// The first address of the Arcade text window: ROM-format text blocks
 /// (endings, win quotes, the stand-in card) that live apart from the
 /// fighter slots, so the bank can hold forty slots below it.
@@ -567,6 +570,13 @@ pub fn fighter_of_table(table: u32) -> Option<TournamentFighter> {
     }
     let index = ((table & 0xff_ffff) - DATA_BANK_BASE) / FIGHTER_SPAN;
     TournamentFighter::ALL.get(index as usize).copied()
+}
+
+/// Where a roster fighter's slot starts: his move table. Bonus
+/// challengers' slots follow the twelve tournament fighters', in roster
+/// order, though none is built yet.
+pub const fn roster_table_address(fighter: RosterFighter) -> u32 {
+    DATA_BANK_BASE + fighter.slot() as u32 * FIGHTER_SPAN
 }
 
 /// Where `fighter`'s slot starts: his move table.
@@ -7199,6 +7209,28 @@ mod tests {
         for at in [0x1c_0000, 0x1c_0020, 0x1c_0400] {
             assert_eq!(bank.rb(at), 0xff, "{at:#x}");
         }
+    }
+
+    #[test]
+    fn roster_slots_sit_in_the_bank_in_roster_order() {
+        use crate::roster::BonusChallenger;
+        assert_eq!((DATA_BANK_BASE, DATA_BANK_END), (0x10_0000, 0x37_ffff));
+        assert_eq!(DATA_BANK_END + 1 - DATA_BANK_BASE, 40 * FIGHTER_SPAN);
+        assert_eq!(roster_table_address(TournamentFighter::Ryu.into()), 0x10_0000);
+        assert_eq!(roster_table_address(TournamentFighter::Sagat.into()), 0x1b_0000);
+        assert_eq!(roster_table_address(BonusChallenger::EvilRyu.into()), 0x1c_0000);
+        assert_eq!(roster_table_address(BonusChallenger::Bison.into()), 0x1d_0000);
+        assert_eq!(roster_table_address(RosterFighter::from_slot(39).unwrap()), 0x37_0000);
+        for fighter in TournamentFighter::ALL {
+            assert_eq!(roster_table_address(fighter.into()), table_address(fighter));
+        }
+        for fighter in RosterFighter::ALL {
+            let table = roster_table_address(fighter);
+            assert!(in_bank(table) && in_bank(table + FIGHTER_SPAN - 1));
+            assert_eq!(fighter_of_table(table), fighter.tournament());
+        }
+        assert!(in_bank(DATA_BANK_END) && !in_bank(DATA_BANK_END + 1));
+        assert!(!in_bank(ARCADE_TEXT_BASE));
     }
 
     #[test]
