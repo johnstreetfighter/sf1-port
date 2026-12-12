@@ -5,19 +5,17 @@ use crate::data_bank::GROUND;
 use crate::era::EraFamily::{Sf1Plus, Sf4, Sf5, Sf6, SfZ};
 use crate::fight_reader::FighterAccent;
 use crate::roster::TournamentFighter::{Birdie, Eagle, Joe, Lee, Mike, Retsu};
-use crate::era_fight::sf5::SKILL_ONE;
+use crate::era_fight::sf5::{BreakFood, SKILL_ONE};
 use sf_video::move_effects::accent::AccentKind::{self, *};
 use sf_video::sprite_bank::{sprite_slot, ROM_SPRITE_TILES};
 
-/// Which snack Break Time shows, held and then eaten. Each use adds 16 to
-/// his V-meter before the snack is drawn, so the read stays the same for the
-/// whole move and the snack changes from one use to the next, with nothing
-/// added to the fight state. A full gauge, or no gauge, keeps one snack.
-fn break_time_snack(meter: u8) -> (AccentKind, AccentKind) {
-    match meter / 16 % 3 {
-        0 => (BirdieDonut, BirdieDonutBitten),
-        1 => (BirdieCan, BirdieCanTipped),
-        _ => (BirdieBanana, BirdieBananaPeeled),
+/// Which snack Break Time shows, held and then eaten: the one its command
+/// picked (#279), kept in his V-system state for the whole move.
+fn break_time_snack(food: BreakFood) -> (AccentKind, AccentKind) {
+    match food {
+        BreakFood::Donut => (BirdieDonut, BirdieDonutBitten),
+        BreakFood::Can => (BirdieCan, BirdieCanTipped),
+        BreakFood::Banana => (BirdieBanana, BirdieBananaPeeled),
     }
 }
 
@@ -45,9 +43,9 @@ impl Bus<'_> {
             // Break Time with his approved art (ES12, #17): the snack held by
             // his chin on his headbutt wind-up, then bitten on his banked
             // eating pose. Without the art the move shows neither.
-            (Birdie, Sf5, SKILL_ONE, 0x2820) => (break_time_snack(state.sf5.meter()).0, self.move_accent_anchor(entity, 0, 0)),
+            (Birdie, Sf5, SKILL_ONE, 0x2820) => (break_time_snack(state.sf5.break_food()).0, self.move_accent_anchor(entity, 0, 0)),
             (Birdie, Sf5, SKILL_ONE, code) if sprite_slot(code) >= ROM_SPRITE_TILES => {
-                (break_time_snack(state.sf5.meter()).1, self.move_accent_anchor(entity, 0, 0))
+                (break_time_snack(state.sf5.break_food()).1, self.move_accent_anchor(entity, 0, 0))
             }
             (Birdie, _, 0x19, 0x28a0) if what_if => (BirdieRush, self.birdie_wake_anchor(entity)),
             (Birdie, SfZ, 0x29, 0x2726 | 0x28a0) if state.alpha_super_level(move_id) != 0 => {

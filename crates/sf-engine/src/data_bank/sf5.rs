@@ -260,10 +260,14 @@ fn write_break_time(
     s.hold(stance.0, stance.0.top_on_ground(), 7, stance.1, 0, 0);
     s.end();
 
+    // The peel or the can goes down as he lowers his hand (#279; our
+    // timing: SFV's own V-Skill lasts longer than this stand-in's).
+    let drop = region.put(&[ROUTINE_BREAK_DROP, 0, 0, 0]);
     let eating = region.here();
     let mut s = Stream::new(region, stance.0, stance.0.top_on_ground());
     s.hold(hold, hold.top_on_ground(), BREAK_HOLD_FRAMES, hold_boxes, 0, 0);
     s.hold(eat, eat.top_on_ground(), 23 - 2 * BREAK_HOLD_FRAMES, eat_boxes, 0, 0);
+    s.call(drop, 0);
     s.hold(hold, hold.top_on_ground(), BREAK_HOLD_FRAMES, hold_boxes, 0, 0);
     s.hold(stance.0, stance.0.top_on_ground(), 7, stance.1, 0, 0);
     s.end();

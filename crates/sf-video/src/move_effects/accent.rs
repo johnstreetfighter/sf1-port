@@ -24,6 +24,10 @@ pub enum AccentKind {
     BirdieCanTipped,
     BirdieBanana,
     BirdieBananaPeeled,
+    /// His Break Time leftovers on the floor (#279): the peel lying flat
+    /// and the can rolling on its side.
+    BirdieFloorPeel,
+    BirdieFloorCan,
     EagleStrike,
     EagleSuper,
     RetsuKick,
@@ -53,7 +57,7 @@ pub fn accent_frame(kind: AccentKind, age: u8, x: i32, y: i32, flip: bool) -> Ve
         JaguarKick | JaguarRevolver | JaguarRise | ShippuKick | ShippuSpiral | DragonlashFlame
         | Shinryuken | GurenSweep => kick_accent(kind, age, x, y, flip),
         BirdieRush | BirdieSuper | BirdieDonut | BirdieDonutBitten | BirdieCan | BirdieCanTipped
-        | BirdieBanana | BirdieBananaPeeled | EagleStrike | EagleSuper | RetsuKick | RetsuKiai | LeePalm
+        | BirdieBanana | BirdieBananaPeeled | BirdieFloorPeel | BirdieFloorCan | EagleStrike | EagleSuper | RetsuKick | RetsuKiai | LeePalm
         | MikePunch | JoeKick => roster_accent(kind, age, x, y, flip),
         GekiShuriken | GekiShurikenImpact | GekiVanish | SatsuiGlide | SatsuiImpact => {
             bonus_accent(kind, age, x, y, flip)

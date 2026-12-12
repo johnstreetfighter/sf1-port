@@ -25,6 +25,15 @@ static BIRDIE_SNACKS: LazyLock<[Strip; 6]> = LazyLock::new(|| {
     ]
     .map(|bytes| Strip::decode(bytes, 1, SNACK_ANCHOR))
 });
+/// The leftovers on the floor (#279): a peel lying flat and a can on its
+/// side, small stand-ins in the snacks' own colours until their own art,
+/// each standing on the bottom row of its 16-pixel sheet.
+static BIRDIE_FLOOR: LazyLock<[Strip; 2]> = LazyLock::new(|| {
+    [
+        Strip::decode(include_bytes!("roster/birdie-floor-peel.png"), 1, (8, 15)),
+        Strip::decode(include_bytes!("roster/birdie-floor-can.png"), 1, (8, 15)),
+    ]
+});
 static EAGLE_STRIKE: LazyLock<Strip> =
     LazyLock::new(|| Strip::decode(include_bytes!("roster/eagle-strike.png"), FRAMES, (19, 16)));
 static EAGLE_SUPER: LazyLock<Strip> =
@@ -58,6 +67,11 @@ pub(super) fn roster_accent(
         BirdieBananaPeeled => Some(5),
         _ => None,
     };
+    match kind {
+        BirdieFloorPeel => return BIRDIE_FLOOR[0].place(0, x, y, flip),
+        BirdieFloorCan => return BIRDIE_FLOOR[1].place(0, x, y, flip),
+        _ => {}
+    }
     if let Some(snack) = snack {
         return BIRDIE_SNACKS[snack].place(0, x, y, flip);
     }

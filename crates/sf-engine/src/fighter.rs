@@ -40,6 +40,7 @@ use crate::machine::MachineState;
 use crate::roster::PlayMode;
 
 mod command_normals;
+pub mod floor;
 mod kessen_stun;
 mod move_effects;
 mod ryu_walk_pacing;
@@ -1859,6 +1860,11 @@ impl Bus<'_> {
             }
             crate::data_bank::ROUTINE_ST_SHORYUREPPA_POSTURE => {
                 self.set_eb(me, 9, self.rb(r + 1));
+                Some(Resume::Control)
+            }
+            // Birdie's Break Time leftover, dropped from his eating stream (#279).
+            crate::data_bank::ROUTINE_BREAK_DROP => {
+                self.floor_drop(me);
                 Some(Resume::Control)
             }
             crate::data_bank::ROUTINE_POSE_ORIGIN => {
@@ -4591,6 +4597,7 @@ impl Bus<'_> {
                 self.era_clear_projectile(s);
             }
         }
+        self.run_floor();
     }
 
     /// 0x42d46: one effect object's frame: first-frame sound, hold
@@ -5541,6 +5548,8 @@ impl Bus<'_> {
                 self.set_ew(s, 6, self.ew(s, 6).wrapping_add(back));
             }
         }
+        // So do Birdie's Break Time leftovers (#279).
+        self.floor_scroll(d3);
     }
 
     fn resolve_dramatic_camera(&mut self) {

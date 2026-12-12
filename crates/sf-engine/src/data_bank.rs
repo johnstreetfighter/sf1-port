@@ -273,6 +273,9 @@ pub const ROUTINE_ST_KEN_KICK_STEP: u8 = 25;
 /// Birdie's Break Time: load the eating stream at +8 where move effects draw
 /// his snack, else the plain stream at +4 (ES12, #17).
 pub const ROUTINE_BREAK_TIME: u8 = 26;
+/// Birdie's Break Time leftover: the peel or the can his command picked,
+/// dropped ahead of him from the eating stream (#279).
+pub const ROUTINE_BREAK_DROP: u8 = 27;
 
 /// Private SF6 Ashura travel frame. This leaves the ordinary hurtbox active.
 pub(crate) const SF6_ASHURA_GLIDE: u8 = 0x04;

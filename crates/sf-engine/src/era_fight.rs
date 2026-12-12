@@ -1274,6 +1274,8 @@ pub struct EraCombatState {
     pub(crate) signature_projectiles: [Option<sf_video::move_effects::signature::ProjectileKind>; PROJECTILE_SLOTS],
     pub(crate) projectile_sparks: [Option<sf_video::move_effects::signature::ImpactKind>; PROJECTILE_SLOTS],
     projectiles: [EraProjectileState; PROJECTILE_SLOTS],
+    /// Birdie's Break Time leftovers on the floor (#279).
+    pub(crate) floor: [Option<crate::fighter::floor::FloorObject>; crate::fighter::floor::FLOOR_SLOTS],
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -1406,13 +1408,15 @@ impl crate::canonical::Canonical for EraCombatState {
             signature_projectiles: _,
             projectile_sparks: _,
             projectiles,
+            floor,
         } = self;
-        out.tag("EraCombatState.v2");
+        out.tag("EraCombatState.v3");
         selections.encode(out);
         fighters.encode(out);
         arcade_step.encode(out);
         freeze.encode(out);
         projectiles.encode(out);
+        floor.encode(out);
     }
 }
 
@@ -1485,6 +1489,7 @@ impl Bus<'_> {
         self.toggle_state.era.gauge_drive_spends = [false; 3];
         self.toggle_state.era.gauge_v_trigger_spends = [false; 3];
         self.toggle_state.era.projectiles = [EraProjectileState::default(); PROJECTILE_SLOTS];
+        self.toggle_state.era.floor = Default::default();
         for (index, ps) in self.era_player_slots().into_iter().enumerate() {
             let Some(ps) = ps else { continue };
             let fighter = TournamentFighter::from_move_table(self.rl(ps + 0x12));
@@ -1639,6 +1644,7 @@ impl Bus<'_> {
             era.gauge_drive_spends = [false; 3];
             era.gauge_v_trigger_spends = [false; 3];
             era.projectiles = [EraProjectileState::default(); PROJECTILE_SLOTS];
+            era.floor = Default::default();
         }
     }
 
@@ -2485,6 +2491,16 @@ impl Bus<'_> {
 }
 
 impl EraCombatState {
+    /// Birdie's Break Time leftovers on the floor (#279), two slots a side.
+    pub fn floor(&self) -> &[Option<crate::fighter::floor::FloorObject>; crate::fighter::floor::FLOOR_SLOTS] {
+        &self.floor
+    }
+
+    /// Take every leftover off the floor.
+    pub fn clear_floor(&mut self) {
+        self.floor = Default::default();
+    }
+
     pub fn projectiles(&self) -> &[EraProjectileState; PROJECTILE_SLOTS] {
         &self.projectiles
     }
