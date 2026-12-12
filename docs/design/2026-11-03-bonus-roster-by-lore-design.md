@@ -78,7 +78,7 @@ Something happened to them at the 1987 tournament, or because of it.
 | **Guile** | Ken's brother-in-law. Eagle fights him in Eagle's story in the handheld Alpha 3. | 26 (born 23 December 1960) |
 | **Dhalsim** | Retsu's friend. Sagat trains with him in UDON and *Street Fighter X Tekken*. | 34 (born 22 November 1952) |
 | **Oro** | Retsu knew him. | Over 140 in SF3 (about 1997) |
-| **Dorai** | Chun-Li's father, Gen's old friend, from whom he learned the Genden kick. Never playable: his moveset is ours to design, starting from that kick. | Adult |
+| **Dorai** | Chun-Li's father, Gen's old friend, who learned the Genden kick from Gen and taught it to Chun-Li (corrected 2026-12-12; see `docs/research/dorai-1987-look-sources.md`). Never playable: his moveset is ours to design, starting from that kick. | Adult |
 
 ### Wave 3: existed in 1987 (16)
 

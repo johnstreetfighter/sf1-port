@@ -126,7 +126,7 @@ The maintainer had Gemini research the same question. Its output (a Google Doc a
 - The pantyhose detail in the Polygon oral history.
 - The SF6 World Tour "A Bond with Chun-Li" childhood memories.
 
-**Gemini's concept sheets** are AI-generated images. Each is headed "CAPCOM DESIGN DIVISION", which they are not: they are mood boards, never references or sources. The Tao-inspired sheet matches the proposal here closely: a short-sleeved royal-blue top with frog buttons, a gold sash, blue apron panels front and back with gold edging, wide navy trousers gathered into white boots, uncovered buns with yellow ribbons, and spiked cuffs. The Interpol sheet puts a cropped denim-style jacket over a white shirt, with a holster and a badge pendant.
+**Gemini's concept sheets** are AI-generated images the maintainer asked for as inspiration. Each is headed "CAPCOM DESIGN DIVISION", which they are not, so they serve as mood boards, never references or sources. The Tao-inspired sheet matches the proposal here closely: a short-sleeved royal-blue top with frog buttons, a gold sash, blue apron panels front and back with gold edging, wide navy trousers gathered into white boots, uncovered buns with yellow ribbons, and spiked cuffs. The Interpol sheet puts a cropped denim-style jacket over a white shirt, with a holster and a badge pendant.
 
 ---
 
