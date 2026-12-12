@@ -6,6 +6,8 @@
 
 [ADR-0023](0023-character-themes-and-separate-native-score-storage.md) assigns Evil Ryu a separate command and specifies when a match selects its theme.
 
+[ADR-0031](0031-select-screen-two-layouts-and-stance-pose-tiles.md) replaces decision 2 below (the centre-grid select): two layouts, busts in the frames, tiles cut from stance poses, and sizes that step with the roster.
+
 ## Context
 
 Per [`ADR-0008`](0008-bonus-roster-chosen-by-lore.md) and [`docs/design/2026-11-03-bonus-roster-by-lore-design.md`](../design/2026-11-03-bonus-roster-by-lore-design.md), the complete roster grows from the 12 original tournament fighters to **40 fighters** (`12 + 28` lore-admitted bonus challengers) across three ordered release waves:

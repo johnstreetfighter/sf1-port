@@ -167,6 +167,8 @@ This design specifies **Project 6 (Wave 1)**:
 
 ### 5.2 Pillar 2 — The 40-Slot Character Select Screen (`crates/sf-engine/src/front/select.rs`)
 
+> **Superseded on 2026-12-12 by [ADR-0031](../adr/0031-select-screen-two-layouts-and-stance-pose-tiles.md)**: layout B (VS look) for Local, Training and Online, layout C (tall bust frame, larger grid) for Arcade, World Tour and Dramatic Battle picks; tiles cut from stance poses; sizes step with the roster. BC2 (#28) carries the current scope.
+
 ```
 +--------------------------------------------------------------------------+
 |                              PLAYER SELECT                               |

@@ -129,7 +129,7 @@ If a wave 1 or wave 2 fighter fails their last lore check, that wave gets smalle
 
    For a fighter who was never playable (Dorai), every later era style is a what-if.
 4. **Waves release in order: 1, 2, 3.**
-5. **Wave 1 adds to Arcade, as an option.** Evil Ryu is the Ryu who scarred Sagat, and Bison appears after Thailand. Both appear only as secret challengers, when `enable_bonus_challengers` and `enable_secret_arcade_intrusions` are on, under the Bonus Rival Exhibition Rule: losing to them costs nothing. The default Arcade and its 10 country opponents do not change (user, 2026-11-03). Wave 1's spec designs the exact shape.
+5. **Wave 1 adds to Arcade, as an option.** *(2026-12-12: Evil Ryu and Bison are also pickable in Arcade and play the ladder; with intrusions on they still appear as secret challengers. The default Arcade is unchanged with the switch off.)* Evil Ryu is the Ryu who scarred Sagat, and Bison appears after Thailand. Both appear only as secret challengers, when `enable_bonus_challengers` and `enable_secret_arcade_intrusions` are on, under the Bonus Rival Exhibition Rule: losing to them costs nothing. The default Arcade and its 10 country opponents do not change (user, 2026-11-03). Wave 1's spec designs the exact shape.
 6. **SF1 and SF1+ are native styles for every bonus challenger**, because this is their 1987 debut. They are not what-ifs. `enable_what_if_styles` covers only the later eras a fighter missed, so all 28 appear whenever `enable_bonus_challengers` is on (user, 2026-11-03). This replaces the 2026-10-28 design's `[WHAT-IF] SF1` marking for bonus challengers.
 7. **Each wave gets its own spec and tickets when work on it starts**, not before.
 8. **One switch.** `enable_bonus_challengers` covers all three waves, and the select screen filter stays two-way: the 12, or everyone released so far. No switch per wave (user, 2026-11-03, grilling).
@@ -144,6 +144,8 @@ If a wave 1 or wave 2 fighter fails their last lore check, that wave gets smalle
    This moves *Hyper* off era styles. The era-styles edition (project 4) is now *Street Fighter: The World Tournament, Anniversary Edition*, after *Hyper Street Fighter II: The Anniversary Edition*, which let each fighter pick any revision. The edition lineage in `CONTEXT.md` records both.
 
 ## 6. The select screen
+
+> **Superseded on 2026-12-12 by [ADR-0031](../adr/0031-select-screen-two-layouts-and-stance-pose-tiles.md).** Two-sided screens keep the VS look (bust frames on top, tiles below); one-picker screens use a tall bust frame and a larger grid. Tiles are cut from stance poses, sizes step with the roster, and drawn portraits are a stretch goal after wave 3. The text below is kept as the record of the earlier plan.
 
 The select screen is redesigned once, for 40, and that redesign ships with wave 1. Later waves fill slots in a layout that already holds the full roster.
 

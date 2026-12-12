@@ -186,6 +186,10 @@ _Avoid_: demo mode, idle screen
 What the player chose to play: Arcade, Local or Training.
 _Avoid_: game mode (the original program's own mode byte), ruleset preset
 
+**Roster filter**:
+The select screen's two-way view when bonus challengers are on: everyone released so far (where it opens), or the twelve tournament fighters alone. Faithful 1987 never shows bonus challengers.
+_Avoid_: 1987 mode, roster toggle, wave filter
+
 **Local**:
 The two-player fight on one machine, the original game's two-player mode under the front end.
 _Avoid_: versus (bare), multiplayer (bare), couch play
