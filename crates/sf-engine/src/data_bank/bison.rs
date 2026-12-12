@@ -87,7 +87,7 @@ pub const BOXES: [(&str, PixelBoxes); N] = [
         ("get-up-2", PixelBoxes { push: [17, 8, 45, 84], head: [27, 0, 48, 16], body: [10, 0, 53, 84], attack: None }),
         ("throw-grab", PixelBoxes { push: [20, 8, 49, 104], head: [35, 0, 54, 16], body: [18, 0, 66, 104], attack: None }),
         ("throw-toss", PixelBoxes { push: [20, 8, 49, 113], head: [22, 0, 52, 16], body: [20, 0, 67, 113], attack: None }),
-        ("jumping-heavy-kick", PixelBoxes { push: [36, 8, 81, 95], head: [5, 0, 22, 16], body: [4, 0, 68, 95], attack: Some([106, 35, 134, 51]) }),
+        ("jumping-heavy-kick", PixelBoxes { push: [32, 7, 71, 84], head: [4, 0, 19, 14], body: [4, 0, 60, 84], attack: Some([93, 31, 118, 45]) }),
         // The Skull Diver strikes with his fists, diving.
         ("skull-diver", PixelBoxes { push: [27, 8, 55, 101], head: [16, 0, 25, 16], body: [16, 0, 73, 101], attack: Some([58, 80, 82, 101]) }),
         ("devil-reverse-1", PixelBoxes { push: [23, 8, 51, 77], head: [17, 0, 41, 16], body: [10, 0, 64, 77], attack: None }),

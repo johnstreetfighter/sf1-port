@@ -249,11 +249,12 @@
         {
           "candidate": 1,
           "pose": "stance",
-          "crc32": "023035c5",
+          "crc32": "4d20d0d2",
           "touch_ups": [
             "Recovered from its 5.25-pixel grid (one colour per cell), mapped to his pens.",
             "Holes filled: specks of his grey shading that the background cut took for the grey background, where enclosed by his outline (holes of 40 pixels or fewer), recoloured from the same cells (the maintainer saw them on the review page).",
-            "Edge pixels restored: shading only faintly unlike the flat grey background (glove and boot edges) is kept where it touches his body (the maintainer saw see-through edges on the crouching strong)."
+            "Edge pixels restored: shading only faintly unlike the flat grey background (glove and boot edges) is kept where it touches his body (the maintainer saw see-through edges on the crouching strong).",
+            "2026-12-11: 2 grey edge pixels beside his red cloth (faint edge shading the recovery kept) recoloured to his dark red outline pen. Approved on the review page."
           ]
         },
         {
@@ -374,11 +375,12 @@
         {
           "candidate": 1,
           "pose": "crusher-torpedo",
-          "crc32": "6578e41d",
+          "crc32": "0affc4d7",
           "touch_ups": [
             "Recovered from its 5.25-pixel grid (one colour per cell), mapped to his pens.",
             "Holes filled: specks of his grey shading that the background cut took for the grey background, where enclosed by his outline (holes of 40 pixels or fewer), recoloured from the same cells (the maintainer saw them on the review page).",
-            "Edge pixels restored: shading only faintly unlike the flat grey background (glove and boot edges) is kept where it touches his body (the maintainer saw see-through edges on the crouching strong)."
+            "Edge pixels restored: shading only faintly unlike the flat grey background (glove and boot edges) is kept where it touches his body (the maintainer saw see-through edges on the crouching strong).",
+            "2026-12-11: 1 grey edge pixel beside his red cloth (faint edge shading the recovery kept) recoloured to his dark red outline pen. Approved on the review page."
           ]
         }
       ],
@@ -431,21 +433,23 @@
         {
           "candidate": 0,
           "pose": "walk-1",
-          "crc32": "98df0f99",
+          "crc32": "cfa4afaa",
           "touch_ups": [
             "Recovered from its 5.25-pixel grid (one colour per cell), mapped to his pens.",
             "Holes filled: specks of his grey shading that the background cut took for the grey background, where enclosed by his outline (holes of 40 pixels or fewer), recoloured from the same cells (the maintainer saw them on the review page).",
-            "Edge pixels restored: shading only faintly unlike the flat grey background (glove and boot edges) is kept where it touches his body (the maintainer saw see-through edges on the crouching strong)."
+            "Edge pixels restored: shading only faintly unlike the flat grey background (glove and boot edges) is kept where it touches his body (the maintainer saw see-through edges on the crouching strong).",
+            "2026-12-11: 1 grey edge pixel beside his red cloth (faint edge shading the recovery kept) recoloured to his dark red outline pen. Approved on the review page."
           ]
         },
         {
           "candidate": 0,
           "pose": "walk-2",
-          "crc32": "9eb2f219",
+          "crc32": "470f1e06",
           "touch_ups": [
             "Recovered from its 5.25-pixel grid (one colour per cell), mapped to his pens.",
             "Holes filled: specks of his grey shading that the background cut took for the grey background, where enclosed by his outline (holes of 40 pixels or fewer), recoloured from the same cells (the maintainer saw them on the review page).",
-            "Edge pixels restored: shading only faintly unlike the flat grey background (glove and boot edges) is kept where it touches his body (the maintainer saw see-through edges on the crouching strong)."
+            "Edge pixels restored: shading only faintly unlike the flat grey background (glove and boot edges) is kept where it touches his body (the maintainer saw see-through edges on the crouching strong).",
+            "2026-12-11: 1 grey edge pixel beside his red cloth (faint edge shading the recovery kept) recoloured to his dark red outline pen. Approved on the review page."
           ]
         }
       ],
@@ -498,21 +502,23 @@
         {
           "candidate": 0,
           "pose": "walk-3",
-          "crc32": "1c51cc40",
+          "crc32": "63b670d0",
           "touch_ups": [
             "Recovered from its 5.25-pixel grid (one colour per cell), mapped to his pens.",
             "Holes filled: specks of his grey shading that the background cut took for the grey background, where enclosed by his outline (holes of 40 pixels or fewer), recoloured from the same cells (the maintainer saw them on the review page).",
-            "Edge pixels restored: shading only faintly unlike the flat grey background (glove and boot edges) is kept where it touches his body (the maintainer saw see-through edges on the crouching strong)."
+            "Edge pixels restored: shading only faintly unlike the flat grey background (glove and boot edges) is kept where it touches his body (the maintainer saw see-through edges on the crouching strong).",
+            "2026-12-11: 1 grey edge pixel beside his red cloth (faint edge shading the recovery kept) recoloured to his dark red outline pen. Approved on the review page."
           ]
         },
         {
           "candidate": 0,
           "pose": "walk-4",
-          "crc32": "55fa2e3f",
+          "crc32": "fc5a990a",
           "touch_ups": [
             "Recovered from its 5.25-pixel grid (one colour per cell), mapped to his pens.",
             "Holes filled: specks of his grey shading that the background cut took for the grey background, where enclosed by his outline (holes of 40 pixels or fewer), recoloured from the same cells (the maintainer saw them on the review page).",
-            "Edge pixels restored: shading only faintly unlike the flat grey background (glove and boot edges) is kept where it touches his body (the maintainer saw see-through edges on the crouching strong)."
+            "Edge pixels restored: shading only faintly unlike the flat grey background (glove and boot edges) is kept where it touches his body (the maintainer saw see-through edges on the crouching strong).",
+            "2026-12-11: 1 grey edge pixel beside his red cloth (faint edge shading the recovery kept) recoloured to his dark red outline pen. Approved on the review page."
           ]
         }
       ],
@@ -611,11 +617,12 @@
         {
           "candidate": 0,
           "pose": "block",
-          "crc32": "3d77f49d",
+          "crc32": "0e703171",
           "touch_ups": [
             "Recovered from its 5.25-pixel grid (one colour per cell), mapped to his pens.",
             "Holes filled: specks of his grey shading that the background cut took for the grey background, where enclosed by his outline (holes of 40 pixels or fewer), recoloured from the same cells (the maintainer saw them on the review page).",
-            "Edge pixels restored: shading only faintly unlike the flat grey background (glove and boot edges) is kept where it touches his body (the maintainer saw see-through edges on the crouching strong)."
+            "Edge pixels restored: shading only faintly unlike the flat grey background (glove and boot edges) is kept where it touches his body (the maintainer saw see-through edges on the crouching strong).",
+            "2026-12-11: 1 grey edge pixel beside his red cloth (faint edge shading the recovery kept) recoloured to his dark red outline pen. Approved on the review page."
           ]
         }
       ],
@@ -853,21 +860,23 @@
         {
           "candidate": 0,
           "pose": "jump-up",
-          "crc32": "ce38b423",
+          "crc32": "25f8f1f7",
           "touch_ups": [
             "Recovered from its 5.25-pixel grid (one colour per cell), mapped to his pens.",
             "Holes filled: specks of his grey shading that the background cut took for the grey background, where enclosed by his outline (holes of 40 pixels or fewer), recoloured from the same cells (the maintainer saw them on the review page).",
-            "Edge pixels restored: shading only faintly unlike the flat grey background (glove and boot edges) is kept where it touches his body (the maintainer saw see-through edges on the crouching strong)."
+            "Edge pixels restored: shading only faintly unlike the flat grey background (glove and boot edges) is kept where it touches his body (the maintainer saw see-through edges on the crouching strong).",
+            "2026-12-11: 1 grey edge pixel beside his red cloth (faint edge shading the recovery kept) recoloured to his dark red outline pen. Approved on the review page."
           ]
         },
         {
           "candidate": 0,
           "pose": "jump-tuck",
-          "crc32": "5052f5a6",
+          "crc32": "4b2cdd16",
           "touch_ups": [
             "Recovered from its 5.25-pixel grid (one colour per cell), mapped to his pens.",
             "Holes filled: specks of his grey shading that the background cut took for the grey background, where enclosed by his outline (holes of 40 pixels or fewer), recoloured from the same cells (the maintainer saw them on the review page).",
-            "Edge pixels restored: shading only faintly unlike the flat grey background (glove and boot edges) is kept where it touches his body (the maintainer saw see-through edges on the crouching strong)."
+            "Edge pixels restored: shading only faintly unlike the flat grey background (glove and boot edges) is kept where it touches his body (the maintainer saw see-through edges on the crouching strong).",
+            "2026-12-11: 5 grey edge pixels beside his red cloth (faint edge shading the recovery kept) recoloured to his dark red outline pen. Approved on the review page."
           ]
         }
       ],
@@ -1433,10 +1442,11 @@
         {
           "candidate": 0,
           "pose": "crouch-hit",
-          "crc32": "342416a4",
+          "crc32": "dc99ff7e",
           "touch_ups": [
             "Recovered from its 5.25-pixel grid (one colour per cell), mapped to his pens; small enclosed holes filled.",
-            "Edge pixels restored: shading only faintly unlike the flat grey background (glove and boot edges) is kept where it touches his body (the maintainer saw see-through edges on the crouching strong)."
+            "Edge pixels restored: shading only faintly unlike the flat grey background (glove and boot edges) is kept where it touches his body (the maintainer saw see-through edges on the crouching strong).",
+            "2026-12-11: 1 grey edge pixel beside his red cloth (faint edge shading the recovery kept) recoloured to his dark red outline pen. Approved on the review page."
           ]
         }
       ],
@@ -1535,10 +1545,12 @@
         {
           "candidate": 0,
           "pose": "get-up-1",
-          "crc32": "28c5c23e",
+          "crc32": "55042e4f",
           "touch_ups": [
             "Recovered from its 5.25-pixel grid (one colour per cell), mapped to his pens; small enclosed holes filled.",
-            "Edge pixels restored: shading only faintly unlike the flat grey background (glove and boot edges) is kept where it touches his body (the maintainer saw see-through edges on the crouching strong)."
+            "Edge pixels restored: shading only faintly unlike the flat grey background (glove and boot edges) is kept where it touches his body (the maintainer saw see-through edges on the crouching strong).",
+            "2026-12-11: 4 grey edge pixels beside his red cloth (faint edge shading the recovery kept) recoloured to his dark red outline pen. Approved on the review page.",
+            "2026-12-11: a 3-pixel stray whisker removed."
           ]
         },
         {
@@ -1600,10 +1612,11 @@
         {
           "candidate": 1,
           "pose": "throw-grab",
-          "crc32": "6e33710e",
+          "crc32": "75ce9029",
           "touch_ups": [
             "Recovered from its 5.25-pixel grid (one colour per cell), mapped to his pens; small enclosed holes filled.",
-            "Edge pixels restored: shading only faintly unlike the flat grey background (glove and boot edges) is kept where it touches his body (the maintainer saw see-through edges on the crouching strong)."
+            "Edge pixels restored: shading only faintly unlike the flat grey background (glove and boot edges) is kept where it touches his body (the maintainer saw see-through edges on the crouching strong).",
+            "2026-12-11: 1 grey edge pixel beside his red cloth (faint edge shading the recovery kept) recoloured to his dark red outline pen. Approved on the review page."
           ]
         }
       ],
@@ -1777,10 +1790,11 @@
         {
           "candidate": 1,
           "pose": "crouch-fierce",
-          "crc32": "c0a0526e",
+          "crc32": "8e4703f7",
           "touch_ups": [
             "Recovered from its 5.25-pixel grid (one colour per cell), mapped to his pens; small enclosed holes filled.",
-            "Edge pixels restored: shading only faintly unlike the flat grey background (glove and boot edges) is kept where it touches his body (the maintainer saw see-through edges on the crouching strong)."
+            "Edge pixels restored: shading only faintly unlike the flat grey background (glove and boot edges) is kept where it touches his body (the maintainer saw see-through edges on the crouching strong).",
+            "2026-12-11: 30 grey edge pixels beside his red cloth (faint edge shading the recovery kept) recoloured to his dark red outline pen. Approved on the review page."
           ]
         }
       ],
@@ -2104,10 +2118,11 @@
         {
           "candidate": 0,
           "pose": "throw-toss",
-          "crc32": "7ce23b0f",
+          "crc32": "522c3b68",
           "touch_ups": [
             "Recovered from its 5.25-pixel grid (one colour per cell), mapped to his pens; small enclosed holes filled.",
-            "Edge pixels restored: shading only faintly unlike the flat grey background (glove and boot edges) is kept where it touches his body (the maintainer saw see-through edges on the crouching strong)."
+            "Edge pixels restored: shading only faintly unlike the flat grey background (glove and boot edges) is kept where it touches his body (the maintainer saw see-through edges on the crouching strong).",
+            "2026-12-11: 2 grey edge pixels beside his red cloth (faint edge shading the recovery kept) recoloured to his dark red outline pen. Approved on the review page."
           ]
         }
       ],
@@ -2530,17 +2545,19 @@
         {
           "candidate": 1,
           "pose": "devil-reverse-1",
-          "crc32": "a36dbfae",
+          "crc32": "eddacb83",
           "touch_ups": [
-            "Recovered from its 5.25-pixel grid (one colour per cell; faint edge shading kept where it touches him), mapped to his pens; small enclosed holes filled."
+            "Recovered from its 5.25-pixel grid (one colour per cell; faint edge shading kept where it touches him), mapped to his pens; small enclosed holes filled.",
+            "2026-12-11: 12 grey edge pixels beside his red cloth (faint edge shading the recovery kept) recoloured to his dark red outline pen. Approved on the review page."
           ]
         },
         {
           "candidate": 1,
           "pose": "devil-reverse-2",
-          "crc32": "b89380e2",
+          "crc32": "764ad751",
           "touch_ups": [
-            "Recovered from its 5.25-pixel grid (one colour per cell; faint edge shading kept where it touches him), mapped to his pens; small enclosed holes filled."
+            "Recovered from its 5.25-pixel grid (one colour per cell; faint edge shading kept where it touches him), mapped to his pens; small enclosed holes filled.",
+            "2026-12-11: 14 grey edge pixels beside his red cloth (faint edge shading the recovery kept) recoloured to his dark red outline pen. Approved on the review page."
           ]
         }
       ],
@@ -2593,10 +2610,12 @@
         {
           "candidate": 1,
           "pose": "knee-press-1",
-          "crc32": "6e10c7bd",
+          "crc32": "f0900764",
           "touch_ups": [
             "Recovered from its 5.25-pixel grid (one colour per cell; faint edge shading kept where it touches him), mapped to his pens; small enclosed holes filled.",
-            "Enlarged 20% (nearest neighbour) to his size."
+            "Enlarged 20% (nearest neighbour) to his size.",
+            "2026-12-11: 3 grey edge pixels beside his red cloth (faint edge shading the recovery kept) recoloured to his dark red outline pen. Approved on the review page.",
+            "2026-12-11: a loose stray pixel removed."
           ]
         },
         {
@@ -2658,9 +2677,10 @@
         {
           "candidate": 0,
           "pose": "head-press",
-          "crc32": "87aa6cf6",
+          "crc32": "d37fd7d7",
           "touch_ups": [
-            "Recovered from its 5.25-pixel grid (one colour per cell; faint edge shading kept where it touches him), mapped to his pens; small enclosed holes filled."
+            "Recovered from its 5.25-pixel grid (one colour per cell; faint edge shading kept where it touches him), mapped to his pens; small enclosed holes filled.",
+            "2026-12-11: 1 grey edge pixel beside his red cloth (faint edge shading the recovery kept) recoloured to his dark red outline pen. Approved on the review page."
           ]
         }
       ],
@@ -2722,10 +2742,11 @@
         {
           "candidate": 1,
           "pose": "psycho-shot",
-          "crc32": "8add0a4c",
+          "crc32": "06369380",
           "touch_ups": [
             "Recovered from its 5.25-pixel grid (one colour per cell; faint edge shading kept where it touches him), mapped to his pens; small enclosed holes filled.",
-            "Floor line in the bottom two rows removed, keeping only the pixels under his body."
+            "Floor line in the bottom two rows removed, keeping only the pixels under his body.",
+            "2026-12-11: 4 grey edge pixels beside his red cloth (faint edge shading the recovery kept) recoloured to his dark red outline pen. Approved on the review page."
           ]
         }
       ],
@@ -3303,10 +3324,11 @@
         {
           "candidate": 1,
           "pose": "psycho-inferno",
-          "crc32": "cdd1430a",
+          "crc32": "31853d22",
           "touch_ups": [
             "Recovered from its 5.25-pixel grid (one colour per cell; faint edge shading kept where it touches him), mapped to his pens; small enclosed holes filled.",
-            "Floor line in the bottom two rows removed, keeping only the pixels under his body."
+            "Floor line in the bottom two rows removed, keeping only the pixels under his body.",
+            "2026-12-11: 1 grey edge pixel beside his red cloth (faint edge shading the recovery kept) recoloured to his dark red outline pen. Approved on the review page."
           ]
         }
       ],
@@ -3424,25 +3446,30 @@
         {
           "candidate": 0,
           "pose": "warp",
-          "crc32": "adb8637d",
+          "crc32": "28a318af",
           "touch_ups": [
-            "Recovered from its 5.25-pixel grid (one colour per cell; faint edge shading kept where it touches him), mapped to his pens; small enclosed holes filled."
+            "Recovered from its 5.25-pixel grid (one colour per cell; faint edge shading kept where it touches him), mapped to his pens; small enclosed holes filled.",
+            "2026-12-11: 34 grey edge pixels beside his red cloth (faint edge shading the recovery kept) recoloured to his dark red outline pen. Approved on the review page.",
+            "2026-12-11: a patch of skin on the crossed hand recoloured to his white glove pens."
           ]
         },
         {
           "candidate": 0,
           "pose": "win",
-          "crc32": "97df1f26",
+          "crc32": "a921e580",
           "touch_ups": [
-            "Recovered from its 5.25-pixel grid (one colour per cell; faint edge shading kept where it touches him), mapped to his pens; small enclosed holes filled."
+            "Recovered from its 5.25-pixel grid (one colour per cell; faint edge shading kept where it touches him), mapped to his pens; small enclosed holes filled.",
+            "2026-12-11: 8 grey edge pixels beside his red cloth (faint edge shading the recovery kept) recoloured to his dark red outline pen. Approved on the review page."
           ]
         },
         {
           "candidate": 0,
           "pose": "air-hit",
-          "crc32": "a37995f3",
+          "crc32": "2eb86398",
           "touch_ups": [
-            "Recovered from its 5.25-pixel grid (one colour per cell; faint edge shading kept where it touches him), mapped to his pens; small enclosed holes filled."
+            "Recovered from its 5.25-pixel grid (one colour per cell; faint edge shading kept where it touches him), mapped to his pens; small enclosed holes filled.",
+            "2026-12-11: 216 grey edge pixels beside his red cloth (faint edge shading the recovery kept) recoloured to his dark red outline pen. Approved on the review page.",
+            "2026-12-11: bare hands recoloured to his white glove pens."
           ]
         }
       ],
@@ -3533,25 +3560,28 @@
         {
           "candidate": 1,
           "pose": "grabbed",
-          "crc32": "2227d250",
+          "crc32": "6d493f72",
           "touch_ups": [
-            "Recovered from its 5.25-pixel grid (one colour per cell; faint edge shading kept where it touches him), mapped to his pens; small enclosed holes filled."
+            "Recovered from its 5.25-pixel grid (one colour per cell; faint edge shading kept where it touches him), mapped to his pens; small enclosed holes filled.",
+            "2026-12-11: 20 grey edge pixels beside his red cloth (faint edge shading the recovery kept) recoloured to his dark red outline pen. Approved on the review page."
           ]
         },
         {
           "candidate": 1,
           "pose": "thrown-1",
-          "crc32": "ef8535c5",
+          "crc32": "87e62d56",
           "touch_ups": [
-            "Recovered from its 5.25-pixel grid (one colour per cell; faint edge shading kept where it touches him), mapped to his pens; small enclosed holes filled."
+            "Recovered from its 5.25-pixel grid (one colour per cell; faint edge shading kept where it touches him), mapped to his pens; small enclosed holes filled.",
+            "2026-12-11: 20 grey edge pixels beside his red cloth (faint edge shading the recovery kept) recoloured to his dark red outline pen. Approved on the review page."
           ]
         },
         {
           "candidate": 1,
           "pose": "thrown-2",
-          "crc32": "260b1242",
+          "crc32": "14b08724",
           "touch_ups": [
-            "Recovered from its 5.25-pixel grid (one colour per cell; faint edge shading kept where it touches him), mapped to his pens; small enclosed holes filled."
+            "Recovered from its 5.25-pixel grid (one colour per cell; faint edge shading kept where it touches him), mapped to his pens; small enclosed holes filled.",
+            "2026-12-11: 28 grey edge pixels beside his red cloth (faint edge shading the recovery kept) recoloured to his dark red outline pen. Approved on the review page."
           ]
         }
       ],
@@ -3604,9 +3634,10 @@
         {
           "candidate": 1,
           "pose": "intro-1",
-          "crc32": "f5d72893",
+          "crc32": "eccebbac",
           "touch_ups": [
-            "Recovered from its 5.25-pixel grid (one colour per cell; faint edge shading kept where it touches him), mapped to his pens; small enclosed holes filled."
+            "Recovered from its 5.25-pixel grid (one colour per cell; faint edge shading kept where it touches him), mapped to his pens; small enclosed holes filled.",
+            "2026-12-11: 1 grey edge pixel beside his red cloth (faint edge shading the recovery kept) recoloured to his dark red outline pen. Approved on the review page."
           ]
         },
         {
@@ -3834,9 +3865,10 @@
         {
           "candidate": 0,
           "pose": "strong-punch",
-          "crc32": "2215a48b",
+          "crc32": "ffb6a331",
           "touch_ups": [
-            "Recovered from its 4.45-pixel grid (one colour per cell; faint edge shading kept where it touches him), mapped to his pens; small enclosed holes filled."
+            "Recovered from its 4.45-pixel grid (one colour per cell; faint edge shading kept where it touches him), mapped to his pens; small enclosed holes filled.",
+            "2026-12-11: 4 grey edge pixels beside his red cloth (faint edge shading the recovery kept) recoloured to his dark red outline pen. Approved on the review page."
           ]
         }
       ],
@@ -3945,17 +3977,19 @@
         {
           "candidate": 0,
           "pose": "crouch-jab",
-          "crc32": "661fd512",
+          "crc32": "1592120c",
           "touch_ups": [
-            "Recovered from its 4.45-pixel grid (one colour per cell; faint edge shading kept where it touches him), mapped to his pens; small enclosed holes filled."
+            "Recovered from its 4.45-pixel grid (one colour per cell; faint edge shading kept where it touches him), mapped to his pens; small enclosed holes filled.",
+            "2026-12-11: 22 grey edge pixels beside his red cloth (faint edge shading the recovery kept) recoloured to his dark red outline pen. Approved on the review page."
           ]
         },
         {
           "candidate": 0,
           "pose": "crouch-strong",
-          "crc32": "603a40de",
+          "crc32": "aae38290",
           "touch_ups": [
-            "Recovered from its 4.45-pixel grid (one colour per cell; faint edge shading kept where it touches him), mapped to his pens; small enclosed holes filled."
+            "Recovered from its 4.45-pixel grid (one colour per cell; faint edge shading kept where it touches him), mapped to his pens; small enclosed holes filled.",
+            "2026-12-11: 16 grey edge pixels beside his red cloth (faint edge shading the recovery kept) recoloured to his dark red outline pen. Approved on the review page."
           ]
         }
       ],
@@ -4013,17 +4047,19 @@
         {
           "candidate": 0,
           "pose": "crouch-short",
-          "crc32": "d790e757",
+          "crc32": "1b621845",
           "touch_ups": [
-            "Recovered from its 4.45-pixel grid (one colour per cell; faint edge shading kept where it touches him), mapped to his pens; small enclosed holes filled."
+            "Recovered from its 4.45-pixel grid (one colour per cell; faint edge shading kept where it touches him), mapped to his pens; small enclosed holes filled.",
+            "2026-12-11: 10 grey edge pixels beside his red cloth (faint edge shading the recovery kept) recoloured to his dark red outline pen. Approved on the review page."
           ]
         },
         {
           "candidate": 0,
           "pose": "crouch-forward",
-          "crc32": "112c485c",
+          "crc32": "72b00238",
           "touch_ups": [
-            "Recovered from its 4.45-pixel grid (one colour per cell; faint edge shading kept where it touches him), mapped to his pens; small enclosed holes filled."
+            "Recovered from its 4.45-pixel grid (one colour per cell; faint edge shading kept where it touches him), mapped to his pens; small enclosed holes filled.",
+            "2026-12-11: 14 grey edge pixels beside his red cloth (faint edge shading the recovery kept) recoloured to his dark red outline pen. Approved on the review page."
           ]
         }
       ],
@@ -4081,9 +4117,10 @@
         {
           "candidate": 0,
           "pose": "jumping-strong",
-          "crc32": "e5644817",
+          "crc32": "1507b634",
           "touch_ups": [
-            "Recovered from its 4.45-pixel grid (one colour per cell; faint edge shading kept where it touches him), mapped to his pens; small enclosed holes filled."
+            "Recovered from its 4.45-pixel grid (one colour per cell; faint edge shading kept where it touches him), mapped to his pens; small enclosed holes filled.",
+            "2026-12-11: 18 grey edge pixels beside his red cloth (faint edge shading the recovery kept) recoloured to his dark red outline pen. Approved on the review page."
           ]
         }
       ],
@@ -4141,17 +4178,19 @@
         {
           "candidate": 1,
           "pose": "jumping-short",
-          "crc32": "f65be1b5",
+          "crc32": "ba2e9866",
           "touch_ups": [
-            "Recovered from its 4.45-pixel grid (one colour per cell; faint edge shading kept where it touches him), mapped to his pens; small enclosed holes filled."
+            "Recovered from its 4.45-pixel grid (one colour per cell; faint edge shading kept where it touches him), mapped to his pens; small enclosed holes filled.",
+            "2026-12-11: 17 grey edge pixels beside his red cloth (faint edge shading the recovery kept) recoloured to his dark red outline pen. Approved on the review page."
           ]
         },
         {
           "candidate": 1,
           "pose": "jumping-forward",
-          "crc32": "cbf72ea3",
+          "crc32": "7e680329",
           "touch_ups": [
-            "Recovered from its 4.45-pixel grid (one colour per cell; faint edge shading kept where it touches him), mapped to his pens; small enclosed holes filled."
+            "Recovered from its 4.45-pixel grid (one colour per cell; faint edge shading kept where it touches him), mapped to his pens; small enclosed holes filled.",
+            "2026-12-11: 4 grey edge pixels beside his red cloth (faint edge shading the recovery kept) recoloured to his dark red outline pen. Approved on the review page."
           ]
         }
       ],
@@ -4209,19 +4248,21 @@
         {
           "candidate": 0,
           "pose": "short-kick",
-          "crc32": "cf72026e",
+          "crc32": "ac5e7835",
           "touch_ups": [
             "Recovered from its 4.45-pixel grid (one colour per cell; faint edge shading kept where it touches him), mapped to his pens; small enclosed holes filled.",
-            "Floor line under the kicking leg trimmed to the strip under his standing foot."
+            "Floor line under the kicking leg trimmed to the strip under his standing foot.",
+            "2026-12-11: 17 grey edge pixels beside his red cloth (faint edge shading the recovery kept) recoloured to his dark red outline pen. Approved on the review page."
           ]
         },
         {
           "candidate": 0,
           "pose": "forward-kick",
-          "crc32": "bddad896",
+          "crc32": "0ae8d1a9",
           "touch_ups": [
             "Recovered from its 4.45-pixel grid (one colour per cell; faint edge shading kept where it touches him), mapped to his pens; small enclosed holes filled.",
-            "Floor line under the kicking leg trimmed to the strip under his standing foot."
+            "Floor line under the kicking leg trimmed to the strip under his standing foot.",
+            "2026-12-11: 4 grey edge pixels beside his red cloth (faint edge shading the recovery kept) recoloured to his dark red outline pen. Approved on the review page."
           ]
         }
       ],
@@ -4279,9 +4320,10 @@
         {
           "candidate": 1,
           "pose": "jumping-jab",
-          "crc32": "d129f4cc",
+          "crc32": "79df2ec7",
           "touch_ups": [
-            "Recovered from its 4.45-pixel grid (one colour per cell; faint edge shading kept where it touches him), mapped to his pens; small enclosed holes filled."
+            "Recovered from its 4.45-pixel grid (one colour per cell; faint edge shading kept where it touches him), mapped to his pens; small enclosed holes filled.",
+            "2026-12-11: 1 grey edge pixel beside his red cloth (faint edge shading the recovery kept) recoloured to his dark red outline pen. Approved on the review page."
           ]
         }
       ],
@@ -4492,9 +4534,10 @@
         {
           "candidate": 0,
           "pose": "fierce-punch",
-          "crc32": "8a00cb4d",
+          "crc32": "31f69a59",
           "touch_ups": [
-            "Recovered from its 4.45-pixel grid (one colour per cell; faint edge shading kept where it touches him), mapped to his pens; small enclosed holes filled."
+            "Recovered from its 4.45-pixel grid (one colour per cell; faint edge shading kept where it touches him), mapped to his pens; small enclosed holes filled.",
+            "2026-12-11: 9 grey edge pixels beside his red cloth (faint edge shading the recovery kept) recoloured to his dark red outline pen. Approved on the review page."
           ]
         }
       ],
@@ -4552,10 +4595,11 @@
         {
           "candidate": 0,
           "pose": "jumping-punch",
-          "crc32": "a948bb09",
+          "crc32": "206ecffa",
           "touch_ups": [
             "Recovered from its 4.45-pixel grid (one colour per cell; faint edge shading kept where it touches him), mapped to his pens; small enclosed holes filled.",
-            "Arm lengthened by hand: everything past a cut across the sleeve moved 8 pixels right, the gap filled by repeating the sleeve's cross-section (reach 68 to 74)."
+            "Arm lengthened by hand: everything past a cut across the sleeve moved 8 pixels right, the gap filled by repeating the sleeve's cross-section (reach 68 to 74).",
+            "2026-12-11: 13 grey edge pixels beside his red cloth (faint edge shading the recovery kept) recoloured to his dark red outline pen. Approved on the review page."
           ]
         }
       ],
@@ -4613,17 +4657,19 @@
         {
           "candidate": 0,
           "pose": "jumping-kick",
-          "crc32": "54bf6cc0",
+          "crc32": "801563c0",
           "touch_ups": [
-            "Recovered from its 4.45-pixel grid (one colour per cell; faint edge shading kept where it touches him), mapped to his pens; small enclosed holes filled."
+            "Recovered from its 4.45-pixel grid (one colour per cell; faint edge shading kept where it touches him), mapped to his pens; small enclosed holes filled.",
+            "2026-12-11: 21 grey edge pixels beside his red cloth (faint edge shading the recovery kept) recoloured to his dark red outline pen. Approved on the review page."
           ]
         },
         {
           "candidate": 1,
           "pose": "jumping-heavy-kick",
-          "crc32": "3da88677",
+          "crc32": "8f17dee4",
           "touch_ups": [
-            "Recovered from its 4.45-pixel grid (one colour per cell; faint edge shading kept where it touches him), mapped to his pens; small enclosed holes filled."
+            "Recovered from its 4.45-pixel grid (one colour per cell; faint edge shading kept where it touches him), mapped to his pens; small enclosed holes filled.",
+            "2026-12-11: recovered again from the same image at 4.15 pixels a cell (it was drawn on a finer 3.65-pixel grid, so came out about 15% larger than his other jumps): now 118x84, anchor [-44,-129], reach 74. Approved on the review page."
           ]
         }
       ],
@@ -4681,10 +4727,11 @@
         {
           "candidate": 1,
           "pose": "roundhouse",
-          "crc32": "43c7410b",
+          "crc32": "fdddaa1d",
           "touch_ups": [
             "Recovered from its 4.45-pixel grid (one colour per cell; faint edge shading kept where it touches him), mapped to his pens; small enclosed holes filled.",
-            "Floor line trimmed to the strip under his standing foot."
+            "Floor line trimmed to the strip under his standing foot.",
+            "2026-12-11: 18 grey edge pixels beside his red cloth (faint edge shading the recovery kept) recoloured to his dark red outline pen. Approved on the review page."
           ]
         }
       ],

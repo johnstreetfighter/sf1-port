@@ -118,8 +118,8 @@
       "crc32": "e5a98e47"
     },
     "bison/air-hit.png": {
-      "size": 2331,
-      "crc32": "a37995f3"
+      "size": 1807,
+      "crc32": "2eb86398"
     },
     "bison/backfist-1.png": {
       "size": 2438,
@@ -130,8 +130,8 @@
       "crc32": "3b8dcdd2"
     },
     "bison/block.png": {
-      "size": 2477,
-      "crc32": "3d77f49d"
+      "size": 1853,
+      "crc32": "0e703171"
     },
     "bison/close-fierce-windup.png": {
       "size": 2512,
@@ -146,48 +146,48 @@
       "crc32": "026ed426"
     },
     "bison/crouch-fierce.png": {
-      "size": 2463,
-      "crc32": "c0a0526e"
+      "size": 1900,
+      "crc32": "8e4703f7"
     },
     "bison/crouch-forward.png": {
-      "size": 2240,
-      "crc32": "112c485c"
+      "size": 1928,
+      "crc32": "72b00238"
     },
     "bison/crouch-hit.png": {
-      "size": 1959,
-      "crc32": "342416a4"
+      "size": 1554,
+      "crc32": "dc99ff7e"
     },
     "bison/crouch-jab.png": {
-      "size": 2332,
-      "crc32": "661fd512"
+      "size": 1849,
+      "crc32": "1592120c"
     },
     "bison/crouch-short.png": {
-      "size": 2464,
-      "crc32": "d790e757"
+      "size": 2035,
+      "crc32": "1b621845"
     },
     "bison/crouch-strong.png": {
-      "size": 2283,
-      "crc32": "603a40de"
+      "size": 1912,
+      "crc32": "aae38290"
     },
     "bison/crouch.png": {
       "size": 2193,
       "crc32": "de31854c"
     },
     "bison/crusher-torpedo.png": {
-      "size": 1816,
-      "crc32": "6578e41d"
+      "size": 1638,
+      "crc32": "0affc4d7"
     },
     "bison/crusher-windup.png": {
       "size": 2287,
       "crc32": "8b7724f2"
     },
     "bison/devil-reverse-1.png": {
-      "size": 2161,
-      "crc32": "a36dbfae"
+      "size": 1697,
+      "crc32": "eddacb83"
     },
     "bison/devil-reverse-2.png": {
-      "size": 2536,
-      "crc32": "b89380e2"
+      "size": 1913,
+      "crc32": "764ad751"
     },
     "bison/dizzy.png": {
       "size": 2351,
@@ -198,28 +198,28 @@
       "crc32": "23c56de4"
     },
     "bison/fierce-punch.png": {
-      "size": 2453,
-      "crc32": "8a00cb4d"
+      "size": 1961,
+      "crc32": "31f69a59"
     },
     "bison/forward-kick.png": {
-      "size": 2589,
-      "crc32": "bddad896"
+      "size": 1945,
+      "crc32": "0ae8d1a9"
     },
     "bison/get-up-1.png": {
-      "size": 2042,
-      "crc32": "28c5c23e"
+      "size": 1668,
+      "crc32": "55042e4f"
     },
     "bison/get-up-2.png": {
       "size": 2196,
       "crc32": "844afa08"
     },
     "bison/grabbed.png": {
-      "size": 2405,
-      "crc32": "2227d250"
+      "size": 1855,
+      "crc32": "6d493f72"
     },
     "bison/head-press.png": {
-      "size": 2846,
-      "crc32": "87aa6cf6"
+      "size": 2093,
+      "crc32": "d37fd7d7"
     },
     "bison/hit-high.png": {
       "size": 2557,
@@ -230,8 +230,8 @@
       "crc32": "623997fb"
     },
     "bison/intro-1.png": {
-      "size": 2318,
-      "crc32": "f5d72893"
+      "size": 1316,
+      "crc32": "eccebbac"
     },
     "bison/intro-2.png": {
       "size": 3092,
@@ -242,44 +242,44 @@
       "crc32": "7a4737e2"
     },
     "bison/jump-tuck.png": {
-      "size": 1696,
-      "crc32": "5052f5a6"
+      "size": 1352,
+      "crc32": "4b2cdd16"
     },
     "bison/jump-up.png": {
-      "size": 2635,
-      "crc32": "ce38b423"
+      "size": 1924,
+      "crc32": "25f8f1f7"
     },
     "bison/jumping-forward.png": {
-      "size": 2291,
-      "crc32": "cbf72ea3"
+      "size": 1840,
+      "crc32": "7e680329"
     },
     "bison/jumping-heavy-kick.png": {
-      "size": 2830,
-      "crc32": "3da88677"
+      "size": 1882,
+      "crc32": "8f17dee4"
     },
     "bison/jumping-jab.png": {
-      "size": 2363,
-      "crc32": "d129f4cc"
+      "size": 1943,
+      "crc32": "79df2ec7"
     },
     "bison/jumping-kick.png": {
-      "size": 2115,
-      "crc32": "54bf6cc0"
+      "size": 1886,
+      "crc32": "801563c0"
     },
     "bison/jumping-punch.png": {
-      "size": 2300,
-      "crc32": "a948bb09"
+      "size": 1929,
+      "crc32": "206ecffa"
     },
     "bison/jumping-short.png": {
-      "size": 2202,
-      "crc32": "f65be1b5"
+      "size": 1761,
+      "crc32": "ba2e9866"
     },
     "bison/jumping-strong.png": {
-      "size": 2281,
-      "crc32": "e5644817"
+      "size": 1913,
+      "crc32": "1507b634"
     },
     "bison/knee-press-1.png": {
-      "size": 2090,
-      "crc32": "6e10c7bd"
+      "size": 1597,
+      "crc32": "f0900764"
     },
     "bison/knee-press-2.png": {
       "size": 2306,
@@ -310,28 +310,28 @@
       "crc32": "1611f296"
     },
     "bison/psycho-inferno.png": {
-      "size": 2791,
-      "crc32": "cdd1430a"
+      "size": 2112,
+      "crc32": "31853d22"
     },
     "bison/psycho-shot-windup.png": {
       "size": 2440,
       "crc32": "9caedc2e"
     },
     "bison/psycho-shot.png": {
-      "size": 2646,
-      "crc32": "8add0a4c"
+      "size": 1943,
+      "crc32": "06369380"
     },
     "bison/roundhouse-chamber.png": {
       "size": 2478,
       "crc32": "fd5064cf"
     },
     "bison/roundhouse.png": {
-      "size": 2360,
-      "crc32": "43c7410b"
+      "size": 1887,
+      "crc32": "fdddaa1d"
     },
     "bison/short-kick.png": {
-      "size": 2525,
-      "crc32": "cf72026e"
+      "size": 2036,
+      "crc32": "ac5e7835"
     },
     "bison/skull-diver.png": {
       "size": 2063,
@@ -342,52 +342,52 @@
       "crc32": "b37c4144"
     },
     "bison/stance.png": {
-      "size": 2615,
-      "crc32": "023035c5"
+      "size": 1929,
+      "crc32": "4d20d0d2"
     },
     "bison/strong-punch.png": {
-      "size": 2552,
-      "crc32": "2215a48b"
+      "size": 2039,
+      "crc32": "ffb6a331"
     },
     "bison/throw-grab.png": {
-      "size": 2612,
-      "crc32": "6e33710e"
+      "size": 2004,
+      "crc32": "75ce9029"
     },
     "bison/throw-toss.png": {
-      "size": 2686,
-      "crc32": "7ce23b0f"
+      "size": 1941,
+      "crc32": "522c3b68"
     },
     "bison/thrown-1.png": {
-      "size": 2244,
-      "crc32": "ef8535c5"
+      "size": 1696,
+      "crc32": "87e62d56"
     },
     "bison/thrown-2.png": {
-      "size": 2463,
-      "crc32": "260b1242"
+      "size": 1825,
+      "crc32": "14b08724"
     },
     "bison/walk-1.png": {
-      "size": 2693,
-      "crc32": "98df0f99"
+      "size": 2012,
+      "crc32": "cfa4afaa"
     },
     "bison/walk-2.png": {
-      "size": 2679,
-      "crc32": "9eb2f219"
+      "size": 1915,
+      "crc32": "470f1e06"
     },
     "bison/walk-3.png": {
-      "size": 2371,
-      "crc32": "1c51cc40"
+      "size": 1717,
+      "crc32": "63b670d0"
     },
     "bison/walk-4.png": {
-      "size": 2507,
-      "crc32": "55fa2e3f"
+      "size": 1939,
+      "crc32": "fc5a990a"
     },
     "bison/warp.png": {
-      "size": 2334,
-      "crc32": "adb8637d"
+      "size": 1703,
+      "crc32": "28a318af"
     },
     "bison/win.png": {
-      "size": 3223,
-      "crc32": "97df1f26"
+      "size": 2244,
+      "crc32": "a921e580"
     },
     "eagle/crouch.png": {
       "size": 1626,
