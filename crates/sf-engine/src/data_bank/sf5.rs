@@ -216,9 +216,9 @@ pub(super) fn build(
 }
 
 /// EX Hanging Chain: the chain whirled overhead, then swung up and forward
-/// (ES12, #17). It strikes with the stand-in's boxes, its two-handed
-/// reach's with the fixed attack box, kept where they were about him; the
-/// attack box following the drawn chain is #278.
+/// (ES12, #17). It strikes with `chain_rise`'s own boxes (#278): the attack
+/// runs along the drawn chain, up and forward from his raised fists, so it
+/// meets a jump and passes over a crouch.
 fn write_hanging_chain(
     rom: &[u8],
     region: &mut Region,
@@ -226,12 +226,11 @@ fn write_hanging_chain(
     stance: Pose,
     knockdown: u32,
 ) -> Result<(), String> {
-    use super::alpha_england::{birdie_art_pose, CHAIN_WINDUP_FRAME, MURDERER_REACH_FRAME};
+    use super::alpha_england::{birdie_art_pose, CHAIN_WINDUP_FRAME};
     let windup = birdie_art_pose(rom, catalogue, "chain_windup", CHAIN_WINDUP_FRAME)?;
-    let (rise, _) = birdie_art_pose(rom, catalogue, "chain_rise", MURDERER_REACH_FRAME)?;
-    let mut reach = frame(rom, MURDERER_REACH_FRAME);
-    reach.1[12..16].copy_from_slice(&STRIKE_BOX);
-    let boxes = rebase_boxes(reach.1, &reach.0, &rise);
+    let palette = rom_w(rom, TournamentFighter::Birdie.move_table() + MOVE_HEADER_SIZE + 2) & 0x3ff;
+    let rise = catalogue_pose(catalogue, "chain_rise", palette)?;
+    let boxes = boxes_named(&super::birdie::BOXES, "chain_rise").bytes(&rise);
     write_strike_with_boxes(region, EX_KICK, windup, (rise, boxes), stance, 2, knockdown);
     Ok(())
 }

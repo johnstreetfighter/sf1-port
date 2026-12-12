@@ -1103,9 +1103,16 @@ fn geom(l: &Local, name: &str) -> PoseGeom {
     }
 }
 
+/// His poses whose attack is a chain swung on a diagonal (#278), not a limb.
+const CHAIN_REACHES: [&str; 1] = ["chain_rise"];
+
 #[test]
 fn every_box_the_bank_writes_matches_the_drawn_pose() {
     let Some(l) = local_roms() else { return };
+    assert!(
+        BIRDIE_BOXES.iter().any(|(n, _)| *n == "chain_rise"),
+        "the EX Hanging Chain's pose has its own box set (#278)"
+    );
     for (name, boxes) in BIRDIE_BOXES {
         let pens = &l
             .art
@@ -1143,12 +1150,41 @@ fn every_box_the_bank_writes_matches_the_drawn_pose() {
             "{name}: push {:.2}",
             drawn(pens, boxes.push)
         );
-        if let Some(a) = boxes.attack {
+        if let Some(a) = boxes.attack.filter(|_| CHAIN_REACHES.contains(&name)) {
+            // A chain swung on a diagonal fills little of the one box that
+            // runs along it: the box holds the chain and the fist that
+            // swings it instead, everything he draws above his body.
+            let (mut above, mut held) = (0, 0);
+            for y in 0..(boxes.body[1].max(0) as usize).min(pens.height) {
+                for x in 0..pens.width {
+                    if pens.at(x, y) != TRANSPARENT {
+                        above += 1;
+                        held += usize::from(inside(a, x, y));
+                    }
+                }
+            }
+            assert!(
+                above > 0 && held as f64 >= 0.9 * above as f64,
+                "{name}: the attack box holds {held} of the {above} pixels of chain and fist above his body"
+            );
+            assert!(
+                drawn(pens, a) >= 0.1,
+                "{name}: attack {:.2}",
+                drawn(pens, a)
+            );
+            assert!(
+                a[3] <= boxes.head[1],
+                "{name}: the chain's box {a:?} stays above his head {:?}, clear of chest height",
+                boxes.head
+            );
+        } else if let Some(a) = boxes.attack {
             assert!(
                 drawn(pens, a) >= 0.5,
                 "{name}: attack {:.2}",
                 drawn(pens, a)
             );
+        }
+        if let Some(a) = boxes.attack {
             let front = (a[1]..a[3])
                 .filter_map(|y| {
                     (0..pens.width)

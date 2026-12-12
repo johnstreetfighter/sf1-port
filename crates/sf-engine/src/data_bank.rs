@@ -4836,9 +4836,10 @@ mod birdie {
     /// His jumps (ROM streams) and where each reaches its top (`0x240c`).
     const JUMPS: [(u8, u32, u32); 3] = [(0x09, 0x10f46, 0x10fcc), (0x0a, 0x110e6, 0x1114c), (0x0b, 0x11246, 0x112ac)];
 
-    /// Boxes for his eleven new poses, as rectangles in each drawing (see
-    /// `tests/birdie_player.rs`, which checks them against the pens).
-    pub const BOXES: [(&str, PixelBoxes); 11] = [
+    /// Boxes for his eleven new poses and his SF5 chain's rise, as
+    /// rectangles in each drawing (see `tests/birdie_player.rs`, which checks
+    /// them against the pens).
+    pub const BOXES: [(&str, PixelBoxes); 12] = [
         ("crouch", PixelBoxes { push: [8, 16, 62, 88], head: [28, 2, 44, 15], body: [6, 16, 65, 88], attack: None }),
         ("crouching_block", PixelBoxes { push: [4, 16, 54, 88], head: [20, 2, 36, 15], body: [2, 16, 56, 88], attack: None }),
         (
@@ -4876,6 +4877,16 @@ mod birdie {
         (
             "bull_horn",
             PixelBoxes { push: [8, 16, 58, 96], head: [44, 4, 62, 18], body: [6, 14, 64, 96], attack: Some([58, 30, 91, 46]) },
+        ),
+        // SF5's EX Hanging Chain (#278): his hammer's top (ROM `0x246c`,
+        // frame `0x11542`, its whole 64x160 grid at the drawing's foot) with
+        // the chain swung up and forward from his raised fists. The push box
+        // is that frame's; the ROM frame has no head or body box, so those
+        // are drawn on him like his other new poses. The attack runs along
+        // the chain from his fists to its tip, above his head.
+        (
+            "chain_rise",
+            PixelBoxes { push: [40, 66, 80, 186], head: [58, 64, 74, 78], body: [42, 62, 91, 186], attack: Some([80, 0, 127, 62]) },
         ),
     ];
 
