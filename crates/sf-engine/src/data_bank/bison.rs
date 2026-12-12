@@ -89,7 +89,8 @@ pub const BOXES: [(&str, PixelBoxes); N] = [
         ("short-kick", PixelBoxes { push: [15, 8, 65, 107], head: [23, 0, 39, 16], body: [15, 0, 57, 107], attack: Some([69, 52, 97, 75]) }),
         ("forward-kick", PixelBoxes { push: [20, 8, 65, 107], head: [25, 0, 43, 16], body: [6, 0, 57, 107], attack: Some([82, 19, 110, 42]) }),
         ("slide", PixelBoxes { push: [20, 8, 65, 67], head: [27, 0, 51, 16], body: [11, 0, 57, 67], attack: Some([71, 43, 99, 67]) }),
-        ("head-press", PixelBoxes { push: [36, 8, 65, 114], head: [38, 0, 64, 16], body: [24, 0, 71, 114], attack: None }),
+        // The Head Press stomps with his feet.
+        ("head-press", PixelBoxes { push: [36, 8, 65, 114], head: [38, 0, 64, 16], body: [24, 0, 71, 114], attack: Some([40, 92, 74, 114]) }),
         // The Knee Press's two kicks: the leg out flat, then the foot out low.
         ("knee-press-1", PixelBoxes { push: [37, 8, 65, 71], head: [18, 7, 77, 16], body: [5, 0, 77, 71], attack: Some([70, 36, 103, 52]) }),
         ("knee-press-2", PixelBoxes { push: [33, 8, 61, 96], head: [33, 0, 66, 16], body: [24, 0, 77, 96], attack: Some([54, 72, 95, 90]) }),
@@ -135,6 +136,27 @@ mod crusher {
     pub const SPEED: i32 = 5;
     pub const HIT: u32 = 0x46a0a;
     pub const SCORE: u32 = 0x4345e;
+}
+
+/// The Head Press (`0x19`): down charged, then up and a kick, as Super
+/// Turbo has it (BC9, #35). A squat, then he leaps tucked up and forward
+/// and stomps down feet first as the recipe times them, and drops back
+/// tucked to his crouch. The leap and stomp carry him [`head_press::DX`]
+/// pixels a frame forward; the stomp lands with the boxers' lunging hook's
+/// hit (16 deep, 10 otherwise) and scores as the Shoryuken, whose slot it
+/// takes.
+mod head_press {
+    pub const SQUAT: u8 = 3;
+    pub const RISE: i32 = 7;
+    pub const DX: i32 = 4;
+    pub const DROP: i32 = 2;
+    pub const BOUNCE: u8 = 8;
+    pub const FALL: i32 = 3;
+    pub const BACK: i32 = 2;
+    pub const LAND: u8 = 4;
+    pub const SETTLE: u8 = 6;
+    pub const HIT: u32 = 0x46a0a;
+    pub const SCORE: u32 = 0x45f52;
 }
 
 /// The Double Knee Press (`0x1b`): back charged, then forward and a kick,
@@ -351,6 +373,33 @@ pub(crate) fn build(rom: &[u8], catalogue: &Catalogue, host: TournamentFighter) 
         put_header(&mut region, base, 0x1a, &h);
         let command = SpecialSlot { tracker: CHARGE_BACK_FORWARD, kick: false, melee: true, low_in_air: false, score: crusher::SCORE };
         set_special(&mut region, base, 0x1a, command);
+    }
+
+    // The Head Press ([`head_press`]).
+    {
+        let t = timing("Head Press")?;
+        let (tuck, tuck_boxes) = pose("jump-tuck")?;
+        let (press, press_boxes) = pose("head-press")?;
+        let stream = {
+            let mut s = Stream::new(&mut region, crouch, crouch.top_on_ground());
+            let at = s.hold(crouch, crouch.top_on_ground(), head_press::SQUAT, crouch_boxes, 0, 0);
+            let top = s.top + s.pose.half().1 - tuck.half().1;
+            s.travel(tuck, top, t[0], (-head_press::RISE, head_press::DX), tuck_boxes, 0, 0);
+            s.call(routine::SOUND, KICK_SOUND);
+            s.strike(press, t[1], (head_press::DROP, head_press::DX), press_boxes, 0xa0, head_press::HIT);
+            let top = s.top + s.pose.half().1 - tuck.half().1;
+            s.travel(tuck, top, head_press::BOUNCE, (head_press::FALL, -head_press::BACK), tuck_boxes, 0, 0);
+            s.hold(crouch, crouch.top_on_ground(), head_press::LAND, crouch_boxes, 0, 0);
+            s.hold(stance, stance.top_on_ground(), head_press::SETTLE, stance_boxes, 0, 0);
+            s.end();
+            at
+        };
+        let mut first = still(crouch, 1, crouch_boxes);
+        first.flags = 0x20;
+        let h = header(&first.bytes(), crouch.top_on_ground(), 0xc2, 0x19, [0; 3], stream);
+        put_header(&mut region, base, 0x19, &h);
+        let command = SpecialSlot { tracker: CHARGE_DOWN_UP, kick: true, melee: true, low_in_air: false, score: head_press::SCORE };
+        set_special(&mut region, base, 0x19, command);
     }
 
     // The Double Knee Press ([`knee_press`]).

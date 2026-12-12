@@ -8138,6 +8138,7 @@ impl Bus<'_> {
             4 => self.input_down(ps, me),
             5 => self.input_down_right(ps, me, other),
             6 => self.input_down_left(ps, me, other),
+            8..=10 if self.up_charge_special(ps, me) => {}
             8 => {
                 // 0x40a86: neutral jump; the attack strengths are dropped.
                 self.set_ew(me, 0x34, 0);
@@ -8212,6 +8213,24 @@ impl Bus<'_> {
                 let kind = self.special_slot(ps, slot).tracker;
                 kind == crate::data_bank::CHARGE_BACK_FORWARD || kind == crate::data_bank::CHARGE_DOWN_UP
             })
+    }
+
+    /// Up held with a button latched on a full down charge: the special the
+    /// fighter's table puts on that charge and button starts in place of
+    /// the jump (BC9 #35: M. Bison's Head Press). True when it started.
+    fn up_charge_special(&mut self, ps: u32, me: u16) -> bool {
+        if !self.has_charge_special(ps) {
+            return false;
+        }
+        for (latch, table, kick) in [(ps, 0x405b6, false), (ps + 1, 0x405be, true)] {
+            let Some(strength) = self.latched_strength(latch, table) else { continue };
+            self.set_eb(me, 0x34, strength);
+            if let Some(special) = self.charge_special(me, ps, crate::data_bank::CHARGE_DOWN_UP, kick) {
+                self.start_walk_attack(me, ps, special);
+                return true;
+            }
+        }
+        false
     }
 
     /// With an attack strength latched, the special the full charge of
