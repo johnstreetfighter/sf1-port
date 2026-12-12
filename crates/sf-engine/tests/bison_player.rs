@@ -1221,6 +1221,45 @@ fn gap(s: &GameSession) -> i32 {
     centre_x(s, P2_STRUCT) - centre_x(s, P1_STRUCT)
 }
 
+/// From `start`, charge `held` for 64 frames, then press `dirs` and
+/// `button`: special `id` comes out and plays its move's data, less the
+/// active frames a hit on Ken ends early. Returns how much nearer Ken it
+/// took him, or `None` when it hit him.
+fn charged_special(start: &GameSession, data: &Data, held: &[usize], dirs: &[usize], b: usize, id: u8) -> Option<i32> {
+    let what = format!("{held:?} then {dirs:?} button {b}");
+    let mut s = start.clone();
+    charge(&mut s, held, 64);
+    let gap0 = gap(&s);
+    let ken = s.fight().unwrap().fight_read().fighters[1].health;
+    let measured = measure_then(&mut s, &[press(dirs, b), press(dirs, b)], idle(), id);
+    assert!(measured.iter().any(|&a| a), "{what}: an attack");
+    let expected = data.move_frames(HOST_TABLE, id);
+    assert_eq!(measured.len(), expected.len(), "{what}: the move's length");
+    for (f, (&m, &e)) in measured.iter().zip(&expected).enumerate() {
+        assert!(!m || e, "{what}: frame {f} is active, the data's is not");
+    }
+    assert!(unrecovered(&s).is_empty(), "{what}");
+    if measured == expected {
+        return Some(gap0 - gap(&s));
+    }
+    assert!(s.fight().unwrap().fight_read().fighters[1].health < ken, "{what}: a hit cut it short");
+    None
+}
+
+/// From `start`, charge `held` for `frames`, wait `wait`, then press
+/// `dirs` and `b`: it is not special `id`.
+fn no_special(start: &GameSession, held: &[usize], frames: u32, wait: u32, dirs: &[usize], b: usize, id: u8) {
+    let mut s = start.clone();
+    charge(&mut s, held, frames);
+    for _ in 0..wait {
+        s.step(idle());
+    }
+    for f in 0..30 {
+        s.step(if f < 2 { press(dirs, b) } else { idle() });
+        assert_ne!(p1(&s).move_id, id, "charged {held:?} {frames}, waited {wait}, then {dirs:?} button {b}");
+    }
+}
+
 #[test]
 fn back_charged_then_forward_and_a_punch_is_his_psycho_crusher() {
     let Some(l) = local_roms() else { return };
@@ -1229,37 +1268,63 @@ fn back_charged_then_forward_and_a_punch_is_his_psycho_crusher() {
     let data = Data { rom: &l.a.maincpu, bank: &bank };
     // Back or down-back charges, and any punch fires it.
     for (held, b) in [(vec![LEFT], 0), (vec![DOWN, LEFT], 1), (vec![LEFT], 2)] {
-        let mut s = start.clone();
-        charge(&mut s, &held, 64);
-        let gap0 = gap(&s);
-        let ken = s.fight().unwrap().fight_read().fighters[1].health;
-        let measured = measure_then(&mut s, &[press(&[RIGHT], b), press(&[RIGHT], b)], idle(), 0x1a);
-        assert!(measured.iter().any(|&a| a), "{held:?} button {b}: an attack");
-        // The move's data, but a hit ends the attack (clears its bit).
-        let expected = data.move_frames(HOST_TABLE, 0x1a);
-        assert_eq!(measured.len(), expected.len(), "{held:?} button {b}: the move's length");
-        let hit = (1..measured.len()).find(|&f| measured[f - 1] && !measured[f] && expected[f]);
-        let mut cut = expected.clone();
-        if let Some(f) = hit {
-            cut[f..].fill(false);
-            assert!(s.fight().unwrap().fight_read().fighters[1].health < ken, "{held:?} button {b}: it hit Ken");
+        if let Some(closed) = charged_special(&start, &data, &held, &[RIGHT], b, 0x1a) {
+            assert!(closed > 80, "{held:?} button {b}: he flies at Ken, {closed} nearer");
         }
-        assert_eq!(measured, cut, "{held:?} button {b}: the frames are the move's data");
-        if hit.is_none() {
-            assert!(gap(&s) < gap0 - 80, "{held:?} button {b}: he flies at Ken: {gap0} then {}", gap(&s));
-        }
-        assert!(unrecovered(&s).is_empty(), "{held:?} button {b}");
     }
     // Charged too briefly, or let go of too long before, it is no Crusher.
-    for (frames, wait) in [(40, 0), (64, 20)] {
-        let mut s = start.clone();
-        charge(&mut s, &[LEFT], frames);
-        for _ in 0..wait {
-            s.step(idle());
-        }
-        for f in 0..30 {
-            s.step(if f < 2 { press(&[RIGHT], 0) } else { idle() });
-            assert_ne!(p1(&s).move_id, 0x1a, "charged {frames}, waited {wait}");
-        }
+    no_special(&start, &[LEFT], 40, 0, &[RIGHT], 0, 0x1a);
+    no_special(&start, &[LEFT], 64, 20, &[RIGHT], 0, 0x1a);
+}
+
+#[test]
+fn back_charged_then_forward_and_a_kick_is_his_double_knee_press() {
+    let Some(l) = local_roms() else { return };
+    let start = apart(&l);
+    let bank = start.data_bank().unwrap().clone();
+    let data = Data { rom: &l.a.maincpu, bank: &bank };
+    for (held, b) in [(vec![LEFT], 3), (vec![DOWN, LEFT], 4), (vec![LEFT], 5)] {
+        charged_special(&start, &data, &held, &[RIGHT], b, 0x1b);
     }
+    // Two knees, two chances: from push contact the first knee lands; from
+    // just past its reach (88 pixels between grid centres), the second.
+    // One lands, as Lee's Double Kick: a 1987 hit reaction leaves the
+    // opponent untouchable.
+    let first = data.move_frames(HOST_TABLE, 0x1b).iter().position(|&a| a).unwrap();
+    for (walk, knee) in [(80, 1), (0, 2)] {
+        let mut s = bison_local(&l);
+        for f in 0..120 {
+            if (walk > 0 && f >= walk) || (walk == 0 && gap(&s) <= 90) {
+                break;
+            }
+            s.step(hold(&[RIGHT]));
+        }
+        charge(&mut s, &[DOWN, LEFT], 64);
+        let health = s.fight().unwrap().fight_read().fighters[1].health;
+        let mut hit_at = None;
+        for f in 0..60usize {
+            s.step(if f < 2 { press(&[RIGHT], 4) } else { idle() });
+            if hit_at.is_none() && s.fight().unwrap().fight_read().fighters[1].health < health {
+                hit_at = Some(f);
+            }
+        }
+        let f = hit_at.unwrap_or_else(|| panic!("knee {knee}: a hit"));
+        let landed = if f < first + usize::from(data_knee_first_frames(&data)) { 1 } else { 2 };
+        assert_eq!(landed, knee, "the hit on frame {f}");
+    }
+    no_special(&start, &[LEFT], 40, 0, &[RIGHT], 3, 0x1b);
+    // A punch on the same charge is the Crusher, not the Knee Press.
+    no_special(&start, &[LEFT], 64, 0, &[RIGHT], 0, 0x1b);
+}
+
+
+/// The frames of the Knee Press before its second knee: its start and the
+/// first knee (the stream's first frame record).
+fn data_knee_first_frames(data: &Data) -> u8 {
+    let h = sf_engine::data_bank::move_header(|a| data.l(a), HOST_TABLE, 0x1b).unwrap();
+    let mut a = data.l(h + 0x2c);
+    while data.b(a) == 0xff {
+        a += 6;
+    }
+    data.b(a) + 1
 }

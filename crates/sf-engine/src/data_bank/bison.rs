@@ -90,8 +90,9 @@ pub const BOXES: [(&str, PixelBoxes); N] = [
         ("forward-kick", PixelBoxes { push: [20, 8, 65, 107], head: [25, 0, 43, 16], body: [6, 0, 57, 107], attack: Some([82, 19, 110, 42]) }),
         ("slide", PixelBoxes { push: [20, 8, 65, 67], head: [27, 0, 51, 16], body: [11, 0, 57, 67], attack: Some([71, 43, 99, 67]) }),
         ("head-press", PixelBoxes { push: [36, 8, 65, 114], head: [38, 0, 64, 16], body: [24, 0, 71, 114], attack: None }),
-        ("knee-press-1", PixelBoxes { push: [37, 8, 65, 71], head: [18, 7, 77, 16], body: [5, 0, 77, 71], attack: None }),
-        ("knee-press-2", PixelBoxes { push: [33, 8, 61, 96], head: [33, 0, 66, 16], body: [24, 0, 77, 96], attack: None }),
+        // The Knee Press's two kicks: the leg out flat, then the foot out low.
+        ("knee-press-1", PixelBoxes { push: [37, 8, 65, 71], head: [18, 7, 77, 16], body: [5, 0, 77, 71], attack: Some([70, 36, 103, 52]) }),
+        ("knee-press-2", PixelBoxes { push: [33, 8, 61, 96], head: [33, 0, 66, 16], body: [24, 0, 77, 96], attack: Some([54, 72, 95, 90]) }),
         ("close-fierce-windup", PixelBoxes { push: [22, 8, 49, 96], head: [33, 0, 67, 16], body: [22, 0, 71, 96], attack: None }),
         ("close-fierce", PixelBoxes { push: [24, 8, 65, 103], head: [35, 0, 70, 16], body: [24, 0, 76, 103], attack: Some([80, 1, 108, 22]) }),
         ("jumping-jab", PixelBoxes { push: [40, 8, 68, 94], head: [45, 0, 79, 16], body: [24, 0, 79, 94], attack: Some([94, 12, 122, 25]) }),
@@ -134,6 +135,23 @@ mod crusher {
     pub const SPEED: i32 = 5;
     pub const HIT: u32 = 0x46a0a;
     pub const SCORE: u32 = 0x4345e;
+}
+
+/// The Double Knee Press (`0x1b`): back charged, then forward and a kick,
+/// as Super Turbo has it (BC9, #35). A short start from his stance, then
+/// his two kicks as the recipe times them, each its own hit (Lee's Double
+/// Kick's two hits: 12 deep / 8 shallow, then 14 / 10), carrying him
+/// forward; he lands through his crouch. It scores as the Tatsumaki, whose
+/// slot it takes.
+mod knee_press {
+    pub const START: u8 = 4;
+    pub const FIRST_DX: i32 = 3;
+    pub const SECOND_DX: i32 = 2;
+    pub const LAND: u8 = 4;
+    pub const SETTLE: u8 = 8;
+    pub const FIRST_HIT: u32 = 0x46fa0;
+    pub const SECOND_HIT: u32 = 0x4700e;
+    pub const SCORE: u32 = 0x46012;
 }
 
 /// What the bank keeps of his table besides its bytes.
@@ -333,6 +351,30 @@ pub(crate) fn build(rom: &[u8], catalogue: &Catalogue, host: TournamentFighter) 
         put_header(&mut region, base, 0x1a, &h);
         let command = SpecialSlot { tracker: CHARGE_BACK_FORWARD, kick: false, melee: true, low_in_air: false, score: crusher::SCORE };
         set_special(&mut region, base, 0x1a, command);
+    }
+
+    // The Double Knee Press ([`knee_press`]).
+    {
+        let t = timing("Double Knee Press")?;
+        let (first, first_boxes) = pose("knee-press-1")?;
+        let (second, second_boxes) = pose("knee-press-2")?;
+        let stream = {
+            let mut s = Stream::new(&mut region, stance, stance.top_on_ground());
+            let at = s.call(routine::SOUND, KICK_SOUND);
+            s.travel(first, first.top_on_ground(), t[0], (0, knee_press::FIRST_DX), first_boxes, 0xa0, knee_press::FIRST_HIT);
+            s.call(routine::SOUND, KICK_SOUND);
+            s.travel(second, second.top_on_ground(), t[1], (0, knee_press::SECOND_DX), second_boxes, 0xa0, knee_press::SECOND_HIT);
+            s.hold(crouch, crouch.top_on_ground(), knee_press::LAND, crouch_boxes, 0, 0);
+            s.hold(stance, stance.top_on_ground(), knee_press::SETTLE, stance_boxes, 0, 0);
+            s.end();
+            at
+        };
+        let mut first_rec = still(stance, knee_press::START, stance_boxes);
+        first_rec.flags = 0x20;
+        let h = header(&first_rec.bytes(), stance.top_on_ground(), 0xc2, 0x1b, [0; 3], stream);
+        put_header(&mut region, base, 0x1b, &h);
+        let command = SpecialSlot { tracker: CHARGE_BACK_FORWARD, kick: true, melee: true, low_in_air: false, score: knee_press::SCORE };
+        set_special(&mut region, base, 0x1b, command);
     }
 
     // His jumps (`0x09` neutral, `0x0a` forward, `0x0b` back): a crouch to
