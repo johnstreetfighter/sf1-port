@@ -15,6 +15,7 @@ use super::{
     RYU_SF6_BAIT, RYU_SF6_JUMP_IN, RYU_SF6_SHOT, RYU_SF6_SHOT_WATCH, RYU_SF6_WALK_THROW,
     SF2_FRAME_TRAP,
 };
+use crate::era::EraFamily;
 use crate::roster::TournamentFighter;
 use crate::route_book::Reach;
 
@@ -144,6 +145,23 @@ const BIRDIE_ADVANCE: [Step; 3] = [
         always(None),
     ),
 ];
+// Unqualified Classic VH timing trial: LP opens, existing MP follow-up stays.
+const BIRDIE_FAR_LP_OPEN: [Step; 5] = {
+    let mut steps = poke(false, 1);
+    steps[0].act = Act::Reach { crouch: false, button: 0 };
+    steps[1].act = Act::Do(Choice::Normal { crouch: false, button: 0 });
+    steps
+};
+const BIRDIE_FAR_LP: GamePlan = plan(
+    Situation::NeutralFar,
+    70,
+    10,
+    (0, 99),
+    &BIRDIE_FAR_LP_OPEN,
+    Lean::None,
+    Level::VeryHard,
+);
+
 const BIRDIE_ADVANCE_CLOSE: GamePlan = plan(
     Situation::NeutralClose,
     78,
@@ -249,18 +267,33 @@ const BIRDIE: &[GamePlan] = shared!(
     BIRDIE_ADVANCE_CLOSE,
     BIRDIE_ADVANCE_FAR
 );
-const LEE: &[GamePlan] =
-    shared!(@close &LEE_CLOSE_MP_POKE, &POKE_HP, &MEATY_HP, ADVANCE_CLOSE, SPACED_ADVANCE_FAR);
+// Append only: all original thirteen records keep their indices.
+const BIRDIE_ARCADE: &[GamePlan] = shared!(
+    &POKE_MP,
+    &MEATY_MP,
+    BIRDIE_ADVANCE_CLOSE,
+    BIRDIE_ADVANCE_FAR,
+    BIRDIE_FAR_LP
+);
+const LEE: &[GamePlan] = shared!(@close &LEE_CLOSE_MP_POKE, &POKE_HP, &MEATY_HP, ADVANCE_CLOSE, SPACED_ADVANCE_FAR);
+// Arcade Lee closes for the quicker MP opener; SF1+ retains its HP spacing.
+const LEE_ARCADE: &[GamePlan] = &{
+    let mut plans = *shared!(@close &LEE_CLOSE_MP_POKE, &POKE_HP, &MEATY_HP, ADVANCE_CLOSE, SPACED_ADVANCE_FAR);
+    plans[6].steps = &LEE_CLOSE_MP_POKE;
+    plans
+};
 const HEAVY: &[GamePlan] = shared!(&POKE_HK, &MEATY_HK);
 const GEKI: &[GamePlan] = shared!(@close &GEKI_CLOSE_POKE, &POKE_HK, &MEATY_HK);
 
-pub(super) fn plans(fighter: TournamentFighter) -> &'static [GamePlan] {
+pub(super) fn plans(fighter: TournamentFighter, family: EraFamily) -> &'static [GamePlan] {
     use TournamentFighter::*;
     match fighter {
         Ryu | Ken | Sagat => HEAVY,
         Geki => GEKI,
         Gen => GEN,
+        Birdie if family == EraFamily::Sf1987 => BIRDIE_ARCADE,
         Birdie => BIRDIE,
+        Lee if family == EraFamily::Sf1987 => LEE_ARCADE,
         Lee => LEE,
         Joe => MEDIUM_KICK,
         Eagle => HEAVY_PUNCH,
@@ -276,8 +309,9 @@ mod tests {
 
     #[test]
     fn baseline_plans_keep_plain_pressure_separate_from_optional_rules() {
-        for fighter in TournamentFighter::ALL {
-            let table = plans(fighter);
+        for (fighter, family) in TournamentFighter::ALL.into_iter().flat_map(|fighter|
+            [EraFamily::Sf1987, EraFamily::Sf1Plus].map(|family| (fighter, family))) {
+            let table = plans(fighter, family);
             assert!(
                 table.len() <= super::super::PLAN_SLOTS,
                 "{fighter:?}: bounded snapshot records"

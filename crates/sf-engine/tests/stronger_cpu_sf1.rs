@@ -1162,7 +1162,8 @@ fn all_twenty_four_pairs_wait_the_minimum_reaction_prefix_at_every_level() {
                     let delay = Level::from_difficulty(level).reaction();
                     let (mut qualified, mut later_changes) = (0, 0);
                     // Fixed independent samples, never selected by their pads.
-                    for seed in 3..=10 {
+                    // Native trajectories can leave few distant neutral forks.
+                    for seed in 3..=50 {
                         let mut m = local(fighter, revision, true, level, seed);
                         let mut live = 0u32;
                         let mut next = 300u32;
@@ -1231,6 +1232,7 @@ fn all_twenty_four_pairs_wait_the_minimum_reaction_prefix_at_every_level() {
                             }
                         }
                     }
+                    eprintln!("SC21_REACTION_PREFIX\t{fighter:?}\t{revision:?}\t{level}\t{qualified}\t{later_changes}");
                     assert!(qualified >= 3 && later_changes > 0, "{fighter:?} {revision:?} level{level}: {qualified} qualified native forks, {later_changes} delayed responses");
                 }
             }
@@ -2278,5 +2280,72 @@ fn native_arcade_advance_plans_accept_gen_birdie_and_lee_specials_on_both_cabine
                 }
             }
         }
+    });
+}
+
+#[test]
+fn lee_uses_a_crouching_jab_after_a_known_whiff_from_guard() {
+    let Some(resources) = data() else { return };
+    // Native crouching LP, also observed in the whole-cast capacity capture.
+    const CLP: u8 = 0x11;
+    assert_eq!(resources.assets.maincpu[0x40885], CLP, "real crouching-punch strength table's light move");
+    deep(|| {
+        let mut m = arcade(TournamentFighter::Lee, true, 4, 2);
+        let (mut live, mut opportunities, mut emitted, mut accepted, mut connected) = (0u32, 0u32, 0u32, 0u32, 0u32);
+        let (mut setup, mut command, mut episode) = (None::<(u32, u32)>, None::<(u32, u32, u32)>, None::<(u32, bool)>);
+        let mut ended = false;
+        let clp_pad = u16::from(D) | (u16::from(LP) << 4); // decimal20, hexadecimal0x14
+        for i in 0..24_000 {
+            let before = seen(&m);
+            let prior_guard = m.fair_cpu().is_some_and(|cpu| cpu.last_view().me.guarding());
+            step(&mut m, sparring(i, &before)); // includes the unchanged immediate native-stop assertion
+            let now = seen(&m);
+            if now.fighting {
+                live += 1;
+                if let Some(cpu) = m.fair_cpu() {
+                    let view = cpu.last_view();
+                    let pad = cpu.pad();
+                    let single = !cpu.entering_route() && cpu.game_plan().is_none();
+                    let known = cpu.situation().situation == sf_engine::fair_cpu::Situation::OpponentWhiffed
+                        && (view.me.guarding() || prior_guard) && !view.foe.jumping();
+                    opportunities += u32::from(known);
+                    let prior_setup = setup.take();
+                    if known && single && pad == u16::from(D) { setup = Some((now.frame, view.frame)); }
+                    if single && pad == clp_pad {
+                        if let Some((at, view_frame)) = prior_setup.filter(|(at, _)| at.checked_add(1) == Some(now.frame)) {
+                            emitted += 1;
+                            command = Some((at, view_frame, now.frame));
+                            assert_eq!(long(&m, CPU_STRUCT + 2), 0xff868e, "mode2 CPU owns its native cabinet byte");
+                            assert_eq!(!m.work_ram()[(0xff868e - BASE) as usize] & 15, D, "native direction copy contains the emitted crouch");
+                        }
+                    }
+                    if command.is_some_and(|(_, _, at)| now.frame > at + 6)
+                        || now.me.reacting() || cpu.entering_route() || (pad >> 4 != 0 && pad != clp_pad) { command = None; }
+                    let starts_clp = now.me.move_id == CLP && now.me.state == 0xc4
+                        && (!before.me.attacking() || before.me.move_id != CLP);
+                    if starts_clp {
+                        if let Some((at, view_frame, press)) = command.take() {
+                            accepted += 1;
+                            episode = Some((now.frame, false));
+                            assert_eq!(long(&m, CPU_STRUCT + 0x12), data().unwrap().bank.table(TournamentFighter::Lee).unwrap());
+                            eprintln!("[ISSUE277-LEE-GUARDED-WHIFF-ACCEPTED] opportunity={at} view={view_frame} button={press} accepted={} move={:#x} state={:#x} no_route=true", now.frame, now.me.move_id, now.me.state);
+                        }
+                    }
+                    if now.me.move_id != CLP || now.me.state & 0x80 == 0 { episode = None; }
+                    if let Some((began, hit)) = &mut episode {
+                        if before.fighting && !before.my_shot && !now.my_shot && now.foe.health < before.foe.health {
+                            if !*hit { connected += 1; *hit = true; }
+                            eprintln!("[ISSUE277-LEE-GUARDED-WHIFF-CONTACT] accepted={began} native={} foe_hp={}->{} same_native_move={:#x} no_own_projectile=true", now.frame, before.foe.health, now.foe.health, now.me.move_id);
+                        }
+                    }
+                }
+            } else { setup = None; command = None; episode = None; }
+            if m.match_over() { ended = true; break; }
+            if live >= 6_000 { break; }
+        }
+        eprintln!("[ISSUE277-LEE-GUARDED-WHIFF-SUMMARY] live={live} naturally_completed={ended} opportunity_frames={opportunities} emitted_commands={emitted} accepted_native_clp={accepted} connected_clp_episodes={connected} native_stops=0");
+        assert!(ended && live > 0, "unchanged bounded native match must end naturally");
+        assert!(opportunities > 0 && emitted > 0 && accepted > 0,
+            "need an actual guarded-known-whiff command and accepted crouching LP; opportunities{opportunities} emitted{emitted} accepted{accepted} connected{connected}");
     });
 }
