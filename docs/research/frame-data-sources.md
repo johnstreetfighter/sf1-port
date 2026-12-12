@@ -1,44 +1,45 @@
 # Frame data sources
 
 Where published frame data for the era kits comes from, and how agents and
-people reach each source (checked 2026-12-11). Use the first source that
-covers the move, and cite it beside the number in code or docs.
+people reach each source (updated 2026-12-11). Cite the source beside every
+number in code or docs.
 
-## Order
+## The local archive
 
-1. **Capcom's official frame data** (SF6 only):
-   `https://www.streetfighter.com/6/character/<name>/frame`. Agents may read
-   it: the page serves its data to an ordinary request and its robots.txt
-   only closes the support forms. Capcom no longer publishes SFV or SF4
-   frame data.
-2. **FAT** (`github.com/D4RKONION/FAT`): SF6, SFV, USF4, 3rd Strike, GGST and
-   2XKO, as JSON. It is an open GitHub repository, so agents may read it.
-   Use `tools/reference/frame_data.py`:
+Everything lives in the main checkout's `tools/reference/local/frame-data/`
+(git-ignored, never committed), and every worktree reads it through
+`tools/reference/frame_data.py`:
 
-   ```
-   python tools/reference/frame_data.py fetch
-   python tools/reference/frame_data.py find SFV Kage zugai
-   ```
+```
+python tools/reference/frame_data.py find SFV Kage zugai
+python tools/reference/frame_data.py find USF4 "Evil Ryu" overhead
+python tools/reference/frame_data.py games
+```
 
-   `fetch` saves the files at FAT's latest commit in
-   `tools/reference/local/frame-data/fat/` (git-ignored). FAT is GPL-3.0, so
-   its files are not committed; the numbers are cited by the `source:` line
-   `find` prints, which names the file and the commit. FAT names no game
-   version (SFV's file includes Champion Edition moves).
-3. **SuperCombo Wiki** (`wiki.supercombo.gg`): the most detailed source, and
-   the one to settle a disagreement between the others. Its robots.txt shuts
-   out AI crawlers by name, Anthropic's among them, and asks that content not
-   be used to train AI; its pages sit behind a bot check. **Agents do not
-   fetch it, or work around the check through its API or another route.**
-   When a number needs SuperCombo, the owner opens the page and saves it (or
-   copies its frame data table) into `tools/reference/local/frame-data/inbox/`,
-   and the agent reads it from there, citing the page and the date saved.
+`find` searches every source that covers the game and prints each match with
+a `source:` line to cite.
 
-## Not used
+| Folder | Source | Games | How it got there |
+|---|---|---|---|
+| `fat/` | FAT (`github.com/D4RKONION/FAT`, GPL-3.0) | SF6, SFV, USF4, 3S, GGST, 2XKO | `frame_data.py fetch` |
+| `supercombo/` | SuperCombo Wiki | 21 SF titles, SF2 World Warrior to SF6 (SF1 has prose notes only) | the owner's export, 2026-12-11 |
+| `eventhubs/` | EventHubs | SSF4 AE, 3rd Strike, SFxT | the owner's export, 2026-12-11 |
 
-- **EventHubs** (`eventhubs.com`): its robots.txt sets `ai-input=no`.
-- **Street Fighter Wiki on Fandom**: its pages and robots.txt sit behind a
-  Cloudflare challenge; its move pages carry little frame data anyway.
+SuperCombo is the most detailed source: hitstun and blockstun, crouching
+advantage, every SF4 revision and Omega mode. Where sources disagree, prefer
+SuperCombo and note the other figure.
+
+## Refreshing
+
+- **FAT:** agents may run `frame_data.py fetch` at any time.
+- **SuperCombo and EventHubs:** the owner refreshes these exports and copies
+  each one's `data/` and `README.md` into its folder. Agents do not fetch
+  either site: SuperCombo's robots.txt closes it to Anthropic's agents, and
+  EventHubs' sets `ai-input=no`. If a number is missing from the archive, ask
+  the owner for a refresh or a saved page.
+- **Capcom's official SF6 pages**
+  (`https://www.streetfighter.com/6/character/<name>/frame`) allow agents and
+  may be read directly. Capcom no longer publishes SFV or SF4 data.
 
 ## When no source has a number
 
