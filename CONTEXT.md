@@ -124,6 +124,10 @@ _Avoid_: style (an era style), mode, form
 A move a bonus challenger shares in idea and input with a teacher or relative, drawn and timed as their own version (Dorai's heavy rising kick and Chun-Li's fast rising kicks).
 _Avoid_: copy, clone move, shared move
 
+**Spirit**:
+A bonus challenger who is dead by 1987 and fights wearing a halo, playing by normal rules otherwise (Gou Hibiki, Goutetsu).
+_Avoid_: ghost, phantom
+
 **Kit sheet**:
 The one-page description of a fighter's kit in one era style that the maintainer approves before the kit is built, marking which parts come from a real game or the SF KESSEN blueprint and which are this project's, and the kit roles each part covers.
 _Avoid_: character doc, move spec

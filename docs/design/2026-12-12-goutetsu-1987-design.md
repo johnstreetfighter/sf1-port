@@ -128,3 +128,9 @@ The maintainer chose A on 2026-12-12.
 - The full frame list and the order of NB3 rounds.
 - The exact reference for each move.
 - His voice and where it comes from.
+
+## 11. Settled in the grilling (2026-12-12)
+
+- **Glossary:** CONTEXT.md gains **Spirit**, for a dead bonus challenger who fights wearing a halo. Gou and Goutetsu share the rule.
+- **Lineage move** already covers a teacher, so his Goushouken and rising uppercut are lineage moves with his students' moves.
+- **Changes to the Wave 2 design** (Sub-HP 960, the ban dropped) are carried by the spec.
