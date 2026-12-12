@@ -49,7 +49,9 @@ mod tests {
     use super::*;
 
     /// The flame turned with his spinning torpedo is the upright flame
-    /// mirrored top to bottom about its anchor, facing either way.
+    /// mirrored top to bottom about half a pixel above its anchor, facing
+    /// either way: his 46-row drawing turns over about a half-pixel line, so
+    /// the flame must too or a pixel's gap shows (the owner, 2026-12-11).
     #[test]
     fn bison_crusher_flame_turns_upside_down_about_its_anchor() {
         for (age, flip) in [(0, false), (3, false), (0, true), (4, true)] {
@@ -69,7 +71,7 @@ mod tests {
                 points.sort_unstable();
                 points
             };
-            let mut mirrored: Vec<_> = ink(&upright).into_iter().map(|(x, y, c)| (x, 160 - y, c)).collect();
+            let mut mirrored: Vec<_> = ink(&upright).into_iter().map(|(x, y, c)| (x, 159 - y, c)).collect();
             mirrored.sort_unstable();
             assert_eq!(ink(&turned), mirrored, "age {age}, flip {flip}");
         }

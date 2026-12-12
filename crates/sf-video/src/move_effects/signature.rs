@@ -210,11 +210,13 @@ impl Strip {
         Self { frames }
     }
 
-    /// [`Self::place`], turned upside down about the anchor.
+    /// [`Self::place`], turned upside down about the line half a pixel above
+    /// the anchor's row: row `y + d` lands on `y - 1 - d`, as the sprite
+    /// hardware turns over a drawing an even number of rows tall.
     pub(super) fn place_upside_down(&self, frame: usize, x: i32, y: i32, flip: bool) -> Vec<IndexedSprite> {
         let mut sprites = self.place(frame, x, 0, flip);
         for sprite in &mut sprites {
-            sprite.y = -sprite.y - (SIZE as i32 - 1) + y;
+            sprite.y = -sprite.y - SIZE as i32 + y;
             let rows: Vec<[u8; SIZE]> = sprite.pixels.chunks_exact(SIZE).rev()
                 .map(|row| std::array::from_fn(|i| row[i])).collect();
             for (row, pixels) in sprite.pixels.chunks_exact_mut(SIZE).zip(rows) {
