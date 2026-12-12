@@ -116,6 +116,10 @@ _Avoid_: free juggle, bonus state
 A fighter's body class for SF KESSEN's routes: small, medium, tall or wide. It belongs to the fighter in every style and changes no boxes outside an SF KESSEN kit.
 _Avoid_: size class, sprite class, weight class
 
+**Stance**:
+One of two or more ways a fighter can stand and fight within one era style, switched mid-fight, each with its own idle, walks, crouch and specials (Gen's Mantis and Crane; Chun-Li's Gen and Lee stances).
+_Avoid_: style (an era style), mode, form
+
 **Kit sheet**:
 The one-page description of a fighter's kit in one era style that the maintainer approves before the kit is built, marking which parts come from a real game or the SF KESSEN blueprint and which are this project's, and the kit roles each part covers.
 _Avoid_: character doc, move spec
@@ -132,7 +136,7 @@ _Avoid_: meter system, bar
 The shared gauge built and spent by both allies in Dramatic Battle when they share a lifebar. Allies using different Era Families share a three-stock Unified Gauge (ADR-0016).
 
 **Era costume**:
-An optional 1987-pixel-art outfit variant representing a fighter's appearance from a later Street Fighter entry, distinct from a color palette swap.
+An optional 1987-pixel-art outfit variant representing a fighter's appearance from a later Street Fighter entry or from an unused official design (such as Chun-Li's 1991 Interpol concept), distinct from a color palette swap.
 _Avoid_: HD skin, sprite rip
 
 **Ruleset preset**:
