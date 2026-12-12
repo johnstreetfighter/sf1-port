@@ -4,7 +4,7 @@ use crate::fair_cpu::Percept;
 use crate::fight_reader::{FightRead, FighterRead};
 use crate::front::PlayerInputs;
 use crate::moves::{ButtonClass, InputNotation, MoveEntry, MoveKind, Strength};
-use crate::roster::TournamentFighter;
+use crate::roster::{BonusChallenger, RosterFighter, TournamentFighter};
 use sf_video::callouts::{regions::STRIP_LETTERS, Strip};
 
 use super::Drill;
@@ -295,19 +295,6 @@ fn airborne(body: FighterRead) -> bool {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum RosterFighter {
-    Tournament(TournamentFighter),
-    EvilRyu,
-    MBison,
-}
-
-impl From<TournamentFighter> for RosterFighter {
-    fn from(value: TournamentFighter) -> Self {
-        Self::Tournament(value)
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Action {
     Hit(u8),
     CrouchMediumKick,
@@ -341,7 +328,7 @@ impl ComboTrialSpec {
         use TournamentFighter::*;
         let fighter = fighter.into();
         let (normal, special, kick) = match fighter {
-            RosterFighter::Tournament(Ryu | Ken) | RosterFighter::EvilRyu => {
+            RosterFighter::Tournament(Ryu | Ken) | RosterFighter::Bonus(BonusChallenger::EvilRyu) => {
                 // The crouching recoil that allows the jump-in link rejects Tatsumaki.
                 (0x0f, (0x1a, "HADOKEN"), (0x1a, "HADOKEN"))
             }
@@ -357,7 +344,12 @@ impl ComboTrialSpec {
                 (0x11, (0x19, "RISING JAGUAR"), (0x19, "RISING JAGUAR"))
             }
             RosterFighter::Tournament(Sagat) => (0x11, (0x1a, "TIGER SHOT"), (0x1b, "TIGER KNEE")),
-            RosterFighter::MBison => (0x0f, (0x1a, "PSYCHO SHOT"), (0x1b, "KNEE PRESS")),
+            RosterFighter::Bonus(BonusChallenger::Bison) => {
+                (0x0f, (0x1a, "PSYCHO SHOT"), (0x1b, "KNEE PRESS"))
+            }
+            // No other bonus challenger is playable yet; until his wave
+            // writes his own trials he gets Ryu's stand-in recipe.
+            RosterFighter::Bonus(_) => (0x0f, (0x1a, "HADOKEN"), (0x1a, "HADOKEN")),
         };
         let hit = |id, label| TrialStep {
             label,

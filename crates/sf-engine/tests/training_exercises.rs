@@ -6,7 +6,7 @@ use sf_engine::era::{EraFamily, GaugeMode, Loadout, Revision};
 use sf_engine::front::fight::Fight;
 use sf_engine::front::{FrameInputs, PlayerInputs};
 use sf_engine::moves::InputNotation;
-use sf_engine::roster::TournamentFighter;
+use sf_engine::roster::{BonusChallenger, TournamentFighter};
 use sf_engine::utility::{ComboTrialSpec, Drill, RosterFighter};
 use sf_video::callouts::{CalloutKind, Side, Strip};
 
@@ -15,7 +15,7 @@ fn five_recipes_exist_for_each_fighter_in_each_era() {
     for fighter in TournamentFighter::ALL
         .into_iter()
         .map(RosterFighter::from)
-        .chain([RosterFighter::EvilRyu, RosterFighter::MBison])
+        .chain(BonusChallenger::WAVE_1.into_iter().map(RosterFighter::from))
     {
         for era in [
             EraFamily::Sf1987,

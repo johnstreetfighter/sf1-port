@@ -3,7 +3,7 @@ use super::*;
 use crate::config::{EvilRyuPlaytest, WorldTourBonuses, WorldTourRules};
 use crate::era::{Costume, PALETTES};
 use crate::front::fight::FightKind;
-use crate::utility::RosterFighter;
+use crate::roster::{BonusChallenger, RosterFighter};
 use crate::world_tour::native::{MissionKind, Perk, RuleModifier};
 
 enum_codec!(write_costume, read_costume, Costume, {
@@ -74,19 +74,25 @@ pub(crate) fn write_replay_header(
         write_kit(kit, out);
     }
     for (fighter, style) in fighters.into_iter().zip(styles) {
-        match fighter {
-            RosterFighter::Tournament(fighter) => {
-                0u8.write(out);
-                write_fighter(fighter, out);
-            }
-            RosterFighter::EvilRyu => 1u8.write(out),
-            RosterFighter::MBison => 2u8.write(out),
-        }
-        write_revision(style.revision, out);
-        write_loadout(style.loadout, out);
-        write_costume(style.costume, out);
-        style.palette.write(out);
+        write_player(fighter, style, out);
     }
+}
+
+fn write_player(fighter: RosterFighter, style: StylePick, out: &mut Vec<u8>) {
+    match fighter {
+        RosterFighter::Tournament(fighter) => {
+            0u8.write(out);
+            write_fighter(fighter, out);
+        }
+        RosterFighter::Bonus(challenger) => {
+            3u8.write(out);
+            challenger.index().write(out);
+        }
+    }
+    write_revision(style.revision, out);
+    write_loadout(style.loadout, out);
+    write_costume(style.costume, out);
+    style.palette.write(out);
 }
 
 pub(crate) fn read_replay_header(
@@ -149,8 +155,11 @@ pub(crate) fn read_replay_header(
 fn read_player(read: &mut Reader<'_>) -> Option<(RosterFighter, StylePick)> {
     let fighter = match read.u8()? {
         0 => RosterFighter::Tournament(read_fighter(read)?),
-        1 => RosterFighter::EvilRyu,
-        2 => RosterFighter::MBison,
+        // Replays written before the roster widened named the two playtest
+        // fighters by their own tags.
+        1 => RosterFighter::Bonus(BonusChallenger::EvilRyu),
+        2 => RosterFighter::Bonus(BonusChallenger::Bison),
+        3 => RosterFighter::Bonus(*BonusChallenger::ALL.get(usize::from(read.u8()?))?),
         _ => return None,
     };
     let revision = read_revision(read)?;
@@ -215,4 +224,72 @@ fn read_mission(read: &mut Reader<'_>) -> Option<MissionKind> {
         },
         _ => return None,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn style() -> StylePick {
+        StylePick::default()
+    }
+
+    fn header(fighters: [RosterFighter; 2]) -> Vec<u8> {
+        let mut out = Vec::new();
+        write_replay_header(&MatchConfig::default(), FightKind::Local, fighters, [style(); 2], &mut out);
+        out
+    }
+
+    fn player(bytes: &[u8]) -> Option<(RosterFighter, StylePick)> {
+        let mut read = Reader::new(bytes);
+        let one = read_player(&mut read)?;
+        read.done().then_some(one)
+    }
+
+    #[test]
+    fn tournament_fighters_keep_tag_zero() {
+        let mut out = Vec::new();
+        write_player(TournamentFighter::Sagat.into(), style(), &mut out);
+        assert_eq!(&out[..2], &[0, TournamentFighter::Sagat as u8]);
+        assert_eq!(player(&out), Some((TournamentFighter::Sagat.into(), style())));
+    }
+
+    #[test]
+    fn every_bonus_challenger_round_trips_under_tag_three() {
+        for challenger in BonusChallenger::ALL {
+            let mut out = Vec::new();
+            write_player(challenger.into(), style(), &mut out);
+            assert_eq!(&out[..2], &[3, challenger.index()]);
+            assert_eq!(player(&out), Some((challenger.into(), style())));
+        }
+    }
+
+    #[test]
+    fn replays_with_the_old_playtest_tags_still_decode() {
+        let mut out = Vec::new();
+        write_player(BonusChallenger::EvilRyu.into(), style(), &mut out);
+        let rest = &out[2..];
+        for (tag, expected) in [(1u8, BonusChallenger::EvilRyu), (2, BonusChallenger::Bison)] {
+            let mut old = vec![tag];
+            old.extend_from_slice(rest);
+            assert_eq!(player(&old), Some((expected.into(), style())), "tag {tag}");
+        }
+        // A tag-3 index past the 28 challengers is rejected, as is an unknown tag.
+        let mut bad = vec![3, 28];
+        bad.extend_from_slice(rest);
+        assert_eq!(player(&bad), None);
+        let mut unknown = vec![4];
+        unknown.extend_from_slice(rest);
+        assert_eq!(player(&unknown), None);
+    }
+
+    #[test]
+    fn headers_carry_mixed_rosters_both_ways() {
+        let fighters = [RosterFighter::from(BonusChallenger::Damnd), TournamentFighter::Ken.into()];
+        let bytes = header(fighters);
+        let (_, kind, read, styles) = read_replay_header(&bytes).expect("a valid header");
+        assert!(matches!(kind, FightKind::Local));
+        assert_eq!(read, fighters);
+        assert_eq!(styles, [style(); 2]);
+    }
 }

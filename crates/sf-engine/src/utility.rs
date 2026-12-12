@@ -155,7 +155,8 @@ pub enum Drill {
 }
 
 mod training;
-pub use training::{ComboTrialSpec, DrillController, RosterFighter, TrialStep};
+pub use crate::roster::RosterFighter;
+pub use training::{ComboTrialSpec, DrillController, TrialStep};
 pub(crate) use training::{TrialController, TrialFrame};
 
 #[derive(Debug, Clone, PartialEq, Eq)]

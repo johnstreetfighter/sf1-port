@@ -1480,7 +1480,7 @@ impl Fight {
         if !self.training() { return; }
         self.trial = index.filter(|index| (1..=5).contains(index)).map(|index| {
             let fighter = if self.setup.config.evil_ryu_playtest.is_some() {
-                RosterFighter::EvilRyu
+                RosterFighter::Bonus(crate::roster::BonusChallenger::EvilRyu)
             } else {
                 self.player_fighter(0).into()
             };

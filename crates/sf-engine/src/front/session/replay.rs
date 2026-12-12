@@ -127,7 +127,7 @@ impl GameSession {
                 fight.machine().background_bank(),
             ),
             p1_fighter: if config.evil_ryu_playtest.is_some() {
-                RosterFighter::EvilRyu
+                RosterFighter::Bonus(crate::roster::BonusChallenger::EvilRyu)
             } else {
                 p1_fighter.into()
             },
