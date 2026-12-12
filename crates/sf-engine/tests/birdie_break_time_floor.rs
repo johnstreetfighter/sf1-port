@@ -286,3 +286,4 @@ fn snapshots_replays_and_the_state_hash_carry_the_peel_and_the_can() {
     bare.restore_snapshot(&without);
     assert_ne!(with.gameplay_hash(), bare.gameplay_hash(), "the state hash covers the leftovers");
 }
+

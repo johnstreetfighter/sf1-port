@@ -53,8 +53,8 @@ pub const CAN_SPEED: i16 = 2;
 const PEEL_AHEAD: i16 = 40;
 const CAN_AHEAD: i16 = 28;
 /// Each one's half width on the floor (our choice, from its drawing's size).
-const PEEL_HALF_WIDTH: i16 = 10;
-const CAN_HALF_WIDTH: i16 = 6;
+pub const PEEL_HALF_WIDTH: i16 = 10;
+pub const CAN_HALF_WIDTH: i16 = 6;
 /// 10 of SFV's 1000 health, of our 48 points: one point.
 const SLIP_DAMAGE: u8 = 1;
 /// The reaction a slip plays: the ordinary hit reaction (`0x45c88`, as his
