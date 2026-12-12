@@ -207,6 +207,12 @@ impl StyleCard {
         panel: (usize, usize, usize, usize),
         side_ink: u8,
     ) {
+        // PROTOTYPE (throwaway, branch prototype/style-card-labelless): a
+        // labelless, Gemini-style card low in the portrait, chosen by env.
+        if std::env::var_os("STYLE_CARD_PROTO").is_some() {
+            self.render_labelless(argb, font, panel, side_ink);
+            return;
+        }
         let (x, y, w, h) = panel;
         darken(argb, x + 2, y + 2, w - 4, h - 4);
         let lengths = self.row_lengths();
@@ -245,6 +251,76 @@ impl StyleCard {
         let footer = fit(&summary(self.fighter, self.pick), (w - 6) / ADVANCE);
         centered(argb, x, y + 69, w, &footer, font.pen(ink::GOLD_A, 0));
         centered(argb, x, y + 87, w, "CONFIRM / START: LOCK", accent);
+    }
+}
+
+impl StyleCard {
+    /// PROTOTYPE: no ERA/REV/LOAD labels, an era pip strip, gold active row,
+    /// a side-tinted backing over the lower part of the portrait only, a
+    /// side-coloured border and a small gem clasp. Summary and lock hint go.
+    fn render_labelless(&self, argb: &mut [u32], font: &RomFont<'_>, panel: (usize, usize, usize, usize), side_ink: u8) {
+        let (px, py, pw, ph) = panel;
+        let lengths = self.row_lengths();
+        let values = [self.pick.family.name(), revision_label(self.pick.revision), loadout_label(self.pick)];
+        let side = font.pen(side_ink, 0);
+        let gold = font.pen(ink::GOLD_A, 0);
+        let dim = font.pen(ink::DIM, 0);
+        const ROW: usize = 9;
+        let (cw, ch) = (pw - 8, 4 + ROW + 5 + 2 * ROW + 3);
+        let (cx, cy) = (px + 4, py + ph - 4 - ch);
+        // Side-tinted backing: quarter brightness, then a tenth of the side colour.
+        for yy in cy..cy + ch {
+            for xx in cx..cx + cw {
+                let p = &mut argb[yy * WIDTH + xx];
+                let q = *p;
+                *p = [16, 8, 0].into_iter().fold(0xff00_0000, |c, sh| {
+                    let v = ((q >> sh & 0xff) / 4 * 8 + (side >> sh & 0xff) * 2) / 10;
+                    c | (v.min(255) << sh)
+                });
+            }
+        }
+        outline(argb, cx, cy, cw, ch, side);
+        // Gem clasp: a 5-wide diamond on the top edge.
+        let gx = cx + cw / 2;
+        for (dy, half) in [(0usize, 0usize), (1, 1), (2, 2), (3, 1), (4, 0)] {
+            for xx in gx - half..=gx + half {
+                argb[(cy - 2 + dy) * WIDTH + xx] = if dy == 2 && xx == gx { 0xffff_ffff } else { side };
+            }
+        }
+        let mut row_y = cy + 4;
+        for (i, value) in values.into_iter().enumerate() {
+            let active = self.row == i;
+            let color = if active { gold } else if lengths[i] > 1 { font.pen(ink::BLUE, 0) } else { dim };
+            let text_w = 4 * value.chars().count();
+            let vx = cx + (cw - text_w) / 2;
+            centered(argb, cx, row_y, cw, value, color);
+            if lengths[i] > 1 {
+                fallback_text(argb, vx - 7, row_y, "<", color, 1);
+                fallback_text(argb, vx + text_w + 3, row_y, ">", color, 1);
+            }
+            if active {
+                for xx in vx - 7..vx + text_w + 6 {
+                    argb[(row_y + 6) * WIDTH + xx] = gold;
+                }
+            }
+            row_y += ROW;
+            if i == 0 {
+                // Era pips: one per era this fighter lists, the current one lit.
+                let n = self.families.len();
+                let span = n * 4 - 2;
+                let x0 = cx + (cw - span) / 2;
+                for (k, family) in self.families.iter().enumerate() {
+                    let on = *family == self.pick.family;
+                    let c = if on { if active { gold } else { side } } else { dim };
+                    for dx in 0..2 {
+                        for dy in 0..2 {
+                            argb[(row_y - 1 + dy) * WIDTH + x0 + 4 * k + dx] = c;
+                        }
+                    }
+                }
+                row_y += 5;
+            }
+        }
     }
 }
 
