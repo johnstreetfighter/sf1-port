@@ -169,6 +169,7 @@ Following the same **Code-First + Deterministic ROM Stand-In Catalogue** pattern
      - **Native:** `SF1`, `SF1+`.
      - **Canon:** `SF2` (`WW`–`ST`: `[4]646+K` *Double Somersault*), `SFZ` (`Alpha 3`: *Sonic Hurricane* + *Somersault Strike*), `SF4` (`SF4`–`USF4`: *Somersault Justice* / *Sonic Hurricane*), `SF5` (`SF5`–`CE`: *Sonic Blade* / *Solid Puncher*), `SF6` (*Sonic Blade* / *Crossfire Somersault*).
      - **What-If:** `SF3 3S` (Parries + `SA I: Double Somersault`, `SA II: Sonic Hurricane`, `SA III: Sonic Tempest`).
+   - **Amended 2026-12-12 (maintainer):** Guile's native kit (`SF1`, `SF1+`) leans on his **Alpha** self, the closest playable version to 1987: his *Alpha 3* specials (Sonic Boom, Somersault Kick) and command normals, with no supers, in his *Alpha* look. The *Sonic Blade* (from *SF5* and *SF6*) leaves his native kit and stays in those era styles. Sub-HP 960. Verify the *Alpha 3* move list against a primary source when he is built.
 8. **Challenger #22 (`slot 21`, `0x25_0000`) — Dhalsim (*Ascetic Master of Yoga*):**
    - **Archetype:** Long-limb zoner (`912` Sub-HP) whose normal punches and kicks extend across half the screen (`Far` normals stretch, `Close`/`Back+Normal` perform short rapid strikes), paired with *Yoga Fire*, *Yoga Flame*, air *Yoga Drill / Mummy*, and *Yoga Teleport*.
    - **Specials:**
@@ -180,6 +181,7 @@ Following the same **Code-First + Deterministic ROM Stand-In Catalogue** pattern
      - **Native:** `SF1`, `SF1+`.
      - **Canon:** `SF2` (`WW`–`ST`: *Yoga Inferno* Super), `SFZ` (`Alpha 2`, `Alpha 3`), `SF4` (`SF4`–`USF4`: *Yoga Catastrophe* / *Yoga Shangri-La*), `SF5` (`SF5`–`CE`: *Yoga Sunburst*), `SF6` (*Yoga Arch* / *Merciless Yoga*).
      - **What-If:** `SF3 3S`.
+   - **Amended 2026-12-12 (maintainer):** Dhalsim's native kit leans on his **Alpha** self (*Alpha 2* and *3*): Yoga Fire, Yoga Flame, Yoga Blast, Yoga Teleport, and the air drill and mummy, with no supers, in his *Alpha* look. **Sub-HP 960** (was 912), on the even scale. Verify the *Alpha* move list against a primary source when he is built.
 9. **Challenger #23 (`slot 22`, `0x26_0000`) — Oro (*140-Year-Old Senjutsu Hermit*):**
    - **Archetype:** Eccentric, double-jumping hermit (`960` Sub-HP) fighting with one arm bound inside his gi (unbinding both arms during Supers/V-Trigger/Level 3).
    - **Specials:**
