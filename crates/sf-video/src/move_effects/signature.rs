@@ -210,6 +210,20 @@ impl Strip {
         Self { frames }
     }
 
+    /// [`Self::place`], turned upside down about the anchor.
+    pub(super) fn place_upside_down(&self, frame: usize, x: i32, y: i32, flip: bool) -> Vec<IndexedSprite> {
+        let mut sprites = self.place(frame, x, 0, flip);
+        for sprite in &mut sprites {
+            sprite.y = -sprite.y - (SIZE as i32 - 1) + y;
+            let rows: Vec<[u8; SIZE]> = sprite.pixels.chunks_exact(SIZE).rev()
+                .map(|row| std::array::from_fn(|i| row[i])).collect();
+            for (row, pixels) in sprite.pixels.chunks_exact_mut(SIZE).zip(rows) {
+                row.copy_from_slice(&pixels);
+            }
+        }
+        sprites
+    }
+
     pub(super) fn place(&self, frame: usize, x: i32, y: i32, flip: bool) -> Vec<IndexedSprite> {
         let mut sprites = self.frames[frame].clone();
         for sprite in &mut sprites {

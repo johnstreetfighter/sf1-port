@@ -1,7 +1,7 @@
 //! Local presentation for the move effects playtest.
 
 use sf_video::compositor::{AfterimageTrail, IndexedSprite, PaletteTint};
-use sf_video::move_effects::accent::accent_frame;
+use sf_video::move_effects::accent::{accent_frame, AccentKind};
 use sf_video::move_effects::signature::{
     denjin_hands, signature_impact, signature_projectile, ImpactKind,
 };
@@ -138,9 +138,11 @@ impl MoveEffects {
                 });
             }
         }
+        // His turning Crusher flame is one flame: its flicker runs on.
+        let family = |kind: AccentKind| if kind == AccentKind::BisonCrusherTurned { AccentKind::BisonCrusher } else { kind };
         for side in 0..2 {
-            let old_accent = self.cues.accents[side].map(|(kind, ..)| kind);
-            let accent = cues.accents[side].map(|(kind, ..)| kind);
+            let old_accent = self.cues.accents[side].map(|(kind, ..)| family(kind));
+            let accent = cues.accents[side].map(|(kind, ..)| family(kind));
             self.accent_age[side] = if accent.is_some() && accent == old_accent {
                 self.accent_age[side].wrapping_add(1)
             } else {
@@ -192,11 +194,15 @@ impl MoveEffects {
         }
     }
 
-    /// M. Bison flashes inside his Psycho Crusher flame (BC9, #35): pale
-    /// blue two frames in four.
+    /// M. Bison flashes inside his Psycho Crusher flame (BC9, #35): lit
+    /// light blue two frames in four, light enough that his own shading
+    /// still reads (the owner: he stays opaque).
     pub(super) fn crusher_flash(&self, side: usize) -> Option<PaletteTint> {
-        let burning = matches!(self.cues.accents[side], Some((sf_video::move_effects::accent::AccentKind::BisonCrusher, ..)));
-        (burning && self.accent_age[side] % 4 < 2).then_some(PaletteTint { color: 0xffd8f2ff, strength: 170 })
+        let burning = matches!(
+            self.cues.accents[side],
+            Some((AccentKind::BisonCrusher | AccentKind::BisonCrusherTurned, ..))
+        );
+        (burning && self.accent_age[side] % 4 < 2).then_some(PaletteTint { color: 0xffc8ecff, strength: 80 })
     }
 
     pub(super) fn burn_tint(&self, side: usize) -> Option<PaletteTint> {

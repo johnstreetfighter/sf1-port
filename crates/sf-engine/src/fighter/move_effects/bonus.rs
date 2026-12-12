@@ -32,12 +32,13 @@ impl Bus<'_> {
     }
 
     pub(super) fn collect_bonus_effect(&self, entity: u16) -> Option<FighterAccent> {
-        // M. Bison's Crusher burns while the torpedo flies. The flame sits on
-        // the drawing, which an upside-down grid shows raised.
+        // M. Bison's Crusher burns while the torpedo flies, and turns over
+        // with it. Turned about the raised grid's centre, the flame mirrors
+        // about the drawing's middle, which stays where it was.
         if let Some(upside_down) = self.bison_crusher_flight(entity) {
-            let lift = if upside_down { crate::data_bank::bison::TORPEDO_LIFT } else { 0 };
-            let (x, y, flip) = self.move_accent_anchor(entity, 0, lift);
-            return Some((AccentKind::BisonCrusher, x, y, flip));
+            let (x, y, flip) = self.move_accent_anchor(entity, 0, 0);
+            let kind = if upside_down { AccentKind::BisonCrusherTurned } else { AccentKind::BisonCrusher };
+            return Some((kind, x, y, flip));
         }
         let ps = self.el(entity, 0x38);
         let state = self.era_state(ps)?;
