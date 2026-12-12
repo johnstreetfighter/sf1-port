@@ -76,6 +76,7 @@ use era::Tactics;
 use crate::config::{CoreToggles, RulesetPreset};
 use crate::data_bank::SpecialSlot;
 use crate::fight_reader::{player_struct, FIGHTER_SLOTS};
+use crate::fighter::floor::{self, FloorObject, FLOOR_SLOTS};
 use crate::fighter::{GAME_MODE, WORK_BASE};
 use crate::era_fight::EraFighterState;
 use crate::moves::{live_move_list, move_list, ButtonClass, Dir, MoveEntry, MoveKind, Recognizer, Strength};
@@ -376,8 +377,9 @@ crate::canonical::canonical_struct!(Body, "Body.v1", {
     present, x, y, facing_left, move_id, state, active, front, hurt, health,
 });
 
-crate::canonical::canonical_struct!(Percept, "Percept.v1", {
+crate::canonical::canonical_struct!(Percept, "Percept.v2", {
     frame, fighting, me, foe, shot, shot_x, shot_half, my_shot, my_shot_dist,
+    trap, trap_x, can, can_x, can_left, my_peel, my_can,
 });
 
 crate::canonical::canonical_struct!(Plan, "Plan.v2", {
@@ -505,9 +507,36 @@ pub struct Percept {
     /// farthest is from the CPU's fighter.
     pub my_shot: bool,
     pub my_shot_dist: i16,
+    /// The opponent's leftovers on the floor (Birdie's SF5 Break Time,
+    /// #279), as the fight state holds them, not object RAM: his peel, a
+    /// trap on the floor, and its centre; his can, rolling, its centre and
+    /// whether it rolls left. Only the stronger play looks at them.
+    pub trap: bool,
+    pub trap_x: i16,
+    pub can: bool,
+    pub can_x: i16,
+    pub can_left: bool,
+    /// The CPU's own peel and can are on the floor.
+    pub my_peel: bool,
+    pub my_can: bool,
 }
 
 impl Percept {
+    /// What lies on the floor (#279), for the CPU in era slot `me` (0 or 1,
+    /// Player 1's and Player 2's): the leftovers the fight state holds.
+    pub(crate) fn sense_floor(&mut self, floor: &[Option<FloorObject>; FLOOR_SLOTS], me: usize) {
+        for object in floor.iter().flatten() {
+            let mine = usize::from(object.owner) == me;
+            match (object.kind, mine) {
+                (floor::PEEL, true) => self.my_peel = true,
+                (floor::CAN, true) => self.my_can = true,
+                (floor::PEEL, false) => (self.trap, self.trap_x) = (true, object.x),
+                (floor::CAN, false) => (self.can, self.can_x, self.can_left) = (true, object.x, object.facing_left),
+                _ => {}
+            }
+        }
+    }
+
     /// Which way is toward the opponent: +1 right, -1 left.
     fn toward(&self) -> i16 {
         if self.foe.x >= self.me.x {
@@ -650,6 +679,48 @@ pub fn perceive_fighters(
     }
     p
 }
+
+/// The stronger play's care for Birdie's leftovers (#279), on the pad it
+/// chose. It does not walk or dash onto his peel: a step that would carry
+/// its feet onto the peel is let go (a jump over it is kept). It guards his
+/// rolling can, a mid hit, as it nears: a free fighter holds back, standing
+/// or crouching as it was (a jump over it is kept). The old play never
+/// gets here.
+fn mind_the_floor(pad: u16, view: Percept) -> u16 {
+    if pad & UP != 0 || !view.me.present {
+        return pad;
+    }
+    let (left, right) = view.me.hurt;
+    let mut pad = pad;
+    if view.trap {
+        // Its feet are on the peel when its hurt span meets the peel's. A
+        // step right is let go when its right edge, a few frames on, would
+        // meet the peel and it is not already past it; a step left the same.
+        let (start, end) = (view.trap_x - floor::PEEL_HALF_WIDTH, view.trap_x + floor::PEEL_HALF_WIDTH);
+        if pad & RIGHT != 0 && right + TRAP_MARGIN >= start && left <= end {
+            pad &= !RIGHT;
+        }
+        if pad & LEFT != 0 && left - TRAP_MARGIN <= end && right >= start {
+            pad &= !LEFT;
+        }
+    }
+    if view.can && pad & BUTTONS == 0 && view.me.free() {
+        let coming = if view.can_left { view.can_x > view.me.x } else { view.can_x < view.me.x };
+        let edge = if view.can_left { right } else { left };
+        if coming && (view.can_x - edge).abs() <= CAN_GUARD_RANGE {
+            let back = if view.can_left { RIGHT } else { LEFT };
+            pad = pad & !(LEFT | RIGHT) | back;
+        }
+    }
+    pad
+}
+
+/// How near the peel a step is let go (pixels short of its edge: several
+/// frames of a walk or a dash's first frames, as it sees through its
+/// reaction delay).
+const TRAP_MARGIN: i16 = 16;
+/// How near its rolling can it starts to guard (pixels from its edge).
+const CAN_GUARD_RANGE: i16 = 40;
 
 /// What a special is for. It comes from the special's slot record in the
 /// fighter's move table (ticket #251, [`SpecialSlot`]; Ryu's and Ken's ROM
@@ -1720,6 +1791,7 @@ impl FairCpu {
                 self.action_frame = action_frame;
                 self.last_view = view;
                 let pad = self.decide(step, view, before, ctx);
+                let pad = if stronger { mind_the_floor(pad, view) } else { pad };
                 if stronger {
                     let watched = self.focus;
                     // Over a knocked-down opponent it watches his wake-up,
@@ -3758,6 +3830,63 @@ fn stick(dir: Dir, facing_right: bool) -> u16 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A fighter standing at `x` whose loose hurtbox spans 16 pixels each way.
+    fn standing(x: i16) -> Body {
+        Body { present: true, x, y: 180, move_id: 1, front: x, hurt: (x - 16, x + 16), health: 176, ..Body::default() }
+    }
+
+    #[test]
+    fn the_stronger_play_does_not_walk_onto_his_peel_but_may_jump_it() {
+        // Its fighter at 200 (hurt 184..216), his peel ahead at 240 (230..250).
+        let view = Percept { me: standing(200), foe: standing(320), trap: true, trap_x: 240, ..Percept::default() };
+        assert_eq!(mind_the_floor(RIGHT, view), 0, "a step onto it is let go");
+        assert_eq!(mind_the_floor(UP | RIGHT, view), UP | RIGHT, "a jump over it is kept");
+        assert_eq!(mind_the_floor(LEFT, view), LEFT, "a step away is kept");
+        assert_eq!(mind_the_floor(RIGHT | 0x10, view), 0x10, "its button stays");
+        // Farther off, a step is kept.
+        let far = Percept { trap_x: 300, ..view };
+        assert_eq!(mind_the_floor(RIGHT, far), RIGHT);
+        // Behind it on the left, a step back onto it is let go too.
+        let behind = Percept { trap_x: 170, ..view };
+        assert_eq!(mind_the_floor(LEFT, behind), 0);
+        assert_eq!(mind_the_floor(RIGHT, behind), RIGHT);
+        // Without a peel nothing changes.
+        assert_eq!(mind_the_floor(RIGHT, Percept { trap: false, ..view }), RIGHT);
+    }
+
+    #[test]
+    fn the_stronger_play_guards_his_rolling_can_as_it_nears() {
+        // His can rolls left toward its fighter at 200 (right edge 216).
+        let view = Percept { me: standing(200), foe: standing(320), can: true, can_x: 250, can_left: true, ..Percept::default() };
+        assert_eq!(mind_the_floor(0, view), RIGHT, "held back, standing");
+        assert_eq!(mind_the_floor(DOWN, view), DOWN | RIGHT, "held back, crouching");
+        assert_eq!(mind_the_floor(LEFT, view), RIGHT, "a walk in becomes the guard");
+        assert_eq!(mind_the_floor(UP | LEFT, view), UP | LEFT, "a jump over it is kept");
+        assert_eq!(mind_the_floor(0x10, view), 0x10, "an attack already chosen is kept");
+        assert_eq!(mind_the_floor(0, Percept { can_x: 300, ..view }), 0, "still far off");
+        assert_eq!(mind_the_floor(0, Percept { can_x: 150, ..view }), 0, "rolling away, behind it");
+    }
+
+    #[test]
+    fn its_view_sorts_the_leftovers_by_owner() {
+        use crate::fighter::floor::{FloorObject, CAN, PEEL};
+        let floor = [
+            Some(FloorObject { kind: PEEL, owner: 0, x: 140, facing_left: false, age: 3 }),
+            None,
+            None,
+            Some(FloorObject { kind: CAN, owner: 1, x: 260, facing_left: true, age: 9 }),
+        ];
+        let mut p1 = Percept::default();
+        p1.sense_floor(&floor, 0);
+        assert!(p1.my_peel && !p1.my_can && !p1.trap);
+        assert!(p1.can && p1.can_x == 260 && p1.can_left);
+        let mut p2 = Percept::default();
+        p2.sense_floor(&floor, 1);
+        assert!(p2.my_can && !p2.my_peel && !p2.can);
+        assert!(p2.trap && p2.trap_x == 140);
+    }
+
 
     const RYU_SLOTS: [SpecialSlot; 3] = [SpecialSlot::ryu(0x19), SpecialSlot::ryu(0x1a), SpecialSlot::ryu(0x1b)];
 

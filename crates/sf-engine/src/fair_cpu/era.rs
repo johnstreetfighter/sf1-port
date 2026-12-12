@@ -835,7 +835,20 @@ impl Tactics {
 
     pub(super) fn sf5_skill(self, view: Percept) -> Option<Plan> {
         let entry = self.sf5?.skill.filter(|_| self.sf5_skill_ready())?;
-        Some(Self::sf5_pad(entry, view, 1))
+        let mut plan = Self::sf5_pad(entry, view, 1);
+        // Birdie's Break Time at range (#279): Drink Time rolls a can at
+        // him while none of his is out, then Banana Time lays a peel in his
+        // path; with both out, the donut. Down or back with MP+MK picks it.
+        if entry.name == "BREAK TIME" {
+            let back = if view.me.facing_left { super::RIGHT } else { super::LEFT };
+            let food = if !view.my_can { super::DOWN } else if !view.my_peel { back } else { 0 };
+            let pads = &mut plan.pads[..usize::from(plan.len)];
+            let pressed = pads.iter().rposition(|&pad| pad & super::BUTTONS != 0).map_or(0, |last| last + 1);
+            for pad in &mut pads[..pressed] {
+                *pad |= food;
+            }
+        }
+        Some(plan)
     }
 
     /// An inactive Trigger may be installed; an active one may offer an
@@ -1970,6 +1983,31 @@ mod tests {
             }
         }
         assert_eq!(checked, 59);
+    }
+
+    #[test]
+    fn birdie_picks_his_break_time_food_by_what_he_has_on_the_floor() {
+        use crate::era::Revision;
+        use crate::roster::TournamentFighter::Birdie;
+        let free = EraControl { free: true, ..EraControl::default() };
+        let (state, cfg) = sf5_fighter(Birdie, Revision::Sf5Ce, Loadout::Skill1Trigger1, GaugeMode::EraDefault);
+        let tactics = Tactics::of(&state, &sf5_moves(&state, cfg), cfg, Level::VeryHard, free);
+        let chord = button(1) | button(4);
+        for facing_left in [false, true] {
+            let back = if facing_left { RIGHT } else { LEFT };
+            let mut view = Percept::default();
+            view.me.facing_left = facing_left;
+            // (his can out, his peel out) -> the direction held with MP+MK.
+            for (can, peel, food) in [(false, false, DOWN), (false, true, DOWN), (true, false, back), (true, true, 0)] {
+                view.my_can = can;
+                view.my_peel = peel;
+                let plan = tactics.sf5_skill(view).expect("Break Time is ready");
+                let pads = &plan.pads[..usize::from(plan.len)];
+                assert!(pads.contains(&(chord | food)), "can {can}, peel {peel}, facing left {facing_left}: {pads:x?}");
+                let directions = super::super::UP | DOWN | LEFT | RIGHT;
+                assert!(pads.iter().filter(|&&pad| pad & chord != 0).all(|&pad| pad & directions == food), "held as he presses: {pads:x?}");
+            }
+        }
     }
 
     #[test]
