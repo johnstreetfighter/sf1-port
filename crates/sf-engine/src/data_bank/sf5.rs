@@ -18,8 +18,8 @@ pub const KAGE_CATALOGUE: &str = "kage";
 /// lays each drawing on a grid with the same centre as that frame's, so
 /// the frame's boxes, steps and placement stay as they are; only the
 /// drawing changes. A pose the catalogue lacks keeps the 1987 frame.
-pub const KAGE_ART: [(&str, &str, ArtFrame); 18] = {
-    use ArtFrame::{Record, Strike};
+pub const KAGE_ART: [(&str, &str, ArtFrame); 24] = {
+    use ArtFrame::{Record, Strike, ThrowGrab};
     [
         ("senha-1@gather", "senha-1", Record(GATHER)),
         ("senha-2@punch", "senha-2", Strike(0x10)),
@@ -39,10 +39,25 @@ pub const KAGE_ART: [(&str, &str, ArtFrame); 18] = {
         ("ryusokyaku-1@raise", "ryusokyaku-1", Record(super::sf4::LEG_RAISE)),
         ("ryusokyaku-2@drop", "ryusokyaku-2", Record(super::sf4::LEG_DROP)),
         ("ryusokyaku-2@land", "ryusokyaku-2", Record(super::sf4::LAND)),
+        // Kage II's Raging Demon: its grab and finish (the glide is
+        // ashura-senku@glide above).
+        ("sgs-grab@grab", "sgs-grab", ThrowGrab),
+        ("sgs-finish@victory", "sgs-finish", Record(super::evil_ryu_art::VICTORY)),
+        ("zugaihasatsu-1@windup", "zugaihasatsu-1", Record(super::evil_ryu_art::COLLARBONE[0])),
+        ("zugaihasatsu-2@strike", "zugaihasatsu-2", Record(super::evil_ryu_art::COLLARBONE[1])),
+        ("tenmakujinkyaku-1@chamber", "tenmakujinkyaku-1", Record(TENMA_CHAMBER)),
+        ("tenmakujinkyaku-2@dive", "tenmakujinkyaku-2", Record(super::sf4::LEG_DROP)),
     ]
 };
 
 const GATHER: u32 = 0x1362;
+/// Ryu's 1987 forward-jump kick: its chamber, and its landing (the last
+/// airborne frame, the landing call and the landing frames, through the
+/// stream's end). Its strike is [`super::sf4::LEG_DROP`].
+const TENMA_CHAMBER: u32 = 0x19f2;
+const JUMP_KICK_LANDING: std::ops::Range<u32> = 0x1a52..0x1aba;
+/// The private Sf5 header slot whose stream is the Tenmakujinkyaku's.
+pub(super) const KAGE_TENMAKUJINKYAKU_HEADER: u8 = 0x25;
 const GLIDE: u32 = 0x0e20;
 /// Sekieiken's rise, tuck, flip, uncurl, wind-up, strike and landing.
 const SEKIEIKEN: [u32; 7] = [0x078c, 0x07cc, 0x07ec, 0x080c, 0x166c, 0x168c, 0x0858];
@@ -86,6 +101,7 @@ pub(super) fn kage_header_slot(slot: u8, airborne: bool) -> Option<u8> {
         KAGE_SEKIEIKEN => 0x3d,
         KAGE_MISOGI if airborne => 0x3f,
         KAGE_MISOGI => 0x3e,
+        crate::era_fight::ZUGAIHASATSU => 0x23,
         _ => return None,
     })
 }
@@ -335,6 +351,67 @@ fn write_kage(
             put_kage_header(region, slot, copied);
         }
     }
+    write_zugaihasatsu(rom, region, stance, &art);
+    write_tenmakujinkyaku(rom, region, &art);
+}
+
+/// Kage's Tenmakujinkyaku (BC8, #34): a forward jump, then down + MK, a
+/// dive kick in place of his forward-jump kick. FAT's SFV frame data
+/// (`sfv.json`) gives 16 frames of startup (the first active one included)
+/// and damage 60, which rounds to 3 points of the 1987 hit entry the jump kick's reactions match. From
+/// the top of the jump it keeps the 1987 kick's 72-pixel fall: 15 frames
+/// chambered, drifting down 2 and forward 2 a frame, then a dive 6 down and
+/// 4 forward a frame, active to the ground, and the kick's own landing.
+/// Its height window and dive angle are not published; these are ours.
+fn write_tenmakujinkyaku(rom: &[u8], region: &mut Region, art: &dyn Fn(&str, Pose) -> Pose) {
+    const CHAMBER_FRAMES: u8 = 15;
+    const DIVE_FRAMES: u8 = 7;
+    let chamber = art("tenmakujinkyaku-1@chamber", frame(rom, TENMA_CHAMBER));
+    let dive = art("tenmakujinkyaku-2@dive", frame(rom, super::sf4::LEG_DROP));
+    let entry = hit(rom, region, 0x45c88, 3);
+    let stream = region.here();
+    let mut s = Stream::new(region, chamber.0, chamber.0.top_on_ground());
+    s.strike(chamber.0, CHAMBER_FRAMES, (2, 2), chamber.1, 0, 0);
+    s.strike(dive.0, DIVE_FRAMES, (6, 4), dive.1, 0x80, entry);
+    let landing: Vec<u8> = JUMP_KICK_LANDING.map(|at| rom_b(rom, at)).collect();
+    region.put(&landing);
+    let first = still(chamber.0, 1, chamber.1);
+    put_era_header(
+        region,
+        EraFamily::Sf5,
+        KAGE_TENMAKUJINKYAKU_HEADER,
+        &header(&first.bytes(), chamber.0.top_on_ground(), 0xc1, KAGE_TENMAKUJINKYAKU_HEADER, [0; 3], stream),
+    );
+}
+
+/// Kage's forward + MP Zugaihasatsu (BC8, #34): an overhead, timed by FAT's
+/// SFV frame data (`D4RKONION/fatsfvframedatajson`, `sfv.json`): 22 frames
+/// of startup (the first active one included), 3 active, 22 recovery.
+/// Damage 70 rounds to the 1987 hit entry's 3 points. It plays on the
+/// Alpha Collarbone Breaker's 1987 frames, drawn as his Zugaihasatsu.
+fn write_zugaihasatsu(rom: &[u8], region: &mut Region, stance: Pose, art: &dyn Fn(&str, Pose) -> Pose) {
+    const WINDUP_FRAMES: u8 = 11;
+    const STARTUP: u8 = 22;
+    const ACTIVE: u8 = 3;
+    const RECOVERY: u8 = 22;
+    const STANCE_FRAMES: u8 = 9;
+    let [windup, strike, retract] = super::evil_ryu_art::COLLARBONE;
+    let mut strike = frame(rom, strike);
+    strike.1[12..16].copy_from_slice(&[2, 24, 21, 30]);
+    let (ready, active) = (art("zugaihasatsu-1@windup", frame(rom, windup)), art("zugaihasatsu-2@strike", strike));
+    let retract = frame(rom, retract);
+    let entry = hit(rom, region, 0x45c88, 3);
+    let (origin, shift) = ground_origin_record(region, ready.0, active.0);
+    let stream = region.here();
+    let mut s = Stream::new(region, ready.0, ready.0.top_on_ground());
+    s.travel(ready.0, ready.0.top_on_ground(), STARTUP - 1 - WINDUP_FRAMES, (0, 2), ready.1, 0, 0);
+    s.change_origin(origin, shift);
+    s.call(routine::SOUND, 0xa2);
+    s.hold(active.0, active.0.top_on_ground(), ACTIVE, active.1, 0x80, entry);
+    s.hold(retract.0, retract.0.top_on_ground(), RECOVERY - STANCE_FRAMES, retract.1, 0, 0);
+    s.hold(stance.0, stance.0.top_on_ground(), STANCE_FRAMES, stance.1, 0, 0);
+    s.end();
+    bind_kage(region, crate::era_fight::ZUGAIHASATSU, still(ready.0, WINDUP_FRAMES, ready.1), stream, false);
 }
 
 fn write_senha(rom: &[u8], region: &mut Region, gather: Pose, punch: Pose, stance: Pose) {

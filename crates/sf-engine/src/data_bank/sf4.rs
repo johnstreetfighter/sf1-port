@@ -114,6 +114,42 @@ fn write_evil_ryu_moves(rom: &[u8], region: &mut Region, evil: Option<&Catalogue
 
     let (stream, first) = write_ryusokyaku(rom, region, &|name, pose| drawn_pose(evil, name, pose));
     install(region, RYUSOKYAKU, first, stream);
+    write_zugaihasatsu(rom, region, evil);
+}
+
+/// Evil Ryu's forward + MP Zugaihasatsu (BC8, #34): a two-hit overhead,
+/// timed by FAT's USF4 frame data (`D4RKONION/FAT`, `USF4FrameData.json`):
+/// 17 frames of startup (the first active one included), active 2 (1) 2,
+/// recovery 18. Damage 30 and 50 round to the 1987 hit entry's 1 and 2
+/// points. It plays on the Alpha Collarbone Breaker's 1987 frames, drawn
+/// as his Zugaihasatsu where his playtest gives the drawings.
+fn write_zugaihasatsu(rom: &[u8], region: &mut Region, evil: Option<&Catalogue>) {
+    const WINDUP_FRAMES: u8 = 11;
+    const STARTUP: u8 = 17;
+    const STANCE_FRAMES: u8 = 5;
+    const RECOVERY: u8 = 18;
+    let [windup, strike, retract] = evil_ryu_art::COLLARBONE;
+    let mut boxes = rom_boxes(rom, strike);
+    boxes[12..16].copy_from_slice(&[2, 24, 21, 30]);
+    let (ready, windup_boxes) = drawn_pose(evil, "zugaihasatsu-1@windup", (rom_pose(rom, windup), rom_boxes(rom, windup)));
+    let (active, boxes) = drawn_pose(evil, "zugaihasatsu-2@strike", (rom_pose(rom, strike), boxes));
+    let (stance, stance_boxes) = header_pose(rom, Ryu.move_table() + MOVE_HEADER_SIZE);
+    let recovery = rom_pose(rom, retract);
+    let first_hit = hit_entry(rom, region, 0x45c88, 1);
+    let second_hit = hit_entry(rom, region, 0x45c88, 2);
+    let (origin, shift) = ground_origin_record(region, ready, active);
+    let stream = region.here();
+    let mut s = Stream::new(region, ready, ready.top_on_ground());
+    s.travel(ready, ready.top_on_ground(), STARTUP - 1 - WINDUP_FRAMES, (0, 2), windup_boxes, 0, 0);
+    s.change_origin(origin, shift);
+    s.call(routine::SOUND, 0xa2);
+    s.hold(active, active.top_on_ground(), 2, boxes, 0x80, first_hit);
+    s.hold(active, active.top_on_ground(), 1, boxes, 0, 0);
+    s.hold(active, active.top_on_ground(), 2, boxes, 0x80, second_hit);
+    s.hold(recovery, recovery.top_on_ground(), RECOVERY - STANCE_FRAMES, rom_boxes(rom, retract), 0, 0);
+    s.hold(stance, stance.top_on_ground(), STANCE_FRAMES, stance_boxes, 0, 0);
+    s.end();
+    install(region, crate::era_fight::ZUGAIHASATSU, still(ready, WINDUP_FRAMES, windup_boxes), stream);
 }
 
 pub(super) const KNEE_LIFT: u32 = 0x00e82;

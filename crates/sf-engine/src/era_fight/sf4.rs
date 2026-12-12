@@ -178,6 +178,9 @@ enum Cost {
     Ultra2,
     Stance,
     AngryScar,
+    /// A command normal (BC8, #34): a direction held with a button, no
+    /// meter, never from a cancel.
+    CommandNormal,
 }
 
 #[derive(Clone, Copy)]
@@ -237,7 +240,7 @@ impl Command {
             }
             Cost::Super => state.super_capacity != 0,
             Cost::AngryScar => state.super_capacity != 0 && state.style.revision != Revision::Sf4,
-            Cost::Special | Cost::Stance => true,
+            Cost::Special | Cost::Stance | Cost::CommandNormal => true,
         }
     }
 
@@ -289,6 +292,8 @@ const EVIL_RYU_SF4: &[Command] = &[
     Command::new(0x20, "AIR TATSUMAKI", AIR_QCB, Kick, Special).air().ex("EX AIR TATSUMAKI"),
     Command::new(0x21, "RYUSOKYAKU", &[Back, DownBack, Down, DownForward, Forward], Kick, Special)
         .ex("EX RYUSOKYAKU"),
+    // Last, so a motion ending forward + MP (the Hadoken's) wins.
+    Command::new(super::ZUGAIHASATSU, "ZUGAIHASATSU", &[Forward], MediumPunch, CommandNormal),
 ];
 const KEN: &[Command] = &[
     Command::new(0x2a, "SHINRYUKEN", QCF2, TriplePunch, Ultra1),
@@ -374,6 +379,7 @@ impl EraFighterState {
                 Ultra1 | Ultra2 | Super => MoveKind::Super,
                 Stance => MoveKind::System,
                 AngryScar | Special => MoveKind::Special,
+                CommandNormal => MoveKind::Normal,
             };
             entries.push(command.entry(command.name, command.input.button, kind));
             if let Some(ex) = command.ex.filter(|_| self.super_capacity != 0) {
@@ -403,7 +409,7 @@ impl EraFighterState {
             .enumerate()
             .find(|(_, command)| command.slot == slot)
             .map_or((0, 0), |(i, command)| {
-                let tracker = self.sf4.motions[i];
+                let tracker = self.sf4.motions.get(i).copied().unwrap_or_default();
                 let jump = u8::from(command.airborne && tracker.position != 0);
                 (tracker.position + jump, tracker.remaining)
             })
@@ -413,6 +419,11 @@ impl EraFighterState {
         let Some(index) = self.sf4_commands().iter().position(|command| {
             command.slot == entry.produces && command.input == entry.input && command.usable(self)
         }) else { return false };
+        // A command normal keeps no motion (it reads the stick it is
+        // pressed with), so there is none to stage.
+        if index >= MOTION_SLOTS {
+            return false;
+        }
         self.sf4.reset_command_motions();
         self.sf4.motions[index] = motion;
         if entry.input.button == MashPunch {
@@ -585,8 +596,10 @@ impl Bus<'_> {
         let state = &mut self.toggle_state.era.fighters[side];
 
         let commands = state.sf4_commands();
-        for (i, command) in commands.iter().enumerate() {
-            state.sf4.motions[i].step(relative, command.motion());
+        // A command normal (last in its list, past the motion slots) reads
+        // the stick it is pressed with instead.
+        for (motion, command) in state.sf4.motions.iter_mut().zip(commands) {
+            motion.step(relative, command.motion());
         }
         state.sf4.punch_window = state.sf4.punch_window.saturating_sub(1);
         if state.sf4.punch_window == 0 {
@@ -746,6 +759,7 @@ impl Bus<'_> {
         let canceling = matches!(context, SpecialContext::Ground { canceling: true });
         let meter = state.super_meter;
         let unified = state.unified_gauge;
+        let forward = self.relative_directions(entity, self.pad_directions(ps)) == Forward.bits();
         let intent = state
             .sf4_commands()
             .iter()
@@ -753,13 +767,18 @@ impl Bus<'_> {
             .find_map(|(i, command)| {
                 if !command.usable(state)
                     || airborne != command.airborne
-                    || canceling && command.cost == Stance
+                    || canceling && matches!(command.cost, Stance | CommandNormal)
                     || context == SpecialContext::MashCancel && command.input.button != MashPunch
                 {
                     return None;
                 }
                 let motion = command.motion();
-                if !motion.is_empty() && !state.sf4.motions[i].ready(motion) {
+                if command.cost == CommandNormal {
+                    // The stick held now, however long it has been held.
+                    if !forward {
+                        return None;
+                    }
+                } else if !motion.is_empty() && !state.sf4.motions[i].ready(motion) {
                     return None;
                 }
                 let fresh_chord =
