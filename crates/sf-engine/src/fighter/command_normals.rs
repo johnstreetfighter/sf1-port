@@ -29,6 +29,12 @@ const DOWN_FORWARD_PUNCH: u8 = 0x1d;
 const HEAVY_PUNCH: u8 = 0x10;
 /// M. Bison's Head Press, in the Shoryuken's slot.
 const HEAD_PRESS: u8 = 0x19;
+/// M. Bison's Psycho Crusher and Double Knee Press, in the Hadoken's and
+/// Tatsumaki's slots.
+const CRUSHER: u8 = 0x1a;
+const KNEE_PRESS: u8 = 0x1b;
+/// The strength byte's light value.
+const LIGHT: u8 = 1;
 /// The strength byte's medium and heavy values.
 const MEDIUM: u8 = 2;
 const HEAVY: u8 = 3;
@@ -75,6 +81,16 @@ impl Bus<'_> {
             // ([`Self::try_skull_diver`]).
             f if f == crate::data_bank::bison::HOST && mv == HEAD_PRESS && self.eb(entity, 0xa) == HEAD_PRESS => {
                 CommandNormal::BisonSkullDiver
+            }
+            // His Crusher and Knee Press on a light or medium button.
+            f if f == crate::data_bank::bison::HOST && matches!(mv, CRUSHER | KNEE_PRESS) => {
+                match (mv, self.eb(entity, 0x34)) {
+                    (CRUSHER, LIGHT) => CommandNormal::BisonLightCrusher,
+                    (CRUSHER, MEDIUM) => CommandNormal::BisonMediumCrusher,
+                    (KNEE_PRESS, LIGHT) => CommandNormal::BisonLightKneePress,
+                    (KNEE_PRESS, MEDIUM) => CommandNormal::BisonMediumKneePress,
+                    _ => return None,
+                }
             }
             _ => return None,
         };

@@ -14,8 +14,14 @@ use crate::roster::TournamentFighter;
 /// move's header takes one, an air move's streams one for each jump
 /// (straight up, forward, back).
 const POINTERS: usize = 6;
-/// The bytes `new_slot` keeps for them.
-pub(super) const POINTER_BYTES: usize = POINTERS * 4;
+/// M. Bison's host keeps more: his Axe, his Skull Diver and its window,
+/// and the light and medium Crusher and Knee Press.
+const BISON_POINTERS: usize = 8;
+
+/// The bytes `new_slot` keeps for `fighter`'s.
+pub(super) const fn area_bytes(fighter: TournamentFighter) -> usize {
+    if matches!(fighter, TournamentFighter::Sagat) { BISON_POINTERS * 4 } else { POINTERS * 4 }
+}
 
 /// One of the bosses' command normals.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -38,6 +44,13 @@ pub enum CommandNormal {
     /// the window, in stream-pointer values, in which a punch follows up
     /// (the bounce on screen; [`Self::window_offset`]).
     BisonSkullDiver,
+    /// M. Bison's Psycho Crusher and Double Knee Press on a light or medium
+    /// button: Super Turbo times each strength apart (BC9 #35). The heavy
+    /// ones are his table's.
+    BisonLightCrusher,
+    BisonMediumCrusher,
+    BisonLightKneePress,
+    BisonMediumKneePress,
 }
 
 impl CommandNormal {
@@ -46,7 +59,12 @@ impl CommandNormal {
         match self {
             CommandNormal::EagleTwoStickThrust | CommandNormal::EagleDiveThrust => TournamentFighter::Eagle,
             CommandNormal::LeeKneeUpKick | CommandNormal::LeeDiveKick => TournamentFighter::Lee,
-            CommandNormal::BisonPsychoAxe | CommandNormal::BisonSkullDiver => super::bison::HOST,
+            CommandNormal::BisonPsychoAxe
+            | CommandNormal::BisonSkullDiver
+            | CommandNormal::BisonLightCrusher
+            | CommandNormal::BisonMediumCrusher
+            | CommandNormal::BisonLightKneePress
+            | CommandNormal::BisonMediumKneePress => super::bison::HOST,
         }
     }
 
@@ -65,6 +83,10 @@ impl CommandNormal {
             CommandNormal::LeeDiveKick => 3,
             CommandNormal::BisonPsychoAxe => 0,
             CommandNormal::BisonSkullDiver => 1,
+            CommandNormal::BisonLightCrusher => 4,
+            CommandNormal::BisonMediumCrusher => 5,
+            CommandNormal::BisonLightKneePress => 6,
+            CommandNormal::BisonMediumKneePress => 7,
         }
     }
 

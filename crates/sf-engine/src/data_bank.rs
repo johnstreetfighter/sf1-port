@@ -2736,7 +2736,7 @@ fn new_slot(fighter: TournamentFighter) -> Region {
     } else if fighter == TournamentFighter::Ken {
         region.put(&[0; st_ken_throws::POINTER_BYTES + st_ken_air_normals::POINTER_BYTES + st_ken_shoryuken::POINTER_BYTES]);
     } else if command_normals::has_area(fighter) {
-        region.put(&[0; command_normals::POINTER_BYTES]);
+        region.put(&vec![0; command_normals::area_bytes(fighter)]);
     }
     region
 }

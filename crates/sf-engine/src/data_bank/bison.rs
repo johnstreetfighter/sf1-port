@@ -129,34 +129,70 @@ fn boxes(name: &str) -> PixelBoxes {
 const PUNCH_SOUND: u8 = 0xa1;
 const KICK_SOUND: u8 = 0xa2;
 
+/// His moves' frames (the owner, 2026-12-11: as Super Turbo times them,
+/// other games where it has none). Super Turbo's are the MAME audit's
+/// (`docs/research/bison-super-turbo-bonus-audit.md`), counted from the
+/// move's first frame: each normal is its wind-up, its active frames and
+/// its recovery. His recipe's own timings are the art's, kept as drawn.
+mod frames {
+    pub const JAB: [u8; 3] = [4, 4, 4];
+    /// The far strong (the close one strikes sooner; his table has one).
+    pub const STRONG: [u8; 3] = [7, 4, 8];
+    pub const FIERCE: [u8; 3] = [9, 6, 19];
+    /// The far short.
+    pub const SHORT: [u8; 3] = [5, 4, 3];
+    pub const FORWARD: [u8; 3] = [7, 5, 9];
+    /// Stance, chamber, the kick, chamber, stance.
+    pub const ROUNDHOUSE: [u8; 5] = [3, 4, 6, 9, 9];
+    pub const CROUCHING_JAB: [u8; 3] = [4, 4, 4];
+    pub const CROUCHING_STRONG: [u8; 3] = [5, 4, 8];
+    pub const CROUCHING_FIERCE: [u8; 3] = [9, 6, 19];
+    pub const CROUCHING_SHORT: [u8; 3] = [5, 4, 5];
+    pub const SLIDE: [u8; 3] = [7, 29, 17];
+    /// SFV's (Super Turbo has none): 18 startup, 3 active, 25 recovery on a
+    /// whiff. Stance, wind-up, the axe, stance.
+    pub const PSYCHO_AXE: [u8; 4] = [4, 13, 3, 25];
+}
+
 /// The Psycho Crusher (`0x1a`): back charged, then forward and a punch, as
-/// Super Turbo has it (BC9, #35). His wind-up and the torpedo's flight are
-/// the recipe's timing; the flight crosses [`crusher::SPEED`] pixels a frame.
+/// Super Turbo has it (BC9, #35). His wind-up, the torpedo's flight and his
+/// landing, each strength timed and paced as Super Turbo's: the torpedo
+/// strikes on frame 18, 15 or 11 and flies 210, 322 or 398 pixels, and he
+/// is back in his stance on frame 66, 67 or 63 ([`crusher::STRENGTHS`]).
 /// It lands with the boxers' lunging hook's hit (16 deep, 10 otherwise) and
 /// scores as the Hadoken, whose slot it takes.
 mod crusher {
-    pub const SPEED: i32 = 5;
+    /// Light, medium, heavy: the wind-up's frames, the flight's frames and
+    /// its pixels a frame.
+    pub const STRENGTHS: [(u8, u8, i32); 3] = [(18, 40, 5), (15, 44, 7), (11, 44, 9)];
+    pub const LAND: u8 = 8;
     pub const HIT: u32 = 0x46a0a;
     pub const SCORE: u32 = 0x4345e;
 }
 
 /// The Head Press (`0x19`): down charged, then up and a kick, as Super
 /// Turbo has it (BC9, #35). A squat, then he leaps tucked up and forward
-/// and stomps down feet first as the recipe times them, and drops back
-/// tucked to his crouch. The leap and stomp carry him [`head_press::DX`]
-/// pixels a frame forward; the stomp lands with the boxers' lunging hook's
-/// hit (16 deep, 10 otherwise) and scores as the Shoryuken, whose slot it
-/// takes.
+/// and stomps down feet first on frame 30, as Super Turbo's does; he
+/// bounces back off, up and then down to his crouch, and stands on frame
+/// 81 (Super Turbo's hit, less its freeze). The leap and stomp carry him
+/// [`head_press::DX`] pixels a frame forward; the stomp lands with the
+/// boxers' lunging hook's hit (16 deep, 10 otherwise) and scores as the
+/// Shoryuken, whose slot it takes.
 mod head_press {
-    pub const SQUAT: u8 = 3;
-    pub const RISE: i32 = 7;
-    pub const DX: i32 = 4;
+    pub const SQUAT: u8 = 2;
+    pub const LEAP: u8 = 27;
+    pub const RISE: i32 = 4;
+    pub const DX: i32 = 5;
+    pub const STOMP: u8 = 8;
     pub const DROP: i32 = 2;
-    pub const BOUNCE: u8 = 8;
-    pub const FALL: i32 = 3;
+    /// The bounce: up, then the first and second part of the fall.
+    pub const BOUNCE_UP: u8 = 10;
+    pub const BOUNCE_RISE: i32 = 2;
+    pub const FALL_FIRST: u8 = 10;
+    pub const FALL_SECOND: u8 = 15;
     pub const BACK: i32 = 2;
     pub const LAND: u8 = 4;
-    pub const SETTLE: u8 = 6;
+    pub const SETTLE: u8 = 4;
     pub const HIT: u32 = 0x46a0a;
     pub const SCORE: u32 = 0x45f52;
 }
@@ -167,8 +203,13 @@ mod head_press {
 /// fists land with the boxers' lunging hook's hit; it scores as the Head
 /// Press it follows.
 mod skull_diver {
-    pub const RISE: i32 = 5;
+    /// Super Turbo has no frames for it on its own: from the bounce he
+    /// rises for these, dives for [`DIVE`] and is back in his stance on
+    /// frame 28.
+    pub const UP: u8 = 5;
+    pub const RISE: i32 = 3;
     pub const DX: i32 = 2;
+    pub const DIVE: u8 = 12;
     pub const DIVE_DX: i32 = 4;
     pub const LAND: u8 = 4;
     pub const SETTLE: u8 = 6;
@@ -180,31 +221,42 @@ mod skull_diver {
 /// still rising, then the upside-down fist falling on the opponent as the
 /// recipe times them, and he drops tucked to his crouch. The fist lands
 /// with the boxers' lunging hook's hit and scores as the Shoryuken.
+///
+/// Its frames are Super Turbo's automatic one (the Old loadout's): the
+/// fist strikes on frame 53 and he stands on frame 81.
 mod devil_reverse {
-    pub const SQUAT: u8 = 3;
-    pub const RISE: i32 = 8;
-    pub const FLIP_RISE: i32 = 2;
+    pub const SQUAT: u8 = 2;
+    pub const LEAP: u8 = 30;
+    pub const RISE: i32 = 3;
+    pub const FLIP: u8 = 20;
+    pub const FLIP_RISE: i32 = 1;
     pub const DX: i32 = 3;
+    pub const STRIKE: u8 = 12;
     pub const STRIKE_DX: i32 = 2;
-    pub const DROP: i32 = 3;
+    pub const DROP: i32 = 4;
+    pub const FALL: u8 = 8;
     pub const LAND: u8 = 4;
-    pub const SETTLE: u8 = 6;
+    pub const SETTLE: u8 = 4;
     pub const HIT: u32 = 0x46a0a;
     pub const SCORE: u32 = 0x45f52;
 }
 
 /// The Double Knee Press (`0x1b`): back charged, then forward and a kick,
 /// as Super Turbo has it (BC9, #35). A short start from his stance, then
-/// his two kicks as the recipe times them, each its own hit (Lee's Double
-/// Kick's two hits: 12 deep / 8 shallow, then 14 / 10), carrying him
-/// forward; he lands through his crouch. It scores as the Tatsumaki, whose
+/// his two kicks, each its own hit (Lee's Double Kick's two hits: 12 deep /
+/// 8 shallow, then 14 / 10), carrying him forward; he lands through his
+/// crouch. Super Turbo's frames: the first kick from frame 5, the second
+/// from 16 to 25, his stance on 37, and 140, 182 or 224 pixels covered by
+/// strength ([`knee_press::SPEEDS`]). It scores as the Tatsumaki, whose
 /// slot it takes.
 mod knee_press {
-    pub const START: u8 = 4;
-    pub const FIRST_DX: i32 = 3;
-    pub const SECOND_DX: i32 = 2;
+    pub const START: u8 = 5;
+    pub const FIRST: u8 = 11;
+    pub const SECOND: u8 = 10;
+    /// Light, medium, heavy: pixels a frame while he kicks.
+    pub const SPEEDS: [i32; 3] = [7, 9, 11];
     pub const LAND: u8 = 4;
-    pub const SETTLE: u8 = 8;
+    pub const SETTLE: u8 = 7;
     pub const FIRST_HIT: u32 = 0x46fa0;
     pub const SECOND_HIT: u32 = 0x4700e;
     pub const SCORE: u32 = 0x46012;
@@ -325,8 +377,7 @@ pub(crate) fn build(rom: &[u8], catalogue: &Catalogue, host: TournamentFighter) 
     // The standing normals: wind-up from his stance, the strike (active,
     // with Ryu's hit function, whose damage follows the button's strength),
     // back to his stance, as the recipe times them.
-    let standing = |region: &mut Region, ids: &[u8], mv: &str, poses: &[&str], strike: usize, sound: u8, hit_fn: u32| -> Result<(), String> {
-        let t = timing(mv)?;
+    let standing = |region: &mut Region, ids: &[u8], t: &[u8], poses: &[&str], strike: usize, sound: u8, hit_fn: u32| -> Result<(), String> {
         let geoms = poses.iter().map(|n| pose(n)).collect::<Result<Vec<_>, _>>()?;
         let (p0, _) = geoms[0];
         let stream = {
@@ -349,15 +400,15 @@ pub(crate) fn build(rom: &[u8], catalogue: &Catalogue, host: TournamentFighter) 
         }
         Ok(())
     };
-    standing(&mut region, &[0x0d, 0x0e], "jab", &["stance", "jab", "stance"], 1, PUNCH_SOUND, hit::LIGHT_PUNCH)?;
-    standing(&mut region, &[0x0f], "strong punch", &["stance", "strong-punch", "stance"], 1, PUNCH_SOUND, hit::LIGHT_PUNCH)?;
-    standing(&mut region, &[0x10], "fierce punch", &["stance", "fierce-punch", "stance"], 1, PUNCH_SOUND, hit::LIGHT_PUNCH)?;
-    standing(&mut region, &[0x14], "short kick", &["stance", "short-kick", "stance"], 1, KICK_SOUND, hit::LIGHT_KICK)?;
-    standing(&mut region, &[0x15], "forward kick", &["stance", "forward-kick", "stance"], 1, KICK_SOUND, hit::LIGHT_KICK)?;
+    standing(&mut region, &[0x0d, 0x0e], &frames::JAB, &["stance", "jab", "stance"], 1, PUNCH_SOUND, hit::LIGHT_PUNCH)?;
+    standing(&mut region, &[0x0f], &frames::STRONG, &["stance", "strong-punch", "stance"], 1, PUNCH_SOUND, hit::LIGHT_PUNCH)?;
+    standing(&mut region, &[0x10], &frames::FIERCE, &["stance", "fierce-punch", "stance"], 1, PUNCH_SOUND, hit::LIGHT_PUNCH)?;
+    standing(&mut region, &[0x14], &frames::SHORT, &["stance", "short-kick", "stance"], 1, KICK_SOUND, hit::LIGHT_KICK)?;
+    standing(&mut region, &[0x15], &frames::FORWARD, &["stance", "forward-kick", "stance"], 1, KICK_SOUND, hit::LIGHT_KICK)?;
     standing(
         &mut region,
         &[0x16],
-        "roundhouse",
+        &frames::ROUNDHOUSE,
         &["stance", "roundhouse-chamber", "roundhouse", "roundhouse-chamber", "stance"],
         2,
         KICK_SOUND,
@@ -366,12 +417,12 @@ pub(crate) fn build(rom: &[u8], catalogue: &Catalogue, host: TournamentFighter) 
     // The crouching normals: the punches by strength (`0x11..=0x13`, and
     // `0x1c..=0x1e`), the light and medium kicks (`0x17`, which the two
     // strengths share: his short), and the slide (`0x18`).
-    standing(&mut region, &[0x11, 0x1c], "crouching jab", &["crouch", "crouch-jab", "crouch"], 1, PUNCH_SOUND, hit::CROUCHING_PUNCH)?;
-    standing(&mut region, &[0x12, 0x1d], "crouching strong", &["crouch", "crouch-strong", "crouch"], 1, PUNCH_SOUND, hit::CROUCHING_PUNCH)?;
-    standing(&mut region, &[0x13, 0x1e], "crouching fierce", &["crouch", "crouch-fierce", "crouch"], 1, PUNCH_SOUND, hit::CROUCHING_PUNCH)?;
-    standing(&mut region, &[0x17], "crouching short", &["crouch", "crouch-short", "crouch"], 1, KICK_SOUND, hit::CROUCHING_KICK)?;
+    standing(&mut region, &[0x11, 0x1c], &frames::CROUCHING_JAB, &["crouch", "crouch-jab", "crouch"], 1, PUNCH_SOUND, hit::CROUCHING_PUNCH)?;
+    standing(&mut region, &[0x12, 0x1d], &frames::CROUCHING_STRONG, &["crouch", "crouch-strong", "crouch"], 1, PUNCH_SOUND, hit::CROUCHING_PUNCH)?;
+    standing(&mut region, &[0x13, 0x1e], &frames::CROUCHING_FIERCE, &["crouch", "crouch-fierce", "crouch"], 1, PUNCH_SOUND, hit::CROUCHING_PUNCH)?;
+    standing(&mut region, &[0x17], &frames::CROUCHING_SHORT, &["crouch", "crouch-short", "crouch"], 1, KICK_SOUND, hit::CROUCHING_KICK)?;
     {
-        let t = timing("slide")?;
+        let t = frames::SLIDE;
         let (sl, slb) = pose("slide")?;
         let stream = {
             let mut s = Stream::new(&mut region, crouch, crouch.top_on_ground());
@@ -390,7 +441,7 @@ pub(crate) fn build(rom: &[u8], catalogue: &Catalogue, host: TournamentFighter) 
     // Forward + HP: the Psycho Axe (SF1+), a command normal: the fierce
     // punch's move with its own header, kept out of the table (spec #259).
     {
-        let t = timing("Psycho Axe")?;
+        let t = frames::PSYCHO_AXE;
         let (windup, windup_boxes) = pose("psycho-axe-windup")?;
         let (axe, axe_boxes) = pose("psycho-axe")?;
         let stream = {
@@ -412,21 +463,29 @@ pub(crate) fn build(rom: &[u8], catalogue: &Catalogue, host: TournamentFighter) 
     // The Psycho Crusher ([`crusher`]): the wind-up from his stance, the
     // torpedo flying at the opponent, then his stance.
     {
-        let t = timing("psycho crusher")?;
         let (wind, wind_boxes) = pose("crusher-windup")?;
         let (torpedo, torpedo_boxes) = pose("crusher-torpedo")?;
-        let stream = {
-            let mut s = Stream::new(&mut region, wind, wind.top_on_ground());
-            let at = s.call(routine::SOUND, PUNCH_SOUND);
-            s.travel(torpedo, torpedo.top_on_ground(), t[1], (0, crusher::SPEED), torpedo_boxes, 0xa0, crusher::HIT);
-            s.hold(stance, stance.top_on_ground(), t[2], stance_boxes, 0, 0);
-            s.end();
-            at
-        };
-        let mut first = still(wind, t[0], wind_boxes);
-        first.flags = 0x20;
-        let h = header(&first.bytes(), wind.top_on_ground(), 0xc2, 0x1a, [0; 3], stream);
-        put_header(&mut region, base, 0x1a, &h);
+        let strengths = [Some(command_normals::CommandNormal::BisonLightCrusher), Some(command_normals::CommandNormal::BisonMediumCrusher), None];
+        for (normal, (windup, flight, speed)) in strengths.into_iter().zip(crusher::STRENGTHS) {
+            let stream = {
+                let mut s = Stream::new(&mut region, wind, wind.top_on_ground());
+                let at = s.call(routine::SOUND, PUNCH_SOUND);
+                s.travel(torpedo, torpedo.top_on_ground(), flight, (0, speed), torpedo_boxes, 0xa0, crusher::HIT);
+                s.hold(stance, stance.top_on_ground(), crusher::LAND, stance_boxes, 0, 0);
+                s.end();
+                at
+            };
+            let mut first = still(wind, windup, wind_boxes);
+            first.flags = 0x20;
+            let h = header(&first.bytes(), wind.top_on_ground(), 0xc2, 0x1a, [0; 3], stream);
+            match normal {
+                Some(normal) => {
+                    let at = region.put(&h);
+                    region.patch(base + normal.offset(), &at.to_be_bytes());
+                }
+                None => put_header(&mut region, base, 0x1a, &h),
+            }
+        }
         let command = SpecialSlot { tracker: CHARGE_BACK_FORWARD, kick: false, melee: true, low_in_air: false, score: crusher::SCORE };
         set_special(&mut region, base, 0x1a, command);
     }
@@ -434,21 +493,33 @@ pub(crate) fn build(rom: &[u8], catalogue: &Catalogue, host: TournamentFighter) 
     // The Head Press ([`head_press`]), then the Skull Diver a punch in
     // its bounce follows up with ([`skull_diver`]).
     {
-        let (mut bounce_top, mut landing) = (0, 0);
-        let t = timing("Head Press")?;
+        let (apex_top, window);
         let (tuck, tuck_boxes) = pose("jump-tuck")?;
         let (press, press_boxes) = pose("head-press")?;
+        // The step a frame that brings `pose` from `top` down to his
+        // crouch's centre on the ground in `frames` (the crouch then puts
+        // him on it).
+        let ground_centre = crouch.top_on_ground() + crouch.half().1;
+        let fall = |pose: PoseGeom, top: i32, frames: u8| (ground_centre - (top + pose.half().1)).max(0) / i32::from(frames);
         let stream = {
             let mut s = Stream::new(&mut region, crouch, crouch.top_on_ground());
             let at = s.hold(crouch, crouch.top_on_ground(), head_press::SQUAT, crouch_boxes, 0, 0);
             let top = s.top + s.pose.half().1 - tuck.half().1;
-            s.travel(tuck, top, t[0], (-head_press::RISE, head_press::DX), tuck_boxes, 0, 0);
+            s.travel(tuck, top, head_press::LEAP, (-head_press::RISE, head_press::DX), tuck_boxes, 0, 0);
             s.call(routine::SOUND, KICK_SOUND);
-            s.strike(press, t[1], (head_press::DROP, head_press::DX), press_boxes, 0xa0, head_press::HIT);
+            s.strike(press, head_press::STOMP, (head_press::DROP, head_press::DX), press_boxes, 0xa0, head_press::HIT);
             let top = s.top + s.pose.half().1 - tuck.half().1;
-            bounce_top = top;
-            s.travel(tuck, top, head_press::BOUNCE, (head_press::FALL, -head_press::BACK), tuck_boxes, 0, 0);
-            landing = s.hold(crouch, crouch.top_on_ground(), head_press::LAND, crouch_boxes, 0, 0);
+            s.travel(tuck, top, head_press::BOUNCE_UP, (-head_press::BOUNCE_RISE, -head_press::BACK), tuck_boxes, 0, 0);
+            apex_top = s.top;
+            let frames = head_press::FALL_FIRST + head_press::FALL_SECOND;
+            let dy = fall(tuck, apex_top, frames);
+            let first = s.travel(tuck, apex_top, head_press::FALL_FIRST, (dy, -head_press::BACK), tuck_boxes, 0, 0);
+            let top = s.top;
+            let second = s.travel(tuck, top, head_press::FALL_SECOND, (dy, -head_press::BACK), tuck_boxes, 0, 0);
+            // A fighter's stream pointer names the record after the one
+            // shown: the window is while the bounce rises and first falls.
+            window = (first, second + 0x20);
+            s.hold(crouch, crouch.top_on_ground(), head_press::LAND, crouch_boxes, 0, 0);
             s.hold(stance, stance.top_on_ground(), head_press::SETTLE, stance_boxes, 0, 0);
             s.end();
             at
@@ -460,18 +531,15 @@ pub(crate) fn build(rom: &[u8], catalogue: &Catalogue, host: TournamentFighter) 
         let command = SpecialSlot { tracker: CHARGE_DOWN_UP, kick: true, melee: true, low_in_air: false, score: head_press::SCORE };
         set_special(&mut region, base, 0x19, command);
 
-        let t = timing("Somersault Skull Diver")?;
+        // The Skull Diver starts from the bounce's top.
         let (diver, diver_boxes) = pose("skull-diver")?;
         let stream = {
-            let mut s = Stream::new(&mut region, tuck, bounce_top);
-            let at = s.travel(tuck, bounce_top, t[0], (-skull_diver::RISE, skull_diver::DX), tuck_boxes, 0, 0);
+            let mut s = Stream::new(&mut region, tuck, apex_top);
+            let at = s.travel(tuck, apex_top, skull_diver::UP, (-skull_diver::RISE, skull_diver::DX), tuck_boxes, 0, 0);
             s.call(routine::SOUND, PUNCH_SOUND);
-            // The dive comes down to his crouch's centre on the ground.
             let top = s.top + s.pose.half().1 - diver.half().1;
-            let centre = top + diver.half().1;
-            let ground_centre = crouch.top_on_ground() + crouch.half().1;
-            let drop = (ground_centre - centre).max(0) / i32::from(t[1]);
-            s.travel(diver, top, t[1], (drop, skull_diver::DIVE_DX), diver_boxes, 0xa0, skull_diver::HIT);
+            let drop = fall(diver, top, skull_diver::DIVE);
+            s.travel(diver, top, skull_diver::DIVE, (drop, skull_diver::DIVE_DX), diver_boxes, 0xa0, skull_diver::HIT);
             s.hold(crouch, crouch.top_on_ground(), skull_diver::LAND, crouch_boxes, 0, 0);
             s.hold(stance, stance.top_on_ground(), skull_diver::SETTLE, stance_boxes, 0, 0);
             s.end();
@@ -479,32 +547,32 @@ pub(crate) fn build(rom: &[u8], catalogue: &Catalogue, host: TournamentFighter) 
         };
         let mut first = still(tuck, 1, tuck_boxes);
         first.flags = 0x20;
-        let h = header(&first.bytes(), bounce_top, 0xc2, 0x19, [0; 3], stream);
+        let h = header(&first.bytes(), apex_top, 0xc2, 0x19, [0; 3], stream);
         let at = region.put(&h);
         let normal = command_normals::CommandNormal::BisonSkullDiver;
         region.patch(base + normal.offset(), &at.to_be_bytes());
-        // A fighter's stream pointer names the record after the one shown,
-        // so the bounce is on screen while it names the landing record.
-        region.patch(base + normal.window_offset(), &landing.to_be_bytes());
-        region.patch(base + normal.window_offset() + 4, &(landing + 0x20).to_be_bytes());
+        region.patch(base + normal.window_offset(), &window.0.to_be_bytes());
+        region.patch(base + normal.window_offset() + 4, &window.1.to_be_bytes());
     }
 
     // The Devil Reverse ([`devil_reverse`]).
     {
-        let t = timing("Devil Reverse")?;
         let (tuck, tuck_boxes) = pose("jump-tuck")?;
         let (flip, flip_boxes) = pose("devil-reverse-1")?;
         let (fist, fist_boxes) = pose("devil-reverse-2")?;
+        let ground_centre = crouch.top_on_ground() + crouch.half().1;
         let stream = {
             let mut s = Stream::new(&mut region, crouch, crouch.top_on_ground());
             let at = s.hold(crouch, crouch.top_on_ground(), devil_reverse::SQUAT, crouch_boxes, 0, 0);
             let top = s.top + s.pose.half().1 - tuck.half().1;
-            s.travel(tuck, top, t[0], (-devil_reverse::RISE, devil_reverse::DX), tuck_boxes, 0, 0);
-            s.strike(flip, t[1], (-devil_reverse::FLIP_RISE, devil_reverse::DX), flip_boxes, 0, 0);
+            s.travel(tuck, top, devil_reverse::LEAP, (-devil_reverse::RISE, devil_reverse::DX), tuck_boxes, 0, 0);
+            s.strike(flip, devil_reverse::FLIP, (-devil_reverse::FLIP_RISE, devil_reverse::DX), flip_boxes, 0, 0);
             s.call(routine::SOUND, PUNCH_SOUND);
-            s.strike(fist, t[2], (devil_reverse::DROP, devil_reverse::STRIKE_DX), fist_boxes, 0xa0, devil_reverse::HIT);
+            s.strike(fist, devil_reverse::STRIKE, (devil_reverse::DROP, devil_reverse::STRIKE_DX), fist_boxes, 0xa0, devil_reverse::HIT);
+            // Tucked, down to his crouch's centre on the ground.
             let top = s.top + s.pose.half().1 - tuck.half().1;
-            s.travel(tuck, top, t[3], (devil_reverse::DROP, 0), tuck_boxes, 0, 0);
+            let drop = (ground_centre - (top + tuck.half().1)).max(0) / i32::from(devil_reverse::FALL);
+            s.travel(tuck, top, devil_reverse::FALL, (drop, 0), tuck_boxes, 0, 0);
             s.hold(crouch, crouch.top_on_ground(), devil_reverse::LAND, crouch_boxes, 0, 0);
             s.hold(stance, stance.top_on_ground(), devil_reverse::SETTLE, stance_boxes, 0, 0);
             s.end();
@@ -520,24 +588,32 @@ pub(crate) fn build(rom: &[u8], catalogue: &Catalogue, host: TournamentFighter) 
 
     // The Double Knee Press ([`knee_press`]).
     {
-        let t = timing("Double Knee Press")?;
         let (first, first_boxes) = pose("knee-press-1")?;
         let (second, second_boxes) = pose("knee-press-2")?;
-        let stream = {
-            let mut s = Stream::new(&mut region, stance, stance.top_on_ground());
-            let at = s.call(routine::SOUND, KICK_SOUND);
-            s.travel(first, first.top_on_ground(), t[0], (0, knee_press::FIRST_DX), first_boxes, 0xa0, knee_press::FIRST_HIT);
-            s.call(routine::SOUND, KICK_SOUND);
-            s.travel(second, second.top_on_ground(), t[1], (0, knee_press::SECOND_DX), second_boxes, 0xa0, knee_press::SECOND_HIT);
-            s.hold(crouch, crouch.top_on_ground(), knee_press::LAND, crouch_boxes, 0, 0);
-            s.hold(stance, stance.top_on_ground(), knee_press::SETTLE, stance_boxes, 0, 0);
-            s.end();
-            at
-        };
-        let mut first_rec = still(stance, knee_press::START, stance_boxes);
-        first_rec.flags = 0x20;
-        let h = header(&first_rec.bytes(), stance.top_on_ground(), 0xc2, 0x1b, [0; 3], stream);
-        put_header(&mut region, base, 0x1b, &h);
+        let strengths = [Some(command_normals::CommandNormal::BisonLightKneePress), Some(command_normals::CommandNormal::BisonMediumKneePress), None];
+        for (normal, speed) in strengths.into_iter().zip(knee_press::SPEEDS) {
+            let stream = {
+                let mut s = Stream::new(&mut region, stance, stance.top_on_ground());
+                let at = s.call(routine::SOUND, KICK_SOUND);
+                s.travel(first, first.top_on_ground(), knee_press::FIRST, (0, speed), first_boxes, 0xa0, knee_press::FIRST_HIT);
+                s.call(routine::SOUND, KICK_SOUND);
+                s.travel(second, second.top_on_ground(), knee_press::SECOND, (0, speed), second_boxes, 0xa0, knee_press::SECOND_HIT);
+                s.hold(crouch, crouch.top_on_ground(), knee_press::LAND, crouch_boxes, 0, 0);
+                s.hold(stance, stance.top_on_ground(), knee_press::SETTLE, stance_boxes, 0, 0);
+                s.end();
+                at
+            };
+            let mut first_rec = still(stance, knee_press::START, stance_boxes);
+            first_rec.flags = 0x20;
+            let h = header(&first_rec.bytes(), stance.top_on_ground(), 0xc2, 0x1b, [0; 3], stream);
+            match normal {
+                Some(normal) => {
+                    let at = region.put(&h);
+                    region.patch(base + normal.offset(), &at.to_be_bytes());
+                }
+                None => put_header(&mut region, base, 0x1b, &h),
+            }
+        }
         let command = SpecialSlot { tracker: CHARGE_BACK_FORWARD, kick: true, melee: true, low_in_air: false, score: knee_press::SCORE };
         set_special(&mut region, base, 0x1b, command);
     }

@@ -309,6 +309,23 @@ impl Data<'_> {
         self.header_frames(h)
     }
 
+    /// Special `id`'s frames on button `b` (0 to 5, LP to HK): his Crusher
+    /// and Knee Press keep a header for each light and medium button.
+    fn special_frames(&self, id: u8, b: usize) -> Vec<bool> {
+        use sf_engine::data_bank::command_normals::CommandNormal as C;
+        let normal = match (id, b % 3) {
+            (0x1a, 0) => Some(C::BisonLightCrusher),
+            (0x1a, 1) => Some(C::BisonMediumCrusher),
+            (0x1b, 0) => Some(C::BisonLightKneePress),
+            (0x1b, 1) => Some(C::BisonMediumKneePress),
+            _ => None,
+        };
+        match normal {
+            Some(n) => self.header_frames(self.bank.command_normal_header(n).expect("his header")),
+            None => self.move_frames(HOST_TABLE, id),
+        }
+    }
+
     fn header_frames(&self, h: u32) -> Vec<bool> {
         let mut out = Vec::new();
         let ticks = (self.b(h + 0xb) as usize + 1) * (self.b(h + 0xe) as usize + 1);
@@ -1237,7 +1254,7 @@ fn charged_special(start: &GameSession, data: &Data, held: &[usize], dirs: &[usi
     let ken = s.fight().unwrap().fight_read().fighters[1].health;
     let measured = measure_then(&mut s, &[press(dirs, b), press(dirs, b)], idle(), id);
     assert!(measured.iter().any(|&a| a), "{what}: an attack");
-    let expected = data.move_frames(HOST_TABLE, id);
+    let expected = data.special_frames(id, b);
     assert_eq!(measured.len(), expected.len(), "{what}: the move's length");
     for (f, (&m, &e)) in measured.iter().zip(&expected).enumerate() {
         assert!(!m || e, "{what}: frame {f} is active, the data's is not");
@@ -1291,14 +1308,14 @@ fn back_charged_then_forward_and_a_kick_is_his_double_knee_press() {
         charged_special(&start, &data, &held, &[RIGHT], b, 0x1b);
     }
     // Two knees, two chances: from push contact the first knee lands; from
-    // just past its reach (88 pixels between grid centres), the second.
+    // Super Turbo's 190 pixels a light one lands only the second, as there.
     // One lands, as Lee's Double Kick: a 1987 hit reaction leaves the
     // opponent untouchable.
     let first = data.move_frames(HOST_TABLE, 0x1b).iter().position(|&a| a).unwrap();
-    for (walk, knee) in [(80, 1), (0, 2)] {
+    for (walk, knee, b) in [(80, 1, 5), (0, 2, 3)] {
         let mut s = bison_local(&l);
         for f in 0..120 {
-            if (walk > 0 && f >= walk) || (walk == 0 && gap(&s) <= 90) {
+            if (walk > 0 && f >= walk) || (walk == 0 && gap(&s) <= 190) {
                 break;
             }
             s.step(hold(&[RIGHT]));
@@ -1307,7 +1324,7 @@ fn back_charged_then_forward_and_a_kick_is_his_double_knee_press() {
         let health = s.fight().unwrap().fight_read().fighters[1].health;
         let mut hit_at = None;
         for f in 0..60usize {
-            s.step(if f < 2 { press(&[RIGHT], 4) } else { idle() });
+            s.step(if f < 2 { press(&[RIGHT], b) } else { idle() });
             if hit_at.is_none() && s.fight().unwrap().fight_read().fighters[1].health < health {
                 hit_at = Some(f);
             }
@@ -1398,9 +1415,10 @@ fn a_punch_in_his_head_press_bounce_follows_with_the_skull_diver() {
         }
     }
     assert!(!followed.is_empty(), "a punch in the bounce follows up");
-    assert!(followed.len() <= 10, "only in the bounce: {followed:?}");
+    assert!(followed.len() <= 20, "only in the bounce: {followed:?}");
     assert!(followed.windows(2).all(|w| w[1] == w[0] + 1), "one window: {followed:?}");
-    assert!(*followed.first().unwrap() > press_frames / 2, "not before the stomp: {followed:?}");
+    let stomp_end = data.move_frames(HOST_TABLE, 0x19).iter().rposition(|&a| a).unwrap();
+    assert!(*followed.first().unwrap() > stomp_end, "not before the stomp ends: {followed:?}");
     assert!(!data.header_frames(diver).is_empty());
 }
 
@@ -1441,3 +1459,54 @@ fn data_knee_first_frames(data: &Data) -> u8 {
 }
 
 
+
+/// His moves keep Super Turbo's frames, as the MAME audit measured them
+/// (`docs/research/bison-super-turbo-bonus-audit.md`): the first active
+/// frame, the first frame after the active ones, and the move's length,
+/// counted from the move's first frame (the audit's tick 0, its state
+/// entry). Super Turbo has no Psycho Axe, so it keeps SFV's frames (18
+/// startup, 3 active, 25 recovery on a whiff); the Head Press and Skull
+/// Diver keep the hit path's frames without the hit freeze.
+#[test]
+fn his_moves_keep_super_turbo_frame_data() {
+    use sf_engine::data_bank::command_normals::CommandNormal as C;
+    let Some(l) = local_roms() else { return };
+    let start = apart(&l);
+    let bank = start.data_bank().unwrap().clone();
+    let data = Data { rom: &l.a.maincpu, bank: &bank };
+    let normal = |n: C| data.header_frames(bank.command_normal_header(n).expect("his header"));
+    let table = |id: u8| data.move_frames(HOST_TABLE, id);
+    let cases = [
+        ("jab", table(0x0d), (4, 8, 12)),
+        ("strong", table(0x0f), (7, 11, 19)),
+        ("fierce", table(0x10), (9, 15, 34)),
+        ("short", table(0x14), (5, 9, 12)),
+        ("forward", table(0x15), (7, 12, 21)),
+        ("roundhouse", table(0x16), (7, 13, 31)),
+        ("crouching jab", table(0x11), (4, 8, 12)),
+        ("crouching strong", table(0x12), (5, 9, 17)),
+        ("crouching fierce", table(0x13), (9, 15, 34)),
+        ("crouching short", table(0x17), (5, 9, 14)),
+        ("slide", table(0x18), (7, 36, 53)),
+        ("Psycho Axe", normal(C::BisonPsychoAxe), (17, 20, 45)),
+        ("light Psycho Crusher", normal(C::BisonLightCrusher), (18, 58, 66)),
+        ("medium Psycho Crusher", normal(C::BisonMediumCrusher), (15, 59, 67)),
+        ("heavy Psycho Crusher", table(0x1a), (11, 55, 63)),
+        ("light Double Knee Press", normal(C::BisonLightKneePress), (5, 26, 37)),
+        ("medium Double Knee Press", normal(C::BisonMediumKneePress), (5, 26, 37)),
+        ("heavy Double Knee Press", table(0x1b), (5, 26, 37)),
+        ("Head Press", table(0x19), (30, 38, 81)),
+        ("Skull Diver", normal(C::BisonSkullDiver), (6, 18, 28)),
+        ("Devil Reverse", table(0x1f), (53, 65, 81)),
+    ];
+    let mut wrong = Vec::new();
+    for (name, frames, want) in cases {
+        let first = frames.iter().position(|&a| a).unwrap_or(0);
+        let after = frames.iter().rposition(|&a| a).map_or(0, |i| i + 1);
+        let got = (first, after, frames.len());
+        if got != want {
+            wrong.push(format!("{name}: {got:?}, want {want:?}"));
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
