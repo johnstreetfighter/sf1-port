@@ -100,6 +100,26 @@ impl Bus<'_> {
         self.data_bank?.command_normal_header(normal)
     }
 
+    /// While M. Bison's Psycho Crusher torpedo flies (BC9 #35): whether it
+    /// shows upside down, its spin's other half.
+    pub(super) fn bison_crusher_flight(&self, entity: u16) -> Option<bool> {
+        let ps = self.el(entity, 0x38);
+        if self.bank_fighter(ps) != Some(crate::data_bank::bison::HOST) || self.eb(entity, 0xa) != CRUSHER {
+            return None;
+        }
+        // His host's own table leaves his command normals out.
+        self.data_bank?.command_normal_header(CommandNormal::BisonPsychoAxe)?;
+        let grid = (self.eb(entity, 0xc), self.eb(entity, 0xd));
+        (grid == crate::data_bank::bison::TORPEDO_GRID && self.is_big(entity)).then(|| self.ew(entity, 2) & 0x200 != 0)
+    }
+
+    /// Whether the frame M. Bison shows is a Crusher torpedo whose attack a
+    /// hit or block has spent (its attack bit cleared), before the next
+    /// record loads over it.
+    pub(super) fn bison_torpedo_spent(&self, entity: u16) -> bool {
+        self.eb(entity, 0xf) & 0x80 == 0 && self.bison_crusher_flight(entity).is_some()
+    }
+
     /// A punch latched while M. Bison's Head Press is in its bounce: the
     /// Skull Diver follows (BC9 #35). True when it started.
     pub(super) fn try_skull_diver(&mut self, ps: u32, me: u16) -> bool {

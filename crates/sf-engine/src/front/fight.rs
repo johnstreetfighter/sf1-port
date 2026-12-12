@@ -1980,6 +1980,19 @@ impl Fight {
                 tints.push(SpriteTint { entries: start..start + cells * OBJECT_STRIDE, tint });
             }
         }
+        // M. Bison's flash inside his Crusher flame, era fight or not.
+        let flashes = [0, 1].map(|side| self.move_effects_on().then(|| self.move_effects.crusher_flash(side)).flatten());
+        if flashes.iter().any(Option::is_some) {
+            let telemetry = self.machine.diagnostic_telemetry();
+            for (tint, fighter) in flashes.into_iter().zip([telemetry.p1, telemetry.p2]) {
+                let Some(tint) = tint.filter(|_| fighter.active) else { continue };
+                let start = usize::from(fighter.entity_offset);
+                let Some(grid) = scene.objectram.get(start + 0xc..start + 0xe) else { continue };
+                let cells = ((usize::from(grid[0]) + 1) * (usize::from(grid[1]) + 1)).min(24);
+                tints.retain(|t| t.entries.start != start);
+                tints.push(SpriteTint { entries: start..start + cells * OBJECT_STRIDE, tint });
+            }
+        }
         for (index, effect) in self.machine.toggle_state().era.projectiles().iter().enumerate() {
             if (effect.crimson || effect.unblockable) && effect.hits_remaining > 0 {
                 let start = 0x100 + index * OBJECT_STRIDE;

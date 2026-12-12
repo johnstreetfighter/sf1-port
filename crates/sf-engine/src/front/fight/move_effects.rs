@@ -192,6 +192,13 @@ impl MoveEffects {
         }
     }
 
+    /// M. Bison flashes inside his Psycho Crusher flame (BC9, #35): pale
+    /// blue two frames in four.
+    pub(super) fn crusher_flash(&self, side: usize) -> Option<PaletteTint> {
+        let burning = matches!(self.cues.accents[side], Some((sf_video::move_effects::accent::AccentKind::BisonCrusher, ..)));
+        (burning && self.accent_age[side] % 4 < 2).then_some(PaletteTint { color: 0xffd8f2ff, strength: 170 })
+    }
+
     pub(super) fn burn_tint(&self, side: usize) -> Option<PaletteTint> {
         let left = self.burn_left[side];
         (left > 12).then(|| {

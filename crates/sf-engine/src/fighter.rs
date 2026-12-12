@@ -1124,6 +1124,7 @@ impl Bus<'_> {
     fn load_frame(&mut self, e: u16, a1: u32) {
         let red_axis = self.st_ryu_red_move(self.el(e, 0x38), self.eb(e, 0xa))
             .then(|| self.fighter_axis_x(e));
+        let spent_torpedo = self.bison_torpedo_spent(e);
         let mut cx = self.center_x(e);
         let x26 = self.eb(e, 0x26);
         if x26 != 0 {
@@ -1145,6 +1146,11 @@ impl Bus<'_> {
             self.set_eb(e, 0x16 + i, self.rb(a1 + 0xa + i));
         }
         self.set_eb(e, 0xf, self.rb(a1 + 0x1a));
+        if spent_torpedo && self.bison_crusher_flight(e).is_some() {
+            // M. Bison's Crusher lands once: the spin's next torpedo record
+            // does not re-arm the attack a hit or block spent (BC9, #35).
+            self.set_eb(e, 0xf, self.eb(e, 0xf) & 0x7f);
+        }
         self.set_eb(e, 0x26, self.rb(a1 + 0x1b));
         if self.toggles.throws
             && self.eb(e, 0xa) == crate::combo::throw::THROWN_MOVE
@@ -10888,8 +10894,12 @@ impl Bus<'_> {
 /// `cols + 1` entries from `(x, y)`. Big entries (attr bit 0x400) step 32
 /// pixels with codes +2 per column and +0x20 per row; small ones step 16
 /// with +1 and +0x10. Flipped (facing left), attr gains 0x100 and each
-/// row's codes run in reverse column order. The engine's frame loader and
-/// the art pipeline's drawing checks both use it.
+/// row's codes run in reverse column order. A pose turned upside down (attr
+/// bit 0x200, the sprite hardware's vertical flip; only the bank's poses
+/// set it, the 1987 ones never do: M. Bison's spinning torpedo, BC9 #35)
+/// takes its rows' codes from the bottom row up, top to bottom on screen.
+/// The engine's frame loader and the art pipeline's drawing checks both use
+/// it.
 pub fn pose_grid_entries(
     code: u16,
     attr: u16,
@@ -10908,7 +10918,8 @@ pub fn pose_grid_entries(
         (1, 0x10, 0x10, cols, 2)
     };
     let mut out = Vec::with_capacity(((rows + 1) * (cols + 1)) as usize);
-    let (mut rc, mut ry) = (code, y);
+    let upside_down = attr & 0x200 != 0;
+    let (mut rc, mut ry) = (if upside_down { code.wrapping_add(rows * row_code) } else { code }, y);
     for _ in 0..=rows {
         let (mut c, mut cx, mut d7) = (rc, x, 0u16);
         for _ in 0..=cols {
@@ -10922,7 +10933,7 @@ pub fn pose_grid_entries(
             cx = cx.wrapping_add(step);
             d7 = d7.wrapping_add(rev);
         }
-        rc = rc.wrapping_add(row_code);
+        rc = if upside_down { rc.wrapping_sub(row_code) } else { rc.wrapping_add(row_code) };
         ry = ry.wrapping_add(step);
     }
     out
@@ -10931,6 +10942,22 @@ pub fn pose_grid_entries(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_upside_down_grid_takes_its_rows_from_the_bottom_up() {
+        // Two rows of two big cells, upright and upside down.
+        let upright = pose_grid_entries(0x100, 0x0400, 1, 1, 10, 20, false);
+        let flipped = pose_grid_entries(0x100, 0x0600, 1, 1, 10, 20, false);
+        let codes = |e: &[[u16; 4]]| e.iter().map(|e| e[0]).collect::<Vec<_>>();
+        let places = |e: &[[u16; 4]]| e.iter().map(|e| (e[2], e[3])).collect::<Vec<_>>();
+        assert_eq!(codes(&upright), [0x100, 0x102, 0x120, 0x122]);
+        assert_eq!(codes(&flipped), [0x120, 0x122, 0x100, 0x102]);
+        assert_eq!(places(&flipped), places(&upright), "the same places on screen");
+        assert!(flipped.iter().all(|e| e[1] == 0x0600));
+        // Facing left too: each row's columns run backwards as well.
+        let left = pose_grid_entries(0x100, 0x0600, 1, 1, 10, 20, true);
+        assert_eq!(codes(&left), [0x122, 0x120, 0x102, 0x100]);
+    }
 
     struct Ram {
         rom: Vec<u8>,

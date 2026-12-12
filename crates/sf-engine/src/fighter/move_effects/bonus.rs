@@ -1,4 +1,5 @@
-//! Cues for Geki's ninja arts and Evil Ryu's Satsui no Hado.
+//! Cues for Geki's ninja arts, Evil Ryu's Satsui no Hado and M. Bison's
+//! Psycho Crusher.
 
 use sf_video::move_effects::accent::AccentKind;
 
@@ -31,6 +32,13 @@ impl Bus<'_> {
     }
 
     pub(super) fn collect_bonus_effect(&self, entity: u16) -> Option<FighterAccent> {
+        // M. Bison's Crusher burns while the torpedo flies. The flame sits on
+        // the drawing, which an upside-down grid shows raised.
+        if let Some(upside_down) = self.bison_crusher_flight(entity) {
+            let lift = if upside_down { crate::data_bank::bison::TORPEDO_LIFT } else { 0 };
+            let (x, y, flip) = self.move_accent_anchor(entity, 0, lift);
+            return Some((AccentKind::BisonCrusher, x, y, flip));
+        }
         let ps = self.el(entity, 0x38);
         let state = self.era_state(ps)?;
         let slot = self.eb(entity, 0xa);

@@ -1510,3 +1510,142 @@ fn his_moves_keep_super_turbo_frame_data() {
     }
     assert!(wrong.is_empty(), "{wrong:#?}");
 }
+
+/// P1's grid shape and first entry: rows, columns, attribute word, top.
+fn p1_shape(s: &GameSession) -> (u8, u8, u16, i32) {
+    let o = &s.fight_machine().unwrap().state.objectram;
+    let e = entity(s, P1_STRUCT);
+    (o[e + 0xc], o[e + 0xd], u16::from_be_bytes([o[e + 2], o[e + 3]]), u16::from_be_bytes([o[e + 4], o[e + 5]]) as i16 as i32)
+}
+
+/// The torpedo spins: four frames as drawn, four upside down (the sprite
+/// hardware's vertical flip, `0x200`), and so on, the flipped grid raised
+/// so the drawing stays where it flies.
+#[test]
+fn his_psycho_crusher_torpedo_spins() {
+    let Some(l) = local_roms() else { return };
+    let torpedo = geom(&l, "crusher-torpedo");
+    for b in 0..3 {
+        let mut s = apart(&l);
+        charge(&mut s, &[LEFT], 64);
+        let mut phases: Vec<(bool, i32)> = Vec::new();
+        for f in 0..80 {
+            s.step(if f < 2 { press(&[RIGHT], b) } else { idle() });
+            let (rows, cols, attr, top) = p1_shape(&s);
+            if p1(&s).move_id == 0x1a && (rows, cols) == (torpedo.rows, torpedo.cols) {
+                phases.push((attr & 0x200 != 0, top));
+            }
+        }
+        assert!(phases.len() >= 40, "button {b}: the flight shows, {} frames", phases.len());
+        let flips: Vec<bool> = phases.iter().map(|&(f, _)| f).collect();
+        for (i, &flipped) in flips.iter().enumerate() {
+            assert_eq!(flipped, (i / 4) % 2 == 1, "button {b}: frame {i} of the flight, {flips:?}");
+        }
+        let upright = phases.iter().find(|p| !p.0).unwrap().1;
+        for &(flipped, top) in &phases {
+            assert_eq!(top, if flipped { upright - 18 } else { upright }, "button {b}: the drawing stays level");
+        }
+    }
+}
+
+/// A Crusher lands once, as Super Turbo's does: Ken is not hit again as the
+/// spin turns the torpedo over.
+#[test]
+fn his_psycho_crusher_lands_once() {
+    let Some(l) = local_roms() else { return };
+    for b in 0..3 {
+        let mut s = bison_local(&l);
+        for _ in 0..40 {
+            s.step(hold(&[RIGHT]));
+        }
+        charge(&mut s, &[LEFT], 64);
+        let mut health = s.fight().unwrap().fight_read().fighters[1].health;
+        let mut hits = 0;
+        for f in 0..90 {
+            s.step(if f < 2 { press(&[RIGHT], b) } else { idle() });
+            let now = s.fight().unwrap().fight_read().fighters[1].health;
+            if now < health {
+                hits += 1;
+            }
+            health = now;
+        }
+        assert_eq!(hits, 1, "button {b}");
+    }
+}
+
+/// Under the Definitive Overhaul his Crusher burns in its light-blue flame
+/// (the approved flame frames, recoloured) while the torpedo flies, and his
+/// sprite flashes pale inside it. Nothing of it touches the game.
+#[test]
+fn under_definitive_overhaul_his_crusher_burns_and_flashes() {
+    let Some(l) = local_roms() else { return };
+    let a = load_assets(ROMS, MANIFEST).expect("local ROM set assembles");
+    let s = GameSession::new(a, MatchConfig::definitive())
+        .with_sprite_bank(&l.art.bank)
+        .with_bison_playtest()
+        .with_player_tables(&l.art.catalogues);
+    let s = to_fight_screen(s);
+    let assets = s.fight_assets().unwrap();
+    let torpedo = geom(&l, "crusher-torpedo");
+    let mut preview = s.fight().unwrap().clone();
+    let mut stock = preview.clone();
+    stock.set_stock_move_effects(true);
+    let idle = sf_engine::front::PlayerInputs::default();
+    let pad = |dir: usize, button: Option<usize>| {
+        let mut p = sf_engine::front::PlayerInputs::default();
+        p.directions[dir] = true;
+        if let Some(b) = button {
+            p.buttons[b] = true;
+        }
+        p
+    };
+    const FLAME: [u32; 7] = [0xff1a5c94, 0xff2b86d4, 0xff3aa2ec, 0xff74c4f1, 0xffaae0ff, 0xffcbe8f4, 0xffe4f6ff];
+    let mut flight = Vec::new();
+    // Once he has stood in his stance for 30 frames (the round is on), a
+    // charge and a heavy Crusher.
+    let (mut standing, mut fired) = (0, None);
+    for n in 0..1200 {
+        let p1 = match fired.map(|at| n - at) {
+            None => idle,
+            Some(0..64) => pad(LEFT, None),
+            Some(64..66) => pad(RIGHT, Some(2)),
+            Some(_) => idle,
+        };
+        if fired.is_some_and(|at| n > at + 180) {
+            break;
+        }
+        let with = preview.step(assets, p1, idle, false);
+        let without = stock.step(assets, p1, idle, false);
+        assert_eq!(preview.state_checksum(), stock.state_checksum(), "frame {n}: the flame changes nothing in the game");
+        let m = preview.machine();
+        let w = m.work_ram();
+        let at = (P1_STRUCT + 0x10 - 0xff8000) as usize;
+        let e = u16::from_be_bytes([w[at], w[at + 1]]) as usize;
+        let o = &m.state.objectram;
+        let flying = o[e + 0xa] == 0x1a && (o[e + 0xc], o[e + 0xd]) == (torpedo.rows, torpedo.cols);
+        let diff: Vec<u32> = with.frame.argb.iter().zip(&without.frame.argb).filter(|(x, y)| x != y).map(|(x, _)| *x).collect();
+        if fired.is_none() {
+            standing = if o[e + 0xa] == 0x01 { standing + 1 } else { 0 };
+            if standing == 30 {
+                fired = Some(n + 1);
+            }
+            continue;
+        }
+        if flying {
+            let flame = diff.iter().filter(|c| FLAME.contains(c)).count();
+            flight.push((diff.len(), flame));
+        } else {
+            // Other effects (a hit's spark) may show; the flame does not.
+            let flame = diff.iter().filter(|c| FLAME.contains(c)).count();
+            assert_eq!(flame, 0, "frame {n}: flame outside the flight");
+        }
+    }
+    assert!(flight.len() >= 40, "the flight shows: {} frames", flight.len());
+    for (i, &(_, flame)) in flight.iter().enumerate() {
+        assert!(flame > 400, "flight frame {i}: the flame burns, {flame} pixels");
+    }
+    // Two frames in four flash: more of the frame differs, his tinted body.
+    let (flash, plain): (Vec<_>, Vec<_>) = flight.iter().enumerate().partition(|(i, _)| i % 4 < 2);
+    let mean = |v: &[(usize, &(usize, usize))]| v.iter().map(|(_, d)| d.0 - d.1).sum::<usize>() / v.len();
+    assert!(mean(&flash) > mean(&plain) + 500, "he flashes: {} tinted pixels, then {}", mean(&flash), mean(&plain));
+}

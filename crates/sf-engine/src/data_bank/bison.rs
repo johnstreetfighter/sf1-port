@@ -18,6 +18,13 @@ use super::*;
 /// The fighter whose place he takes until he has his own slot.
 pub const HOST: TournamentFighter = TournamentFighter::Sagat;
 
+/// His Psycho Crusher torpedo's grid, rows and columns less one (large
+/// cells): the move effects tell its flight by it.
+pub const TORPEDO_GRID: (u8, u8) = (1, 4);
+/// How far his upside-down torpedo's grid is raised so the drawing stays
+/// level: the grid's height less the drawing's.
+pub const TORPEDO_LIFT: i32 = 18;
+
 /// His 15 pens (`art/bonus/bison.json`), pen 0 to 14.
 const BONUS_FILE: &str = include_str!("../../../../art/bonus/bison.json");
 
@@ -161,7 +168,13 @@ mod frames {
 /// is back in his stance on frame 66, 67 or 63 ([`crusher::STRENGTHS`]).
 /// It lands with the boxers' lunging hook's hit (16 deep, 10 otherwise) and
 /// scores as the Hadoken, whose slot it takes.
+///
+/// The torpedo spins: [`crusher::SPIN`] frames as drawn, as many upside
+/// down (the sprite hardware's vertical flip; the owner, 2026-12-11), and
+/// so on. It lands once, as Super Turbo's does: a 1987 hit leaves Ken
+/// untouchable until the flight has passed him.
 mod crusher {
+    pub const SPIN: u8 = 4;
     /// Light, medium, heavy: the wind-up's frames, the flight's frames and
     /// its pixels a frame.
     pub const STRENGTHS: [(u8, u8, i32); 3] = [(18, 40, 5), (15, 44, 7), (11, 44, 9)];
@@ -465,12 +478,42 @@ pub(crate) fn build(rom: &[u8], catalogue: &Catalogue, host: TournamentFighter) 
     {
         let (wind, wind_boxes) = pose("crusher-windup")?;
         let (torpedo, torpedo_boxes) = pose("crusher-torpedo")?;
+        if (torpedo.rows, torpedo.cols, torpedo.attr & 0x400 != 0) != (TORPEDO_GRID.0, TORPEDO_GRID.1, true) {
+            return Err(format!("his torpedo's grid is not {TORPEDO_GRID:?} large cells"));
+        }
+        // Upside down, its grid raised so the drawing stays where it flies,
+        // its boxes turned over with it.
+        let grid_h = (i32::from(torpedo.rows) + 1) * torpedo.cell();
+        let drawn = boxes("crusher-torpedo");
+        if grid_h - drawn.body[3] != TORPEDO_LIFT {
+            return Err(format!("his torpedo is drawn {} high in a {grid_h} grid", drawn.body[3]));
+        }
+        let spun = PoseGeom { attr: torpedo.attr | 0x200, ..torpedo };
+        let over = |[x0, y0, x1, y1]: [i32; 4]| [x0, grid_h - y1, x1, grid_h - y0];
+        let spun_boxes = PixelBoxes {
+            push: over(drawn.push),
+            head: over(drawn.head),
+            body: over(drawn.body),
+            attack: drawn.attack.map(over),
+        }
+        .bytes(&spun);
         let strengths = [Some(command_normals::CommandNormal::BisonLightCrusher), Some(command_normals::CommandNormal::BisonMediumCrusher), None];
         for (normal, (windup, flight, speed)) in strengths.into_iter().zip(crusher::STRENGTHS) {
             let stream = {
                 let mut s = Stream::new(&mut region, wind, wind.top_on_ground());
                 let at = s.call(routine::SOUND, PUNCH_SOUND);
-                s.travel(torpedo, torpedo.top_on_ground(), flight, (0, speed), torpedo_boxes, 0xa0, crusher::HIT);
+                let (mut left, mut upside_down) = (flight, false);
+                while left > 0 {
+                    let frames = left.min(crusher::SPIN);
+                    let (p, b, top) = if upside_down {
+                        (spun, spun_boxes, torpedo.top_on_ground() - TORPEDO_LIFT)
+                    } else {
+                        (torpedo, torpedo_boxes, torpedo.top_on_ground())
+                    };
+                    s.travel(p, top, frames, (0, speed), b, 0xa0, crusher::HIT);
+                    left -= frames;
+                    upside_down = !upside_down;
+                }
                 s.hold(stance, stance.top_on_ground(), crusher::LAND, stance_boxes, 0, 0);
                 s.end();
                 at

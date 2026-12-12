@@ -36,6 +36,8 @@ pub enum AccentKind {
     GekiVanish,
     SatsuiGlide,
     SatsuiImpact,
+    /// M. Bison's Psycho Crusher flame round his torpedo (BC9, #35).
+    BisonCrusher,
     ShinRise,
     MetsuRise,
     TigerKnee,
@@ -55,7 +57,7 @@ pub fn accent_frame(kind: AccentKind, age: u8, x: i32, y: i32, flip: bool) -> Ve
         BirdieRush | BirdieSuper | BirdieDonut | BirdieDonutBitten | BirdieCan | BirdieCanTipped
         | BirdieBanana | BirdieBananaPeeled | EagleStrike | EagleSuper | RetsuKick | RetsuKiai | LeePalm
         | MikePunch | JoeKick => roster_accent(kind, age, x, y, flip),
-        GekiShuriken | GekiShurikenImpact | GekiVanish | SatsuiGlide | SatsuiImpact => {
+        GekiShuriken | GekiShurikenImpact | GekiVanish | SatsuiGlide | SatsuiImpact | BisonCrusher => {
             bonus_accent(kind, age, x, y, flip)
         }
         ShinRise | MetsuRise | TigerKnee | TigerRise | DriveImpact | DriveImpactSwing
