@@ -215,6 +215,8 @@ pub(crate) struct MoveEffectCues {
     pub denjin_charge_snap: [Option<(i32, i32, bool)>; 2],
     pub denjin_release: [Option<(i32, i32, bool)>; 2],
     pub accents: [Option<FighterAccent>; 2],
+    /// Birdie's Break Time leftovers on the floor (#279), by floor slot.
+    pub floor: [Option<FighterAccent>; crate::fighter::floor::FLOOR_SLOTS],
     pub signature_flights: [Option<SignatureFlight>; 12],
     pub signature_impacts: [Option<SignatureImpact>; 12],
     pub zanei_rush: [bool; 2],

@@ -1,11 +1,13 @@
 //! ES12 (#17): Birdie's SF5 Break Time shows a snack in his hand, held by his
 //! chin and then at his mouth, drawn as a move effect in its own colours.
+//! #279: the snack follows the command as in SFV (FAT and SuperCombo: MP+MK
+//! a donut, back+MP+MK Banana Time, down+MP+MK Drink Time).
 
 #[allow(dead_code)]
 #[path = "support/alpha.rs"]
 mod alpha;
 
-use alpha::{local_fight, local_select_with_cast_art, pad, RIGHT, UP};
+use alpha::{local_fight, local_select_with_cast_art, pad, DOWN, LEFT, RIGHT, UP};
 use sf_engine::era::{Loadout, Revision};
 use sf_engine::front::fight::Fight;
 use sf_engine::front::PlayerInputs;
@@ -19,6 +21,19 @@ const BREAK_TIME: u8 = 0x2b;
 
 /// Each snack's own colour, as the frame shows it.
 const SNACKS: [(&str, u32); 3] = [("donut", 0xffff6fb0), ("can", 0xffe02028), ("banana", 0xffffe030)];
+/// Frame rows from here down are the floor band, where his leftovers (#279)
+/// lie; his snack in hand is drawn well above it.
+const FLOOR_BAND: usize = 200;
+
+/// The snack drawn in `rows` of the frame: a pixel the move effects drew in
+/// one snack's colour that the arcade's own frame does not have.
+fn snack_in(drawn: &Frame, plain: &Frame, rows: std::ops::Range<usize>) -> Option<&'static str> {
+    let span = rows.start * WIDTH..rows.end * WIDTH;
+    SNACKS
+        .iter()
+        .find(|(_, colour)| drawn.argb[span.clone()].iter().zip(&plain.argb[span.clone()]).any(|(a, b)| a != b && a == colour))
+        .map(|&(name, _)| name)
+}
 
 fn input(direction: u8, buttons: &[usize]) -> PlayerInputs {
     let mut input = pad(direction, None);
@@ -28,26 +43,32 @@ fn input(direction: u8, buttons: &[usize]) -> PlayerInputs {
     input
 }
 
-/// One use of Break Time stepped on two copies of the fight, one drawing the
-/// move effects and one the arcade's own: the snacks seen, in order, with
-/// how many frames each showed. Frames go to `dump` as PNGs when given.
+/// One use of Break Time, `direction` held with MP+MK, stepped on two copies
+/// of the fight, one drawing the move effects and one the arcade's own: the
+/// snacks seen in his hand, in order, with how many frames each showed, and
+/// the leftovers seen on the floor. Frames go to `dump` as PNGs when given.
 fn break_time(
+    direction: u8,
     effects: &mut Fight,
     stock: &mut Fight,
     assets: &Assets,
     dump: Option<(&str, &str)>,
-) -> Vec<(&'static str, usize)> {
+) -> (Vec<(&'static str, usize)>, Vec<&'static str>) {
     let mut seen: Vec<(&'static str, usize)> = Vec::new();
+    let mut on_floor = Vec::new();
     let mut entered = false;
     for tick in 0..60 {
-        let p1 = if tick == 0 { input(0, &[MP, MK]) } else { PlayerInputs::default() };
+        let p1 = if tick == 0 { input(direction, &[MP, MK]) } else { PlayerInputs::default() };
         let drawn = effects.step(assets, p1, PlayerInputs::default(), false);
         let plain = stock.step(assets, p1, PlayerInputs::default(), false);
         assert_eq!(effects.state_checksum(), stock.state_checksum(), "the snack is drawing only");
         let in_move = effects.fight_read().fighters[0].move_id == BREAK_TIME;
-        let snack = SNACKS.iter().find(|(_, colour)| {
-            drawn.frame.argb.iter().zip(&plain.frame.argb).any(|(a, b)| a != b && a == colour)
-        });
+        let snack = snack_in(&drawn.frame, &plain.frame, 0..FLOOR_BAND);
+        if let Some(left) = snack_in(&drawn.frame, &plain.frame, FLOOR_BAND..HEIGHT) {
+            if !on_floor.contains(&left) {
+                on_floor.push(left);
+            }
+        }
         if let Some((dir, prefix)) = dump.filter(|_| in_move && tick % 3 == 0) {
             write_png(dir, &format!("{prefix}-{tick:02}"), &drawn.frame);
         }
@@ -56,7 +77,7 @@ fn break_time(
             break;
         }
         entered |= in_move;
-        if let Some(&(name, _)) = snack {
+        if let Some(name) = snack {
             assert!(in_move, "a snack only during Break Time");
             match seen.last_mut() {
                 Some((last, frames)) if *last == name => *frames += 1,
@@ -65,7 +86,7 @@ fn break_time(
         }
     }
     assert!(entered, "Birdie entered Break Time");
-    seen
+    (seen, on_floor)
 }
 
 fn write_png(dir: &str, name: &str, frame: &Frame) {
@@ -86,7 +107,7 @@ fn wait(effects: &mut Fight, stock: &mut Fight, assets: &Assets, ticks: usize, p
 }
 
 #[test]
-fn break_time_shows_a_snack_in_his_hand_and_changes_it_each_use() {
+fn break_time_shows_the_snack_its_command_picks() {
     // The whole cast's approved art, as the game loads it.
     let Some((select, _)) = local_select_with_cast_art(Birdie, Revision::Sf5Ce, Loadout::Skill1Trigger1) else {
         return;
@@ -99,26 +120,39 @@ fn break_time_shows_a_snack_in_his_hand_and_changes_it_each_use() {
     assert!(effects.move_effects_on() && !stock.move_effects_on());
     let dump = std::env::var("BIRDIE_BREAK_TIME_FRAMES").ok();
 
-    let mut snacks = Vec::new();
-    for use_ in 0..3 {
+    // Birdie starts on the left, facing right: back is LEFT. Each command
+    // twice, so a snack does not merely follow the one before.
+    for (use_, (direction, want)) in
+        [(0, "donut"), (LEFT, "banana"), (DOWN, "can"), (DOWN, "can"), (0, "donut"), (LEFT, "banana"), (LEFT, "banana")]
+            .into_iter()
+            .enumerate()
+    {
         let prefix = format!("use{use_}");
-        let seen = break_time(&mut effects, &mut stock, assets, dump.as_deref().map(|d| (d, prefix.as_str())));
+        let (seen, on_floor) =
+            break_time(direction, &mut effects, &mut stock, assets, dump.as_deref().map(|d| (d, prefix.as_str())));
+        // #279: Banana Time leaves its peel and Drink Time its can on the
+        // floor; the first donut finds the floor bare. Checked while he
+        // stands mid-stage: later uses push him toward the corner, where the
+        // era gauges at the foot of the screen cover the floor.
+        match use_ {
+            0 => assert!(on_floor.is_empty(), "nothing on the floor yet: {on_floor:?}"),
+            1 | 2 => assert!(on_floor.contains(&want), "use {use_} leaves its {want}: {on_floor:?}"),
+            _ => {}
+        }
         // One snack for the whole use: held by his chin, bitten, held again.
         assert_eq!(seen.len(), 1, "use {use_} shows one snack: {seen:?}");
         assert!(seen[0].1 >= 20, "use {use_} shows it through the move: {seen:?}");
-        snacks.push(seen[0].0);
+        assert_eq!(seen[0].0, want, "use {use_} (direction {direction}) shows its own snack");
         wait(&mut effects, &mut stock, assets, 20, PlayerInputs::default());
     }
-    snacks.sort();
-    snacks.dedup();
-    assert_eq!(snacks.len(), 3, "three uses show all three snacks: {snacks:?}");
 
-    // Facing left, from the other side of his opponent.
+    // Facing left, from the other side of his opponent: back is RIGHT.
     wait(&mut effects, &mut stock, assets, 40, input(RIGHT, &[]));
     wait(&mut effects, &mut stock, assets, 1, input(UP | RIGHT, &[]));
     wait(&mut effects, &mut stock, assets, 70, PlayerInputs::default());
-    let seen = break_time(&mut effects, &mut stock, assets, dump.as_deref().map(|d| (d, "left")));
+    let (seen, _) = break_time(RIGHT, &mut effects, &mut stock, assets, dump.as_deref().map(|d| (d, "left")));
     assert_eq!(seen.len(), 1, "facing left shows one snack: {seen:?}");
+    assert_eq!(seen[0].0, "banana", "back+MP+MK facing left is Banana Time");
 }
 
 fn read_long(rom: &[u8], at: u32) -> u32 {
