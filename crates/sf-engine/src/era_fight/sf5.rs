@@ -124,13 +124,39 @@ pub(crate) struct VSystem {
     quarter_forward: MotionTracker,
     quarter_back: MotionTracker,
     rising: MotionTracker,
+    /// Birdie's last Break Time snack (#279): a [`BreakFood`] as its byte.
+    break_food: u8,
 }
 
-crate::canonical::canonical_struct!(VSystem, "Sf5VSystem.v1", {
+crate::canonical::canonical_struct!(VSystem, "Sf5VSystem.v2", {
     capacity, meter, trigger_left, trigger_total, shift_left, break_left, slow_left,
     reversal_left, counter_left, counter_returns_strike, skill_charge, charged_move,
-    white_life, white_delay, critical, quarter_forward, quarter_back, rising,
+    white_life, white_delay, critical, quarter_forward, quarter_back, rising, break_food,
 });
+
+/// Birdie's Break Time snack, picked by the command's direction as in SFV
+/// (FAT and SuperCombo, Birdie / V-Skill 1: `MPMK` Break Time, `4MPMK`
+/// Banana Time, `2MPMK` Drink Time).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum BreakFood {
+    Donut = 0,
+    Banana = 1,
+    Can = 2,
+}
+
+impl BreakFood {
+    /// Down picks the can (down-back too), back the banana, else the donut.
+    /// `relative` is the stick relative to his facing ([`Dir::bits`]).
+    fn for_direction(relative: u8) -> Self {
+        if relative & Dir::Down.bits() != 0 {
+            Self::Can
+        } else if relative & Dir::Back.bits() != 0 {
+            Self::Banana
+        } else {
+            Self::Donut
+        }
+    }
+}
 
 impl VSystem {
     pub(super) fn share_meter(&mut self, source: Self) {
@@ -220,9 +246,13 @@ impl VSystem {
         self.rising = MotionTracker::default();
     }
 
-    /// The V-meter, in the gauge's own units.
-    pub(crate) fn meter(&self) -> u8 {
-        self.meter
+    /// Birdie's snack in his latest Break Time.
+    pub(crate) fn break_food(&self) -> BreakFood {
+        match self.break_food {
+            1 => BreakFood::Banana,
+            2 => BreakFood::Can,
+            _ => BreakFood::Donut,
+        }
     }
 
     fn gain(&mut self, amount: u8) {
@@ -666,6 +696,25 @@ impl EraFighterState {
                 let button = if special.kick { ButtonClass::Kick } else { ButtonClass::Punch };
                 move_entry(special.name, special.slot, MoveKind::Special, special.motion, button)
             }));
+            entries.push(move_entry(
+                "ZUGAIHASATSU",
+                super::ZUGAIHASATSU,
+                MoveKind::Normal,
+                &[Dir::Forward],
+                ButtonClass::MediumPunch,
+            ));
+            // His forward jump's down + MK: the jump attack keeps its id
+            // and plays the dive kick's stream (BC8, #34).
+            entries.push(MoveEntry {
+                recognizer: Recognizer::CommandNormal,
+                ..move_entry(
+                    "TENMAKUJINKYAKU",
+                    KAGE_JUMP_KICK,
+                    MoveKind::Normal,
+                    &[Dir::Jump, Dir::Forward, Dir::Down],
+                    ButtonClass::MediumKick,
+                )
+            });
         }
         if fighter == Sagat {
             entries.push(move_entry(
@@ -1091,7 +1140,10 @@ impl Bus<'_> {
             Action::Skill(slot) if fighter == Sagat => {
                 state.sf5.skill_charge = if slot == SKILL_ONE { UPPERCUT } else { 0x19 };
             }
-            Action::Skill(SKILL_ONE) if fighter == Birdie => state.award_v_meter(16),
+            Action::Skill(SKILL_ONE) if fighter == Birdie => {
+                state.award_v_meter(16);
+                state.sf5.break_food = BreakFood::for_direction(relative) as u8;
+            }
             _ => {}
         }
         if let Some(word) = trigger_name {
@@ -1235,6 +1287,9 @@ impl Bus<'_> {
     }
 }
 
+/// The move id his forward-jump MK keeps, the Tenmakujinkyaku's too.
+const KAGE_JUMP_KICK: u8 = 0x24;
+
 fn sf5_action(
     state: &EraFighterState,
     fighter: TournamentFighter,
@@ -1339,6 +1394,11 @@ fn sf5_action(
             {
                 return Some(Action::Special(special.slot));
             }
+        }
+        // Forward + MP alone: his Zugaihasatsu, an overhead command normal
+        // (BC8, #34). Never from a cancel.
+        if free_ground && relative == Dir::Forward.bits() && pressed & PUNCHES == MP {
+            return Some(Action::Special(super::ZUGAIHASATSU));
         }
     }
     if fighter == Sagat && pressed & PUNCHES != 0 && state.sf5.rising.ready(DP) {

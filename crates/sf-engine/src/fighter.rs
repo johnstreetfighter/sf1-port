@@ -40,6 +40,7 @@ use crate::machine::MachineState;
 use crate::roster::PlayMode;
 
 mod command_normals;
+pub mod floor;
 mod kessen_stun;
 mod move_effects;
 mod ryu_walk_pacing;
@@ -1871,6 +1872,11 @@ impl Bus<'_> {
                 self.set_eb(me, 9, self.rb(r + 1));
                 Some(Resume::Control)
             }
+            // Birdie's Break Time leftover, dropped from his eating stream (#279).
+            crate::data_bank::ROUTINE_BREAK_DROP => {
+                self.floor_drop(me);
+                Some(Resume::Control)
+            }
             crate::data_bank::ROUTINE_CENTRE_Y => {
                 let centre = self.rw(r + 2);
                 self.shift_grid_y(me, centre.wrapping_sub(self.center_y(me)));
@@ -2453,10 +2459,32 @@ impl Bus<'_> {
             if let Some(mv) = self.pick_preloaded(k, self.rl(entry(kick)), me, ps) {
                 self.set_eb(me, 0xa, mv);
                 self.set_eb(me, 0x35, 0);
-                return Resume::LoadAt(self.attack_stream(me, entry(kick)));
+                let stream = self.kage_tenmakujinkyaku_start(ps, me, jump)
+                    .unwrap_or_else(|| self.attack_stream(me, entry(kick)));
+                return Resume::LoadAt(stream);
             }
         }
         Resume::Load
+    }
+
+    /// Kage's Tenmakujinkyaku (BC8, #34): in his forward jump (`jump`
+    /// 0x0a), down held with MK starts the dive kick's stream in place of
+    /// the 1987 kick's.
+    fn kage_tenmakujinkyaku_start(&self, ps: u32, me: u16, jump: u8) -> Option<u32> {
+        const DOWN: u8 = 4;
+        let kage = self.era_state(ps).is_some_and(|era| era.is_kage());
+        if !kage || jump != 0x0a || self.eb(me, 0x34) != 2 || self.pad_directions(ps) & DOWN == 0 {
+            return None;
+        }
+        self.data_bank?.kage_tenmakujinkyaku_stream()
+    }
+
+    /// `me` is in Kage's Tenmakujinkyaku: a jump kick playing a stream from
+    /// the data bank, which only the dive kick loads for him.
+    fn kage_tenmakujinkyaku(&self, me: u16) -> bool {
+        matches!(self.eb(me, 0xa), 0x20..=0x26)
+            && crate::data_bank::in_bank(self.el(me, 0x2c))
+            && self.era_state(self.el(me, 0x38)).is_some_and(|era| era.is_kage() && !era.alpha_move_active(self.eb(me, 0xa)))
     }
 
     /// The stream of a mapped jump attack: the word at the entry's stream
@@ -2899,6 +2927,7 @@ impl Bus<'_> {
         }
         let era = self.sf2_state(owner).or(alpha);
         let st_jump_mp = self.st_ryu_directional_jump_mp(me);
+        let kage_tenma = self.kage_tenmakujinkyaku(me);
         let ken_air = self.st_ken_jump_attack(me).is_some();
         let sagat_standing = self.st_sagat_standing_entry(me, move_id);
         let sagat_air = self.st_sagat_air_entry(me);
@@ -3033,6 +3062,7 @@ impl Bus<'_> {
             || alpha.is_some_and(|era| era.alpha_move_overhead(move_id) || era.sf3_overhead(move_id)
             || era.sf4_ex_axe_kick(move_id) || era.sf6_jinrai_overhead(move_id)
             || era.sf6_evil_ryu_od_axe_kick(move_id) || era.what_if_overhead(move_id)
+            || era.zugaihasatsu_active(move_id)
             || move_id == MIGHTY_TIGER && era.what_if_sagat_slot(move_id));
         let f = self.el(me, 0x28);
         let hit_function = hit_function(f);
@@ -3158,7 +3188,7 @@ impl Bus<'_> {
                 table,
                 blocked,
             }) => self.hit_redirect(me, other, depth, template, table, blocked),
-            None if (move_id == crate::data_bank::ALPHA_COUNTER_SLOT || alpha_move || st_jump_mp.is_some() || ken_air
+            None if (move_id == crate::data_bank::ALPHA_COUNTER_SLOT || alpha_move || st_jump_mp.is_some() || ken_air || kage_tenma
                 || phase_entry || sagat_normal || self.st_ryu_banked_standing_hit(owner, move_id))
                 && crate::data_bank::in_bank(f) =>
             {
@@ -3168,7 +3198,7 @@ impl Bus<'_> {
                 let air_block = airborne && self.alpha_air_blocks(other, self.center_x(me));
                 let guard = if sagat_standing.is_some() && self.combo_reacting(other) {
                     false
-                } else if overhead || st_jump_mp.is_some() || sagat_air.is_some() || ken_air {
+                } else if overhead || st_jump_mp.is_some() || sagat_air.is_some() || ken_air || kage_tenma {
                     self.eb(other, 9) == 0x22 || self.eb(other, 0xa) == 4
                 } else if close_lk || (sagat_normal && low) {
                     self.eb(other, 9) == 0x24 || self.eb(other, 0xa) == 8
@@ -4577,6 +4607,7 @@ impl Bus<'_> {
                 self.era_clear_projectile(s);
             }
         }
+        self.run_floor();
     }
 
     /// 0x42d46: one effect object's frame: first-frame sound, hold
@@ -5527,6 +5558,8 @@ impl Bus<'_> {
                 self.set_ew(s, 6, self.ew(s, 6).wrapping_add(back));
             }
         }
+        // So do Birdie's Break Time leftovers (#279).
+        self.floor_scroll(d3);
     }
 
     fn resolve_dramatic_camera(&mut self) {
@@ -7598,7 +7631,7 @@ impl Bus<'_> {
         }
     }
 
-    fn relative_directions(&self, entity: u16, directions: u8) -> u8 {
+    pub(crate) fn relative_directions(&self, entity: u16, directions: u8) -> u8 {
         if self.eb(entity, 0x37) & 4 == 0 {
             directions
         } else {
@@ -9583,6 +9616,12 @@ impl Bus<'_> {
         let level = crate::combo::level(self.eb(me, 0x34));
         let fighter = self.fighter_of_entity(me);
         let mv = self.eb(me, 0xa);
+        if let Some(stun) = self.era_state(self.el(me, 0x38)).and_then(|era| era.authored_stun(mv)) {
+            return stun;
+        }
+        if self.kage_tenmakujinkyaku(me) {
+            return crate::era_fight::KAGE_TENMA_STUN;
+        }
         if self.toggles.balanced_roster {
             if let Some(s) = crate::balanced_roster::second_hit_stun(fighter, mv, self.el(me, 0x2c)) {
                 return s;
@@ -9981,6 +10020,9 @@ impl Bus<'_> {
             return;
         }
         let mv = self.eb(me, 0xa);
+        if self.era_state(ps).is_some_and(|era| era.zugaihasatsu_active(mv)) {
+            return;
+        }
         let level = crate::combo::level(self.eb(me, 0x34));
         let base = crate::combo::cancel::window(self.fighter_of_entity(me), mv, level);
         let window = if self.contact_frozen(me) {

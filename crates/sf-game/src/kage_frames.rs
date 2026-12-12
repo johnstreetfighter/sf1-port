@@ -12,10 +12,11 @@
 //! grid's top absolutely, so its top moves up by the added margin.
 //!
 //! His own moves (Senha Kassatsu, Ashura Senku, Kurekijin, Sekieiken,
-//! Misogi, Ryusokyaku) are built in the extended data bank from Ryu's 1987
-//! frames, some of them shared with Ryu's other moves, so those frames
-//! cannot be re-pointed. Fifteen of his own-move drawings go in the bank the
-//! same way, each centred on the 1987 frame it stands in for
+//! Misogi, Ryusokyaku, Zugaihasatsu, Tenmakujinkyaku, and Kage II's Raging
+//! Demon) are built in the extended data bank from Ryu's 1987 frames, some
+//! of them shared with Ryu's other moves, so those frames cannot be
+//! re-pointed. His own-move drawings go in the bank the same way, each
+//! centred on the 1987 frame it stands in for
 //! ([`sf_engine::data_bank::KAGE_ART`]), and reach the data bank as the
 //! `kage` catalogue, which his move builders read.
 //!
@@ -58,9 +59,8 @@ const TRANSPARENT: u8 = 15;
 
 /// His own-move drawings that play (`art/pending-kage/kage.json`): each
 /// one's name, its top-left from his centre on the ground line (facing
-/// right), and the drawing. Zugaihasatsu, Tenmakujinkyaku and the Shun Goku
-/// Satsu grab and finish have no move in his kit yet.
-pub(crate) const OWN_MOVES: [(&str, [i16; 2], &[u8]); 15] = [
+/// right), and the drawing.
+pub(crate) const OWN_MOVES: [(&str, [i16; 2], &[u8]); 21] = [
     (
         "senha-1",
         [-33, -72],
@@ -135,6 +135,36 @@ pub(crate) const OWN_MOVES: [(&str, [i16; 2], &[u8]); 15] = [
         "ryusokyaku-2",
         [-41, -78],
         include_bytes!("../../../assets/sf1-port-art/kage/ryusokyaku-2.png"),
+    ),
+    (
+        "sgs-grab",
+        [-44, -89],
+        include_bytes!("../../../assets/sf1-port-art/kage/sgs-grab.png"),
+    ),
+    (
+        "sgs-finish",
+        [-25, -97],
+        include_bytes!("../../../assets/sf1-port-art/kage/sgs-finish.png"),
+    ),
+    (
+        "zugaihasatsu-1",
+        [-33, -96],
+        include_bytes!("../../../assets/sf1-port-art/kage/zugaihasatsu-1.png"),
+    ),
+    (
+        "zugaihasatsu-2",
+        [-38, -79],
+        include_bytes!("../../../assets/sf1-port-art/kage/zugaihasatsu-2.png"),
+    ),
+    (
+        "tenmakujinkyaku-1",
+        [-26, -84],
+        include_bytes!("../../../assets/sf1-port-art/kage/tenmakujinkyaku-1.png"),
+    ),
+    (
+        "tenmakujinkyaku-2",
+        [-30, -95],
+        include_bytes!("../../../assets/sf1-port-art/kage/tenmakujinkyaku-2.png"),
     ),
 ];
 
@@ -373,7 +403,8 @@ pub(crate) fn drawn_catalogue(
 
 /// Put Kage's poses in `bank` above its own tiles, and point Ryu's frames in
 /// `rom` at them.
-pub(crate) fn apply(rom: &mut [u8], bank: &mut SpriteBank) -> Report {
+/// `catalogues` gives Ryu's throw grab, which Kage II's demon grab replaces.
+pub(crate) fn apply(rom: &mut [u8], bank: &mut SpriteBank, catalogues: &[Catalogue]) -> Report {
     let mut report = Report::default();
     // Start on a whole 32-tile group past the bank's tiles: the renderer's
     // slot order mixes the two 16-tile rows of each group.
@@ -408,6 +439,6 @@ pub(crate) fn apply(rom: &mut [u8], bank: &mut SpriteBank) -> Report {
         }
     }
     report.catalogue =
-        Some(drawn_catalogue(rom, &[], bank, &mut row, KAGE_CATALOGUE, &KAGE_ART, &OWN_MOVES));
+        Some(drawn_catalogue(rom, catalogues, bank, &mut row, KAGE_CATALOGUE, &KAGE_ART, &OWN_MOVES));
     report
 }

@@ -135,6 +135,9 @@ impl Bus<'_> {
             // Zan'ei's opening advance is invulnerable; its palm strikes clear that bit.
             cues.zanei_rush[index] = self.is_zanei(entity) && self.eb(entity, 0xf) & 0x08 != 0;
         }
+        if in_fight {
+            cues.floor = self.collect_floor(flipped);
+        }
         for (index, spark) in cues.native_sparks.iter_mut().enumerate() {
             *spark &= self.eb(0x100 + 0x40 * index as u16, 8) != 0;
         }
@@ -393,7 +396,7 @@ impl Bus<'_> {
         });
     }
 
-    fn effect_screen_point(&self, x: i32, y: i32) -> (i32, i32) {
+    pub(super) fn effect_screen_point(&self, x: i32, y: i32) -> (i32, i32) {
         let x = x - VISAREA_X as i32;
         let y = y - VISAREA_Y as i32;
         if *self.flip_screen {

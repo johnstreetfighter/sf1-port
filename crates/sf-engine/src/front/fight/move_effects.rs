@@ -250,6 +250,9 @@ impl MoveEffects {
                 sprites.extend(effect_frame(EffectKind::KenBurn, age, x, y, flip));
             }
         }
+        for (kind, x, y, flip) in self.cues.floor.into_iter().flatten() {
+            sprites.extend(accent_frame(kind, 0, x, y, flip));
+        }
         let age = (tick % 24) as u8;
         for (x, y, flip) in self.cues.denjin_hands.into_iter().flatten() {
             sprites.extend(denjin_hands(age, x, y, flip));

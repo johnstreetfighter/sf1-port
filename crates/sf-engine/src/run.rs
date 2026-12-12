@@ -1817,9 +1817,10 @@ impl PowerOnMachine {
     }
 
     fn p1_fair_cpu_observe(&mut self) {
-        let p = crate::fair_cpu::perceive(
+        let mut p = crate::fair_cpu::perceive(
             self.state.frame, self.in_fight(), &self.program.work, &self.state.objectram, sf_video::callouts::Side::P1,
         );
+        p.sense_floor(&self.program.toggle_state.era.floor, 0);
         if let Some(cpu) = self.p1_fair_cpu.as_mut() {
             cpu.observe(p);
         }
@@ -2155,9 +2156,11 @@ impl PowerOnMachine {
                 ));
             }
         } else if let Some(&player) = Side::BOTH.get(side) {
-            cpu.observe(crate::fair_cpu::perceive(
+            let mut p = crate::fair_cpu::perceive(
                 self.state.frame, self.in_fight(), &self.program.work, &self.state.objectram, player,
-            ));
+            );
+            p.sense_floor(&self.program.toggle_state.era.floor, side);
+            cpu.observe(p);
         }
     }
 
@@ -2419,7 +2422,8 @@ impl PowerOnMachine {
         let in_fight = self.in_fight();
         use sf_video::callouts::Side;
         let side = if self.program.work[0x4002] == 4 { Side::P1 } else { Side::P2 };
-        let p = crate::fair_cpu::perceive(self.state.frame, in_fight, &self.program.work, &self.state.objectram, side);
+        let mut p = crate::fair_cpu::perceive(self.state.frame, in_fight, &self.program.work, &self.state.objectram, side);
+        p.sense_floor(&self.program.toggle_state.era.floor, side.index());
         if let Some(cpu) = self.fair_cpu.as_mut() {
             cpu.observe(p);
         }

@@ -405,7 +405,7 @@ impl Game {
             config = MatchConfig::definitive();
             config.evil_ryu_playtest = Some(playtest);
             evil_ryu_art::apply(&mut assets, playtest);
-            if let Some((bank, report)) = evil_ryu_art::apply_kage_frames(&mut assets, sprite_bank.as_ref(), playtest) {
+            if let Some((bank, report)) = evil_ryu_art::apply_kage_frames(&mut assets, sprite_bank.as_ref(), &player_tables, playtest) {
                 log.line(
                     "playtest",
                     &format!(
