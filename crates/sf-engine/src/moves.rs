@@ -870,7 +870,8 @@ impl MachineRead<'_> {
         let addr = addr & 0xff_ffff;
         let (slice, at) = match addr {
             0..=0x05_ffff => (self.rom, addr),
-            crate::data_bank::DATA_BANK_BASE..=crate::data_bank::DATA_BANK_END => return self.bank.map_or(0, |b| b.rb(addr)),
+            crate::data_bank::DATA_BANK_BASE..=crate::data_bank::DATA_BANK_END
+            | crate::data_bank::ARCADE_TEXT_BASE..=crate::data_bank::ARCADE_TEXT_END => return self.bank.map_or(0, |b| b.rb(addr)),
             0xff_8000..=0xff_dfff => (self.work, addr - WORK_BASE),
             0xff_e000..=0xff_ffff => (self.obj, addr - 0xff_e000),
             _ => return 0,

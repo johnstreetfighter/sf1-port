@@ -1,12 +1,12 @@
-//! ROM-format text blocks for Arcade. The first twelve slots are the move
-//! tables, so this data begins in the next slot of the same bus window.
+//! ROM-format text blocks for Arcade. They live in their own bus window
+//! ([`ARCADE_TEXT_BASE`]), apart from the fighter slots of the bank.
 
-use super::{DataBank, DATA_BANK_BASE, FIGHTER_SPAN};
+use super::{DataBank, ARCADE_TEXT_BASE};
 use crate::arcade::{ending_epilogue, win_quote_lines};
 use crate::roster::TournamentFighter;
 use sf_video::compositor::{header_glyph, small_glyph};
 
-const BASE: u32 = DATA_BANK_BASE + FIGHTER_SPAN * TournamentFighter::ALL.len() as u32;
+const BASE: u32 = ARCADE_TEXT_BASE;
 const EPILOGUES: u32 = BASE + 0x20;
 const EPILOGUE_SPAN: u32 = 0x400;
 const QUOTES: u32 = EPILOGUES + 10 * EPILOGUE_SPAN;
@@ -94,10 +94,10 @@ fn header(rom: &[u8], addr: usize, rows: u8, cols: u8) -> Option<&[u8]> {
 }
 
 fn start_block<'a>(bank: &'a mut Vec<u8>, addr: u32, header: &[u8]) -> &'a mut Vec<u8> {
-    let offset = (addr - DATA_BANK_BASE) as usize;
+    let offset = (addr - ARCADE_TEXT_BASE) as usize;
     assert!(
         bank.len() <= offset,
-        "Arcade text block at {addr:#x} overlaps the bank"
+        "Arcade text block at {addr:#x} overlaps an earlier block"
     );
     bank.resize(offset, 0xff);
     bank.extend_from_slice(header);

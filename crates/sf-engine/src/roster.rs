@@ -7,7 +7,6 @@
 //! `Faithful 1987` leaves `full_cast` and `four_country` off, so the original
 //! start and country flow is unchanged.
 
-use crate::canonical::Canonical;
 use crate::config::RulesetPreset;
 use crate::era::{
     costumes, families, listed_families, listed_revisions, loadouts, EraFamily, StylePick,
@@ -1349,7 +1348,7 @@ impl CharacterSelectScreen {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::canonical::CanonicalHasher;
+    use crate::canonical::{Canonical, CanonicalHasher};
 
     fn checksum(value: &impl Canonical) -> u64 {
         let mut out = CanonicalHasher::new();

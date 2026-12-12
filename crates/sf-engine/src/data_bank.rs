@@ -122,6 +122,13 @@ mod st_ken_throws;
 pub const DATA_BANK_BASE: u32 = 0x10_0000;
 /// The last address of the bank.
 pub const DATA_BANK_END: u32 = 0x1f_ffff;
+/// The first address of the Arcade text window: ROM-format text blocks
+/// (endings, win quotes, the stand-in card) that live apart from the
+/// fighter slots, so the bank can hold forty slots below it.
+pub const ARCADE_TEXT_BASE: u32 = 0x38_0000;
+/// The last address of the Arcade text window (the background bank's
+/// palette window begins at `0x40_0000`).
+pub const ARCADE_TEXT_END: u32 = 0x3f_ffff;
 /// Each fighter's slot in the bank.
 pub const FIGHTER_SPAN: u32 = 0x1_0000;
 /// Move slots in an extended bank table (`0x00..=0x3f`).
@@ -511,10 +518,17 @@ fn validate_specials(region: &Region) -> Result<(), String> {
     Ok(())
 }
 
-/// Whether `addr` falls in the bank.
+/// Whether `addr` falls in the bank's fighter slots. The Arcade text window
+/// is not the bank in this sense ([`in_arcade_text`]).
 pub const fn in_bank(addr: u32) -> bool {
     let a = addr & 0xff_ffff;
     a >= DATA_BANK_BASE && a <= DATA_BANK_END
+}
+
+/// Whether `addr` falls in the Arcade text window.
+pub const fn in_arcade_text(addr: u32) -> bool {
+    let a = addr & 0xff_ffff;
+    a >= ARCADE_TEXT_BASE && a <= ARCADE_TEXT_END
 }
 
 /// The stream a reaction table entry's word names. A 1987 CPU table's word
@@ -590,6 +604,8 @@ pub struct Cape {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct DataBank {
     bytes: Vec<u8>,
+    /// Arcade's text blocks, from [`ARCADE_TEXT_BASE`].
+    text: Vec<u8>,
     tables: Vec<TournamentFighter>,
     throws: [Option<ThrowEntry>; 12],
     /// A fighter's own hit and knock-out reaction tables in his slot, in
@@ -613,9 +629,11 @@ impl DataBank {
     /// Build notes are local diagnostics and do not identify the bank.
     pub(crate) fn encode_compatibility(&self, out: &mut crate::canonical::CanonicalHasher) {
         use crate::canonical::Canonical;
-        let Self { bytes, tables, throws, reactions, dizzy, recolour, cape, evil_ryu, notes: _ } = self;
+        let Self { bytes, text, tables, throws, reactions, dizzy, recolour, cape, evil_ryu, notes: _ } = self;
         out.tag("data-bank-compatibility/v1");
         bytes.encode(out);
+        out.tag("data-bank-text/v1");
+        text.encode(out);
         tables.encode(out);
         for entry in throws {
             match entry {
@@ -691,6 +709,9 @@ impl DataBank {
     /// reads unmapped space.
     pub fn rb(&self, addr: u32) -> u8 {
         let a = addr & 0xff_ffff;
+        if in_arcade_text(a) {
+            return self.text.get((a - ARCADE_TEXT_BASE) as usize).copied().unwrap_or(0xff);
+        }
         if !in_bank(a) {
             return 0xff;
         }
@@ -1106,7 +1127,7 @@ impl DataBank {
                 Err(why) => bank.notes.push(format!("{} has no 1987 player table: {why}", fighter.name())),
             }
         }
-        arcade_text::append(rom, &mut bank.bytes);
+        arcade_text::append(rom, &mut bank.text);
         bank
     }
 }
@@ -7143,6 +7164,57 @@ mod tests {
     }
 
     use super::*;
+
+    #[test]
+    fn arcade_text_has_its_own_window_apart_from_the_fighter_slots() {
+        use sf_video::romset::load_assets;
+        use std::path::Path;
+
+        let roms = Path::new("../../tools/reference/local/roms/sf");
+        if !roms.is_dir() {
+            eprintln!("skipping: local ROM set is missing");
+            return;
+        }
+        let assets = load_assets(roms, "../../tools/reference/rom-manifest.json").unwrap();
+        let bank = DataBank::build(&assets.maincpu, &[]);
+        let holder = Some(&bank);
+        // The text starts at the window and is not in the bank's slots.
+        let card = arcade_text::stand_in_card(holder).expect("the stand-in card is built");
+        assert_eq!(card, ARCADE_TEXT_BASE);
+        assert!(in_arcade_text(card) && !in_bank(card));
+        for fighter in TournamentFighter::ALL {
+            for block in [
+                arcade_text::epilogue(holder, fighter),
+                arcade_text::quote(holder, fighter, false),
+                arcade_text::quote(holder, fighter, true),
+            ]
+            .into_iter()
+            .flatten()
+            {
+                assert!(in_arcade_text(block) && !in_bank(block), "{block:#x}");
+                assert_ne!(bank.rb(block), 0xff, "{block:#x} reads its header");
+            }
+        }
+        // Where the text used to sit (the twelfth slot) the bank reads open bus.
+        for at in [0x1c_0000, 0x1c_0020, 0x1c_0400] {
+            assert_eq!(bank.rb(at), 0xff, "{at:#x}");
+        }
+    }
+
+    #[test]
+    fn arcade_text_is_part_of_the_banks_identity() {
+        let identity = |bank: &DataBank| {
+            let mut hash = crate::canonical::CanonicalHasher::new();
+            bank.encode_compatibility(&mut hash);
+            hash.finish()
+        };
+        let mut bank = DataBank::default();
+        let empty = identity(&bank);
+        bank.text.push(1);
+        assert_ne!(identity(&bank), empty);
+        assert_eq!(bank.rb(ARCADE_TEXT_BASE), 1);
+        assert_eq!(bank.rb(ARCADE_TEXT_BASE + 1), 0xff);
+    }
 
     #[test]
     fn canonical_alpha_fighters_have_grounded_invulnerable_counter_streams() {

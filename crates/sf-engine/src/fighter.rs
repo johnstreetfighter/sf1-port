@@ -596,7 +596,8 @@ impl Bus<'_> {
         match a {
             0..=0x05_ffff => self.rom.get(a as usize).copied().unwrap_or(0xff),
             // The extended data bank (ADR-0014): `0xff` without one.
-            crate::data_bank::DATA_BANK_BASE..=crate::data_bank::DATA_BANK_END => {
+            crate::data_bank::DATA_BANK_BASE..=crate::data_bank::DATA_BANK_END
+            | crate::data_bank::ARCADE_TEXT_BASE..=crate::data_bank::ARCADE_TEXT_END => {
                 self.data_bank.map_or(0xff, |b| b.rb(a))
             }
             0x80_0000..=0x80_0fff => self.video[(a - 0x80_0000) as usize],

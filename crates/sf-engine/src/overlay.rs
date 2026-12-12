@@ -852,7 +852,8 @@ impl MemView<'_> {
         let a = a & 0xff_ffff;
         match a {
             0..=0x05_ffff => self.rom.get(a as usize).copied().unwrap_or(0xff),
-            crate::data_bank::DATA_BANK_BASE..=crate::data_bank::DATA_BANK_END => self.bank.map_or(0, |b| b.rb(a)),
+            crate::data_bank::DATA_BANK_BASE..=crate::data_bank::DATA_BANK_END
+            | crate::data_bank::ARCADE_TEXT_BASE..=crate::data_bank::ARCADE_TEXT_END => self.bank.map_or(0, |b| b.rb(a)),
             0xff_8000..=0xff_dfff => self
                 .work
                 .get((a - WORK_BASE) as usize)
