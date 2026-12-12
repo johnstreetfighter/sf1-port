@@ -65,6 +65,19 @@ Following the same **Code-First + Deterministic ROM Stand-In Catalogue** pattern
 
 ## 3. Design
 
+### 3.0 Native kits: the rule for every wave (added 2026-12-12, maintainer)
+
+A bonus challenger's native kit (`SF1`, `SF1+`) comes from one of two places.
+
+- **Familiar fighters keep their known kit.** These are fighters players already know well: Akuma, Gouken, Guile, Dhalsim. Their kit comes from the playable version closest to 1987 (their first kit, or their *Alpha* self), with no supers. Their later moves stay in their canon era styles.
+- **Fighters with little canon get a kit designed for them.** These include Dorai, Gou Hibiki and Goutetsu. Each kit is built from Capcom's profiles and art, in its own design doc.
+
+Either way:
+- **Health:** everyone is on the even scale, at Sub-HP 960. A small, deliberate cost is allowed where a kit is stronger than the rest, such as Akuma's 912.
+- **Era moves:** any era moves are drawn in the fighter's 1987 look.
+
+The per-fighter designs (Chun-Li #291, Dorai #303, Gou and Dan #310, Goutetsu #321, Gouken and Akuma) amend §3.1 where they differ.
+
 ### 3.1 Pillar 1 — Wave 2 Fighters, `DataBank` Addresses (`0x1e_0000..=0x27_ffff`), Movesets & Era Styles
 
 | Slot | `BonusChallenger` | `name()` | `short_name()` (`<= 8` chars) | 3-Char Initials | `DataBank` Address | Home Stage (`StageView`) | FM Theme | ROM Stand-In Base (Pre-Art Fallback) |

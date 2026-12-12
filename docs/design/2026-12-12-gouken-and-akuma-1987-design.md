@@ -156,3 +156,11 @@ The maintainer chose A on 2026-12-12.
 - Gouken's Gohadoken charge levels and angles in the 1987 engine.
 - The Kongoshin's high and low versions.
 - The full frame lists, round order, references and voices.
+
+## 11. Settled in the grilling (2026-12-12)
+
+- **The native-kit rule** is now §3.0 of the Wave 2 design, for every wave. Familiar fighters keep their known kit from the playable version closest to 1987, with no supers. Fighters with little canon get designed kits. Everyone is on the even scale.
+- **Later work:**
+  - Akuma's canon styles get a follow-up spec.
+  - The two art details are checked before drawing.
+  - Their tuning is checked again once Goutetsu's GT3 lands.
