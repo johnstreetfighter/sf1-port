@@ -122,7 +122,7 @@ pub const BOXES: [(&str, PixelBoxes); N] = [
         ("thrown-1", PixelBoxes { push: [23, 8, 51, 82], head: [36, 0, 67, 16], body: [17, 0, 67, 82], attack: None }),
         ("thrown-2", PixelBoxes { push: [19, 8, 49, 98], head: [9, 0, 43, 16], body: [9, 0, 51, 98], attack: None }),
         ("intro-1", PixelBoxes { push: [20, 8, 42, 107], head: [21, 0, 36, 16], body: [7, 0, 42, 107], attack: None }),
-        ("intro-2", PixelBoxes { push: [31, 8, 65, 119], head: [31, 0, 46, 16], body: [31, 0, 95, 119], attack: None }),
+        ("intro-2", PixelBoxes { push: [52, 8, 81, 119], head: [31, 0, 46, 16], body: [31, 0, 95, 119], attack: None }),
         ("dizzy", PixelBoxes { push: [20, 8, 49, 95], head: [24, 0, 58, 16], body: [15, 0, 58, 95], attack: None }),
 ];
 
