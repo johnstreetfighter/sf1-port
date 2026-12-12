@@ -6786,6 +6786,12 @@ impl Bus<'_> {
             self.input_tail(me, ps);
             return;
         }
+        // M. Bison's Head Press: a punch in its bounce follows up.
+        if !scripted_turn && !pure_footsies && self.try_skull_diver(ps, me) {
+            self.clear_neg_edge_latches_for_player(ps);
+            self.input_tail(me, ps);
+            return;
+        }
         // 0x403d4: the busy gate.
         let state = self.eb(me, 9);
         let d2 = state & 0xc9;

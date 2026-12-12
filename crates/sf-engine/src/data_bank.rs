@@ -776,6 +776,17 @@ impl DataBank {
         self.authored_header(table_address(normal.fighter()), normal.offset())
     }
 
+    /// M. Bison's Skull Diver follow-up (BC9 #35), when his host's slot
+    /// holds it: the stream-pointer values `[from, to)` of his Head Press
+    /// in which a punch follows up with it (its bounce on screen).
+    pub fn skull_diver_window(&self) -> Option<(u32, u32)> {
+        let normal = command_normals::CommandNormal::BisonSkullDiver;
+        self.command_normal_header(normal)?;
+        let at = table_address(normal.fighter()) + normal.window_offset();
+        let l = |a: u32| u32::from_be_bytes(std::array::from_fn(|byte| self.rb(a + byte as u32)));
+        Some((l(at), l(at + 4)))
+    }
+
     /// A boss's air command normal's stream for `jump` (0 straight up, 1
     /// forward, 2 back), when his slot holds it (spec #259).
     pub fn command_normal_stream(&self, normal: command_normals::CommandNormal, jump: u32) -> Option<u32> {

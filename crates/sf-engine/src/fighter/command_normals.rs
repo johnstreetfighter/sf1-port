@@ -25,6 +25,10 @@ use crate::roster::TournamentFighter;
 
 /// The 1987 dispatch's down-forward punch at medium and heavy strength.
 const DOWN_FORWARD_PUNCH: u8 = 0x1d;
+/// The 1987 dispatch's heavy punch, standing or with forward held.
+const HEAVY_PUNCH: u8 = 0x10;
+/// M. Bison's Head Press, in the Shoryuken's slot.
+const HEAD_PRESS: u8 = 0x19;
 /// The strength byte's medium and heavy values.
 const MEDIUM: u8 = 2;
 const HEAVY: u8 = 3;
@@ -58,12 +62,53 @@ impl Bus<'_> {
             TournamentFighter::Eagle if mv == DOWN_FORWARD_PUNCH && self.eb(entity, 0x34) == HEAVY => {
                 CommandNormal::EagleTwoStickThrust
             }
+            // M. Bison in his host's place: forward + HP. His host's own
+            // tables leave the pointer empty, so they never reach it.
+            f if f == crate::data_bank::bison::HOST
+                && mv == HEAVY_PUNCH
+                && self.eb(entity, 0x34) == HEAVY
+                && self.relative_directions(entity, self.pad_directions(ps)) & (FORWARD | DOWN) == FORWARD =>
+            {
+                CommandNormal::BisonPsychoAxe
+            }
+            // His Head Press restarted by a punch in its bounce
+            // ([`Self::try_skull_diver`]).
+            f if f == crate::data_bank::bison::HOST && mv == HEAD_PRESS && self.eb(entity, 0xa) == HEAD_PRESS => {
+                CommandNormal::BisonSkullDiver
+            }
             _ => return None,
         };
         if !self.command_normal_style(ps) {
             return None;
         }
         self.data_bank?.command_normal_header(normal)
+    }
+
+    /// A punch latched while M. Bison's Head Press is in its bounce: the
+    /// Skull Diver follows (BC9 #35). True when it started.
+    pub(super) fn try_skull_diver(&mut self, ps: u32, me: u16) -> bool {
+        if self.eb(me, 0xa) != HEAD_PRESS
+            || self.eb(me, 9) & 0x80 == 0
+            || self.bank_fighter(ps) != Some(crate::data_bank::bison::HOST)
+            || !self.command_normal_style(ps)
+        {
+            return false;
+        }
+        let Some((from, to)) = self.data_bank.and_then(|bank| bank.skull_diver_window()) else { return false };
+        let at = self.el(me, 0x2c);
+        if at < from {
+            // Before the bounce a punch is dropped: Super Turbo's early
+            // punch gives the stomp alone.
+            self.wb(ps, 0);
+        }
+        if !(from..to).contains(&at) {
+            return false;
+        }
+        let Some(strength) = self.latched_strength(ps, 0x405b6) else { return false };
+        self.set_eb(me, 0x34, strength);
+        self.wb(ps, 0);
+        self.start_move(me, ps, HEAD_PRESS);
+        true
     }
 
     /// The stream a jump attack should load instead of its apex record's,

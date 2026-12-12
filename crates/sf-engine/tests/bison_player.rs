@@ -306,6 +306,10 @@ impl Data<'_> {
     fn move_frames(&self, table: u32, id: u8) -> Vec<bool> {
         let h = sf_engine::data_bank::move_header(|address| self.l(address), table, id).expect("move header");
         assert_eq!(self.b(h + 8), 1, "move {id:#04x} present");
+        self.header_frames(h)
+    }
+
+    fn header_frames(&self, h: u32) -> Vec<bool> {
         let mut out = Vec::new();
         let ticks = (self.b(h + 0xb) as usize + 1) * (self.b(h + 0xe) as usize + 1);
         out.extend(std::iter::repeat_n(self.b(h + 0xf) & 0x80 != 0, ticks));
@@ -1352,6 +1356,79 @@ fn down_charged_then_up_and_a_punch_is_his_devil_reverse() {
     no_special(&start, &[DOWN], 64, 0, &[UP], 3, 0x1f);
 }
 
+#[test]
+fn a_punch_in_his_head_press_bounce_follows_with_the_skull_diver() {
+    let Some(l) = local_roms() else { return };
+    let start = apart(&l);
+    let bank = start.data_bank().unwrap().clone();
+    let data = Data { rom: &l.a.maincpu, bank: &bank };
+    let diver = bank
+        .command_normal_header(sf_engine::data_bank::command_normals::CommandNormal::BisonSkullDiver)
+        .expect("his Skull Diver");
+    let press_frames = data.move_frames(HOST_TABLE, 0x19).len();
+    // A punch on each frame of the Head Press: only the bounce follows up.
+    let mut followed = Vec::new();
+    for at in 2..press_frames {
+        let mut s = start.clone();
+        charge(&mut s, &[DOWN], 64);
+        s.step(press(&[UP], 3));
+        s.step(press(&[UP], 3));
+        for _ in 2..at {
+            s.step(idle());
+        }
+        s.step(press(&[], 0));
+        s.step(press(&[], 0));
+        let codes = p1_codes(&s);
+        let r = p1(&s);
+        let diving = r.move_id == 0x19
+            && (0..30).any(|_| {
+                s.step(idle());
+                pose_at(&l, p1_codes(&s)[0]).as_deref() == Some("skull-diver")
+            });
+        let _ = codes;
+        if diving {
+            followed.push(at);
+            assert!(unrecovered(&s).is_empty());
+            for _ in 0..90 {
+                s.step(idle());
+            }
+            assert_eq!(p1(&s).move_id, 0x01, "back in his stance");
+            let (top, _) = p1_grid(&s);
+            assert_eq!(top as i16 as i32, geom(&l, "stance").top_on_ground(), "on the ground");
+        }
+    }
+    assert!(!followed.is_empty(), "a punch in the bounce follows up");
+    assert!(followed.len() <= 10, "only in the bounce: {followed:?}");
+    assert!(followed.windows(2).all(|w| w[1] == w[0] + 1), "one window: {followed:?}");
+    assert!(*followed.first().unwrap() > press_frames / 2, "not before the stomp: {followed:?}");
+    assert!(!data.header_frames(diver).is_empty());
+}
+
+#[test]
+fn forward_and_heavy_punch_is_his_psycho_axe() {
+    let Some(l) = local_roms() else { return };
+    let start = apart(&l);
+    let bank = start.data_bank().unwrap().clone();
+    let data = Data { rom: &l.a.maincpu, bank: &bank };
+    let axe = bank
+        .command_normal_header(sf_engine::data_bank::command_normals::CommandNormal::BisonPsychoAxe)
+        .expect("his Psycho Axe");
+    let mut s = start.clone();
+    let measured = measure_then(&mut s, &[press(&[RIGHT], 2), press(&[RIGHT], 2)], idle(), 0x10);
+    assert_eq!(measured, data.header_frames(axe), "forward + HP is the Axe");
+    assert!(unrecovered(&s).is_empty());
+    // Standing, it stays his fierce punch.
+    let mut s = start.clone();
+    let measured = measure_then(&mut s, &[press(&[], 2), press(&[], 2)], idle(), 0x10);
+    assert_eq!(measured, data.move_frames(HOST_TABLE, 0x10), "HP is his fierce punch");
+    assert_ne!(data.header_frames(axe), data.move_frames(HOST_TABLE, 0x10));
+    // Sagat on his own table has none.
+    let plain = session(&l, false);
+    if let Some(b) = plain.data_bank() {
+        assert!(b.command_normal_header(sf_engine::data_bank::command_normals::CommandNormal::BisonPsychoAxe).is_none());
+    }
+}
+
 /// The frames of the Knee Press before its second knee: its start and the
 /// first knee (the stream's first frame record).
 fn data_knee_first_frames(data: &Data) -> u8 {
@@ -1362,3 +1439,5 @@ fn data_knee_first_frames(data: &Data) -> u8 {
     }
     data.b(a) + 1
 }
+
+

@@ -30,6 +30,14 @@ pub enum CommandNormal {
     /// Lee's down + MK in a jump: a dive kick that drops steeply toward the
     /// opponent.
     LeeDiveKick,
+    /// M. Bison's forward + HP on the ground: the Psycho Axe (SF1+, BC9
+    /// #35), in his host's slot while he plays there.
+    BisonPsychoAxe,
+    /// M. Bison's punch in his Head Press's bounce: the Somersault Skull
+    /// Diver (BC9 #35). Its area keeps two more pointers after its header:
+    /// the window, in stream-pointer values, in which a punch follows up
+    /// (the bounce on screen; [`Self::window_offset`]).
+    BisonSkullDiver,
 }
 
 impl CommandNormal {
@@ -38,6 +46,7 @@ impl CommandNormal {
         match self {
             CommandNormal::EagleTwoStickThrust | CommandNormal::EagleDiveThrust => TournamentFighter::Eagle,
             CommandNormal::LeeKneeUpKick | CommandNormal::LeeDiveKick => TournamentFighter::Lee,
+            CommandNormal::BisonPsychoAxe | CommandNormal::BisonSkullDiver => super::bison::HOST,
         }
     }
 
@@ -54,6 +63,8 @@ impl CommandNormal {
             CommandNormal::EagleDiveThrust => 1,
             CommandNormal::LeeKneeUpKick => 0,
             CommandNormal::LeeDiveKick => 3,
+            CommandNormal::BisonPsychoAxe => 0,
+            CommandNormal::BisonSkullDiver => 1,
         }
     }
 
@@ -63,6 +74,12 @@ impl CommandNormal {
         ERA_HEADER_END + self.first() * 4
     }
 
+    /// Where the pointers of its follow-up window sit (the Skull Diver's:
+    /// the first record it opens on, then the record it closes on).
+    pub(super) const fn window_offset(self) -> u32 {
+        ERA_HEADER_END + (self.first() + 1) * 4
+    }
+
     /// Where the pointer to its stream for `jump` (0 straight up, 1
     /// forward, 2 back) sits, from the fighter's table (an air move's).
     pub(super) const fn jump_offset(self, jump: u32) -> u32 {
@@ -70,7 +87,8 @@ impl CommandNormal {
     }
 }
 
-/// Whether `fighter`'s slot keeps a command-normal area.
+/// Whether `fighter`'s slot keeps a command-normal area: Eagle's, Lee's,
+/// and M. Bison's host's (empty unless he plays there).
 pub(super) const fn has_area(fighter: TournamentFighter) -> bool {
-    matches!(fighter, TournamentFighter::Eagle | TournamentFighter::Lee)
+    matches!(fighter, TournamentFighter::Eagle | TournamentFighter::Lee | TournamentFighter::Sagat)
 }

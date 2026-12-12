@@ -81,7 +81,8 @@ pub const BOXES: [(&str, PixelBoxes); N] = [
         ("throw-grab", PixelBoxes { push: [20, 8, 49, 104], head: [35, 0, 54, 16], body: [18, 0, 66, 104], attack: None }),
         ("throw-toss", PixelBoxes { push: [20, 8, 49, 113], head: [22, 0, 52, 16], body: [20, 0, 67, 113], attack: None }),
         ("jumping-heavy-kick", PixelBoxes { push: [36, 8, 81, 95], head: [5, 0, 22, 16], body: [4, 0, 68, 95], attack: Some([106, 35, 134, 51]) }),
-        ("skull-diver", PixelBoxes { push: [27, 8, 55, 101], head: [16, 0, 25, 16], body: [16, 0, 73, 101], attack: None }),
+        // The Skull Diver strikes with his fists, diving.
+        ("skull-diver", PixelBoxes { push: [27, 8, 55, 101], head: [16, 0, 25, 16], body: [16, 0, 73, 101], attack: Some([58, 80, 82, 101]) }),
         ("devil-reverse-1", PixelBoxes { push: [23, 8, 51, 77], head: [17, 0, 41, 16], body: [10, 0, 64, 77], attack: None }),
         // The Devil Reverse strikes with his fist, upside down.
         ("devil-reverse-2", PixelBoxes { push: [26, 8, 54, 111], head: [20, 0, 36, 16], body: [8, 0, 55, 111], attack: Some([44, 70, 80, 94]) }),
@@ -158,6 +159,20 @@ mod head_press {
     pub const SETTLE: u8 = 6;
     pub const HIT: u32 = 0x46a0a;
     pub const SCORE: u32 = 0x45f52;
+}
+
+/// The Somersault Skull Diver: a punch in the Head Press's bounce (BC9,
+/// #35). From the bounce he rises tucked, then dives fists first down to
+/// the ground as the recipe times it, through his crouch to his stance. The
+/// fists land with the boxers' lunging hook's hit; it scores as the Head
+/// Press it follows.
+mod skull_diver {
+    pub const RISE: i32 = 5;
+    pub const DX: i32 = 2;
+    pub const DIVE_DX: i32 = 4;
+    pub const LAND: u8 = 4;
+    pub const SETTLE: u8 = 6;
+    pub const HIT: u32 = 0x46a0a;
 }
 
 /// The Devil Reverse (`0x1f`): down charged, then up and a punch, as Super
@@ -372,6 +387,28 @@ pub(crate) fn build(rom: &[u8], catalogue: &Catalogue, host: TournamentFighter) 
         put_header(&mut region, base, 0x18, &h);
     }
 
+    // Forward + HP: the Psycho Axe (SF1+), a command normal: the fierce
+    // punch's move with its own header, kept out of the table (spec #259).
+    {
+        let t = timing("Psycho Axe")?;
+        let (windup, windup_boxes) = pose("psycho-axe-windup")?;
+        let (axe, axe_boxes) = pose("psycho-axe")?;
+        let stream = {
+            let mut s = Stream::new(&mut region, stance, stance.top_on_ground());
+            let at = s.call(routine::SOUND, PUNCH_SOUND);
+            s.hold(windup, windup.top_on_ground(), t[1], windup_boxes, 0, 0);
+            s.hold(axe, axe.top_on_ground(), t[2], axe_boxes, 0xa0, hit::LIGHT_PUNCH);
+            s.hold(stance, stance.top_on_ground(), t[3], stance_boxes, 0, 0);
+            s.end();
+            at
+        };
+        let mut first = still(stance, t[0], stance_boxes);
+        first.flags = 0x20;
+        let h = header(&first.bytes(), stance.top_on_ground(), 0xc2, 0x10, [0; 3], stream);
+        let at = region.put(&h);
+        region.patch(base + command_normals::CommandNormal::BisonPsychoAxe.offset(), &at.to_be_bytes());
+    }
+
     // The Psycho Crusher ([`crusher`]): the wind-up from his stance, the
     // torpedo flying at the opponent, then his stance.
     {
@@ -394,8 +431,10 @@ pub(crate) fn build(rom: &[u8], catalogue: &Catalogue, host: TournamentFighter) 
         set_special(&mut region, base, 0x1a, command);
     }
 
-    // The Head Press ([`head_press`]).
+    // The Head Press ([`head_press`]), then the Skull Diver a punch in
+    // its bounce follows up with ([`skull_diver`]).
     {
+        let (mut bounce_top, mut landing) = (0, 0);
         let t = timing("Head Press")?;
         let (tuck, tuck_boxes) = pose("jump-tuck")?;
         let (press, press_boxes) = pose("head-press")?;
@@ -407,8 +446,9 @@ pub(crate) fn build(rom: &[u8], catalogue: &Catalogue, host: TournamentFighter) 
             s.call(routine::SOUND, KICK_SOUND);
             s.strike(press, t[1], (head_press::DROP, head_press::DX), press_boxes, 0xa0, head_press::HIT);
             let top = s.top + s.pose.half().1 - tuck.half().1;
+            bounce_top = top;
             s.travel(tuck, top, head_press::BOUNCE, (head_press::FALL, -head_press::BACK), tuck_boxes, 0, 0);
-            s.hold(crouch, crouch.top_on_ground(), head_press::LAND, crouch_boxes, 0, 0);
+            landing = s.hold(crouch, crouch.top_on_ground(), head_press::LAND, crouch_boxes, 0, 0);
             s.hold(stance, stance.top_on_ground(), head_press::SETTLE, stance_boxes, 0, 0);
             s.end();
             at
@@ -419,6 +459,34 @@ pub(crate) fn build(rom: &[u8], catalogue: &Catalogue, host: TournamentFighter) 
         put_header(&mut region, base, 0x19, &h);
         let command = SpecialSlot { tracker: CHARGE_DOWN_UP, kick: true, melee: true, low_in_air: false, score: head_press::SCORE };
         set_special(&mut region, base, 0x19, command);
+
+        let t = timing("Somersault Skull Diver")?;
+        let (diver, diver_boxes) = pose("skull-diver")?;
+        let stream = {
+            let mut s = Stream::new(&mut region, tuck, bounce_top);
+            let at = s.travel(tuck, bounce_top, t[0], (-skull_diver::RISE, skull_diver::DX), tuck_boxes, 0, 0);
+            s.call(routine::SOUND, PUNCH_SOUND);
+            // The dive comes down to his crouch's centre on the ground.
+            let top = s.top + s.pose.half().1 - diver.half().1;
+            let centre = top + diver.half().1;
+            let ground_centre = crouch.top_on_ground() + crouch.half().1;
+            let drop = (ground_centre - centre).max(0) / i32::from(t[1]);
+            s.travel(diver, top, t[1], (drop, skull_diver::DIVE_DX), diver_boxes, 0xa0, skull_diver::HIT);
+            s.hold(crouch, crouch.top_on_ground(), skull_diver::LAND, crouch_boxes, 0, 0);
+            s.hold(stance, stance.top_on_ground(), skull_diver::SETTLE, stance_boxes, 0, 0);
+            s.end();
+            at
+        };
+        let mut first = still(tuck, 1, tuck_boxes);
+        first.flags = 0x20;
+        let h = header(&first.bytes(), bounce_top, 0xc2, 0x19, [0; 3], stream);
+        let at = region.put(&h);
+        let normal = command_normals::CommandNormal::BisonSkullDiver;
+        region.patch(base + normal.offset(), &at.to_be_bytes());
+        // A fighter's stream pointer names the record after the one shown,
+        // so the bounce is on screen while it names the landing record.
+        region.patch(base + normal.window_offset(), &landing.to_be_bytes());
+        region.patch(base + normal.window_offset() + 4, &(landing + 0x20).to_be_bytes());
     }
 
     // The Devil Reverse ([`devil_reverse`]).
