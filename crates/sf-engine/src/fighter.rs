@@ -8205,11 +8205,17 @@ impl Bus<'_> {
         count(&mut c.down, &mut c.down_left, relative & 4 != 0);
     }
 
+    /// Move `mv` is a special of the table bound to `ps`
+    /// ([`crate::data_bank::is_special`]).
+    fn is_special_move(&self, ps: u32, mv: u8) -> bool {
+        crate::data_bank::is_special(|a| self.rb(a), self.rl(ps + 0x12), mv)
+    }
+
     /// The table bound to `ps` is a bank table with a special on a charge.
     fn has_charge_special(&self, ps: u32) -> bool {
         let table = self.rl(ps + 0x12);
         crate::data_bank::in_bank(table)
-            && crate::data_bank::SPECIAL_SLOTS.into_iter().any(|slot| {
+            && crate::data_bank::BANK_SPECIAL_SLOTS.into_iter().any(|slot| {
                 let kind = self.special_slot(ps, slot).tracker;
                 kind == crate::data_bank::CHARGE_BACK_FORWARD || kind == crate::data_bank::CHARGE_DOWN_UP
             })
@@ -8250,7 +8256,7 @@ impl Bus<'_> {
         if !charged {
             return None;
         }
-        let special = crate::data_bank::SPECIAL_SLOTS.into_iter().find(|&slot| {
+        let special = crate::data_bank::BANK_SPECIAL_SLOTS.into_iter().find(|&slot| {
             let s = self.special_slot(ps, slot);
             (s.tracker, s.kick) == (kind, kick) && self.move_in_table(ps, slot)
         })?;
@@ -8389,7 +8395,7 @@ impl Bus<'_> {
             let mv = self.eb(other, 0xa);
             let low_in_air = || {
                 self.kage_air_strike(other)
-                    || (crate::data_bank::SPECIAL_SLOTS.contains(&mv)
+                    || (self.is_special_move(self.el(other, 0x38), mv)
                         && self.special_slot(self.el(other, 0x38), mv).low_in_air)
             };
             matches!(st, 0xc4 | 0xc2)
@@ -10035,7 +10041,7 @@ impl Bus<'_> {
         self.clear_recovery_buffer(ps);
         self.dispatch_direction(ps, me, other, dir, dir);
         debug_assert!(
-            crate::data_bank::SPECIAL_SLOTS.contains(&self.eb(me, 0xa)),
+            self.is_special_move(ps, self.eb(me, 0xa)),
             "a cancel starts a special, not {:#04x}",
             self.eb(me, 0xa)
         );

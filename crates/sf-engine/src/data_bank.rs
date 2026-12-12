@@ -153,7 +153,17 @@ pub const SPECIALS: u32 = APEX_POINTER + 4;
 pub const SPECIAL_SLOT_SIZE: u32 = 8;
 /// The special slots, the move ids a command tracker starts.
 pub const SPECIAL_SLOTS: [u8; 3] = [0x19, 0x1a, 0x1b];
-const MOVE_HEADERS: u32 = SPECIALS + SPECIAL_SLOTS.len() as u32 * SPECIAL_SLOT_SIZE;
+/// The special slots a bank table may fill: the three, and `0x1f`, a
+/// special only when its record names a command (M. Bison's Devil
+/// Reverse, BC9 #35; the era tables keep an ordinary move there).
+pub const BANK_SPECIAL_SLOTS: [u8; 4] = [0x19, 0x1a, 0x1b, 0x1f];
+const MOVE_HEADERS: u32 = SPECIALS + BANK_SPECIAL_SLOTS.len() as u32 * SPECIAL_SLOT_SIZE;
+
+/// Where special slot `slot`'s record sits from [`SPECIALS`].
+const fn special_record(slot: u8) -> u32 {
+    let index = if slot == 0x1f { 3 } else { slot.wrapping_sub(0x19) as u32 };
+    index * SPECIAL_SLOT_SIZE
+}
 const ERA_HEADERS: u32 = MOVE_HEADERS + PLAYER_MOVES as u32 * MOVE_HEADER_SIZE;
 const ERA_HEADER_TABLES: u32 = 6;
 const ERA_HEADER_END: u32 = ERA_HEADERS + ERA_HEADER_TABLES * PLAYER_MOVES as u32 * 4;
@@ -430,9 +440,12 @@ impl SpecialSlot {
 /// table's record, or for a ROM table the 1987 slot ([`SpecialSlot::ryu`]).
 pub fn special_slot(rb: impl Fn(u32) -> u8, table: u32, slot: u8) -> SpecialSlot {
     if !in_bank(table) {
+        if slot == 0x1f {
+            return SpecialSlot { tracker: 0, kick: false, melee: false, low_in_air: false, score: 0 };
+        }
         return SpecialSlot::ryu(slot);
     }
-    let a = table.wrapping_add(SPECIALS + slot.wrapping_sub(0x19) as u32 * SPECIAL_SLOT_SIZE);
+    let a = table.wrapping_add(SPECIALS + special_record(slot));
     let (command, flags) = (rb(a), rb(a + 1));
     SpecialSlot {
         tracker: (command & 0x7f) as u32,
@@ -441,6 +454,12 @@ pub fn special_slot(rb: impl Fn(u32) -> u8, table: u32, slot: u8) -> SpecialSlot
         low_in_air: flags & SPECIAL_LOW_IN_AIR != 0,
         score: u32::from_be_bytes([rb(a + 4), rb(a + 5), rb(a + 6), rb(a + 7)]),
     }
+}
+
+/// Whether move `mv` of the table at `table` is a special: one of the three
+/// slots, or `0x1f` on a bank table whose record for it names a command.
+pub fn is_special(rb: impl Fn(u32) -> u8, table: u32, mv: u8) -> bool {
+    SPECIAL_SLOTS.contains(&mv) || (mv == 0x1f && in_bank(table) && rb(table.wrapping_add(SPECIALS + special_record(0x1f))) != 0)
 }
 
 /// The command of special slot `slot` of the table at `table`: its tracker
@@ -455,15 +474,19 @@ fn validate_specials(region: &Region) -> Result<(), String> {
     let rb = |addr: u32| region.bytes.get((addr - region.base) as usize).copied().unwrap_or(0);
     let rl = |addr| u32::from_be_bytes(std::array::from_fn(|i| rb(addr + i as u32)));
     let mut taken: Vec<(u8, (u8, bool))> = Vec::new();
-    for slot in SPECIAL_SLOTS {
+    for slot in BANK_SPECIAL_SLOTS {
         let Some(header) = move_header(rl, region.base, slot) else {
             continue;
         };
         if rb(header + 8) == 0 {
             continue;
         }
-        let a = region.base + SPECIALS + (slot - 0x19) as u32 * SPECIAL_SLOT_SIZE;
+        let a = region.base + SPECIALS + special_record(slot);
         let (command, flags) = (rb(a), rb(a + 1));
+        if slot == 0x1f && command == 0 {
+            // An ordinary move there.
+            continue;
+        }
         let kind = (command & 0x7f) as u32;
         if !TRACKERS.contains(&kind) && kind != CHARGE_BACK_FORWARD && kind != CHARGE_DOWN_UP {
             return Err(format!("special {slot:#04x} has no command it knows (command byte {command:#04x})"));
@@ -2709,7 +2732,7 @@ fn new_slot(fighter: TournamentFighter) -> Region {
 
 /// Write special slot `slot`'s record into the table at `base`.
 fn set_special(region: &mut Region, base: u32, slot: u8, special: SpecialSlot) {
-    region.patch(base + SPECIALS + (slot - 0x19) as u32 * SPECIAL_SLOT_SIZE, &special.bytes());
+    region.patch(base + SPECIALS + special_record(slot), &special.bytes());
 }
 
 /// The slot's size checked against [`FIGHTER_SPAN`].

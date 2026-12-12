@@ -83,7 +83,8 @@ pub const BOXES: [(&str, PixelBoxes); N] = [
         ("jumping-heavy-kick", PixelBoxes { push: [36, 8, 81, 95], head: [5, 0, 22, 16], body: [4, 0, 68, 95], attack: Some([106, 35, 134, 51]) }),
         ("skull-diver", PixelBoxes { push: [27, 8, 55, 101], head: [16, 0, 25, 16], body: [16, 0, 73, 101], attack: None }),
         ("devil-reverse-1", PixelBoxes { push: [23, 8, 51, 77], head: [17, 0, 41, 16], body: [10, 0, 64, 77], attack: None }),
-        ("devil-reverse-2", PixelBoxes { push: [26, 8, 54, 111], head: [20, 0, 36, 16], body: [8, 0, 55, 111], attack: None }),
+        // The Devil Reverse strikes with his fist, upside down.
+        ("devil-reverse-2", PixelBoxes { push: [26, 8, 54, 111], head: [20, 0, 36, 16], body: [8, 0, 55, 111], attack: Some([44, 70, 80, 94]) }),
         ("psycho-shot-windup", PixelBoxes { push: [20, 8, 49, 98], head: [29, 0, 57, 16], body: [20, 0, 68, 98], attack: None }),
         ("psycho-shot", PixelBoxes { push: [20, 8, 49, 117], head: [37, 0, 64, 16], body: [19, 0, 64, 117], attack: None }),
         ("short-kick", PixelBoxes { push: [15, 8, 65, 107], head: [23, 0, 39, 16], body: [15, 0, 57, 107], attack: Some([69, 52, 97, 75]) }),
@@ -153,6 +154,24 @@ mod head_press {
     pub const BOUNCE: u8 = 8;
     pub const FALL: i32 = 3;
     pub const BACK: i32 = 2;
+    pub const LAND: u8 = 4;
+    pub const SETTLE: u8 = 6;
+    pub const HIT: u32 = 0x46a0a;
+    pub const SCORE: u32 = 0x45f52;
+}
+
+/// The Devil Reverse (`0x1f`): down charged, then up and a punch, as Super
+/// Turbo has it (BC9, #35). A squat, a tucked leap up and forward, his flip
+/// still rising, then the upside-down fist falling on the opponent as the
+/// recipe times them, and he drops tucked to his crouch. The fist lands
+/// with the boxers' lunging hook's hit and scores as the Shoryuken.
+mod devil_reverse {
+    pub const SQUAT: u8 = 3;
+    pub const RISE: i32 = 8;
+    pub const FLIP_RISE: i32 = 2;
+    pub const DX: i32 = 3;
+    pub const STRIKE_DX: i32 = 2;
+    pub const DROP: i32 = 3;
     pub const LAND: u8 = 4;
     pub const SETTLE: u8 = 6;
     pub const HIT: u32 = 0x46a0a;
@@ -400,6 +419,35 @@ pub(crate) fn build(rom: &[u8], catalogue: &Catalogue, host: TournamentFighter) 
         put_header(&mut region, base, 0x19, &h);
         let command = SpecialSlot { tracker: CHARGE_DOWN_UP, kick: true, melee: true, low_in_air: false, score: head_press::SCORE };
         set_special(&mut region, base, 0x19, command);
+    }
+
+    // The Devil Reverse ([`devil_reverse`]).
+    {
+        let t = timing("Devil Reverse")?;
+        let (tuck, tuck_boxes) = pose("jump-tuck")?;
+        let (flip, flip_boxes) = pose("devil-reverse-1")?;
+        let (fist, fist_boxes) = pose("devil-reverse-2")?;
+        let stream = {
+            let mut s = Stream::new(&mut region, crouch, crouch.top_on_ground());
+            let at = s.hold(crouch, crouch.top_on_ground(), devil_reverse::SQUAT, crouch_boxes, 0, 0);
+            let top = s.top + s.pose.half().1 - tuck.half().1;
+            s.travel(tuck, top, t[0], (-devil_reverse::RISE, devil_reverse::DX), tuck_boxes, 0, 0);
+            s.strike(flip, t[1], (-devil_reverse::FLIP_RISE, devil_reverse::DX), flip_boxes, 0, 0);
+            s.call(routine::SOUND, PUNCH_SOUND);
+            s.strike(fist, t[2], (devil_reverse::DROP, devil_reverse::STRIKE_DX), fist_boxes, 0xa0, devil_reverse::HIT);
+            let top = s.top + s.pose.half().1 - tuck.half().1;
+            s.travel(tuck, top, t[3], (devil_reverse::DROP, 0), tuck_boxes, 0, 0);
+            s.hold(crouch, crouch.top_on_ground(), devil_reverse::LAND, crouch_boxes, 0, 0);
+            s.hold(stance, stance.top_on_ground(), devil_reverse::SETTLE, stance_boxes, 0, 0);
+            s.end();
+            at
+        };
+        let mut first = still(crouch, 1, crouch_boxes);
+        first.flags = 0x20;
+        let h = header(&first.bytes(), crouch.top_on_ground(), 0xc2, 0x1f, [0; 3], stream);
+        put_header(&mut region, base, 0x1f, &h);
+        let command = SpecialSlot { tracker: CHARGE_DOWN_UP, kick: false, melee: true, low_in_air: false, score: devil_reverse::SCORE };
+        set_special(&mut region, base, 0x1f, command);
     }
 
     // The Double Knee Press ([`knee_press`]).

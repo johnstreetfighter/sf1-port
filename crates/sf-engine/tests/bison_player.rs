@@ -1338,6 +1338,20 @@ fn down_charged_then_up_and_a_kick_is_his_head_press() {
     assert_eq!(p1(&s).move_id, 0x09, "a plain jump");
 }
 
+#[test]
+fn down_charged_then_up_and_a_punch_is_his_devil_reverse() {
+    let Some(l) = local_roms() else { return };
+    let start = apart(&l);
+    let bank = start.data_bank().unwrap().clone();
+    let data = Data { rom: &l.a.maincpu, bank: &bank };
+    for (held, dirs, b) in [(vec![DOWN], vec![UP], 0), (vec![DOWN, LEFT], vec![UP, RIGHT], 1), (vec![DOWN], vec![UP, LEFT], 2)] {
+        charged_special(&start, &data, &held, &dirs, b, 0x1f);
+    }
+    no_special(&start, &[DOWN], 40, 0, &[UP], 0, 0x1f);
+    // A kick on the same charge is the Head Press.
+    no_special(&start, &[DOWN], 64, 0, &[UP], 3, 0x1f);
+}
+
 /// The frames of the Knee Press before its second knee: its start and the
 /// first knee (the stream's first frame record).
 fn data_knee_first_frames(data: &Data) -> u8 {

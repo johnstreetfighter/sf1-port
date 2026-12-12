@@ -929,8 +929,8 @@ fn is_kick_attack_move(mv: u8) -> bool {
 /// (ADR-0014, [`crate::data_bank::special_command`]; Geki's Teleport Strike
 /// is a punch in the Tatsumaki's slot).
 fn is_button_attack_move(mem: &MemView<'_>, ps: u32, mv: u8, kick: bool) -> bool {
-    if crate::data_bank::SPECIAL_SLOTS.contains(&mv) {
-        let table = mem.rl(ps + 0x12);
+    let table = mem.rl(ps + 0x12);
+    if crate::data_bank::is_special(|a| mem.rb(a), table, mv) {
         return crate::data_bank::special_command(|a| mem.rb(a), table, mv).1 == kick;
     }
     if kick {
