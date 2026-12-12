@@ -270,6 +270,9 @@ fn budget() {
         for (m, spent) in ledger::credits_by_move(l) {
             println!("{} {m}: {spent} OpenArt credits", l.fighter);
         }
+        for (m, made) in ledger::antigravity_by_move(l) {
+            println!("{} {m}: {made} Antigravity images", l.fighter);
+        }
     }
     for (month, spent) in ledger::by_cycle(&ledgers).unwrap_or_else(|e| fail(e)) {
         println!("the month from {month}: {spent} of the {} the project may spend ({} left)", ledger::CAP, ledger::CAP.saturating_sub(spent));

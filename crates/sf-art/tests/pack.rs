@@ -244,9 +244,23 @@ fn openart_calls_name_uploads_and_stay_outside_the_cap() {
     assert!(big.by_move().is_empty());
     // A PixelLab call may not name an upload.
     let pixellab = ledger(&call("", 5, upload));
-    assert!(ledger::check(&[pixellab]).unwrap_err().contains("only OpenArt calls name uploads"));
+    assert!(ledger::check(&[pixellab]).unwrap_err().contains("only OpenArt and Antigravity calls name uploads"));
     // A reference is one kind, never two.
     let both = r#"{ "upload": "x", "candidate": "j#0", "usage": "u" }"#;
     assert!(ledger::check(&[ledger(&call(openart, 30, both))]).unwrap_err().contains("must be a ROM pose or a candidate"));
+}
+
+#[test]
+fn antigravity_calls_count_images_outside_the_cap_and_credits() {
+    let text = r##"{ "fighter": "bison", "calls": [{ "at": "2026-12-12T22:00:00Z", "move": "standing kicks",
+        "tool": "Antigravity CLI generate_image (Nano Banana 3)", "job": "86ea5426", "cost": 2, "unit": "antigravity-images",
+        "canvas": [1344, 756], "seed": 0, "palette": ["#000000"],
+        "references": [{ "upload": "2d711642b726: his stance and fierce punch", "usage": "design" }], "prompt": "p", "candidates": 2 }] }"##;
+    let l: Ledger = serde_json::from_str(text).unwrap();
+    ledger::check(std::slice::from_ref(&l)).unwrap();
+    assert_eq!(ledger::antigravity_by_move(&l)["standing kicks"], 2);
+    assert!(ledger::credits_by_move(&l).is_empty());
+    assert!(l.by_move().is_empty());
+    assert!(ledger::by_cycle(&[l]).unwrap().is_empty());
 }
 

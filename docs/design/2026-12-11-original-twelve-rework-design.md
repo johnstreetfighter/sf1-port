@@ -51,7 +51,7 @@ It ships as **3.1**, after Wave 1 ships as 3.0 (ADR-0022: a minor version adds t
   - The fighter's own ROM frames and palette still set his **look**.
   - A fan source guides a pose only; no fan pixels enter the art pack without that artist's permission, as ADR-0029 did for Falchion22 (confirmed in grilling).
   - Recorded as ADR-0030.
-- **Tool and spend.** Nano Banana 3 on OpenArt. PixelLab is to be cancelled near its 27 December 2026 renewal and that money moved to OpenArt. Credits are not the limit, but every generation round gets a credit estimate first, and each round is recorded in the art ledger, as the Wave 1 sessions do.
+- **Tool and spend.** Nano Banana 3, through the Antigravity CLI on the maintainer's Google AI Ultra allowance from 2026-12-12 (`tools/nb3/agy_round.py`), with OpenArt as the fallback. PixelLab is to be cancelled near its 27 December 2026 renewal and that money moved to OpenArt. Credits are not the limit, but every generation round gets a credit estimate first, and each round is recorded in the art ledger, as the Wave 1 sessions do.
 - **Review.** The maintainer approves every pose on the review page, with the fighter's boxes drawn over it, as today.
 - **Memory.** This machine has 15 GB of RAM: no full suite beside MAME, another suite or another session's build (AGENTS.md).
 

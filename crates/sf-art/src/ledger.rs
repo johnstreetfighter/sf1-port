@@ -18,6 +18,13 @@
 //! the PixelLab cap. Their references may be uploads (a design sheet, a
 //! composite of ROM stances) named by what they show.
 //!
+//! The same model through the Antigravity CLI (`tools/nb3/agy_round.py`,
+//! 2026-12-12) runs on the maintainer's Google AI Ultra allowance instead:
+//! `"unit": "antigravity-images"`, its cost the images made. Its references
+//! are local files, recorded as uploads named by the first 12 hex digits of
+//! their SHA-256 and what they show. They count against neither the PixelLab
+//! cap nor OpenArt's credits.
+//!
 //! The plan is 2,000 generations a month, resetting on the 27th. The
 //! project first kept to 90% of each month's (design, the builder's call
 //! 4); the maintainer lifted that to the whole allowance on 2026-11-07, so the
@@ -94,6 +101,9 @@ pub enum Unit {
     Generations,
     /// OpenArt credits, approved per round and outside the cap.
     OpenartCredits,
+    /// Images made through the Antigravity CLI on the Ultra allowance,
+    /// outside the cap and costing no credits.
+    AntigravityImages,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -242,6 +252,15 @@ pub fn credits_by_move(l: &Ledger) -> BTreeMap<String, u32> {
     out
 }
 
+/// Antigravity images made for each move.
+pub fn antigravity_by_move(l: &Ledger) -> BTreeMap<String, u32> {
+    let mut out = BTreeMap::new();
+    for c in l.calls.iter().filter(|c| c.unit == Unit::AntigravityImages) {
+        *out.entry(c.move_.clone()).or_default() += c.cost;
+    }
+    out
+}
+
 /// Generations spent in each month of the plan, over every ledger. OpenArt
 /// calls are not counted: they are outside the PixelLab plan.
 pub fn by_cycle(ledgers: &[Ledger]) -> Result<BTreeMap<String, u32>, String> {
@@ -287,7 +306,7 @@ pub fn check(ledgers: &[Ledger]) -> Result<(), String> {
                 return Err(format!("{at}: a reference ({}) must be a ROM pose or a candidate, or name an upload", r.usage));
             }
             if c.unit == Unit::Generations && c.references.iter().any(|r| r.upload.is_some()) {
-                return Err(format!("{at}: only OpenArt calls name uploads; a PixelLab call's references are ROM poses or candidates"));
+                return Err(format!("{at}: only OpenArt and Antigravity calls name uploads; a PixelLab call's references are ROM poses or candidates"));
             }
             if let Some(k) = c.kept.iter().find(|k| k.candidate >= c.candidates) {
                 return Err(format!("{at}: candidate {} kept, but it returned {}", k.candidate, c.candidates));
