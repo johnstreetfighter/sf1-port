@@ -7,6 +7,7 @@
 //! `Faithful 1987` leaves `full_cast` and `four_country` off, so the original
 //! start and country flow is unchanged.
 
+use crate::canonical::Canonical;
 use crate::config::RulesetPreset;
 use crate::era::{
     costumes, families, listed_families, listed_revisions, loadouts, EraFamily, StylePick,
@@ -185,6 +186,346 @@ impl TournamentFighter {
     /// Ryu and Ken are driven by the original human input handler.
     pub const fn is_shoto(self) -> bool {
         matches!(self, TournamentFighter::Ryu | TournamentFighter::Ken)
+    }
+}
+
+/// One of the 28 bonus challengers (design `2026-11-03-bonus-roster-by-lore`),
+/// in release order: wave 1, then wave 2, then wave 3.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum BonusChallenger {
+    EvilRyu,
+    Bison,
+    GouHibiki,
+    Dan,
+    Gouken,
+    Akuma,
+    Goutetsu,
+    ChunLi,
+    Guile,
+    Dhalsim,
+    Oro,
+    Dorai,
+    Guy,
+    Cody,
+    Rolento,
+    Sodom,
+    Rose,
+    Nash,
+    Haggar,
+    Zangief,
+    Vega,
+    Balrog,
+    Zeku,
+    Belger,
+    Poison,
+    Hugo,
+    Abigail,
+    Damnd,
+}
+
+crate::canonical::canonical_enum!(BonusChallenger, "BonusChallenger.v1";
+    EvilRyu => 0,
+    Bison => 1,
+    GouHibiki => 2,
+    Dan => 3,
+    Gouken => 4,
+    Akuma => 5,
+    Goutetsu => 6,
+    ChunLi => 7,
+    Guile => 8,
+    Dhalsim => 9,
+    Oro => 10,
+    Dorai => 11,
+    Guy => 12,
+    Cody => 13,
+    Rolento => 14,
+    Sodom => 15,
+    Rose => 16,
+    Nash => 17,
+    Haggar => 18,
+    Zangief => 19,
+    Vega => 20,
+    Balrog => 21,
+    Zeku => 22,
+    Belger => 23,
+    Poison => 24,
+    Hugo => 25,
+    Abigail => 26,
+    Damnd => 27,
+);
+
+impl BonusChallenger {
+    pub const ALL: [BonusChallenger; 28] = [
+        BonusChallenger::EvilRyu,
+        BonusChallenger::Bison,
+        BonusChallenger::GouHibiki,
+        BonusChallenger::Dan,
+        BonusChallenger::Gouken,
+        BonusChallenger::Akuma,
+        BonusChallenger::Goutetsu,
+        BonusChallenger::ChunLi,
+        BonusChallenger::Guile,
+        BonusChallenger::Dhalsim,
+        BonusChallenger::Oro,
+        BonusChallenger::Dorai,
+        BonusChallenger::Guy,
+        BonusChallenger::Cody,
+        BonusChallenger::Rolento,
+        BonusChallenger::Sodom,
+        BonusChallenger::Rose,
+        BonusChallenger::Nash,
+        BonusChallenger::Haggar,
+        BonusChallenger::Zangief,
+        BonusChallenger::Vega,
+        BonusChallenger::Balrog,
+        BonusChallenger::Zeku,
+        BonusChallenger::Belger,
+        BonusChallenger::Poison,
+        BonusChallenger::Hugo,
+        BonusChallenger::Abigail,
+        BonusChallenger::Damnd,
+    ];
+
+    /// The two challengers whose tie is the 1987 tournament itself.
+    pub const WAVE_1: [BonusChallenger; 2] = [BonusChallenger::EvilRyu, BonusChallenger::Bison];
+
+    /// The release wave (1 to 3) this challenger ships in.
+    pub const fn wave(self) -> u8 {
+        match self {
+            BonusChallenger::EvilRyu => 1,
+            BonusChallenger::Bison => 1,
+            BonusChallenger::GouHibiki => 2,
+            BonusChallenger::Dan => 2,
+            BonusChallenger::Gouken => 2,
+            BonusChallenger::Akuma => 2,
+            BonusChallenger::Goutetsu => 2,
+            BonusChallenger::ChunLi => 2,
+            BonusChallenger::Guile => 2,
+            BonusChallenger::Dhalsim => 2,
+            BonusChallenger::Oro => 2,
+            BonusChallenger::Dorai => 2,
+            BonusChallenger::Guy => 3,
+            BonusChallenger::Cody => 3,
+            BonusChallenger::Rolento => 3,
+            BonusChallenger::Sodom => 3,
+            BonusChallenger::Rose => 3,
+            BonusChallenger::Nash => 3,
+            BonusChallenger::Haggar => 3,
+            BonusChallenger::Zangief => 3,
+            BonusChallenger::Vega => 3,
+            BonusChallenger::Balrog => 3,
+            BonusChallenger::Zeku => 3,
+            BonusChallenger::Belger => 3,
+            BonusChallenger::Poison => 3,
+            BonusChallenger::Hugo => 3,
+            BonusChallenger::Abigail => 3,
+            BonusChallenger::Damnd => 3,
+        }
+    }
+
+    /// The full name, for headings and captions with room.
+    pub const fn name(self) -> &'static str {
+        match self {
+            BonusChallenger::EvilRyu => "Evil Ryu",
+            BonusChallenger::Bison => "M. Bison",
+            BonusChallenger::GouHibiki => "Gou Hibiki",
+            BonusChallenger::Dan => "Dan Hibiki",
+            BonusChallenger::Gouken => "Gouken",
+            BonusChallenger::Akuma => "Akuma",
+            BonusChallenger::Goutetsu => "Goutetsu",
+            BonusChallenger::ChunLi => "Chun-Li",
+            BonusChallenger::Guile => "Guile",
+            BonusChallenger::Dhalsim => "Dhalsim",
+            BonusChallenger::Oro => "Oro",
+            BonusChallenger::Dorai => "Dorai",
+            BonusChallenger::Guy => "Guy",
+            BonusChallenger::Cody => "Cody",
+            BonusChallenger::Rolento => "Rolento",
+            BonusChallenger::Sodom => "Sodom",
+            BonusChallenger::Rose => "Rose",
+            BonusChallenger::Nash => "Charlie Nash",
+            BonusChallenger::Haggar => "Mike Haggar",
+            BonusChallenger::Zangief => "Zangief",
+            BonusChallenger::Vega => "Vega",
+            BonusChallenger::Balrog => "Balrog",
+            BonusChallenger::Zeku => "Zeku",
+            BonusChallenger::Belger => "Belger",
+            BonusChallenger::Poison => "Poison",
+            BonusChallenger::Hugo => "Hugo",
+            BonusChallenger::Abigail => "Abigail",
+            BonusChallenger::Damnd => "Damnd",
+        }
+    }
+
+    /// The short caption a select tile has room for.
+    pub const fn short_name(self) -> &'static str {
+        match self {
+            BonusChallenger::EvilRyu => "E. Ryu",
+            BonusChallenger::Bison => "Bison",
+            BonusChallenger::GouHibiki => "Gou",
+            BonusChallenger::Dan => "Dan",
+            BonusChallenger::Gouken => "Gouken",
+            BonusChallenger::Akuma => "Akuma",
+            BonusChallenger::Goutetsu => "Goutetsu",
+            BonusChallenger::ChunLi => "Chun-Li",
+            BonusChallenger::Guile => "Guile",
+            BonusChallenger::Dhalsim => "Dhalsim",
+            BonusChallenger::Oro => "Oro",
+            BonusChallenger::Dorai => "Dorai",
+            BonusChallenger::Guy => "Guy",
+            BonusChallenger::Cody => "Cody",
+            BonusChallenger::Rolento => "Rolento",
+            BonusChallenger::Sodom => "Sodom",
+            BonusChallenger::Rose => "Rose",
+            BonusChallenger::Nash => "Nash",
+            BonusChallenger::Haggar => "Haggar",
+            BonusChallenger::Zangief => "Zangief",
+            BonusChallenger::Vega => "Vega",
+            BonusChallenger::Balrog => "Balrog",
+            BonusChallenger::Zeku => "Zeku",
+            BonusChallenger::Belger => "Belger",
+            BonusChallenger::Poison => "Poison",
+            BonusChallenger::Hugo => "Hugo",
+            BonusChallenger::Abigail => "Abigail",
+            BonusChallenger::Damnd => "Damnd",
+        }
+    }
+
+    /// A lower-case, hyphenated key for file names and settings.
+    pub const fn slug(self) -> &'static str {
+        match self {
+            BonusChallenger::EvilRyu => "evil-ryu",
+            BonusChallenger::Bison => "bison",
+            BonusChallenger::GouHibiki => "gou-hibiki",
+            BonusChallenger::Dan => "dan",
+            BonusChallenger::Gouken => "gouken",
+            BonusChallenger::Akuma => "akuma",
+            BonusChallenger::Goutetsu => "goutetsu",
+            BonusChallenger::ChunLi => "chun-li",
+            BonusChallenger::Guile => "guile",
+            BonusChallenger::Dhalsim => "dhalsim",
+            BonusChallenger::Oro => "oro",
+            BonusChallenger::Dorai => "dorai",
+            BonusChallenger::Guy => "guy",
+            BonusChallenger::Cody => "cody",
+            BonusChallenger::Rolento => "rolento",
+            BonusChallenger::Sodom => "sodom",
+            BonusChallenger::Rose => "rose",
+            BonusChallenger::Nash => "nash",
+            BonusChallenger::Haggar => "haggar",
+            BonusChallenger::Zangief => "zangief",
+            BonusChallenger::Vega => "vega",
+            BonusChallenger::Balrog => "balrog",
+            BonusChallenger::Zeku => "zeku",
+            BonusChallenger::Belger => "belger",
+            BonusChallenger::Poison => "poison",
+            BonusChallenger::Hugo => "hugo",
+            BonusChallenger::Abigail => "abigail",
+            BonusChallenger::Damnd => "damnd",
+        }
+    }
+
+    /// Position in [`Self::ALL`] (0 to 27).
+    pub const fn index(self) -> u8 {
+        self as u8
+    }
+}
+
+/// Any of the 40 roster fighters: the twelve 1987 tournament fighters
+/// (slots 0 to 11) and the 28 bonus challengers (slots 12 to 39).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum RosterFighter {
+    Tournament(TournamentFighter),
+    Bonus(BonusChallenger),
+}
+
+/// A tournament fighter encodes exactly as he did before the roster widened,
+/// so configuration hashes of tournament-only rosters are unchanged; a bonus
+/// challenger encodes under its own schema tag.
+impl crate::canonical::Canonical for RosterFighter {
+    fn encode(&self, out: &mut crate::canonical::CanonicalHasher) {
+        match self {
+            RosterFighter::Tournament(fighter) => fighter.encode(out),
+            RosterFighter::Bonus(challenger) => challenger.encode(out),
+        }
+    }
+}
+
+impl From<TournamentFighter> for RosterFighter {
+    fn from(value: TournamentFighter) -> Self {
+        Self::Tournament(value)
+    }
+}
+
+impl From<BonusChallenger> for RosterFighter {
+    fn from(value: BonusChallenger) -> Self {
+        Self::Bonus(value)
+    }
+}
+
+impl RosterFighter {
+    /// Tournament slots come first, then each wave in release order.
+    pub const ALL: [RosterFighter; 40] = {
+        let mut all = [RosterFighter::Tournament(TournamentFighter::Ryu); 40];
+        let mut i = 0;
+        while i < 12 {
+            all[i] = RosterFighter::Tournament(TournamentFighter::ALL[i]);
+            i += 1;
+        }
+        while i < 40 {
+            all[i] = RosterFighter::Bonus(BonusChallenger::ALL[i - 12]);
+            i += 1;
+        }
+        all
+    };
+
+    /// The roster slot, 0 to 39.
+    pub const fn slot(self) -> u8 {
+        match self {
+            RosterFighter::Tournament(fighter) => fighter as u8,
+            RosterFighter::Bonus(challenger) => 12 + challenger as u8,
+        }
+    }
+
+    pub const fn from_slot(slot: u8) -> Option<Self> {
+        if slot < 12 {
+            Some(RosterFighter::Tournament(TournamentFighter::ALL[slot as usize]))
+        } else if slot < 40 {
+            Some(RosterFighter::Bonus(BonusChallenger::ALL[slot as usize - 12]))
+        } else {
+            None
+        }
+    }
+
+    /// The release wave: 0 for the twelve tournament fighters.
+    pub const fn wave(self) -> u8 {
+        match self {
+            RosterFighter::Tournament(_) => 0,
+            RosterFighter::Bonus(challenger) => challenger.wave(),
+        }
+    }
+
+    /// Whether the select offers him: the twelve always; a challenger only
+    /// with bonus challengers on and his wave among the first `released_waves`.
+    pub const fn released(self, released_waves: u8, enable_bonus: bool) -> bool {
+        match self {
+            RosterFighter::Tournament(_) => true,
+            RosterFighter::Bonus(challenger) => enable_bonus && challenger.wave() <= released_waves,
+        }
+    }
+
+    pub const fn tournament(self) -> Option<TournamentFighter> {
+        match self {
+            RosterFighter::Tournament(fighter) => Some(fighter),
+            RosterFighter::Bonus(_) => None,
+        }
+    }
+
+    pub const fn name(self) -> &'static str {
+        match self {
+            RosterFighter::Tournament(fighter) => fighter.name(),
+            RosterFighter::Bonus(challenger) => challenger.name(),
+        }
     }
 }
 
@@ -1002,5 +1343,96 @@ impl CharacterSelectScreen {
             settings.country = country;
         }
         true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::canonical::CanonicalHasher;
+
+    fn checksum(value: &impl Canonical) -> u64 {
+        let mut out = CanonicalHasher::new();
+        value.encode(&mut out);
+        out.finish()
+    }
+
+    #[test]
+    fn bonus_challengers_are_the_28_in_wave_order() {
+        assert_eq!(BonusChallenger::ALL.len(), 28);
+        assert_eq!(BonusChallenger::WAVE_1, [BonusChallenger::EvilRyu, BonusChallenger::Bison]);
+        let waves: Vec<u8> = BonusChallenger::ALL.iter().map(|c| c.wave()).collect();
+        assert!(waves.windows(2).all(|w| w[0] <= w[1]), "waves ascend");
+        assert_eq!(waves.iter().filter(|w| **w == 1).count(), 2);
+        assert_eq!(waves.iter().filter(|w| **w == 2).count(), 10);
+        assert_eq!(waves.iter().filter(|w| **w == 3).count(), 16);
+        assert_eq!(BonusChallenger::ALL[2], BonusChallenger::GouHibiki);
+        assert_eq!(BonusChallenger::ALL[11], BonusChallenger::Dorai);
+        assert_eq!(BonusChallenger::ALL[12], BonusChallenger::Guy);
+        assert_eq!(BonusChallenger::ALL[27], BonusChallenger::Damnd);
+        for (i, c) in BonusChallenger::ALL.iter().enumerate() {
+            assert_eq!(c.index() as usize, i);
+            assert!(!c.name().is_empty() && !c.short_name().is_empty());
+        }
+        let mut slugs: Vec<&str> = BonusChallenger::ALL.iter().map(|c| c.slug()).collect();
+        slugs.sort_unstable();
+        slugs.dedup();
+        assert_eq!(slugs.len(), 28, "slugs are unique");
+    }
+
+    #[test]
+    fn roster_slots_map_all_forty_fighters_both_ways() {
+        assert_eq!(RosterFighter::ALL.len(), 40);
+        for (slot, fighter) in RosterFighter::ALL.into_iter().enumerate() {
+            assert_eq!(fighter.slot() as usize, slot);
+            assert_eq!(RosterFighter::from_slot(slot as u8), Some(fighter));
+        }
+        assert_eq!(RosterFighter::from_slot(40), None);
+        assert_eq!(RosterFighter::from_slot(255), None);
+        assert_eq!(RosterFighter::from_slot(0), Some(TournamentFighter::Ryu.into()));
+        assert_eq!(RosterFighter::from_slot(11), Some(TournamentFighter::Sagat.into()));
+        assert_eq!(RosterFighter::from_slot(12), Some(BonusChallenger::EvilRyu.into()));
+        assert_eq!(RosterFighter::from_slot(13), Some(BonusChallenger::Bison.into()));
+        assert_eq!(RosterFighter::from_slot(39), Some(BonusChallenger::Damnd.into()));
+    }
+
+    #[test]
+    fn waves_and_release_follow_the_switch_and_the_released_count() {
+        let ryu = RosterFighter::from(TournamentFighter::Ryu);
+        assert_eq!(ryu.wave(), 0);
+        assert_eq!(ryu.tournament(), Some(TournamentFighter::Ryu));
+        assert!(ryu.released(0, false));
+        let evil = RosterFighter::from(BonusChallenger::EvilRyu);
+        let guy = RosterFighter::from(BonusChallenger::Guy);
+        assert_eq!((evil.wave(), guy.wave()), (1, 3));
+        assert_eq!(evil.tournament(), None);
+        assert!(!evil.released(0, true), "an unreleased wave is never offered");
+        assert!(!evil.released(1, false), "the switch gates every wave");
+        assert!(evil.released(1, true));
+        assert!(!guy.released(2, true));
+        assert!(guy.released(3, true));
+    }
+
+    #[test]
+    fn tournament_fighters_encode_exactly_as_before() {
+        for fighter in TournamentFighter::ALL {
+            assert_eq!(checksum(&RosterFighter::from(fighter)), checksum(&fighter));
+        }
+        let bonus: Vec<u64> = BonusChallenger::ALL.iter().map(checksum).collect();
+        let mut unique = bonus.clone();
+        unique.sort_unstable();
+        unique.dedup();
+        assert_eq!(unique.len(), 28);
+        for challenger in BonusChallenger::ALL {
+            assert_eq!(checksum(&RosterFighter::from(challenger)), checksum(&challenger));
+            assert!(TournamentFighter::ALL.iter().all(|f| checksum(f) != checksum(&challenger)));
+        }
+    }
+
+    /// Pinned before the roster widened: a tournament-only configuration
+    /// hashes the same as it always did.
+    #[test]
+    fn tournament_only_roster_settings_hash_is_unchanged() {
+        assert_eq!(checksum(&RosterSettings::faithful()), 397_256_627_774_965_049);
     }
 }
