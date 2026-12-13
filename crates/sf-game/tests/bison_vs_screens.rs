@@ -267,3 +267,92 @@ fn the_nameplate_is_the_approved_one_on_either_side_in_the_rom_letters() {
         assert_eq!(cell(&bank, right, 18, row), cell(&bank, bank.view(&vs_key("Ryu", "Sagat")).unwrap(), 18, row));
     }
 }
+
+/// A side's 96-pixel bust block on `view` as greys, flips applied.
+fn block_greys(bank: &BackgroundBank, gfx: &Assets, view: LayerView, side: usize) -> Vec<f64> {
+    let palette = bank.palette(view.palette).unwrap();
+    let mut out = vec![0.0; 96 * 96];
+    for k in 0..BLOCK {
+        for r in 0..BLOCK {
+            let c = cell(bank, view, BLOCK_COL[side] + k, BLOCK_ROW + r);
+            let tile = decode_sprite_tile(&gfx.gfx1, usize::from(c.code));
+            let row = usize::from(c.colour & 0x0f);
+            for y in 0..16 {
+                for x in 0..16 {
+                    let sx = if c.attr & 1 == 0 { x } else { 15 - x };
+                    let pen = usize::from(tile[y][sx]);
+                    let w = u16::from_be_bytes([palette[row * 32 + 2 * pen], palette[row * 32 + 2 * pen + 1]]);
+                    let grey = f64::from((w >> 8 & 0xf) * 3 + (w >> 4 & 0xf) * 6 + (w & 0xf));
+                    out[(r * 16 + y) * 96 + k * 16 + x] = grey;
+                }
+            }
+        }
+    }
+    out
+}
+
+fn mirrored(g: &[f64]) -> Vec<f64> {
+    (0..96 * 96).map(|i| g[i / 96 * 96 + 95 - i % 96]).collect()
+}
+
+/// How alike two blocks look: the correlation of their greys at 48 by 48.
+fn alike(a: &[f64], b: &[f64]) -> f64 {
+    let shrink = |g: &[f64]| -> Vec<f64> {
+        let v: Vec<f64> = (0..48 * 48)
+            .map(|i| {
+                let (x, y) = (i % 48 * 2, i / 48 * 2);
+                g[y * 96 + x] + g[y * 96 + x + 1] + g[(y + 1) * 96 + x] + g[(y + 1) * 96 + x + 1]
+            })
+            .collect();
+        let mean = v.iter().sum::<f64>() / v.len() as f64;
+        let sd = (v.iter().map(|x| (x - mean) * (x - mean)).sum::<f64>() / v.len() as f64).sqrt();
+        v.iter().map(|x| (x - mean) / sd).collect()
+    };
+    shrink(a).iter().zip(shrink(b)).map(|(x, y)| x * y).sum::<f64>() / (48.0 * 48.0)
+}
+
+/// A ROM fighter's bust on `side`, from his page against Ryu (Retsu for Ryu).
+fn rom_bust(bank: &BackgroundBank, gfx: &Assets, name: &str, side: usize) -> Vec<f64> {
+    let other = if name == "Ryu" { "Retsu" } else { "Ryu" };
+    let key = if side == 0 { vs_key(name, other) } else { vs_key(other, name) };
+    block_greys(bank, gfx, bank.view(&key).unwrap(), side)
+}
+
+#[test]
+fn each_challengers_bust_faces_the_centre_on_either_side_like_the_rom_busts() {
+    let Some(rom) = assets() else { return };
+    let (_, bank) = bank(&rom);
+    let gfx = rom.with_background_bank(&bank);
+    // The ROM busts each was drawn after, as the VS screen shows them on
+    // that side, facing the centre: Evil Ryu after Ryu's; Bison after
+    // Sagat's, Retsu's and Mike's (#349).
+    let refs = |who: Who, side: usize| -> Vec<Vec<f64>> {
+        let names: &[&str] = if who == Who::EvilRyu { &["Ryu"] } else { &["Sagat", "Retsu", "Mike"] };
+        names.iter().map(|n| rom_bust(&bank, &gfx, n, side)).collect()
+    };
+    let mut all = pages();
+    for x in TournamentFighter::ALL.map(TournamentFighter::name) {
+        all.push((vs_key(EVIL_RYU, x), String::new(), [Some(Who::EvilRyu), None]));
+        all.push((vs_key(x, EVIL_RYU), String::new(), [None, Some(Who::EvilRyu)]));
+    }
+    all.push((vs_key(EVIL_RYU, EVIL_RYU), String::new(), [Some(Who::EvilRyu); 2]));
+    let mut checked = [0; 2];
+    for (key, _, sides) in all {
+        let view = bank.view(&key).unwrap_or_else(|| panic!("{key}"));
+        for side in 0..2 {
+            let Some(who) = sides[side] else { continue };
+            let his = block_greys(&bank, &gfx, view, side);
+            let rs = refs(who, side);
+            let held: f64 = rs.iter().map(|r| alike(&his, r)).sum();
+            let turned: f64 = rs.iter().map(|r| alike(&his, &mirrored(r))).sum();
+            // Bison against three other men's busts measures 0.859 against
+            // 0.805; Evil Ryu against Ryu's, 0.918 against 0.308.
+            let margin = if who == Who::EvilRyu { 0.3 } else { 0.03 };
+            assert!(held > turned + margin, "{key}: side {side} faces away from the centre ({held:.3} against {turned:.3})");
+            checked[side] += 1;
+        }
+    }
+    // Bison: 13 pages a side plus his mirror; Evil Ryu: 12 a side, his
+    // mirror, and one against Bison a side.
+    assert_eq!(checked, [28, 28]);
+}
