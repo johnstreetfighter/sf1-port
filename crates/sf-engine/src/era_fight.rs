@@ -10,7 +10,7 @@ use crate::fight_reader::player_struct;
 use crate::fighter::{Bus, CPU_STRUCT, GAME_MODE, RNG_STATE};
 use crate::alpha::Stance;
 use crate::moves::{ButtonClass, CHARGE_FRAMES, Dir, MoveKind};
-use crate::roster::{PlayMode, TournamentFighter};
+use crate::roster::{BonusChallenger, PlayMode, RosterFighter, TournamentFighter};
 
 pub const SUB_HP_PER_POINT: u16 = 20;
 pub const FULL_SUB_HP: u16 = 48 * SUB_HP_PER_POINT;
@@ -519,7 +519,12 @@ pub struct EraFighterState {
     /// The style whose moves he plays. For `SF KESSEN` that is his Super
     /// Turbo moveset; [`Self::pick`] is what the style card chose.
     pub style: StylePick,
+    /// The tournament fighter he is; `None` for a bonus challenger
+    /// ([`Self::roster_fighter`] names him).
     pub fighter: Option<TournamentFighter>,
+    /// The bonus challenger he is, playing a table at his own roster slot
+    /// (BC3a, #338); `None` for the twelve.
+    bonus: Option<BonusChallenger>,
     pub sub_hp: u16,
     pub max_sub_hp: u16,
     pub super_meter: u8,
@@ -565,16 +570,87 @@ pub struct EraFighterState {
     pub(crate) stun: stun::StunState,
 }
 
-crate::canonical::canonical_struct!(EraFighterState, "EraFighterState.v14", {
-    style, fighter, sub_hp, max_sub_hp, super_meter, super_capacity, unified_gauge, what_if,
-    super_motion, extra_motion, st_ken_kick_motions, st_ken_heel_requested, alpha_counter_motion, custom_frames, sf3, sf4, sf5, sf6, what_if_kit, alpha_motions,
-    alpha_buttons, alpha_previous_buttons, punch_taps, punch_tap_window, pair_held, pair_released, repeated_kick, held_windup_frames,
-    gen_crane, command_throw_damage, sagat_charge, charged_tiger_blow, death_mark, dizzy_frames,
-    active_alpha_slot, active_alpha_super_level, guard_power, move_hits, juggle_count, st_ryu_air_reaction,
-    attack_reached_active, tour, evil_ryu_kit, kessen, stun,
-});
+/// Encoded field by field as `canonical_struct!` would, with the roster
+/// fighter ([`EraFighterState::roster_fighter`]) in the tournament
+/// fighter's place.
+impl crate::canonical::Canonical for EraFighterState {
+    fn encode(&self, out: &mut crate::canonical::CanonicalHasher) {
+        let Self {
+            fighter: _, bonus: _, style, sub_hp, max_sub_hp, super_meter, super_capacity, unified_gauge,
+            what_if, super_motion, extra_motion, st_ken_kick_motions, st_ken_heel_requested,
+            alpha_counter_motion, custom_frames, sf3, sf4, sf5, sf6, what_if_kit, alpha_motions,
+            alpha_buttons, alpha_previous_buttons, punch_taps, punch_tap_window, pair_held, pair_released,
+            repeated_kick, held_windup_frames, gen_crane, command_throw_damage, sagat_charge,
+            charged_tiger_blow, death_mark, dizzy_frames, active_alpha_slot, active_alpha_super_level,
+            guard_power, move_hits, juggle_count, st_ryu_air_reaction, attack_reached_active, tour,
+            evil_ryu_kit, kessen, stun,
+        } = self;
+        out.tag("EraFighterState.v14");
+        style.encode(out);
+        // In the place the tournament fighter always had: a tournament
+        // fighter encodes as he did before the roster widened (BC3a, #338).
+        self.roster_fighter().encode(out);
+        sub_hp.encode(out);
+        max_sub_hp.encode(out);
+        super_meter.encode(out);
+        super_capacity.encode(out);
+        unified_gauge.encode(out);
+        what_if.encode(out);
+        super_motion.encode(out);
+        extra_motion.encode(out);
+        st_ken_kick_motions.encode(out);
+        st_ken_heel_requested.encode(out);
+        alpha_counter_motion.encode(out);
+        custom_frames.encode(out);
+        sf3.encode(out);
+        sf4.encode(out);
+        sf5.encode(out);
+        sf6.encode(out);
+        what_if_kit.encode(out);
+        alpha_motions.encode(out);
+        alpha_buttons.encode(out);
+        alpha_previous_buttons.encode(out);
+        punch_taps.encode(out);
+        punch_tap_window.encode(out);
+        pair_held.encode(out);
+        pair_released.encode(out);
+        repeated_kick.encode(out);
+        held_windup_frames.encode(out);
+        gen_crane.encode(out);
+        command_throw_damage.encode(out);
+        sagat_charge.encode(out);
+        charged_tiger_blow.encode(out);
+        death_mark.encode(out);
+        dizzy_frames.encode(out);
+        active_alpha_slot.encode(out);
+        active_alpha_super_level.encode(out);
+        guard_power.encode(out);
+        move_hits.encode(out);
+        juggle_count.encode(out);
+        st_ryu_air_reaction.encode(out);
+        attack_reached_active.encode(out);
+        tour.encode(out);
+        evil_ryu_kit.encode(out);
+        kessen.encode(out);
+        stun.encode(out);
+    }
+}
 
 impl EraFighterState {
+    /// A fresh state for `fighter`.
+    pub(crate) fn for_roster_fighter(fighter: Option<RosterFighter>) -> Self {
+        EraFighterState {
+            fighter: fighter.and_then(RosterFighter::tournament),
+            bonus: fighter.and_then(RosterFighter::bonus),
+            ..EraFighterState::default()
+        }
+    }
+
+    /// The roster fighter he is: one of the twelve, or a bonus challenger.
+    pub fn roster_fighter(&self) -> Option<RosterFighter> {
+        self.fighter.map(RosterFighter::Tournament).or(self.bonus.map(RosterFighter::Bonus))
+    }
+
     /// A native command catch has reserved its slam damage. Ordinary
     /// throws leave this false; the slam consumes the reserved damage.
     pub fn command_throw_pending(&self) -> bool {
@@ -1383,6 +1459,27 @@ impl EraProjectileState {
     }
 }
 
+/// The round's max Sub-HP for `fighter` in a style of `family`, before the
+/// modes' and playtests' own (Dramatic Battle's carried health, World
+/// Tour's gauntlet, Kage, the Evil Ryu profiles). Evil Ryu, from his own
+/// slot, has the 864 his profiles have (BC3a, #338); the other bonus
+/// challengers the standard.
+pub(crate) fn era_max_sub_hp(family: EraFamily, fighter: Option<RosterFighter>) -> u16 {
+    use TournamentFighter::{Adon, Birdie, Geki, Gen, Mike, Sagat};
+    match (family, fighter) {
+        (_, Some(RosterFighter::Bonus(BonusChallenger::EvilRyu))) => 864,
+        (EraFamily::Sf3 | EraFamily::Sf4 | EraFamily::Sf5 | EraFamily::Sf6, Some(RosterFighter::Tournament(fighter))) => {
+            match fighter {
+                Gen => 864,
+                Adon | Geki => 912,
+                Sagat | Mike | Birdie => 1008,
+                _ => FULL_SUB_HP,
+            }
+        }
+        _ => FULL_SUB_HP,
+    }
+}
+
 pub(crate) fn projectile_index(slot: u16) -> Option<usize> {
     let offset = usize::from(slot.checked_sub(0x100)?);
     let index = offset / 0x40;
@@ -1469,7 +1566,7 @@ impl Bus<'_> {
     }
 
     pub(crate) fn era_begin_round(&mut self) {
-        use TournamentFighter::{Adon, Birdie, Geki, Gen, Mike, Ryu, Sagat};
+        use TournamentFighter::Ryu;
 
         if !self.era_rules.enabled || self.rb(0xff8003) == 0 {
             return;
@@ -1495,7 +1592,10 @@ impl Bus<'_> {
         self.toggle_state.era.floor = Default::default();
         for (index, ps) in self.era_player_slots().into_iter().enumerate() {
             let Some(ps) = ps else { continue };
-            let fighter = TournamentFighter::from_move_table(self.rl(ps + 0x12));
+            // A bonus challenger's table at his own slot names him (BC3a,
+            // #338); he is none of the twelve.
+            let roster = RosterFighter::from_move_table(self.rl(ps + 0x12));
+            let fighter = roster.and_then(RosterFighter::tournament);
             let pick = if index == 0 && tour.is_some() {
                 state.selections[0]
             } else if let Some(rules) = dramatic {
@@ -1519,7 +1619,7 @@ impl Bus<'_> {
             // SF KESSEN plays the fighter's Super Turbo moves (ADR-0027).
             let style = pick.moveset();
             let previous = state.fighters[index];
-            let carried = !new_match && previous.pick() == pick && previous.fighter == fighter;
+            let carried = !new_match && previous.pick() == pick && previous.roster_fighter() == roster;
             let kessen = pick.loadout.kessen_ration().map(|ration| {
                 let round = self.rb(crate::tasks::ROUND_NO).saturating_add(1);
                 let held = previous.kessen.filter(|_| carried).map_or(0, |kessen| kessen.versatile);
@@ -1543,23 +1643,16 @@ impl Bus<'_> {
                 self.toggle_state.dramatic.health[index]
             } else if index == 0 && tour.is_some_and(|rules| matches!(rules.mission, crate::world_tour::native::MissionKind::SurvivalGauntlet { .. })) {
                 FULL_SUB_HP
+            } else if kage {
+                // Champion Edition Kage has 925 of the standard 1000 vitality.
+                FULL_SUB_HP * 37 / 40
+            } else if profile.is_some() {
+                864
             } else {
-                match (style.family, fighter) {
-                    // Champion Edition Kage has 925 of the standard 1000 vitality.
-                    _ if kage => FULL_SUB_HP * 37 / 40,
-                    _ if profile.is_some() => 864,
-                    (EraFamily::Sf3 | EraFamily::Sf4 | EraFamily::Sf5 | EraFamily::Sf6, fighter) => match fighter {
-                        Some(Gen) => 864,
-                        Some(Adon | Geki) => 912,
-                        Some(Sagat | Mike | Birdie) => 1008,
-                        _ => FULL_SUB_HP,
-                    },
-                    _ => FULL_SUB_HP,
-                }
+                era_max_sub_hp(style.family, roster)
             };
             let mut next = EraFighterState {
                 style,
-                fighter,
                 what_if: fighter.is_some_and(|fighter| {
                     !matches!(style.family, EraFamily::Sf1987 | EraFamily::Sf1Plus)
                         && !crate::era::revisions(fighter, style.family).contains(&style.revision)
@@ -1584,7 +1677,7 @@ impl Bus<'_> {
                 // A new round empties the stun; the match's dizzies still
                 // raise the limit.
                 stun: if carried { previous.stun.next_round() } else { stun::StunState::default() },
-                ..EraFighterState::default()
+                ..EraFighterState::for_roster_fighter(roster)
             };
             next.set_gauge_mode(self.era_gauge_mode(index));
             if index == 0 {
@@ -2512,6 +2605,77 @@ impl EraCombatState {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn checksum(value: &impl crate::canonical::Canonical) -> u64 {
+        let mut out = crate::canonical::CanonicalHasher::new();
+        value.encode(&mut out);
+        out.finish()
+    }
+
+    /// BC3a (#338): a tournament fighter's era state checksums as it did
+    /// before the state could hold a roster fighter, so rollback checksums
+    /// and replays of the twelve are unchanged. The values were taken before
+    /// the widening (`c63c23f`).
+    #[test]
+    fn era_state_of_the_twelve_checksums_as_before_the_roster_widening() {
+        let ryu = EraFighterState {
+            style: StylePick::for_revision(Revision::St, Loadout::Standard),
+            fighter: Some(TournamentFighter::Ryu),
+            sub_hp: 864,
+            max_sub_hp: FULL_SUB_HP,
+            ..EraFighterState::default()
+        };
+        let nobody = EraFighterState::default();
+        assert_eq!((checksum(&ryu), checksum(&nobody)), (1_536_543_542_727_663_784, 16_069_014_183_650_750_932));
+    }
+
+    /// BC3a (#338): the era state can hold a bonus challenger, who is no
+    /// tournament fighter and checksums apart from no one and from the twelve.
+    #[test]
+    fn era_state_holds_a_roster_fighter() {
+        use crate::roster::{BonusChallenger, RosterFighter};
+        let ryu = EraFighterState { fighter: Some(TournamentFighter::Ryu), ..EraFighterState::default() };
+        assert_eq!(ryu.roster_fighter(), Some(RosterFighter::Tournament(TournamentFighter::Ryu)));
+        assert_eq!(EraFighterState::default().roster_fighter(), None);
+
+        let evil = EraFighterState::for_roster_fighter(Some(BonusChallenger::EvilRyu.into()));
+        assert_eq!(evil.roster_fighter(), Some(RosterFighter::Bonus(BonusChallenger::EvilRyu)));
+        assert_eq!(evil.fighter, None, "a bonus challenger is none of the twelve");
+        let bison = EraFighterState::for_roster_fighter(Some(BonusChallenger::Bison.into()));
+        let sums = [checksum(&evil), checksum(&bison), checksum(&ryu), checksum(&EraFighterState::default())];
+        for (i, a) in sums.iter().enumerate() {
+            assert!(sums[i + 1..].iter().all(|b| a != b), "{sums:?}");
+        }
+        assert_eq!(EraFighterState::for_roster_fighter(Some(TournamentFighter::Ryu.into())), ryu);
+    }
+
+    /// BC3a (#338): the round's max Sub-HP comes from the roster fighter.
+    /// The twelve keep their values in every family; Evil Ryu has the 864
+    /// his playtests and the Satsui Awakening give him; the other bonus
+    /// challengers have the standard 960 until their styles say otherwise.
+    #[test]
+    fn max_sub_hp_is_chosen_by_roster_fighter() {
+        use crate::roster::{BonusChallenger, RosterFighter};
+        use TournamentFighter::*;
+        let modern = [EraFamily::Sf3, EraFamily::Sf4, EraFamily::Sf5, EraFamily::Sf6];
+        for family in [EraFamily::Sf1987, EraFamily::Sf1Plus, EraFamily::Sf2, EraFamily::SfZ, EraFamily::Kessen].into_iter().chain(modern) {
+            for fighter in TournamentFighter::ALL {
+                let expected = match fighter {
+                    _ if !modern.contains(&family) => FULL_SUB_HP,
+                    Gen => 864,
+                    Adon | Geki => 912,
+                    Sagat | Mike | Birdie => 1008,
+                    _ => FULL_SUB_HP,
+                };
+                assert_eq!(era_max_sub_hp(family, Some(fighter.into())), expected, "{fighter:?} in {family:?}");
+            }
+            assert_eq!(era_max_sub_hp(family, None), FULL_SUB_HP);
+            assert_eq!(era_max_sub_hp(family, Some(BonusChallenger::EvilRyu.into())), 864, "{family:?}");
+            for challenger in BonusChallenger::ALL.into_iter().filter(|&c| c != BonusChallenger::EvilRyu) {
+                assert_eq!(era_max_sub_hp(family, Some(RosterFighter::Bonus(challenger))), FULL_SUB_HP, "{challenger:?}");
+            }
+        }
+    }
 
     #[test]
     fn st_tiger_knee_waits_for_exact_directions_and_expires_before_advancing() {

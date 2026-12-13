@@ -529,6 +529,13 @@ impl RosterFighter {
         }
     }
 
+    pub const fn bonus(self) -> Option<BonusChallenger> {
+        match self {
+            RosterFighter::Tournament(_) => None,
+            RosterFighter::Bonus(challenger) => Some(challenger),
+        }
+    }
+
     pub const fn name(self) -> &'static str {
         match self {
             RosterFighter::Tournament(fighter) => fighter.name(),

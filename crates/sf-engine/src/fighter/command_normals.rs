@@ -19,9 +19,9 @@
 
 use super::Bus;
 use crate::data_bank::command_normals::CommandNormal;
-use crate::data_bank::fighter_of_table;
+use crate::data_bank::roster_fighter_of_table;
 use crate::era::EraFamily;
-use crate::roster::TournamentFighter;
+use crate::roster::{RosterFighter, TournamentFighter};
 
 /// The 1987 dispatch's down-forward punch at medium and heavy strength.
 const DOWN_FORWARD_PUNCH: u8 = 0x1d;
@@ -33,6 +33,8 @@ const HEAD_PRESS: u8 = 0x19;
 /// Tatsumaki's slots.
 const CRUSHER: u8 = 0x1a;
 const KNEE_PRESS: u8 = 0x1b;
+/// M. Bison's art host, whose slot his `--bison` playtest table takes.
+const BISON_HOST: RosterFighter = RosterFighter::Tournament(crate::data_bank::bison::HOST);
 /// The strength byte's light value.
 const LIGHT: u8 = 1;
 /// The strength byte's medium and heavy values.
@@ -45,11 +47,12 @@ const DOWN: u8 = 4;
 const FORWARD: u8 = 1;
 
 impl Bus<'_> {
-    /// The fighter whose bank table the player structure `ps` runs, when it
-    /// is a bank table.
-    fn bank_fighter(&self, ps: u32) -> Option<TournamentFighter> {
+    /// The roster fighter whose bank table the player structure `ps` runs,
+    /// when it is a bank table: a bonus challenger at his own slot too
+    /// (BC3a, #338).
+    fn bank_fighter(&self, ps: u32) -> Option<RosterFighter> {
         self.data_bank?;
-        fighter_of_table(self.rl(ps + 0x12))
+        roster_fighter_of_table(self.rl(ps + 0x12))
     }
 
     /// Whether `ps` plays a style with the bosses' command normals: SF1+
@@ -65,12 +68,12 @@ impl Bus<'_> {
     /// its input makes a command normal.
     pub(super) fn command_normal_header(&self, ps: u32, entity: u16, mv: u8) -> Option<u32> {
         let normal = match self.bank_fighter(ps)? {
-            TournamentFighter::Eagle if mv == DOWN_FORWARD_PUNCH && self.eb(entity, 0x34) == HEAVY => {
+            RosterFighter::Tournament(TournamentFighter::Eagle) if mv == DOWN_FORWARD_PUNCH && self.eb(entity, 0x34) == HEAVY => {
                 CommandNormal::EagleTwoStickThrust
             }
             // M. Bison in his host's place: forward + HP. His host's own
             // tables leave the pointer empty, so they never reach it.
-            f if f == crate::data_bank::bison::HOST
+            f if f == BISON_HOST
                 && mv == HEAVY_PUNCH
                 && self.eb(entity, 0x34) == HEAVY
                 && self.relative_directions(entity, self.pad_directions(ps)) & (FORWARD | DOWN) == FORWARD =>
@@ -79,11 +82,11 @@ impl Bus<'_> {
             }
             // His Head Press restarted by a punch in its bounce
             // ([`Self::try_skull_diver`]).
-            f if f == crate::data_bank::bison::HOST && mv == HEAD_PRESS && self.eb(entity, 0xa) == HEAD_PRESS => {
+            f if f == BISON_HOST && mv == HEAD_PRESS && self.eb(entity, 0xa) == HEAD_PRESS => {
                 CommandNormal::BisonSkullDiver
             }
             // His Crusher and Knee Press on a light or medium button.
-            f if f == crate::data_bank::bison::HOST && matches!(mv, CRUSHER | KNEE_PRESS) => {
+            f if f == BISON_HOST && matches!(mv, CRUSHER | KNEE_PRESS) => {
                 match (mv, self.eb(entity, 0x34)) {
                     (CRUSHER, LIGHT) => CommandNormal::BisonLightCrusher,
                     (CRUSHER, MEDIUM) => CommandNormal::BisonMediumCrusher,
@@ -104,7 +107,7 @@ impl Bus<'_> {
     /// shows upside down, its spin's other half.
     pub(super) fn bison_crusher_flight(&self, entity: u16) -> Option<bool> {
         let ps = self.el(entity, 0x38);
-        if self.bank_fighter(ps) != Some(crate::data_bank::bison::HOST) || self.eb(entity, 0xa) != CRUSHER {
+        if self.bank_fighter(ps) != Some(BISON_HOST) || self.eb(entity, 0xa) != CRUSHER {
             return None;
         }
         // His host's own table leaves his command normals out.
@@ -125,7 +128,7 @@ impl Bus<'_> {
     pub(super) fn try_skull_diver(&mut self, ps: u32, me: u16) -> bool {
         if self.eb(me, 0xa) != HEAD_PRESS
             || self.eb(me, 9) & 0x80 == 0
-            || self.bank_fighter(ps) != Some(crate::data_bank::bison::HOST)
+            || self.bank_fighter(ps) != Some(BISON_HOST)
             || !self.command_normal_style(ps)
         {
             return false;
@@ -157,7 +160,7 @@ impl Bus<'_> {
         let held = self.relative_directions(entity, self.pad_directions(ps));
         let down = held & DOWN != 0;
         let forward = held & FORWARD != 0;
-        let normal = match self.bank_fighter(ps)? {
+        let normal = match self.bank_fighter(ps)?.tournament()? {
             TournamentFighter::Eagle if !kick && strength == HEAVY && down => CommandNormal::EagleDiveThrust,
             // Not in a forward jump (`jump` 1): its HK is his flying kick.
             TournamentFighter::Lee if kick && strength == HEAVY && forward && !down && jump != 1 => {

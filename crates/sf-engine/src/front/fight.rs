@@ -1631,8 +1631,11 @@ impl Fight {
         (coin, start1)
     }
 
-    fn fighter_display_name(&self, player: u32, fighter: TournamentFighter) -> &'static str {
-        if fighter == TournamentFighter::Ryu {
+    /// The name over `player`'s bar and in the round result: a bonus
+    /// challenger's own from his roster slot (BC3a, #338), Ryu's as his
+    /// awakened or playtest form.
+    fn fighter_display_name(&self, player: u32, fighter: RosterFighter) -> &'static str {
+        if fighter == RosterFighter::Tournament(TournamentFighter::Ryu) {
             if self.machine.satsui_awakening().is_some_and(|form| form.side.fighter_struct() == player) {
                 return "Evil Ryu";
             }
@@ -1727,7 +1730,7 @@ impl Fight {
         // Each bar's fighter by name, in the label's place and colours: a
         // name of up to seven letters from where the label starts, a longer
         // one ending where it ends. A label the ROM did not draw, or whose
-        // fighter is not one of the twelve, stays as it is.
+        // table is no roster fighter's, stays as it is.
         let mut names = Vec::new();
         for (row, label, player) in LABELS {
             let shown = label.bytes().enumerate().filter(|&(i, _)| !wiped(LABEL_COL + i, row)).count();
@@ -1740,7 +1743,7 @@ impl Fight {
             }
             let at = (player + MOVE_TABLE - 0xff8000) as usize;
             let table = u32::from_be_bytes([ram[at], ram[at + 1], ram[at + 2], ram[at + 3]]);
-            let Some(fighter) = TournamentFighter::from_move_table(table) else {
+            let Some(fighter) = RosterFighter::from_move_table(table) else {
                 continue;
             };
             hide(row, (LABEL_COL, LABEL_COL + label.len() - 1));
@@ -1763,7 +1766,7 @@ impl Fight {
             }
             let at = (player + MOVE_TABLE - 0xff8000) as usize;
             let table = u32::from_be_bytes([ram[at], ram[at + 1], ram[at + 2], ram[at + 3]]);
-            let Some(fighter) = TournamentFighter::from_move_table(table) else {
+            let Some(fighter) = RosterFighter::from_move_table(table) else {
                 continue;
             };
             let name = self.fighter_display_name(player, fighter).to_ascii_uppercase();
@@ -2653,6 +2656,76 @@ impl Fight {
 
 #[cfg(test)]
 mod arcade_tests;
+
+#[cfg(test)]
+mod roster_identity_tests {
+    use super::*;
+    use crate::roster::BonusChallenger;
+    use std::path::Path;
+
+    /// The name drawn over Player 1's bar, read back from the layout.
+    fn p1_bar_name(fight: &Fight) -> Vec<u16> {
+        let scene = fight.machine().state.scene();
+        let edits = fight.layout(&scene).expect("an overhaul fight lays out its text");
+        let (row, _, _) = LABELS[0];
+        let y = 8 * row as i32 - 16;
+        let cols = 8 * (LABEL_COL as i32 - 1) - 64..8 * (LABEL_COL + LABEL_CELLS) as i32 - 64;
+        let mut cells: Vec<_> =
+            edits.added.iter().filter(|&&(x, ty, _)| ty == y && cols.contains(&x)).map(|&(x, _, code)| (x, code & 0x3ff)).collect();
+        cells.sort();
+        cells.into_iter().map(|(_, code)| code).collect()
+    }
+
+    fn codes(name: &str) -> Vec<u16> {
+        name.bytes().map(text_code).collect()
+    }
+
+    /// BC3a (#338): a bonus challenger playing a table at his own roster
+    /// slot is named over his bar, as the twelve are.
+    #[test]
+    fn the_bar_names_a_bonus_challenger_from_his_own_slot() {
+        if !Path::new("../../tools/reference/local/roms/sf").is_dir() {
+            eprintln!("skipping: local ROM set is missing");
+            return;
+        }
+        let (_assets, mut fight) = crate::impact::tests::close_local_fight();
+        assert_eq!(p1_bar_name(&fight), codes("RYU"));
+        let at = (LABELS[0].2 + MOVE_TABLE - 0xff8000) as usize;
+        for (challenger, name) in [(BonusChallenger::EvilRyu, "EVIL RYU"), (BonusChallenger::Bison, "M. BISON")] {
+            let mut snapshot = fight.save_netplay_snapshot(0);
+            let table = crate::data_bank::roster_table_address(challenger.into());
+            snapshot.machine.work[at..at + 4].copy_from_slice(&table.to_be_bytes());
+            fight.restore_netplay_snapshot(&snapshot);
+            assert_eq!(p1_bar_name(&fight), codes(name), "{challenger:?}");
+        }
+    }
+
+    /// BC3a (#338): a round begun on a bonus challenger's table at his own
+    /// slot holds him in the era state, with his max Sub-HP; Player 2 stays
+    /// the tournament fighter he was.
+    #[test]
+    fn the_era_state_holds_a_bonus_challenger_from_his_own_slot() {
+        if !Path::new("../../tools/reference/local/roms/sf").is_dir() {
+            eprintln!("skipping: local ROM set is missing");
+            return;
+        }
+        let (_assets, mut fight) = crate::impact::tests::close_local_fight();
+        let era = |fight: &Fight, side: usize| fight.machine.toggle_state().era.fighters[side];
+        let p2 = era(&fight, 1).roster_fighter();
+        assert_eq!(era(&fight, 0).roster_fighter(), Some(TournamentFighter::Ryu.into()));
+        assert!(p2.is_some_and(|f| f.tournament().is_some()), "{p2:?}");
+        let evil = RosterFighter::Bonus(BonusChallenger::EvilRyu);
+        fight.machine.with_bus(|bus| {
+            bus.wl(P1_STRUCT + MOVE_TABLE, crate::data_bank::roster_table_address(evil));
+            bus.era_begin_round();
+        });
+        let state = era(&fight, 0);
+        assert_eq!(state.roster_fighter(), Some(evil));
+        assert_eq!(state.fighter, None);
+        assert_eq!(state.max_sub_hp, 864);
+        assert_eq!(era(&fight, 1).roster_fighter(), p2);
+    }
+}
 
 #[cfg(test)]
 mod impact_tests {

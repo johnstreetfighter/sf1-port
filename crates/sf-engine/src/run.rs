@@ -2740,6 +2740,13 @@ impl PowerOnMachine {
         }
     }
 
+    /// Run `f` with a [`crate::fighter::Bus`] over the machine, for the
+    /// engine's unit tests.
+    #[cfg(test)]
+    pub(crate) fn with_bus<R>(&mut self, f: impl FnOnce(&mut crate::fighter::Bus<'_>) -> R) -> R {
+        f(&mut self.program.bus_with_dsw1(&mut self.state, self.io.dsw1))
+    }
+
     pub(crate) fn try_alpha2_feint(&mut self, directions: [bool; 4]) -> bool {
         let direction = directions.into_iter().enumerate()
             .fold(0, |bits, (index, held)| bits | (u8::from(held) << index));
