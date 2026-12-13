@@ -45,6 +45,12 @@ pub struct PadClaims {
     lost_now: [bool; 2],
     /// Each pad's input on the last frame, or `None` before its baseline.
     last: [Option<PadState>; 2],
+    /// The side each physical pad (by its backend id) first claimed, for the
+    /// run. Its next fresh press goes back to that side when it is `AUTO`
+    /// and open, so a pad keeps its side through a lost cable, a pad that
+    /// comes back under the other number, or the setting scrolled away and
+    /// back.
+    home: Vec<(usize, usize)>,
     /// The claims made since the last [`Self::take_new`]: (side, pad number).
     fresh: Vec<(usize, usize)>,
 }
@@ -69,11 +75,15 @@ fn fixed_pad(device: Device) -> Option<usize> {
 }
 
 impl PadClaims {
-    /// One frame's claims. Under `AUTO`, a pad sending input that no side
-    /// uses claims the first side that is unclaimed or lost; pads are taken in
-    /// number order. Nothing is claimed when `listening` is false (the window
-    /// has no focus), but a loss always counts. A side set to a fixed device
-    /// forgets its claim.
+    /// One frame's claims. Under `AUTO`, a pad whose input changes claims a
+    /// side: its own (the one it first claimed) when that is `AUTO` and
+    /// open, else the first side that is `AUTO` and unclaimed or lost; pads
+    /// are taken in number order. A pad that holds the other side moves to
+    /// its own only when that is unclaimed. A fixed setting wins: a side set
+    /// to `PAD n` keeps that pad, and an `AUTO` claim on it is dropped, so a
+    /// pad never drives both sides. Nothing is claimed when `listening` is
+    /// false (the window has no focus), but a loss always counts. A side set
+    /// to a fixed device forgets its claim.
     pub fn update(&mut self, devices: [Device; 2], pads: &PadFrame, listening: bool) {
         self.lost_now = [false; 2];
         let rose: [bool; 2] = std::array::from_fn(|n| {
@@ -90,6 +100,7 @@ impl PadClaims {
                     self.sides[side] = Claim::Lost;
                     self.lost_now[side] = true;
                 }
+                Claim::Pad(n) if (0..2).any(|other| fixed_pad(devices[other]) == Some(n)) => self.sides[side] = Claim::Unclaimed,
                 _ => {}
             }
         }
@@ -97,14 +108,30 @@ impl PadClaims {
             return;
         }
         for n in 0..2 {
-            if !rose[n] {
+            if !rose[n] || (0..2).any(|side| fixed_pad(devices[side]) == Some(n)) {
                 continue;
             }
-            let in_use = (0..2).any(|side| self.sides[side] == Claim::Pad(n) || fixed_pad(devices[side]) == Some(n));
-            let open = (0..2).find(|&side| devices[side] == Device::Auto && matches!(self.sides[side], Claim::Unclaimed | Claim::Lost));
-            if let (false, Some(side)) = (in_use, open) {
+            let id = pads.ids[n].unwrap_or(n);
+            let holds = (0..2).find(|&side| self.sides[side] == Claim::Pad(n));
+            let home = self.home.iter().find(|(pad, _)| *pad == id).map(|&(_, side)| side);
+            let open = |side: usize, lost_too: bool| {
+                devices[side] == Device::Auto && (self.sides[side] == Claim::Unclaimed || (lost_too && self.sides[side] == Claim::Lost))
+            };
+            let target = match (holds, home) {
+                (Some(held), Some(home)) if home != held && open(home, false) => Some(home),
+                (Some(_), _) => None,
+                (None, Some(home)) if open(home, true) => Some(home),
+                (None, _) => (0..2).find(|&side| open(side, true)),
+            };
+            if let Some(side) = target {
+                if let Some(held) = holds {
+                    self.sides[held] = Claim::Unclaimed;
+                }
                 self.sides[side] = Claim::Pad(n);
                 self.fresh.push((side, n));
+                if home.is_none() {
+                    self.home.push((id, side));
+                }
             }
         }
     }

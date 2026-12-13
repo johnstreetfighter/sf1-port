@@ -11,6 +11,8 @@ use minifb::Key;
 use sf_engine::front::rebind::Press;
 use sf_engine::front::settings::Device;
 use sf_host::bindings::{BindingsTable, CLASSIC_PAD, DEFAULT_BINDINGS, DEFAULT_MENU_PAD};
+use sf_engine::config::MatchConfig;
+use sf_engine::front::settings::{Row, Settings, SettingsScreen};
 use sf_host::input::{claim_note, driving_pads, frame_inputs_from, source, PadClaims, Source};
 use sf_host::pads::{stick_past_deadzone, PadButton, PadFrame, PadState, Slots};
 
@@ -178,7 +180,7 @@ fn an_older_file_with_tab_on_a_player_or_cabinet_key_leaves_only_the_filters_key
 }
 
 fn frame(pads: [Option<PadState>; 2], seen: [bool; 2], lost: [bool; 2]) -> PadFrame {
-    PadFrame { pads, seen, lost, pressed: None }
+    PadFrame { pads, seen, lost, pressed: None, ids: [None; 2] }
 }
 
 #[test]
@@ -500,4 +502,89 @@ fn the_first_press_of_a_frame_is_named() {
         "a key wins a tie, and Esc is reported for the walk"
     );
     let _ = DEFAULT_MENU_PAD;
+}
+
+#[test]
+fn a_pad_keeps_its_side_when_the_device_setting_is_scrolled_away_and_back() {
+    let t = DEFAULT_BINDINGS;
+    let mut claims = primed();
+    let pad0 = frame([pressed_pad(), silent_pad()], [true, true], [false; 2]);
+    let silent = frame([silent_pad(), silent_pad()], [true, true], [false; 2]);
+    step(&t, &mut claims, [Device::Auto; 2], &pad0, &[]);
+    assert_eq!(claims.take_new(), vec![(0, 0)]);
+    // P1 DEVICE is scrolled to KEYBOARD with the pad itself, which is pressed
+    // on the way: P2 is AUTO and open, so it is P2's for now.
+    step(&t, &mut claims, [Device::Keyboard, Device::Auto], &silent, &[]);
+    step(&t, &mut claims, [Device::Keyboard, Device::Auto], &pad0, &[]);
+    step(&t, &mut claims, [Device::Keyboard, Device::Auto], &silent, &[]);
+    // Back on AUTO: the pad's next press returns it to P1, and P2 is free again.
+    step(&t, &mut claims, [Device::Auto; 2], &silent, &[]);
+    claims.take_new();
+    let i = step(&t, &mut claims, [Device::Auto; 2], &pad0, &[Key::U]);
+    assert_eq!(claims.take_new(), vec![(0, 0)], "the pad is P1 again");
+    assert!(i.p1.buttons[0] && i.p2.buttons[0], "P1 from the pad, P2 back on the keyboard");
+    assert_eq!(driving_pads([Device::Auto; 2], &pad0, &claims), [Some(0), None]);
+}
+
+#[test]
+fn a_pad_lost_and_back_returns_to_its_own_side_even_when_the_other_side_is_open() {
+    let t = DEFAULT_BINDINGS;
+    let mut claims = primed();
+    step(&t, &mut claims, [Device::Auto; 2], &frame([pressed_pad(), silent_pad()], [true, true], [false; 2]), &[]);
+    step(&t, &mut claims, [Device::Auto; 2], &frame([silent_pad(), silent_pad()], [true, true], [false; 2]), &[]);
+    step(&t, &mut claims, [Device::Auto; 2], &frame([silent_pad(), pressed_pad()], [true, true], [false; 2]), &[]);
+    assert_eq!(claims.take_new(), vec![(0, 0), (1, 1)]);
+    // The P1 pad is lost and stays away; the P2 pad is lost and back, and
+    // pressed, while P1 is AUTO and open: it is P2 again, not P1.
+    step(&t, &mut claims, [Device::Auto; 2], &frame([None, None], [true, true], [true, true]), &[]);
+    step(&t, &mut claims, [Device::Auto; 2], &frame([None, silent_pad()], [true, true], [false; 2]), &[]);
+    step(&t, &mut claims, [Device::Auto; 2], &frame([None, pressed_pad()], [true, true], [false; 2]), &[]);
+    assert_eq!(claims.take_new(), vec![(1, 1)], "back to P2, not the open P1");
+}
+
+#[test]
+fn two_pads_lost_and_back_in_the_other_order_keep_their_sides() {
+    let t = DEFAULT_BINDINGS;
+    let ids = |a: usize, b: usize| PadFrame { ids: [Some(a), Some(b)], ..PadFrame::default() };
+    let with = |pads: [Option<PadState>; 2], lost: [bool; 2], a: usize, b: usize| PadFrame { pads, lost, seen: [true; 2], ..ids(a, b) };
+    let mut claims = PadClaims::default();
+    // Physical pads 7 and 3 hold numbers 0 and 1: 7 is pressed first (P1), then 3 (P2).
+    step(&t, &mut claims, [Device::Auto; 2], &with([silent_pad(), silent_pad()], [false; 2], 7, 3), &[]);
+    step(&t, &mut claims, [Device::Auto; 2], &with([pressed_pad(), silent_pad()], [false; 2], 7, 3), &[]);
+    step(&t, &mut claims, [Device::Auto; 2], &with([silent_pad(), pressed_pad()], [false; 2], 7, 3), &[]);
+    assert_eq!(claims.take_new(), vec![(0, 0), (1, 1)]);
+    // Both are lost. Pad 3 returns first and takes number 0, then pad 7 takes number 1.
+    step(&t, &mut claims, [Device::Auto; 2], &with([None, None], [true, true], 7, 3), &[]);
+    step(&t, &mut claims, [Device::Auto; 2], &with([silent_pad(), None], [false; 2], 3, 7), &[]);
+    step(&t, &mut claims, [Device::Auto; 2], &with([silent_pad(), silent_pad()], [false; 2], 3, 7), &[]);
+    step(&t, &mut claims, [Device::Auto; 2], &with([pressed_pad(), silent_pad()], [false; 2], 3, 7), &[]);
+    step(&t, &mut claims, [Device::Auto; 2], &with([silent_pad(), pressed_pad()], [false; 2], 3, 7), &[]);
+    assert_eq!(claims.take_new(), vec![(1, 0), (0, 1)], "pad 3 is P2's and pad 7 is P1's, whichever number they hold");
+}
+
+#[test]
+fn a_fixed_setting_wins_so_one_pad_never_drives_both_sides() {
+    let t = DEFAULT_BINDINGS;
+    let mut claims = primed();
+    let pads = frame([silent_pad(), pressed_pad()], [true, true], [false; 2]);
+    step(&t, &mut claims, [Device::Auto; 2], &pads, &[]);
+    assert_eq!(claims.take_new(), vec![(0, 1)], "P1 is claimed by PAD 2");
+    // P2 DEVICE is set to PAD 2: the setting keeps the pad, P1 goes back to the keyboard.
+    let devices = [Device::Auto, Device::Pad2];
+    let silent = frame([silent_pad(), silent_pad()], [true, true], [false; 2]);
+    let i = step(&t, &mut claims, devices, &silent, &[Key::Right]);
+    assert_eq!(i.p1.directions, [true, false, false, false], "P1 is on the keyboard");
+    assert!(i.pads[0].is_none() && i.pads[1].is_some(), "only P2 is on the pad");
+    assert_eq!(source(Device::Auto, 0, &silent, &claims), Source::Keyboard);
+    assert_eq!(driving_pads(devices, &silent, &claims), [None, Some(1)]);
+    // The Controls tab names the pad once, on P2's row.
+    let mut settings = Settings::default();
+    settings.devices = devices;
+    let mut screen = SettingsScreen::open(MatchConfig::default(), settings);
+    screen.set_pad_names([Some("First Pad".to_owned()), Some("Wireless Controller".to_owned())], driving_pads(devices, &silent, &claims));
+    assert_eq!(screen.value(Row::Device(0)), "AUTO");
+    assert_eq!(screen.value(Row::Device(1)), "PAD 2: WIRELESS CONTROLLER");
+    // The other pad, pressed, claims P1.
+    step(&t, &mut claims, devices, &frame([pressed_pad(), silent_pad()], [true, true], [false; 2]), &[]);
+    assert_eq!(claims.take_new(), vec![(0, 0)]);
 }
