@@ -691,44 +691,99 @@ fn a_released_wave_offers_no_bonus_challenger_whose_slot_is_not_built() {
     assert!(!wide_frame(&out.frame));
 }
 
-/// The interior of `side`'s large frame, where the bust is drawn.
-fn panel_interior(frame: &Frame, layout: &SelectScreen, side: usize) -> Vec<u32> {
-    let (x, y, w, h) = layout.panel_rect(side);
-    (y + 2..y + h - 2).flat_map(|yy| (x + 2..x + w - 2).map(move |xx| (xx, yy))).map(|(xx, yy)| px(frame, xx, yy)).collect()
+/// A pack VS bust, transparent pixels on the VS backdrop.
+fn pack_bust(challenger: &str) -> Option<Bust> {
+    let bytes = std::fs::read(Path::new(PACK).join(challenger).join("vs-bust.png")).ok()?;
+    Some(sf_video::busts::bust_from_png(&bytes).expect("the pack's VS bust decodes"))
+}
+
+/// `bust` in grey, 48 by 48, zero mean and unit spread.
+fn grey48(bust: &Bust) -> Vec<f64> {
+    let mut g: Vec<f64> = (0..48 * 48)
+        .map(|i| {
+            let p = bust.argb[(i / 48) * bust.height / 48 * bust.width + (i % 48) * bust.width / 48];
+            f64::from((p >> 16 & 0xff) * 3 + (p >> 8 & 0xff) * 6 + (p & 0xff)) / 10.0
+        })
+        .collect();
+    let mean = g.iter().sum::<f64>() / g.len() as f64;
+    g.iter_mut().for_each(|v| *v -= mean);
+    let spread = (g.iter().map(|v| v * v).sum::<f64>() / g.len() as f64).sqrt();
+    g.iter_mut().for_each(|v| *v /= spread);
+    g
+}
+
+/// How alike `a` and `b` look: their greys' correlation.
+fn alike(a: &Bust, b: &Bust) -> f64 {
+    grey48(a).iter().zip(grey48(b)).map(|(x, y)| x * y).sum::<f64>() / (48.0 * 48.0)
 }
 
 #[test]
-fn a_bonus_challengers_pack_bust_faces_his_opponent_on_either_side_as_ryus_rom_bust_does() {
+fn each_pack_bust_is_held_facing_the_way_of_the_rom_busts_it_was_drawn_from() {
     let Some(a) = assets() else { return };
-    let font = RomFont::new(&a.gfx4, &a.maincpu);
-    let rom = SelectArt::from_rom(&a);
-    let ryu = decode_select_busts(&a)[0].take().expect("Ryu's ROM bust");
-    assert_eq!(rom.bust(TournamentFighter::Ryu.into()).map(|b| &b.argb), Some(&ryu.argb), "the select's Ryu");
-    // The art pack holds its VS busts facing right, the opposite of the
-    // ROM busts in the select's art: Evil Ryu here wears Ryu's bust as the
-    // pack would hold it.
-    let art = rom.with_pack_bust(BonusChallenger::EvilRyu.into(), ryu.mirrored());
-    let wave = BonusChallenger::WAVE_1;
-    let fourteen = || SelectScreen::local_with_bonus(&MatchConfig::default(), &TournamentFighter::ALL, &wave);
-    let to_evil_ryu = |select: &mut SelectScreen, side: usize| {
-        select.apply_side(side, sf_engine::roster::MenuInput::Down);
-        while select.roster_fighter(side) != BonusChallenger::EvilRyu.into() {
-            assert!(select.apply_side(side, sf_engine::roster::MenuInput::Right).is_some());
-        }
+    let (Some(evil), Some(bison)) = (pack_bust("evil-ryu"), pack_bust("bison")) else {
+        eprintln!("skipping: no art pack");
+        return;
     };
-    // Ryu on P1 against Evil Ryu on P2, then the swap.
-    let mut ryu_p1 = fourteen();
-    to_evil_ryu(&mut ryu_p1, 1);
-    let mut evil_p1 = fourteen();
-    to_evil_ryu(&mut evil_p1, 0);
-    evil_p1.apply_side(1, sf_engine::roster::MenuInput::Left);
-    assert_eq!(evil_p1.roster_fighter(1), TournamentFighter::Ryu.into());
-    let (ryu_first, evil_first) = (ryu_p1.render(&font, &art), evil_p1.render(&font, &art));
-    let rom_p1 = panel_interior(&ryu_first, &ryu_p1, 0);
-    let rom_p2 = panel_interior(&evil_first, &evil_p1, 1);
-    assert_ne!(rom_p1, rom_p2, "P1's bust is mirrored, P2's is not");
-    assert!(panel_shows(&ryu_first, &ryu_p1, 0, &ryu.mirrored()), "Ryu's bust on P1 faces P2");
-    assert!(panel_shows(&evil_first, &evil_p1, 1, &ryu), "Ryu's bust on P2 faces P1");
-    assert_eq!(panel_interior(&evil_first, &evil_p1, 0), rom_p1, "the pack bust on P1 is drawn as Ryu's on P1");
-    assert_eq!(panel_interior(&ryu_first, &ryu_p1, 1), rom_p2, "the pack bust on P2 is drawn as Ryu's on P2");
+    // The select's ROM busts all face left. Evil Ryu's was redrawn from
+    // Ryu's VS bust as the VS screen shows it on the left, facing right.
+    let rom = decode_select_busts(&a);
+    let ryu = rom[0].as_ref().unwrap();
+    assert!(alike(&evil, &ryu.mirrored()) > alike(&evil, ryu) + 0.3, "Evil Ryu's bust faces right");
+    // Bison's was drawn facing left after Sagat's, Retsu's and Mike's.
+    let refs = [11, 2, 5].map(|i| rom[i].as_ref().unwrap());
+    let held: f64 = refs.iter().map(|r| alike(&bison, r)).sum();
+    let turned: f64 = refs.iter().map(|r| alike(&bison, &r.mirrored())).sum();
+    assert!(held > turned + 0.1, "Bison's bust faces left: {held:.3} against {turned:.3}");
+    assert!(!sf_engine::front::select::pack_bust_faces_right(BonusChallenger::Bison));
+    assert!(sf_engine::front::select::pack_bust_faces_right(BonusChallenger::EvilRyu));
+}
+
+#[test]
+fn every_vs_bust_faces_right_on_p1_and_left_on_p2_the_twelve_and_both_challengers() {
+    use sf_engine::roster::MenuInput::{Down, Left, Right};
+    let Some(a) = assets() else { return };
+    let (Some(evil), Some(bison)) = (pack_bust("evil-ryu"), pack_bust("bison")) else {
+        eprintln!("skipping: no art pack");
+        return;
+    };
+    let font = RomFont::new(&a.gfx4, &a.maincpu);
+    let art = SelectArt::from_rom(&a)
+        .with_pack_bust(BonusChallenger::EvilRyu, sf_video::busts::bust_from_png(&std::fs::read(Path::new(PACK).join("evil-ryu/vs-bust.png")).unwrap()).unwrap())
+        .with_pack_bust(BonusChallenger::Bison, sf_video::busts::bust_from_png(&std::fs::read(Path::new(PACK).join("bison/vs-bust.png")).unwrap()).unwrap());
+    let wave = BonusChallenger::WAVE_1;
+    let to = |select: &mut SelectScreen, side: usize, who: RosterFighter| {
+        if who.tournament().is_none() {
+            select.apply_side(side, Down);
+        }
+        for step in [Right, Left] {
+            for _ in 0..7 {
+                if select.roster_fighter(side) == who {
+                    return;
+                }
+                select.apply_side(side, step);
+            }
+        }
+        assert_eq!(select.roster_fighter(side), who);
+    };
+    // Facing right as held: Evil Ryu's file. Facing left: Bison's file and
+    // the select's ROM busts.
+    let ryu_left = decode_select_busts(&a)[0].take().unwrap();
+    let ryu_right = ryu_left.mirrored();
+    let (evil_right, evil_left) = (evil.mirrored().mirrored(), evil.mirrored());
+    let (bison_right, bison_left) = (bison.mirrored(), bison.mirrored().mirrored());
+    let ryu: RosterFighter = TournamentFighter::Ryu.into();
+    let cases: [(RosterFighter, RosterFighter, &Bust, &Bust); 4] = [
+        (BonusChallenger::EvilRyu.into(), BonusChallenger::Bison.into(), &evil_right, &bison_left),
+        (BonusChallenger::Bison.into(), BonusChallenger::EvilRyu.into(), &bison_right, &evil_left),
+        (ryu, BonusChallenger::Bison.into(), &ryu_right, &bison_left),
+        (BonusChallenger::Bison.into(), ryu, &bison_right, &ryu_left),
+    ];
+    for (p1, p2, p1_bust, p2_bust) in cases {
+        let mut select = SelectScreen::local_with_bonus(&MatchConfig::default(), &TournamentFighter::ALL, &wave);
+        to(&mut select, 0, p1);
+        to(&mut select, 1, p2);
+        let frame = select.render(&font, &art);
+        assert!(panel_shows(&frame, &select, 0, p1_bust), "{p1:?} on P1 faces right");
+        assert!(panel_shows(&frame, &select, 1, p2_bust), "{p2:?} on P2 faces left");
+    }
 }

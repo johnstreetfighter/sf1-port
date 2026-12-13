@@ -84,6 +84,9 @@ fn bison_playtest(args: &[String]) -> bool {
 }
 
 const BISON_TITLE: &str = "Street Fighter 1987 playtest: M. Bison in Sagat's place";
+/// The wave 1 challengers' approved VS busts in the art pack (#349).
+const EVIL_RYU_VS_BUST: &[u8] = include_bytes!("../../../assets/sf1-port-art/evil-ryu/vs-bust.png");
+const BISON_VS_BUST: &[u8] = include_bytes!("../../../assets/sf1-port-art/bison/vs-bust.png");
 
 /// The `--roms` directory or archive, when given.
 fn roms_arg(args: &[String]) -> Option<PathBuf> {
@@ -437,6 +440,17 @@ impl Game {
             .with_binds(self.bindings.binds(), BindingsTable::default().binds());
         if let Some((id, error)) = self.look_failed.take() {
             session.look_failed(&id, &error);
+        }
+        // The wave 1 challengers' approved VS busts for the select's large
+        // frames, held as the pack's files hold them.
+        for (challenger, png) in [
+            (sf_engine::roster::BonusChallenger::EvilRyu, EVIL_RYU_VS_BUST),
+            (sf_engine::roster::BonusChallenger::Bison, BISON_VS_BUST),
+        ] {
+            match sf_video::busts::bust_from_png(png) {
+                Ok(bust) => session = session.with_bonus_select_art(challenger, Some(bust), None),
+                Err(error) => eprintln!("{challenger:?}'s VS bust: {error}"),
+            }
         }
         if let Some(art) = &art {
             session = session.with_title_pieces(&art.title);

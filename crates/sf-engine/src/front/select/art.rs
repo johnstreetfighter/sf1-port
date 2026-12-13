@@ -64,16 +64,17 @@ impl SelectArt {
         self
     }
 
-    /// `fighter`'s VS bust from the art pack, which holds it facing right
-    /// (Evil Ryu's and Bison's `vs-bust.png` both do): the draw turns it
-    /// so that it faces the opponent on either side, as the ROM's busts do.
-    pub fn with_pack_bust(mut self, fighter: RosterFighter, bust: Bust) -> Self {
-        self.busts[fighter.slot() as usize] = Some(bust);
-        self.faces_right[fighter.slot() as usize] = true;
+    /// `challenger`'s approved VS bust from the art pack, held as its file
+    /// holds it ([`pack_bust_faces_right`]): the draw turns it to face the
+    /// opponent on either side, as the ROM's busts do.
+    pub fn with_pack_bust(mut self, challenger: BonusChallenger, bust: Bust) -> Self {
+        let slot = RosterFighter::from(challenger).slot() as usize;
+        self.busts[slot] = Some(bust);
+        self.faces_right[slot] = pack_bust_faces_right(challenger);
         self
     }
 
-    /// Whether `fighter`'s bust faces right as held; see [`Self::with_pack_bust`].
+    /// Whether `fighter`'s bust faces right as held: the ROM's face left.
     pub fn bust_faces_right(&self, fighter: RosterFighter) -> bool {
         self.faces_right[fighter.slot() as usize]
     }
@@ -101,6 +102,15 @@ impl SelectArt {
     pub fn stance(&self, fighter: RosterFighter) -> Option<&Stance> {
         self.stances[fighter.slot() as usize].as_ref()
     }
+}
+
+/// Which way a challenger's `vs-bust.png` in the art pack faces as the
+/// file holds it, measured against the ROM busts each was drawn from
+/// (#349): Evil Ryu's was redrawn from Ryu's VS bust as the VS screen shows
+/// it on the left, so it faces right; Bison's was drawn facing left after
+/// Sagat's, Retsu's and Mike's, as the ROM busts in the select face.
+pub const fn pack_bust_faces_right(challenger: BonusChallenger) -> bool {
+    matches!(challenger, BonusChallenger::EvilRyu)
 }
 
 /// A wave 1 challenger's 16 colours: his 15 pens from his file under

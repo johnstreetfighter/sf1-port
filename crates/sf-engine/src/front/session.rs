@@ -817,7 +817,7 @@ impl GameSession {
     ) -> Self {
         let mut art = Arc::try_unwrap(std::mem::take(&mut self.select_art)).unwrap_or_else(|_| SelectArt::from_rom(&self.assets));
         if let Some(bust) = bust {
-            art = art.with_pack_bust(challenger.into(), bust);
+            art = art.with_pack_bust(challenger, bust);
         }
         if let Some(pens) = stance {
             art = art.with_bonus_stance_pens(challenger, pens);

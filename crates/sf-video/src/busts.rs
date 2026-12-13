@@ -66,6 +66,29 @@ impl Bust {
     }
 }
 
+/// A VS bust from an art-pack PNG (indexed or RGBA), in the file's own
+/// colours, its transparent pixels on the VS backdrop (`0x111`), held the
+/// way the file holds it.
+pub fn bust_from_png(bytes: &[u8]) -> Result<Bust, String> {
+    let mut decoder = png::Decoder::new(std::io::Cursor::new(bytes));
+    decoder.set_transformations(png::Transformations::EXPAND | png::Transformations::ALPHA);
+    let mut reader = decoder.read_info().map_err(|e| format!("not a PNG: {e}"))?;
+    let mut buf = vec![0; reader.output_buffer_size()];
+    let info = reader.next_frame(&mut buf).map_err(|e| format!("not a PNG: {e}"))?;
+    if info.bit_depth != png::BitDepth::Eight || info.color_type != png::ColorType::Rgba {
+        return Err(format!("a {:?} {:?} PNG, not 8-bit colour", info.bit_depth, info.color_type));
+    }
+    let (width, height) = (info.width as usize, info.height as usize);
+    let argb = buf[..width * height * 4]
+        .chunks(4)
+        .map(|p| match p[3] {
+            0 => 0xff11_1111,
+            _ => 0xff00_0000 | u32::from(p[0]) << 16 | u32::from(p[1]) << 8 | u32::from(p[2]),
+        })
+        .collect();
+    Ok(Bust { argb, width, height })
+}
+
 /// The busts for the portrait select, all facing the same way. The VS
 /// screen draws the player's bust on the left facing right and the
 /// opponent's on the right facing left, so the left-side busts (Ryu's)

@@ -42,7 +42,7 @@ mod art;
 mod cursor;
 mod motion;
 
-pub use art::{bonus_colours, SelectArt};
+pub use art::{bonus_colours, pack_bust_faces_right, SelectArt};
 use motion::{MoveCue, SideMotion};
 
 /// Where a mode's pieces sit, in pixels inside the gold frame (today's
