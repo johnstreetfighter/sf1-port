@@ -327,8 +327,8 @@ impl BonusChallenger {
         match self {
             BonusChallenger::EvilRyu => "Evil Ryu",
             BonusChallenger::Bison => "M. Bison",
-            BonusChallenger::GouHibiki => "Gou Hibiki",
-            BonusChallenger::Dan => "Dan Hibiki",
+            BonusChallenger::GouHibiki => "Gou",
+            BonusChallenger::Dan => "Dan",
             BonusChallenger::Gouken => "Gouken",
             BonusChallenger::Akuma => "Akuma",
             BonusChallenger::Goutetsu => "Goutetsu",
@@ -342,8 +342,8 @@ impl BonusChallenger {
             BonusChallenger::Rolento => "Rolento",
             BonusChallenger::Sodom => "Sodom",
             BonusChallenger::Rose => "Rose",
-            BonusChallenger::Nash => "Charlie Nash",
-            BonusChallenger::Haggar => "Mike Haggar",
+            BonusChallenger::Nash => "Nash",
+            BonusChallenger::Haggar => "Haggar",
             BonusChallenger::Zangief => "Zangief",
             BonusChallenger::Vega => "Vega",
             BonusChallenger::Balrog => "Balrog",
@@ -359,7 +359,7 @@ impl BonusChallenger {
     /// The short caption a select tile has room for.
     pub const fn short_name(self) -> &'static str {
         match self {
-            BonusChallenger::EvilRyu => "E. Ryu",
+            BonusChallenger::EvilRyu => "Evil Ryu",
             BonusChallenger::Bison => "Bison",
             BonusChallenger::GouHibiki => "Gou",
             BonusChallenger::Dan => "Dan",
