@@ -25,24 +25,121 @@ pub enum Source {
     Idle,
 }
 
-/// The pad number a side's device names, if any: `AUTO` names `PAD 1` for
-/// P1 and `PAD 2` for P2 once that number has held a pad.
-fn pad_number(device: Device, side: usize, pads: &PadFrame) -> Option<usize> {
+/// Which pad each side has claimed under `AUTO`. A pad claims a side when it
+/// first sends input (a button, the d-pad, or the stick past its deadzone),
+/// not when it connects, so a pad that never sends input (a virtual pad, a
+/// wheel) takes nothing. The first pad pressed is P1's, the next different
+/// one P2's. A claimed pad that is lost idles its side until a pad is pressed
+/// again; the keyboard never takes over on its own.
+///
+/// This is host-side routing only: replays, netplay and rollback see the
+/// player inputs it yields, never the claims. It lives for the session of the
+/// program (leaving a fight or going back to the menu keeps it) and is not
+/// saved.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct PadClaims {
+    sides: [Claim; 2],
+    /// The sides whose claimed pad was lost on this frame.
+    lost_now: [bool; 2],
+    /// The claims made since the last [`Self::take_new`]: (side, pad number).
+    fresh: Vec<(usize, usize)>,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum Claim {
+    /// Nothing has claimed the side: the keyboard drives it.
+    #[default]
+    Unclaimed,
+    Pad(usize),
+    /// The claimed pad was lost: the side idles.
+    Lost,
+}
+
+/// The pad number a fixed device names.
+fn fixed_pad(device: Device) -> Option<usize> {
     match device {
-        Device::Keyboard => None,
         Device::Pad1 => Some(0),
         Device::Pad2 => Some(1),
-        Device::Auto => pads.seen[side].then_some(side),
+        Device::Keyboard | Device::Auto => None,
     }
 }
 
-/// What drives `side` this frame.
-pub fn source(device: Device, side: usize, pads: &PadFrame) -> Source {
-    match pad_number(device, side, pads) {
-        None => Source::Keyboard,
-        Some(n) if pads.pads[n].is_some() => Source::Pad(n),
-        Some(_) => Source::Idle,
+impl PadClaims {
+    /// One frame's claims. Under `AUTO`, a pad sending input that no side
+    /// uses claims the first side that is unclaimed or lost; pads are taken in
+    /// number order. Nothing is claimed when `listening` is false (the window
+    /// has no focus), but a loss always counts. A side set to a fixed device
+    /// forgets its claim.
+    pub fn update(&mut self, devices: [Device; 2], pads: &PadFrame, listening: bool) {
+        self.lost_now = [false; 2];
+        for side in 0..2 {
+            match self.sides[side] {
+                _ if devices[side] != Device::Auto => self.sides[side] = Claim::Unclaimed,
+                Claim::Pad(n) if pads.lost[n] => {
+                    self.sides[side] = Claim::Lost;
+                    self.lost_now[side] = true;
+                }
+                _ => {}
+            }
+        }
+        if !listening {
+            return;
+        }
+        for n in 0..2 {
+            if !pads.pads[n].is_some_and(|pad| pad.active()) {
+                continue;
+            }
+            let in_use = (0..2).any(|side| self.sides[side] == Claim::Pad(n) || fixed_pad(devices[side]) == Some(n));
+            let open = (0..2).find(|&side| devices[side] == Device::Auto && matches!(self.sides[side], Claim::Unclaimed | Claim::Lost));
+            if let (false, Some(side)) = (in_use, open) {
+                self.sides[side] = Claim::Pad(n);
+                self.fresh.push((side, n));
+            }
+        }
     }
+
+    /// The claims made since the last call: (side, pad number), for the log.
+    pub fn take_new(&mut self) -> Vec<(usize, usize)> {
+        std::mem::take(&mut self.fresh)
+    }
+}
+
+/// The log line for a claim: `P1 claimed by PAD 2: <name>`.
+pub fn claim_note(side: usize, pad: usize, name: &str) -> String {
+    format!("P{} claimed by PAD {}: {name}", side + 1, pad + 1)
+}
+
+/// Whether `side`'s pad was lost on this frame.
+fn side_pad_lost(device: Device, side: usize, pads: &PadFrame, claims: &PadClaims) -> bool {
+    match device {
+        Device::Keyboard => false,
+        Device::Auto => claims.lost_now[side],
+        fixed => fixed_pad(fixed).is_some_and(|n| pads.lost[n]),
+    }
+}
+
+/// What drives `side` this frame. `claims` is up to date for the frame
+/// ([`PadClaims::update`]).
+pub fn source(device: Device, side: usize, pads: &PadFrame, claims: &PadClaims) -> Source {
+    let pad = |n: usize| if pads.pads[n].is_some() { Source::Pad(n) } else { Source::Idle };
+    match device {
+        Device::Keyboard => Source::Keyboard,
+        Device::Auto => match claims.sides[side] {
+            Claim::Unclaimed => Source::Keyboard,
+            Claim::Pad(n) => pad(n),
+            Claim::Lost => Source::Idle,
+        },
+        fixed => pad(fixed_pad(fixed).expect("a fixed pad")),
+    }
+}
+
+/// The pad number driving each side this frame, if any (for the Controls
+/// tab's pad names).
+pub fn driving_pads(devices: [Device; 2], pads: &PadFrame, claims: &PadClaims) -> [Option<usize>; 2] {
+    std::array::from_fn(|side| match source(devices[side], side, pads, claims) {
+        Source::Pad(n) => Some(n),
+        Source::Keyboard | Source::Idle => None,
+    })
 }
 
 fn pad_player(pad: &PadState, bindings: &PadBindings) -> PlayerInputs {
@@ -65,16 +162,19 @@ fn pad_menu(pad: &PadState, buttons: &[PadButton; 5], filter: Option<PadButton>)
 }
 
 /// One frame's inputs when `down` tells which keys are held, `pressed` is
-/// the key first pressed this frame, and `pads` is the pads' frame. A pad
+/// the key first pressed this frame, `pads` is the pads' frame and `claims`
+/// the pads' claims on the sides (updated here). A pad
 /// side's Options is also its cabinet Start and its Share its coin, so the
 /// 1987 cabinet plays from the pads.
 pub fn frame_inputs_from(
     table: &BindingsTable,
     devices: [Device; 2],
     pads: &PadFrame,
+    claims: &mut PadClaims,
     down: impl Fn(Key) -> bool,
     pressed: Option<Key>,
 ) -> FrameInputs {
+    claims.update(devices, pads, true);
     let keys = [&table.p1, &table.p2];
     let pad_bindings = [&table.p1_pad, &table.p2_pad];
     let mut inputs = FrameInputs {
@@ -90,7 +190,7 @@ pub fn frame_inputs_from(
         ..FrameInputs::default()
     };
     for side in 0..2 {
-        let player = match source(devices[side], side, pads) {
+        let player = match source(devices[side], side, pads, claims) {
             Source::Keyboard => {
                 let i = keys[side].inputs(&down);
                 PlayerInputs {
@@ -112,7 +212,7 @@ pub fn frame_inputs_from(
         } else {
             inputs.p2 = player;
         }
-        inputs.pad_lost[side] = pad_number(devices[side], side, pads).is_some_and(|n| pads.lost[n]);
+        inputs.pad_lost[side] = side_pad_lost(devices[side], side, pads, claims);
     }
     inputs.press = match (pressed.and_then(|k| key_to_name(k).ok()), pads.pressed) {
         (Some(key), _) => Some(Press::Key(key)),
@@ -125,15 +225,22 @@ pub fn frame_inputs_from(
 /// One frame's inputs from the game window's keyboard and the pads.
 /// Nothing is held while the window is not focused, but a pad lost still
 /// counts.
-pub fn frame_inputs(keyboard: &mut Keyboard, table: &BindingsTable, devices: [Device; 2], pads: &PadFrame) -> FrameInputs {
+pub fn frame_inputs(
+    keyboard: &mut Keyboard,
+    table: &BindingsTable,
+    devices: [Device; 2],
+    pads: &PadFrame,
+    claims: &mut PadClaims,
+) -> FrameInputs {
     if !keyboard.has_focus() {
+        claims.update(devices, pads, false);
         return FrameInputs {
-            pad_lost: std::array::from_fn(|side| pad_number(devices[side], side, pads).is_some_and(|n| pads.lost[n])),
+            pad_lost: std::array::from_fn(|side| side_pad_lost(devices[side], side, pads, claims)),
             ..FrameInputs::default()
         };
     }
     let pressed = keyboard.take_pressed();
-    frame_inputs_from(table, devices, pads, |k| keyboard.is_down(k), pressed)
+    frame_inputs_from(table, devices, pads, claims, |k| keyboard.is_down(k), pressed)
 }
 
 /// The development launcher's pads. Once a frame, `PAD 1`'s inputs are

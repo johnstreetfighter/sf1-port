@@ -41,7 +41,7 @@ use sf_host::audio::{Audio, Gains, SoundStart};
 use sf_host::bindings::BindingsTable;
 use sf_host::files::{self, Files};
 use sf_host::gpu_window::{self, Driver, VideoMode, WindowState};
-use sf_host::input::frame_inputs;
+use sf_host::input::{claim_note, driving_pads, frame_inputs, PadClaims};
 use sf_host::jukebox::{Action, Deck};
 use sf_host::keys::Keyboard;
 use sf_host::log::Log;
@@ -244,6 +244,7 @@ fn main() {
         log,
         bindings,
         pads,
+        claims: PadClaims::default(),
         candidates,
         selected_rom: None,
         browsing: None,
@@ -285,6 +286,8 @@ struct Game {
     log: Log,
     bindings: BindingsTable,
     pads: PadReader,
+    /// Which pad each side has claimed under AUTO (host-side routing only).
+    claims: PadClaims,
     candidates: Vec<Candidate>,
     /// The latest manually chosen source, including a failed choice to retry.
     selected_rom: Option<PathBuf>,
@@ -584,10 +587,15 @@ impl Driver for Game {
         for note in self.pads.take_notes() {
             self.log.line("pads", &note);
         }
+        // The claims the last frame's presses made, beside the `PAD n seen` lines.
+        for (side, pad) in self.claims.take_new() {
+            let name = self.pads.name(pad).unwrap_or("unnamed pad");
+            self.log.line("pads", &claim_note(side, pad, name));
+        }
         match &mut self.phase {
             Phase::Starting => {}
             Phase::Missing(screen) => {
-                let inputs = frame_inputs(keyboard, &self.bindings, self.settings.devices, &pad_frame);
+                let inputs = frame_inputs(keyboard, &self.bindings, self.settings.devices, &pad_frame, &mut self.claims);
                 if let Some(browsing) = &mut self.browsing {
                     let chosen = match browsing.screen.step(inputs).map(|request| browsing.answer(request)) {
                         Some(roms::Browsed::Load(path)) => Some(path),
@@ -708,7 +716,12 @@ impl Driver for Game {
                     themes::apply(themes.as_ref(), session, log);
                     play.themes = Some(themes);
                 }
-                let inputs = frame_inputs(keyboard, &self.bindings, session.settings().devices, &pad_frame);
+                let devices = session.settings().devices;
+                let inputs = frame_inputs(keyboard, &self.bindings, devices, &pad_frame, &mut self.claims);
+                session.set_pad_names(
+                    [0, 1].map(|n| self.pads.name(n).map(str::to_owned)),
+                    driving_pads([sf_engine::front::settings::Device::Auto; 2], &pad_frame, &self.claims),
+                );
                 #[cfg(windows)]
                 {
                     use sf_host::keys::RoomCodeShortcut::{Copy, Paste};

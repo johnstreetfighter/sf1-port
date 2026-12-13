@@ -393,26 +393,27 @@ mod tests {
 
     #[test]
     fn the_game_reads_the_window_keyboard_through_the_bindings_and_only_with_focus() {
-        use crate::input::frame_inputs;
+        use crate::input::{frame_inputs, PadClaims};
         use crate::pads::PadFrame;
         use sf_engine::front::settings::Device;
 
         let table = BindingsTable::default();
         let devices = [Device::Keyboard; 2];
         let pads = PadFrame::default();
+        let mut claims = PadClaims::default();
         let mut keys = Keyboard::focused();
         keys.key(PhysicalKey::Code(KeyCode::KeyA), true, false);
         keys.key(PhysicalKey::Code(KeyCode::Enter), true, false);
         keys.key(PhysicalKey::Code(KeyCode::Digit5), true, false);
-        let inputs = frame_inputs(&mut keys, &table, devices, &pads);
+        let inputs = frame_inputs(&mut keys, &table, devices, &pads, &mut claims);
         assert!(inputs.p1.buttons[0], "A is P1's light punch");
         assert!(inputs.menu.confirm, "Enter confirms");
         assert!(inputs.cabinet[0], "5 is coin 1");
         assert_eq!(inputs.press, Some(sf_engine::front::rebind::Press::Key("A")));
         // The press is the frame's alone.
-        assert_eq!(frame_inputs(&mut keys, &table, devices, &pads).press, None);
+        assert_eq!(frame_inputs(&mut keys, &table, devices, &pads, &mut claims).press, None);
         keys.focus(false);
-        assert_eq!(frame_inputs(&mut keys, &table, devices, &pads), Default::default());
+        assert_eq!(frame_inputs(&mut keys, &table, devices, &pads, &mut claims), Default::default());
     }
 
     #[test]

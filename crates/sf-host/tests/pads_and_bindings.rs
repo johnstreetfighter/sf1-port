@@ -3,16 +3,16 @@
 //! returns takes the first empty number; the bindings file carries the
 //! menu keys, each side's pad buttons and the pads' menu buttons, and an
 //! older file without them takes their defaults; each side is driven by
-//! its device (the keyboard until its pad is seen under `AUTO`, then the
-//! pad, idle while the pad is lost); a pad's Options is its side's Start
+//! its device (under `AUTO` the keyboard until a pad is pressed, then the
+//! pad that claimed it, idle while that pad is lost); a pad's Options is its side's Start
 //! and its Share its coin; the frame's first press is reported by name.
 
 use minifb::Key;
 use sf_engine::front::rebind::Press;
 use sf_engine::front::settings::Device;
 use sf_host::bindings::{BindingsTable, CLASSIC_PAD, DEFAULT_BINDINGS, DEFAULT_MENU_PAD};
-use sf_host::input::{frame_inputs_from, source, Source};
-use sf_host::pads::{PadButton, PadFrame, PadState, Slots};
+use sf_host::input::{claim_note, driving_pads, frame_inputs_from, source, PadClaims, Source};
+use sf_host::pads::{stick_past_deadzone, PadButton, PadFrame, PadState, Slots};
 
 #[test]
 fn pads_are_numbered_by_connection_order_and_a_returning_pad_takes_the_first_empty_number() {
@@ -187,13 +187,179 @@ fn each_side_follows_its_device() {
     let pad = Some(PadState::default());
     let one = frame([pad, None], [true, false], [false; 2]);
     let lost = frame([None, None], [true, false], [true, false]);
-    assert_eq!(source(Device::Auto, 0, &none), Source::Keyboard, "AUTO is the keyboard until a pad is seen");
-    assert_eq!(source(Device::Auto, 0, &one), Source::Pad(0), "then P1 takes PAD 1");
-    assert_eq!(source(Device::Auto, 1, &one), Source::Keyboard, "and P2 stays on the keyboard");
-    assert_eq!(source(Device::Auto, 0, &lost), Source::Idle, "a lost pad idles its side");
-    assert_eq!(source(Device::Keyboard, 0, &one), Source::Keyboard);
-    assert_eq!(source(Device::Pad1, 1, &one), Source::Pad(0), "the Controls tab swaps the pads");
-    assert_eq!(source(Device::Pad2, 0, &one), Source::Idle, "a pad never seen idles its side");
+    let mut claims = PadClaims::default();
+    assert_eq!(source(Device::Auto, 0, &none, &claims), Source::Keyboard, "AUTO is the keyboard until a pad is pressed");
+    claims.update([Device::Auto; 2], &one, true);
+    assert_eq!(source(Device::Auto, 0, &one, &claims), Source::Keyboard, "a connected pad that is silent claims nothing");
+    let pressed = frame([Some(PadState::holding(&[PadButton::Cross])), None], [true, false], [false; 2]);
+    claims.update([Device::Auto; 2], &pressed, true);
+    assert_eq!(source(Device::Auto, 0, &pressed, &claims), Source::Pad(0), "then P1 takes the pad pressed");
+    assert_eq!(source(Device::Auto, 1, &pressed, &claims), Source::Keyboard, "and P2 stays on the keyboard");
+    claims.update([Device::Auto; 2], &lost, true);
+    assert_eq!(source(Device::Auto, 0, &lost, &claims), Source::Idle, "a lost pad idles its side");
+    assert_eq!(source(Device::Keyboard, 0, &one, &claims), Source::Keyboard);
+    assert_eq!(source(Device::Pad1, 1, &one, &claims), Source::Pad(0), "the Controls tab swaps the pads");
+    assert_eq!(source(Device::Pad2, 0, &one, &claims), Source::Idle, "a pad never seen idles its side");
+}
+
+fn pressed_pad() -> Option<PadState> {
+    Some(PadState::holding(&[PadButton::Square]))
+}
+
+fn silent_pad() -> Option<PadState> {
+    Some(PadState::default())
+}
+
+fn step(t: &BindingsTable, claims: &mut PadClaims, devices: [Device; 2], pads: &PadFrame, keys: &[Key]) -> sf_engine::front::FrameInputs {
+    frame_inputs_from(t, devices, pads, claims, |k| keys.contains(&k), None)
+}
+
+#[test]
+fn a_silent_pad_claims_nothing_and_the_arrows_drive_p1_until_a_pad_is_pressed() {
+    let t = DEFAULT_BINDINGS;
+    let mut claims = PadClaims::default();
+    let both_silent = frame([silent_pad(), silent_pad()], [true, true], [false; 2]);
+    let i = step(&t, &mut claims, [Device::Auto; 2], &both_silent, &[Key::Right, Key::A, Key::U]);
+    assert_eq!(i.p1.directions, [true, false, false, false], "the arrows drive P1");
+    assert!(i.p1.buttons[0] && i.p2.buttons[0], "and the keyboard drives both sides");
+    assert_eq!(i.pads, [None, None], "no pad drives a side");
+    assert!(claims.take_new().is_empty());
+
+    // The second pad is pressed: it claims P1, the first, silent pad drives
+    // nothing, and the arrows no longer move P1.
+    let second = frame([silent_pad(), pressed_pad()], [true, true], [false; 2]);
+    let i = step(&t, &mut claims, [Device::Auto; 2], &second, &[Key::Right, Key::A, Key::U]);
+    assert_eq!(claims.take_new(), vec![(0, 1)], "P1 is claimed by PAD 2");
+    assert!(i.p1.buttons[0], "P1 is driven by the second pad (Square is LP) on the frame it is pressed");
+    assert_eq!(i.p1.directions, [false; 4], "the arrows drive nothing on P1");
+    assert!(i.pads[0].is_some() && i.pads[1].is_none());
+    assert!(i.p2.buttons[0], "P2 is still on the keyboard");
+    // It stays P1's with the button let go and the silent pad still silent.
+    let rest = frame([silent_pad(), silent_pad()], [true, true], [false; 2]);
+    let i = step(&t, &mut claims, [Device::Auto; 2], &rest, &[Key::Right]);
+    assert_eq!((i.p1.directions, i.p1.buttons), ([false; 4], [false; 6]));
+    assert!(claims.take_new().is_empty());
+}
+
+#[test]
+fn a_different_pad_pressed_later_claims_p2_and_the_p1_pad_pressed_again_does_not() {
+    let t = DEFAULT_BINDINGS;
+    let mut claims = PadClaims::default();
+    let first = frame([pressed_pad(), silent_pad()], [true, true], [false; 2]);
+    step(&t, &mut claims, [Device::Auto; 2], &first, &[]);
+    assert_eq!(claims.take_new(), vec![(0, 0)]);
+    // The P1 pad pressed again claims nothing: P2 stays on the keyboard.
+    let again = frame([pressed_pad(), silent_pad()], [true, true], [false; 2]);
+    let i = step(&t, &mut claims, [Device::Auto; 2], &again, &[Key::U]);
+    assert!(claims.take_new().is_empty(), "the P1 pad does not claim P2");
+    assert!(i.p2.buttons[0] && i.pads[1].is_none(), "P2 is still the keyboard's");
+    // The other pad pressed: P2's.
+    let other = frame([silent_pad(), pressed_pad()], [true, true], [false; 2]);
+    let i = step(&t, &mut claims, [Device::Auto; 2], &other, &[Key::U]);
+    assert_eq!(claims.take_new(), vec![(1, 1)], "P2 is claimed by PAD 2");
+    assert!(i.p2.buttons[0], "driven by the pad (Square is LP), not the key");
+    let i = step(&t, &mut claims, [Device::Auto; 2], &frame([silent_pad(), silent_pad()], [true, true], [false; 2]), &[Key::U]);
+    assert_eq!(i.p2.buttons, [false; 6], "the keyboard never drives a claimed side");
+}
+
+#[test]
+fn two_pads_pressed_on_one_frame_go_in_pad_order() {
+    let t = DEFAULT_BINDINGS;
+    let mut claims = PadClaims::default();
+    let both = frame([pressed_pad(), pressed_pad()], [true, true], [false; 2]);
+    step(&t, &mut claims, [Device::Auto; 2], &both, &[]);
+    assert_eq!(claims.take_new(), vec![(0, 0), (1, 1)]);
+}
+
+#[test]
+fn the_stick_claims_only_past_its_deadzone() {
+    assert_eq!(stick_past_deadzone(0.5, -0.5), [false; 4], "a stick at the edge of the deadzone is at rest");
+    assert_eq!(stick_past_deadzone(0.1, 0.0), [false; 4]);
+    assert_eq!(stick_past_deadzone(0.6, 0.0), [true, false, false, false]);
+    assert_eq!(stick_past_deadzone(0.0, -0.9), [false, false, true, false], "down is y below the deadzone");
+    let t = DEFAULT_BINDINGS;
+    let mut claims = PadClaims::default();
+    let mut idle_stick = PadState::default();
+    idle_stick.stick = stick_past_deadzone(0.2, -0.3);
+    step(&t, &mut claims, [Device::Auto; 2], &frame([Some(idle_stick), None], [true, false], [false; 2]), &[]);
+    assert!(claims.take_new().is_empty(), "a stick inside its deadzone claims nothing");
+    let mut pushed = PadState::default();
+    pushed.stick = stick_past_deadzone(0.9, 0.0);
+    let i = step(&t, &mut claims, [Device::Auto; 2], &frame([Some(pushed), None], [true, false], [false; 2]), &[]);
+    assert_eq!(claims.take_new(), vec![(0, 0)]);
+    assert_eq!(i.p1.directions, [true, false, false, false]);
+}
+
+#[test]
+fn a_claimed_pad_lost_idles_its_side_with_the_notice_and_a_pad_pressed_claims_it_again() {
+    let t = DEFAULT_BINDINGS;
+    let mut claims = PadClaims::default();
+    step(&t, &mut claims, [Device::Auto; 2], &frame([pressed_pad(), None], [true, false], [false; 2]), &[]);
+    claims.take_new();
+    let keys = [Key::Right, Key::A];
+    let i = step(&t, &mut claims, [Device::Auto; 2], &frame([None, None], [true, false], [true, false]), &keys);
+    assert_eq!(i.pad_lost, [true, false], "the notice, on the frame it is lost");
+    assert_eq!((i.p1.directions, i.p1.buttons), ([false; 4], [false; 6]), "the keyboard does not take over");
+    let i = step(&t, &mut claims, [Device::Auto; 2], &frame([None, None], [true, false], [false; 2]), &keys);
+    assert_eq!(i.pad_lost, [false; 2], "on one frame only");
+    assert_eq!(i.p1.buttons, [false; 6], "still idle");
+    // The pad comes back and is silent: still idle. Pressed: P1's again.
+    let i = step(&t, &mut claims, [Device::Auto; 2], &frame([silent_pad(), None], [true, false], [false; 2]), &keys);
+    assert_eq!(i.p1.buttons, [false; 6]);
+    let i = step(&t, &mut claims, [Device::Auto; 2], &frame([pressed_pad(), None], [true, false], [false; 2]), &keys);
+    assert_eq!(claims.take_new(), vec![(0, 0)]);
+    assert!(i.p1.buttons[0]);
+}
+
+#[test]
+fn fixed_devices_keep_their_meaning_and_claim_nothing() {
+    let t = DEFAULT_BINDINGS;
+    let mut claims = PadClaims::default();
+    let pads = frame([pressed_pad(), pressed_pad()], [true, true], [false; 2]);
+    // KEYBOARD for both: the pads are pressed and drive nothing.
+    let i = step(&t, &mut claims, [Device::Keyboard; 2], &pads, &[Key::Right]);
+    assert!(claims.take_new().is_empty());
+    assert_eq!(i.p1.directions, [true, false, false, false]);
+    assert_eq!(i.pads, [None, None]);
+    // PAD 2 and PAD 1 swapped, with no claim and even when silent.
+    let silent = frame([silent_pad(), silent_pad()], [true, true], [false; 2]);
+    let i = step(&t, &mut claims, [Device::Pad2, Device::Pad1], &silent, &[Key::Right]);
+    assert!(i.pads[0].is_some() && i.pads[1].is_some(), "a fixed side drives from its pad without a press");
+    assert_eq!(i.p1.directions, [false; 4]);
+    // P1 on PAD 1 fixed, P2 AUTO: PAD 1 pressed does not also claim P2; PAD 2 pressed does.
+    let i = step(&t, &mut claims, [Device::Pad1, Device::Auto], &frame([pressed_pad(), silent_pad()], [true, true], [false; 2]), &[Key::U]);
+    assert!(claims.take_new().is_empty(), "the pad a fixed side uses is not claimed again");
+    assert!(i.p2.buttons[0], "P2 stays on the keyboard");
+    step(&t, &mut claims, [Device::Pad1, Device::Auto], &frame([silent_pad(), pressed_pad()], [true, true], [false; 2]), &[]);
+    assert_eq!(claims.take_new(), vec![(1, 1)]);
+    // A fixed pad lost reports its notice as before.
+    let i = step(&t, &mut claims, [Device::Pad2, Device::Keyboard], &frame([None, None], [true, true], [false, true]), &[]);
+    assert_eq!(i.pad_lost, [true, false]);
+}
+
+#[test]
+fn a_window_without_focus_claims_nothing_and_a_side_set_to_a_fixed_device_forgets_its_claim() {
+    let mut claims = PadClaims::default();
+    claims.update([Device::Auto; 2], &frame([pressed_pad(), None], [true, false], [false; 2]), false);
+    assert!(claims.take_new().is_empty(), "a press in another window claims nothing");
+    claims.update([Device::Auto; 2], &frame([pressed_pad(), None], [true, false], [false; 2]), true);
+    assert_eq!(claims.take_new(), vec![(0, 0)]);
+    claims.update([Device::Keyboard, Device::Auto], &frame([silent_pad(), None], [true, false], [false; 2]), true);
+    claims.update([Device::Auto; 2], &frame([silent_pad(), None], [true, false], [false; 2]), true);
+    assert_eq!(source(Device::Auto, 0, &frame([silent_pad(), None], [true, false], [false; 2]), &claims), Source::Keyboard);
+}
+
+#[test]
+fn the_pad_driving_each_side_and_the_log_line() {
+    let mut claims = PadClaims::default();
+    let pads = frame([silent_pad(), pressed_pad()], [true, true], [false; 2]);
+    assert_eq!(driving_pads([Device::Auto; 2], &pads, &claims), [None, None], "nothing claimed yet");
+    claims.update([Device::Auto; 2], &pads, true);
+    assert_eq!(driving_pads([Device::Auto; 2], &pads, &claims), [Some(1), None]);
+    assert_eq!(driving_pads([Device::Pad1, Device::Pad2], &pads, &claims), [Some(0), Some(1)], "a fixed side names its pad");
+    assert_eq!(driving_pads([Device::Keyboard, Device::Pad2], &frame([None, None], [true, true], [false; 2]), &claims), [None, None], "a lost pad drives nothing");
+    assert_eq!(claim_note(0, 1, "Wireless Controller"), "P1 claimed by PAD 2: Wireless Controller");
+    assert_eq!(claim_note(1, 0, "vJoy Device"), "P2 claimed by PAD 1: vJoy Device");
 }
 
 #[test]
@@ -203,7 +369,8 @@ fn a_pad_side_reads_its_pad_and_the_keyboard_never_takes_over() {
     let pads = frame([Some(held), None], [true, false], [false; 2]);
     // The keyboard holds P1's Right and LP and P2's LP.
     let keys = [Key::Right, Key::A, Key::U];
-    let i = frame_inputs_from(&t, [Device::Auto; 2], &pads, |k| keys.contains(&k), None);
+    let mut claims = PadClaims::default();
+    let i = step(&t, &mut claims, [Device::Auto; 2], &pads, &keys);
     assert_eq!(i.p1.directions, [false, false, true, false], "P1's stick is the pad's d-pad, not the arrows");
     assert_eq!(i.p1.buttons, [true, false, false, true, false, false], "Square is LP, Cross is LK");
     assert!(i.p2.buttons[0], "P2 is on the keyboard");
@@ -215,17 +382,17 @@ fn a_pad_side_reads_its_pad_and_the_keyboard_never_takes_over() {
 
     // PAD 1 lost: the frame reports it, P1 idles though the keys are held.
     let lost = frame([None, None], [true, false], [true, false]);
-    let i = frame_inputs_from(&t, [Device::Auto; 2], &lost, |k| keys.contains(&k), None);
+    let i = step(&t, &mut claims, [Device::Auto; 2], &lost, &keys);
     assert_eq!(i.pad_lost, [true, false]);
     assert_eq!((i.p1.directions, i.p1.buttons), ([false; 4], [false; 6]));
-    let i = frame_inputs_from(&t, [Device::Auto; 2], &frame([None, None], [true, false], [false; 2]), |k| keys.contains(&k), None);
+    let i = step(&t, &mut claims, [Device::Auto; 2], &frame([None, None], [true, false], [false; 2]), &keys);
     assert_eq!(i.pad_lost, [false, false], "lost on one frame only");
     assert_eq!(i.p1.buttons, [false; 6], "still idle");
 
     // The left stick moves whatever the d-pad is bound to; Share is a coin.
     let mut stick = PadState::holding(&[PadButton::Share]);
     stick.stick = [true, false, false, true];
-    let i = frame_inputs_from(&t, [Device::Keyboard, Device::Pad1], &frame([Some(stick), None], [true, false], [false; 2]), |_| false, None);
+    let i = step(&t, &mut claims, [Device::Keyboard, Device::Pad1], &frame([Some(stick), None], [true, false], [false; 2]), &[]);
     assert_eq!(i.p2.directions, [true, false, false, true]);
     assert!(i.cabinet[1], "Share is P2's coin");
 }
@@ -234,11 +401,12 @@ fn a_pad_side_reads_its_pad_and_the_keyboard_never_takes_over() {
 fn the_first_press_of_a_frame_is_named() {
     let t = DEFAULT_BINDINGS;
     let mut pads = PadFrame::default();
-    assert_eq!(frame_inputs_from(&t, [Device::Auto; 2], &pads, |_| false, Some(Key::W)).press, Some(Press::Key("W")));
+    let mut claims = PadClaims::default();
+    assert_eq!(frame_inputs_from(&t, [Device::Auto; 2], &pads, &mut claims, |_| false, Some(Key::W)).press, Some(Press::Key("W")));
     pads.pressed = Some(PadButton::Triangle);
-    assert_eq!(frame_inputs_from(&t, [Device::Auto; 2], &pads, |_| false, None).press, Some(Press::Pad("TRIANGLE")));
+    assert_eq!(frame_inputs_from(&t, [Device::Auto; 2], &pads, &mut claims, |_| false, None).press, Some(Press::Pad("TRIANGLE")));
     assert_eq!(
-        frame_inputs_from(&t, [Device::Auto; 2], &pads, |_| false, Some(Key::Escape)).press,
+        frame_inputs_from(&t, [Device::Auto; 2], &pads, &mut claims, |_| false, Some(Key::Escape)).press,
         Some(Press::Key("Escape")),
         "a key wins a tie, and Esc is reported for the walk"
     );

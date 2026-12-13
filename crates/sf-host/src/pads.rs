@@ -131,6 +131,12 @@ impl PadState {
         self.held & button.bit() != 0
     }
 
+    /// Whether the pad is sending input: a button held, or the stick past
+    /// its deadzone. This is what claims a side under `AUTO`.
+    pub fn active(&self) -> bool {
+        self.held != 0 || self.stick.iter().any(|&s| s)
+    }
+
     /// The state with `buttons` held and the stick at rest (for tests).
     pub fn holding(buttons: &[PadButton]) -> PadState {
         PadState {
@@ -138,6 +144,15 @@ impl PadState {
             stick: [false; 4],
         }
     }
+}
+
+/// The left stick's deadzone: the stick counts as a direction, and as input
+/// to claim a side, only past this far (of full travel) from the centre.
+pub const STICK_DEADZONE: f32 = 0.5;
+
+/// The left stick's directions (right, left, down, up) past the deadzone.
+pub fn stick_past_deadzone(x: f32, y: f32) -> [bool; 4] {
+    [x > STICK_DEADZONE, x < -STICK_DEADZONE, y < -STICK_DEADZONE, y > STICK_DEADZONE]
 }
 
 /// The numbered pads on one frame.
@@ -228,6 +243,8 @@ pub struct PadReader {
     /// Every pad the backend has named, by its number in [`Slots`].
     handles: Vec<GamepadId>,
     slots: Slots,
+    /// The name of the pad each number holds now, as the log records it.
+    names: [Option<String>; 2],
     notes: Vec<String>,
     #[cfg(windows)]
     hat: [Option<PadButton>; 2],
@@ -241,6 +258,7 @@ impl PadReader {
             gilrs: None,
             handles: Vec::new(),
             slots: Slots::default(),
+            names: [None, None],
             notes: Vec::new(),
             #[cfg(windows)]
             hat: [None; 2],
@@ -279,7 +297,10 @@ impl PadReader {
             return;
         }
         match self.slots.connect(id) {
-            Some(n) => self.notes.push(format!("PAD {} seen: {name}", n + 1)),
+            Some(n) => {
+                self.names[n] = Some(name.to_owned());
+                self.notes.push(format!("PAD {} seen: {name}", n + 1));
+            }
             None => self.notes.push(format!("a third pad is ignored: {name}")),
         }
     }
@@ -287,6 +308,11 @@ impl PadReader {
     /// The lines for the log since the last call: pads seen or lost.
     pub fn take_notes(&mut self) -> Vec<String> {
         std::mem::take(&mut self.notes)
+    }
+
+    /// The name of the pad `PAD n + 1` holds, as the log records it.
+    pub fn name(&self, n: usize) -> Option<&str> {
+        self.names.get(n)?.as_deref()
     }
 
     /// The names of the connected pads, numbered or not.
@@ -321,6 +347,7 @@ impl PadReader {
                 EventType::Disconnected => {
                     if let Some(n) = self.slots.disconnect(id) {
                         frame.lost[n] = true;
+                        self.names[n] = None;
                         self.notes.push(format!("PAD {} lost", n + 1));
                         #[cfg(windows)]
                         {
@@ -364,7 +391,7 @@ impl PadReader {
             let (x, y) = (pad.value(Axis::LeftStickX), pad.value(Axis::LeftStickY));
             frame.pads[n] = Some(PadState {
                 held,
-                stick: [x > 0.5, x < -0.5, y < -0.5, y > 0.5],
+                stick: stick_past_deadzone(x, y),
             });
         }
         frame.seen = self.slots.seen();
