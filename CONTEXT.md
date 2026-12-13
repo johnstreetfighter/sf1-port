@@ -33,8 +33,16 @@ One of the twelve fighters from the original 1987 arcade tournament (Ryu, Ken, R
 _Avoid_: base character, vanilla fighter
 
 **Bonus challenger**:
-An optional fighter from wider official Street Fighter or Final Fight lore who could have fought in 1987 (alive and adult then, or already dead), such as Evil Ryu, M. Bison, Gou Hibiki, Dan, Gouken, Dorai, Guy, or Belger, selectable when bonus roster options are enabled. SF1 and SF1+ are their native styles.
+An optional fighter from wider official Street Fighter or Final Fight lore who could have fought in 1987 (alive and adult then, or already dead), such as Evil Ryu, M. Bison, Gou Hibiki, Dan, Gouken, Dorai, Guy, or Belger, selectable when bonus roster options are enabled. There are 28, in three roster waves; each has a roster slot after the twelve tournament fighters'. SF1 and SF1+ are their native styles.
 _Avoid_: guest character, MUGEN character, DLC fighter
+
+**Roster fighter**:
+Any of the forty fighters a roster can hold: the twelve tournament fighters, then the 28 bonus challengers in wave order. A roster fighter has one roster slot.
+_Avoid_: character (bare), cast member
+
+**Roster slot**:
+A roster fighter's place from 0 to 39: the twelve tournament fighters take 0 to 11, and the bonus challengers take 12 to 39, each wave in release order. The select's tile order, the extended data bank's fighter slots and the replay and online codecs all follow it.
+_Avoid_: fighter index, character ID
 
 **Roster wave**:
 One of three releases of bonus challengers, each shipped only when every fighter in it is finished: wave 1 is tied to the 1987 tournament itself, wave 2 to one of the twelve tournament fighters, and wave 3 to having existed in 1987.
@@ -393,8 +401,12 @@ The tiles above the ROM's own sprite tiles, loaded only in overhaul modes, where
 _Avoid_: expansion ROM
 
 **Extended data bank**:
-The bosses' move tables in Ryu's format, with their streams and frame records, held above the ROM's program region and read by the translated 1987 player code only in overhaul fights.
+The bosses' move tables in Ryu's format, with their streams and frame records, held above the ROM's program region and read by the translated 1987 player code only in overhaul fights. It has one fixed slot for every roster slot (forty), though only the tournament fighters' slots are built so far; Arcade's text lives apart from it, in the Arcade text window.
 _Avoid_: mod data, patch table
+
+**Arcade text window**:
+The stretch of the bus above the extended data bank that holds Arcade's ROM-format text blocks (the win quotes, the endings and the stand-in card), so the bank's slots are all fighters'.
+_Avoid_: text bank, ending bank
 
 **Mirror palette**:
 A fighter's second palette, worn by the second side of a fight of a fighter against himself (Local, and both Training kinds; never Faithful 1987) so the two can be told apart. Hand-picked from his own colours, committed under `art/palettes/`, and approved by the maintainer on the palettes review page (`sf-art palettes`). It recolours the body only: projectiles, bursts and hit sparks keep their colours (the maintainer, 2026-11-08). The engine draws it through an overhaul-only gate that points the second side's sprites at a free sprite palette.
