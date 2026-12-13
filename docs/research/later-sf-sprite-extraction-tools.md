@@ -1,6 +1,6 @@
 # Tools for drawing pose references from later Street Fighter games (2026-12-12)
 
-**Purpose.** ADR-0030 lets an official Capcom sprite set a new pose's posture, as long as none of its pixels are kept. The maintainer has MAME sets of SF2 World Warrior (`sf2`) and Alpha 1, 2, 2 Gold and 3 (`sfa`, `sfa2`, `sfz2al`, `sfa3`). This note lists what exists for getting whole sprite frames out of those dumps and their siblings, instead of downloading them from sprite sites.
+**Purpose.** ADR-0030 lets an official Capcom sprite set a new pose's posture, as long as none of its pixels are kept. The maintainer has MAME sets of SF2 World Warrior, Champion Edition and Hyper Fighting (`sf2`, `sf2ce`, `sf2hf`), Super SF2, Super Turbo and Hyper SF2 (`ssf2`, `ssf2t`, `hsf2`), and Alpha 1, 2, 2 Gold and 3 (`sfa`, `sfa2`, `sfz2al`, `sfa3`). This note lists what exists for getting whole sprite frames out of those dumps and their siblings, instead of downloading them from sprite sites.
 
 **Sources.** Gemini ran the research through the Antigravity CLI. Its report is not kept in the repo. The rows marked *checked* were confirmed against the GitHub API, project READMEs or docs on 2026-12-12. Everything else is Gemini's word only.
 
@@ -27,4 +27,4 @@
 
 - **Licences.** A pose reference keeps none of its pixels (ADR-0030), so exporting frames from a GPL or AGPL tool and showing them to Nano Banana links none of that code into ours. Copying code from these projects into the port would be a different question.
 - **Running the tools.** Running any of them means building or running third-party code on the maintainer's machine. That is the maintainer's call, made per tool.
-- **What the maintainer's dumps cover.** They cover SF2 World Warrior and the Alphas. Super Turbo (Akuma's first kit), CE/Hyper Fighting and SF3 would need further sets.
+- **What the maintainer's dumps cover.** Every CPS-1 and CPS-2 Street Fighter, Super Turbo (Akuma's first kit) included, since 2026-12-12. SF3 would need further sets.
