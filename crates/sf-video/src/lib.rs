@@ -26,4 +26,5 @@ pub mod scene;
 pub mod sprite_bank;
 pub mod stage;
 pub mod stage_preview;
+pub mod stances;
 pub mod vs_screens;
