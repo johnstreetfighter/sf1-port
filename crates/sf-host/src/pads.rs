@@ -169,6 +169,9 @@ pub struct PadFrame {
     pub lost: [bool; 2],
     /// The first button pressed on this frame, on a numbered pad.
     pub pressed: Option<PadButton>,
+    /// Which physical pad holds each number (the backend's id): a pad that
+    /// is lost and returns may take the other number.
+    pub ids: [Option<usize>; 2],
 }
 
 /// The KADE SDL mapping's `righty:a5` aliases the first hat's vertical
@@ -398,6 +401,7 @@ impl PadReader {
             });
         }
         frame.seen = self.slots.seen();
+        frame.ids = [self.slots.id(0), self.slots.id(1)];
         frame
     }
 }

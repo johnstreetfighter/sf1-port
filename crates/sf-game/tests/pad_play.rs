@@ -79,6 +79,7 @@ impl Rig {
             seen: self.seen,
             lost,
             pressed: pad1.first().or(pad2.first()).copied(),
+            ..PadFrame::default()
         };
         frame_inputs_from(&self.table, [Device::Auto; 2], &pads, &mut self.claims.borrow_mut(), |k| keys.contains(&k), pressed)
     }
