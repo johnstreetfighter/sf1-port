@@ -963,16 +963,21 @@ impl DataBank {
         Self::build_hosting(rom, catalogues, true)
     }
 
+    /// Write `bytes` as `fighter`'s slot, from his roster slot's address
+    /// ([`roster_table_address`]). Slots may be written in any order: the
+    /// others' bytes stay, and bytes never written read open bus.
+    fn put_roster_slot(&mut self, fighter: RosterFighter, bytes: &[u8]) {
+        debug_assert!(bytes.len() <= FIGHTER_SPAN as usize, "{fighter:?}'s slot overflows");
+        let at = (roster_table_address(fighter) - DATA_BANK_BASE) as usize;
+        let end = at + bytes.len();
+        if self.bytes.len() < end {
+            self.bytes.resize(end, 0xff);
+        }
+        self.bytes[at..end].copy_from_slice(bytes);
+    }
+
     fn build_hosting(rom: &[u8], catalogues: &[Catalogue], bison: bool) -> DataBank {
         let mut bank = DataBank::default();
-        let put_slot = |bank: &mut DataBank, fighter: TournamentFighter, bytes: &[u8]| {
-            let at = (table_address(fighter) - DATA_BANK_BASE) as usize;
-            if bank.bytes.len() < at {
-                bank.bytes.resize(at, 0xff);
-            }
-            bank.bytes.truncate(at);
-            bank.bytes.extend_from_slice(bytes);
-        };
         for (idx, fighter) in TournamentFighter::ALL.into_iter().enumerate() {
             if bison && fighter == bison::HOST {
                 match catalogues.iter().find(|c| c.fighter == "bison") {
@@ -981,7 +986,7 @@ impl DataBank {
                         fits(region).map(|region| (region, entry))
                     }) {
                         Ok((region, entry)) => {
-                            put_slot(&mut bank, fighter, &region.bytes);
+                            bank.put_roster_slot(fighter.into(), &region.bytes);
                             bank.notes.push(format!(
                                 "M. Bison plays a 1987 player table in {}'s place ({} bytes of the extended data bank)",
                                 fighter.name(),
@@ -1080,7 +1085,7 @@ impl DataBank {
                 if rom.len() >= 0x40000 || entry.is_some() {
                     match fits(region) {
                         Ok(region) => {
-                            put_slot(&mut bank, fighter, &region.bytes);
+                            bank.put_roster_slot(fighter.into(), &region.bytes);
                             bank.throws[idx] = entry;
                             if evil_ryu.is_some() {
                                 bank.evil_ryu = evil_ryu;
@@ -1125,7 +1130,7 @@ impl DataBank {
                 });
             match built {
                 Ok((region, entry)) => {
-                    put_slot(&mut bank, fighter, &region.bytes);
+                    bank.put_roster_slot(fighter.into(), &region.bytes);
                     bank.notes.push(format!(
                         "{} plays a 1987 player table ({} bytes of the extended data bank)",
                         fighter.name(),
@@ -2779,8 +2784,20 @@ fn write_rising_special(
 /// A fighter's slot with room for his table, the apex pointer and the
 /// special slots' records (patched by [`set_special`]).
 fn new_slot(fighter: TournamentFighter) -> Region {
-    let mut region = Region::new(table_address(fighter));
+    new_roster_slot(fighter.into())
+}
+
+/// A roster fighter's slot at his roster slot's address
+/// ([`roster_table_address`]), with room for his table, the apex pointer,
+/// the special slots' records and the era headers; a tournament fighter's
+/// with his own areas after them, as [`new_slot`] makes it. A bonus
+/// challenger's slot has no areas of its own yet.
+fn new_roster_slot(fighter: RosterFighter) -> Region {
+    let mut region = Region::new(roster_table_address(fighter));
     region.put(&[0; ERA_HEADER_END as usize]);
+    let RosterFighter::Tournament(fighter) = fighter else {
+        return region;
+    };
     if fighter == TournamentFighter::Ryu {
         region.put(&[0; (RYU_JAB_TIMINGS.len() + st_ryu_air::HEADERS + st_ryu_air::JUMP_MP_STREAMS + 2) * 4]);
     } else if fighter == TournamentFighter::Ken {
@@ -7231,6 +7248,114 @@ mod tests {
         }
         assert!(in_bank(DATA_BANK_END) && !in_bank(DATA_BANK_END + 1));
         assert!(!in_bank(ARCADE_TEXT_BASE));
+    }
+
+    /// The bank built from the local ROM set and every fighter's approved
+    /// art (the launch's recipes), the default build or the `--bison`
+    /// playtest's; `None` without the local ROMs and art pack.
+    fn full_bank(bison: bool) -> Option<DataBank> {
+        use sf_video::art::{load_art_from, ArtSources};
+        use sf_video::art_pack::ArtPack;
+        use sf_video::romset::load_assets;
+        use std::path::Path;
+
+        let roms = Path::new("../../tools/reference/local/roms/sf");
+        let pack_path = Path::new("../../assets/sf1-port-art");
+        if !roms.is_dir() || !pack_path.is_dir() {
+            eprintln!("skipping: local ROM set or art pack is missing");
+            return None;
+        }
+        let assets = load_assets(roms, "../../tools/reference/rom-manifest.json").unwrap();
+        let pack = ArtPack::open(pack_path).unwrap();
+        let recipes = [
+            include_str!("../../../art/recipes/ryu.json"),
+            include_str!("../../../art/recipes/ken.json"),
+            include_str!("../../../art/recipes/sagat.json"),
+            include_str!("../../../art/recipes/retsu.json"),
+            include_str!("../../../art/recipes/geki.json"),
+            include_str!("../../../art/recipes/joe.json"),
+            include_str!("../../../art/recipes/mike.json"),
+            include_str!("../../../art/recipes/lee.json"),
+            include_str!("../../../art/recipes/gen.json"),
+            include_str!("../../../art/recipes/birdie.json"),
+            include_str!("../../../art/recipes/eagle.json"),
+            include_str!("../../../art/recipes/adon.json"),
+            include_str!("../../../art/recipes/bison.json"),
+        ];
+        let reviews = [
+            include_str!("../../../art/review/ryu.json"),
+            include_str!("../../../art/review/ken.json"),
+            include_str!("../../../art/review/sagat.json"),
+            include_str!("../../../art/review/retsu.json"),
+            include_str!("../../../art/review/geki.json"),
+            include_str!("../../../art/review/joe.json"),
+            include_str!("../../../art/review/mike.json"),
+            include_str!("../../../art/review/lee.json"),
+            include_str!("../../../art/review/gen.json"),
+            include_str!("../../../art/review/birdie.json"),
+            include_str!("../../../art/review/eagle.json"),
+            include_str!("../../../art/review/adon.json"),
+            include_str!("../../../art/review/bison.json"),
+        ];
+        let sources = ArtSources { recipes: &recipes, reviews: Some(&reviews), pack: Ok(&pack) };
+        let art = load_art_from(&assets, &sources).unwrap();
+        Some(if bison {
+            DataBank::build_with_bison(&assets.maincpu, &art.catalogues)
+        } else {
+            DataBank::build(&assets.maincpu, &art.catalogues)
+        })
+    }
+
+    /// BC3a (#338): a slot can be made at any roster slot's address, a
+    /// bonus challenger's included, and written in any order without
+    /// disturbing the slots already written.
+    #[test]
+    fn a_slot_is_made_and_written_at_any_roster_slot() {
+        use crate::roster::BonusChallenger;
+        for fighter in TournamentFighter::ALL {
+            let (old, new) = (new_slot(fighter), new_roster_slot(fighter.into()));
+            assert_eq!((old.base, old.bytes), (new.base, new.bytes), "{fighter:?}");
+        }
+        let evil = RosterFighter::from(BonusChallenger::EvilRyu);
+        let mut region = new_roster_slot(evil);
+        assert_eq!(region.base, 0x1c_0000);
+        assert_eq!(region.bytes.len(), ERA_HEADER_END as usize, "room for his table and era headers");
+        region.patch(region.base, &[1, 2, 3, 4]);
+
+        let mut bank = DataBank::default();
+        bank.put_roster_slot(evil, &region.bytes);
+        bank.put_roster_slot(TournamentFighter::Sagat.into(), &[9; 16]);
+        assert_eq!((bank.rb(0x1c_0000), bank.rb(0x1c_0003)), (1, 4), "the later slot is kept");
+        assert_eq!(bank.rb(0x1c_0004), 0);
+        assert_eq!((bank.rb(0x1b_0000), bank.rb(0x1b_000f)), (9, 9));
+        assert_eq!(bank.rb(0x1b_0010), 0xff, "unwritten bytes read open bus");
+        assert_eq!(bank.rb(0x10_0000), 0xff);
+        assert_eq!(bank.rb(0x1d_0000), 0xff);
+    }
+
+    /// A hash of every byte of the bank and its text, and its online
+    /// identity.
+    fn bank_fingerprint(bank: &DataBank) -> (usize, u64, u64) {
+        let mut bytes = crate::canonical::CanonicalHasher::new();
+        crate::canonical::Canonical::encode(&bank.bytes, &mut bytes);
+        crate::canonical::Canonical::encode(&bank.text, &mut bytes);
+        let mut identity = crate::canonical::CanonicalHasher::new();
+        bank.encode_compatibility(&mut identity);
+        (bank.bytes.len(), bytes.finish(), identity.finish())
+    }
+
+    /// BC3a (#338): widening the bank to roster slots writes the twelve
+    /// tournament fighters' slots byte for byte as before, with the same
+    /// online identity, in the default build and in the `--bison` playtest's
+    /// (M. Bison still in Sagat's slot). The values were taken from the bank
+    /// before the widening (`c63c23f`).
+    #[test]
+    fn widening_to_roster_slots_leaves_the_twelve_slots_as_they_were() {
+        let Some(default) = full_bank(false) else { return };
+        let bison = full_bank(true).unwrap();
+        assert!(bison.notes().iter().any(|n| n.starts_with("M. Bison plays a 1987 player table in Sagat's place")), "{:?}", bison.notes());
+        assert_eq!(bank_fingerprint(&default), (756_709, 12_932_986_320_544_680_318, 93_364_249_237_288_518), "default build");
+        assert_eq!(bank_fingerprint(&bison), (741_583, 14_150_123_878_893_086_961, 5_977_214_480_895_140_745), "--bison build");
     }
 
     #[test]
