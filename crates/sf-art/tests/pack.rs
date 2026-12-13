@@ -22,6 +22,7 @@ use sf_art::pack::{crop_to_opaque, default_anchor, reduce, reduce_canvas, stance
 use sf_engine::roster::TournamentFighter;
 use sf_video::romset::load_assets;
 use sf_video::art::{Pens, TRANSPARENT};
+use sf_video::art_pack::ArtPack;
 
 const COLOURS: [u32; 16] = [
     0xff000000, 0xff664400, 0xff996644, 0xffcc9977, 0xffddaa88, 0xffddccaa, 0xffbbbbbb, 0xff777777, 0xff999999,
@@ -109,6 +110,39 @@ fn a_call_falls_in_the_month_of_the_plan_it_was_made_in() {
     assert_eq!(cycle("2027-01-05T10:00:00Z").unwrap(), "2026-12-27");
     assert!(cycle("yesterday").is_err());
     assert_eq!(CAP, 2_000);
+}
+
+/// Ticket #337: the 3.0 title's SUPER and RISING are in the art pack, in the
+/// five pens of the edition's palette, and each is the kept candidate of an
+/// agy round in the ledger with the same checksum.
+#[test]
+fn the_title_pieces_are_in_the_pack_and_the_ledger() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let ledger = Ledger::load(&root.join("art/generations/title.json")).unwrap();
+    ledger::check(std::slice::from_ref(&ledger)).unwrap();
+    let pack = ArtPack::open(&root.join("assets/sf1-port-art")).unwrap();
+    for (name, size) in [("super", (234, 101)), ("rising", (234, 14))] {
+        let piece = pack.pose("title", name).unwrap_or_else(|| panic!("the pack holds title/{name}"));
+        assert_eq!((piece.pens.width, piece.pens.height), size, "{name}");
+        assert!(piece.pens.pens.iter().all(|&p| p < 5 || p == TRANSPARENT), "{name} uses pens 0 to 4 and the clear pen");
+        let crc = format!("{:08x}", piece.crc32);
+        assert!(ledger::kept(std::slice::from_ref(&ledger), "title", name, &crc), "{name} ({crc}) is a kept candidate in the ledger");
+    }
+    assert!(ledger.calls.iter().all(|c| c.unit == ledger::Unit::AntigravityImages && !c.prompt.is_empty()));
+    // Every image the rounds made is recorded, kept or not: 14 in all.
+    assert_eq!(
+        ledger.calls.iter().map(|c| (c.job.as_str(), c.candidates, c.kept.len())).collect::<Vec<_>>(),
+        [
+            ("super_da2527", 3, 0),
+            ("super_c1efd9", 3, 1),
+            ("rising_A_93e554", 2, 0),
+            ("rising_B_9badb6", 2, 0),
+            ("rising_C_bb3c4c", 2, 0),
+            ("rising_D_269a2b", 2, 1),
+        ]
+    );
+    assert_eq!(ledger.calls.iter().map(|c| c.cost).sum::<u32>(), 14);
+    assert!(ledger.calls.iter().all(|c| c.cost == c.candidates));
 }
 
 #[test]

@@ -62,6 +62,25 @@ fn manifest_entry(dir: &Path, file: &str, bytes: &[u8]) {
     std::fs::write(dir.join("manifest.json"), text).unwrap();
 }
 
+/// The title pieces (#337) are not a fighter's poses: a pack folder such as
+/// `title/` is read by piece name, pen for pen, and other folders are left
+/// out.
+#[test]
+fn a_folder_of_pieces_is_read_by_name() {
+    let dir = scratch("pieces");
+    let word = Pens { width: 3, height: 2, pens: vec![0, 1, 2, 15, 3, 4] };
+    let line = Pens { width: 2, height: 1, pens: vec![4, 15] };
+    write_pose(&dir, "title", "super", &word, &COLOURS).unwrap();
+    write_pose(&dir, "title", "rising", &line, &COLOURS).unwrap();
+    write_pose(&dir, "sagat", "kick", &line, &COLOURS).unwrap();
+    let pack = ArtPack::open(&dir).unwrap();
+    let pieces = pack.folder_pens("title");
+    assert_eq!(pieces.keys().map(String::as_str).collect::<Vec<_>>(), ["rising", "super"]);
+    assert_eq!((&pieces["super"], &pieces["rising"]), (&word, &line));
+    assert!(pack.folder_pens("ryu").is_empty());
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 #[test]
 fn a_pose_comes_back_from_the_pack_pen_for_pen() {
     let dir = scratch("roundtrip");

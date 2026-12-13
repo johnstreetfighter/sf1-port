@@ -438,6 +438,9 @@ impl Game {
         if let Some((id, error)) = self.look_failed.take() {
             session.look_failed(&id, &error);
         }
+        if let Some(art) = &art {
+            session = session.with_title_pieces(&art.title);
+        }
         if let Some(bank) = &sprite_bank {
             session = session.with_sprite_bank(bank);
             if bison_playtest(&self.args) {
@@ -959,7 +962,7 @@ fn smoke(args: &[String]) -> i32 {
         [exe_dir(), std::env::current_dir().ok()].into_iter().flatten().map(|root| root.join("assets")).collect();
     let art = asset_roots.iter().map(|root| root.join(sf_video::art_pack::PACK_FOLDER)).find(|folder| folder.is_dir());
     match art.as_deref().map(sf_video::art_pack::ArtPack::open) {
-        Some(Ok(pack)) => report(!pack.is_empty(), &format!("art pack opens at {}: {} poses", pack.folder.display(), pack.len())),
+        Some(Ok(pack)) => report(!pack.is_empty(), &format!("art pack opens at {}: {} poses and {} title pieces", pack.folder.display(), pack.generated_poses(), pack.len() - pack.generated_poses())),
         Some(Err(error)) => report(false, &format!("art pack: {error}")),
         None => println!("skip art pack: no assets folder beside the executable or in the working folder"),
     }

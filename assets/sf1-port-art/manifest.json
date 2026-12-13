@@ -808,6 +808,14 @@
     "sagat/sweep_3.png": {
       "size": 2277,
       "crc32": "80f35861"
+    },
+    "title/rising.png": {
+      "size": 883,
+      "crc32": "279c4f41"
+    },
+    "title/super.png": {
+      "size": 5480,
+      "crc32": "67aa64a2"
     }
   }
 }

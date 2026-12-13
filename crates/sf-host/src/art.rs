@@ -95,7 +95,9 @@ pub fn load_with_fallbacks(
 /// [`load`] with the recipes, reviews and pack given (for tests).
 pub fn load_from(rom: &Assets, recipes: &[&str], reviews: &[&str], pack: Result<ArtPack, String>, log: &mut Log) -> Option<Art> {
     if let Ok(p) = &pack {
-        log.line("art", &format!("the art pack at {}: {}", p.folder.display(), plural(p.len(), "generated pose")));
+        let pieces = p.len() - p.generated_poses();
+        let title = if pieces > 0 { format!(" and {}", plural(pieces, "title piece")) } else { String::new() };
+        log.line("art", &format!("the art pack at {}: {}{title}", p.folder.display(), plural(p.generated_poses(), "generated pose")));
     }
     let no_pack = pack.as_ref().err().cloned().unwrap_or_default();
     let sources = ArtSources { recipes, reviews: Some(reviews), pack: pack.as_ref().map_err(|_| no_pack.as_str()) };

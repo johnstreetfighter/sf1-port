@@ -7,7 +7,8 @@ use sf_video::compositor::{ink, RomFont};
 use sf_video::render::{Frame, HEIGHT, WIDTH};
 
 use super::attract::TitleLogo;
-use super::draw::{centred_col, framed_at, selected_row, BLACK, FRAME_COL, FRAME_COLS, FRAME_ROW, FRAME_ROWS};
+use super::title_art::TitleArt;
+use super::draw::{fit, framed_at, selected_row, BLACK, FRAME_COL, FRAME_COLS, FRAME_ROW, FRAME_ROWS};
 use super::Transition;
 use crate::roster::MenuInput;
 use crate::version::EDITION_NAME;
@@ -220,8 +221,12 @@ const MAIN_FIRST_ITEM_Y: usize = 132;
 const MAIN_ITEM_STEP: usize = 11;
 /// The row of a one-line notice (an untranslated branch, say).
 pub const NOTICE_ROW: usize = 21;
-/// The Main Menu's notice row: the one free row under its last item.
+/// The Main Menu's notice row: the one free row under its last item (the
+/// layout without title pieces; with them the notice stands in RISING's band).
 const MAIN_NOTICE_ROW: usize = 25;
+/// The longest notice, in letters, that fits RISING's band between the frame's
+/// sides with room to spare; a longer one is cut with `..`.
+const MAIN_TITLED_NOTICE_CELLS: usize = 34;
 /// The row of a question above the items (Training's `OPPONENT`).
 pub const PROMPT_ROW: usize = 5;
 
@@ -359,18 +364,24 @@ impl MenuScreen {
         }
     }
 
-    /// The top pixel row of item `index`.
-    pub fn item_y(&self, index: usize) -> usize {
+    /// The top pixel row of item `index`. The Main Menu that draws `title`
+    /// (an edition's title pieces, which stand its logo and rows where the
+    /// whole stack fits the frame) has its rows lower; `None` is the layout
+    /// without them.
+    pub fn item_y_with(&self, index: usize, title: Option<&TitleArt>) -> usize {
         if self.kind == MenuKind::Main {
-            MAIN_FIRST_ITEM_Y + MAIN_ITEM_STEP * index
+            title.map_or(MAIN_FIRST_ITEM_Y, TitleArt::menu_first_item_y) + MAIN_ITEM_STEP * index
         } else {
             (FIRST_ROW + ROW_STEP * index) * 8
         }
     }
 
-    /// The first text column of `item`'s label (labels are centred).
-    pub fn item_col(item: MenuItem) -> usize {
-        centred_col(item.label())
+    /// The first pixel column of `item`'s label. List menus centre their
+    /// labels to the pixel on the screen, which is the gold frame's own
+    /// centre (the frame runs from x 40 to 343): a label of an odd number of
+    /// letters does not stand on the 8-pixel column grid.
+    pub fn item_x(item: MenuItem) -> usize {
+        (WIDTH - item.label().chars().count() * 8) / 2
     }
 
     /// Apply one input edge. Up and down move among the items that exist,
@@ -418,7 +429,7 @@ impl MenuScreen {
     /// rows (cursor yellow with the ROM's arrow, greyed rows dim), and a
     /// one-line `notice` if any.
     pub fn render(&self, font: &RomFont<'_>, logo: Option<&TitleLogo>, notice: Option<&str>) -> Frame {
-        self.render_menu(font, logo, notice, None, 0)
+        self.render_menu(font, logo, notice, None, 0, None)
     }
 
     pub(super) fn render_at(
@@ -428,9 +439,10 @@ impl MenuScreen {
         notice: Option<&str>,
         frame: u32,
         title_offset: usize,
+        title: Option<&TitleArt>,
     ) -> Frame {
         let cursor_age = self.cursor_moved_at.map(|start| frame.wrapping_sub(start));
-        self.render_menu(font, logo, notice, cursor_age, title_offset)
+        self.render_menu(font, logo, notice, cursor_age, title_offset, title)
     }
 
     fn render_menu(
@@ -440,10 +452,20 @@ impl MenuScreen {
         notice: Option<&str>,
         cursor_age: Option<u32>,
         title_offset: usize,
+        title: Option<&TitleArt>,
     ) -> Frame {
+        let title = title.filter(|_| self.kind == MenuKind::Main && logo.is_some());
         let mut frame = if self.kind == MenuKind::Main {
             let mut argb = vec![BLACK; WIDTH * HEIGHT];
-            if let Some(logo) = logo {
+            if let (Some(logo), Some(art)) = (logo, title) {
+                // The edition's own stack: the word behind the logo, the
+                // subtitle under it (a notice takes its place while one is
+                // up), all lifted together. Nothing of it reaches above the
+                // frame's interior, so it needs no clip.
+                let y = art.menu_logo_y() - title_offset;
+                art.draw(&mut argb, y, &logo.ink(font, y), notice.is_none());
+                logo.draw_at(font, &mut argb, y);
+            } else if let Some(logo) = logo {
                 logo.draw_at(font, &mut argb, 16 - title_offset);
                 if let Some((prime, subtitle)) = edition_branding(EDITION_NAME) {
                     if prime {
@@ -470,11 +492,19 @@ impl MenuScreen {
             font.text_centred(&mut frame.argb, PROMPT_ROW, "OPPONENT", ink::BLUE);
         }
         if let Some(notice) = notice {
-            let row = if self.kind == MenuKind::Main { MAIN_NOTICE_ROW } else { NOTICE_ROW };
-            font.text_centred(&mut frame.argb, row, notice, ink::YELLOW);
+            if let (Some(art), Some(_)) = (title, logo) {
+                // Where RISING stands, centred in its band, lifted with it.
+                let (top, height) = art.subtitle_band(art.menu_logo_y() - title_offset);
+                let notice = fit(notice, MAIN_TITLED_NOTICE_CELLS);
+                let x = (WIDTH - notice.chars().count() * 8) / 2;
+                font.text_px(&mut frame.argb, x, top + (height - 8) / 2, &notice, ink::YELLOW);
+            } else {
+                let row = if self.kind == MenuKind::Main { MAIN_NOTICE_ROW } else { NOTICE_ROW };
+                font.text_centred(&mut frame.argb, row, notice, ink::YELLOW);
+            }
         }
         for (i, item) in self.items().iter().enumerate() {
-            let (x, y) = (Self::item_col(*item) * 8, self.item_y(i));
+            let (x, y) = (Self::item_x(*item), self.item_y_with(i, title));
             let color = if !self.item_available(*item) {
                 ink::DIM
             } else if self.cursor == Some(i) {

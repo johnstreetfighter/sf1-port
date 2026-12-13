@@ -10,6 +10,10 @@
 //!   is its pen; pen 15 is transparent. The PNG's palette holds the
 //!   fighter's own colours so the file looks like him in any viewer; the
 //!   game reads only the pens.
+//! - A folder that is not a fighter holds pieces the game draws as they
+//!   are, such as the title's word and subtitle in `title/`. Their pens
+//!   index the five-colour palette of the edition they belong to, so
+//!   [`ArtPack::folder_pens`] hands them over by name.
 //! - Anything else in the folder (the raw candidates, the backup's git
 //!   files) is not the game's business.
 
@@ -18,7 +22,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-use crate::art::{Pens, TRANSPARENT};
+use crate::art::{Pens, TITLE_FOLDER, TRANSPARENT};
 use crate::romset::crc32;
 
 /// The pack's folder name, beside the ROM set's folder.
@@ -93,6 +97,22 @@ impl ArtPack {
 
     pub fn pose(&self, fighter: &str, name: &str) -> Option<&PackPose> {
         self.poses.get(&format!("{fighter}/{name}"))
+    }
+
+    /// The pens of every file in `folder`, by name: the pack's pieces that
+    /// are not a fighter's poses (`title/super`, the 3.0 title's word).
+    pub fn folder_pens(&self, folder: &str) -> BTreeMap<String, Pens> {
+        let prefix = format!("{folder}/");
+        self.poses
+            .iter()
+            .filter_map(|(key, pose)| Some((key.strip_prefix(&prefix)?.to_owned(), pose.pens.clone())))
+            .collect()
+    }
+
+    /// The generated poses of fighters: every file but the title pieces.
+    pub fn generated_poses(&self) -> usize {
+        let prefix = format!("{TITLE_FOLDER}/");
+        self.poses.keys().filter(|key| !key.starts_with(&prefix)).count()
     }
 
     pub fn len(&self) -> usize {

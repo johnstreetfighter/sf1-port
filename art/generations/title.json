@@ -1,0 +1,235 @@
+{
+  "fighter": "title",
+  "calls": [
+    {
+      "at": "2026-12-13T00:24:06Z",
+      "move": "SUPER (3.0 title word), round 1",
+      "tool": "Antigravity CLI generate_image (Nano Banana 3)",
+      "job": "super_da2527",
+      "cost": 3,
+      "unit": "antigravity-images",
+      "canvas": [
+        1344,
+        756
+      ],
+      "seed": 0,
+      "palette": [
+        "#242949",
+        "#405b79",
+        "#7c92a8",
+        "#bbc7d3",
+        "#e6eaee"
+      ],
+      "references": [
+        {
+          "upload": "8cff3881a8f1: our title screen at 2x, the 1987 STREET FIGHTER logo on black",
+          "usage": "the logo's size and framing",
+          "note": "docs/media/title-screen.png"
+        }
+      ],
+      "prompt": "The reference image is the title screen of the 1987 arcade game Street Fighter, shown at 2x (each game pixel is a 2x2 block). Its logo reads STREET FIGHTER in brush-stroke letters, red at the top fading to orange-gold, on black.\n\nRedraw this title screen with one addition: the word SUPER placed behind the STREET FIGHTER logo, the way Super Street Fighter II (1993) set its SUPER word behind its logo. SUPER is large, wide and bold, spans about the width of the logo, sits behind it and slightly above, and is partly hidden where the brush-stroke letters overlap it. The STREET FIGHTER logo stays exactly as in the reference, in front, unchanged in shape, size, position and colours.\n\nDraw SUPER as 1987 arcade pixel art on the same 2x pixel grid: hard pixel edges, no anti-aliasing, no blur, no gradients smoother than a few flat colour bands. Give it a colour that sets it apart from the red and gold logo so the logo still reads first, such as steel blue or silver with a dark outline. Keep the black background and the copyright line at the bottom exactly as they are. Do not add any other text, effects or decoration.\n\nOutput one image the same 768x448 size and framing as the reference.",
+      "candidates": 3,
+      "kept": [],
+      "note": "Not kept: none of its three candidates was chosen. Round 2 (super_c1efd9) followed."
+    },
+    {
+      "at": "2026-12-13T01:40:00Z",
+      "move": "SUPER (3.0 title word)",
+      "tool": "Antigravity CLI generate_image (Nano Banana 3)",
+      "job": "super_c1efd9",
+      "cost": 3,
+      "unit": "antigravity-images",
+      "canvas": [
+        1344,
+        756
+      ],
+      "seed": 0,
+      "palette": [
+        "#242949",
+        "#405b79",
+        "#7c92a8",
+        "#bbc7d3",
+        "#e6eaee"
+      ],
+      "references": [
+        {
+          "upload": "8cff3881a8f1: our title screen at 2x, the 1987 STREET FIGHTER logo on black",
+          "usage": "the logo's size and framing",
+          "note": "docs/media/title-screen.png"
+        },
+        {
+          "upload": "7b6e1434c6e0: the Super Street Fighter II title screen",
+          "usage": "where its SUPER sits behind its logo",
+          "note": "ssf2-title-75.png"
+        }
+      ],
+      "prompt": "Reference 1 is the title screen of the 1987 arcade game Street Fighter at 2x (each game pixel is a 2x2 block): the STREET FIGHTER brush-stroke logo, red fading to gold, on black. Reference 2 is the title screen of Super Street Fighter II; use it ONLY for where its SUPER word sits relative to its logo: a huge word spanning the full width of the logo, its top edge above the logo, the logo covering most of it. Do not copy its lettering, colours or style.\n\nDraw ONLY the word SUPER, alone, on a flat pure magenta background (#FF00FF), on a 768x448 canvas with the same framing as reference 1. Place and size SUPER so that if the STREET FIGHTER logo of reference 1 were laid over it at the same position, SUPER would sit behind the logo the way reference 2 places its SUPER: as wide as the logo, its top rising clearly above the top of STREET, its letters running down behind the logo. Draw every letter complete and whole, including the parts the logo will later cover. Do not draw the STREET FIGHTER logo, the copyright line, or anything else.\n\nStyle: our own lettering in the spirit of 1987 arcade pixel art, bold and wide, as steel-blue to silver metal in a few flat colour bands with a dark navy outline, so the red and gold logo will read first in front of it. Hard pixel edges on the same 2x grid, no anti-aliasing, no blur, no drop shadow, no glow, no smooth gradients. The magenta background must be perfectly flat and must not appear inside the letters.",
+      "candidates": 3,
+      "kept": [
+        {
+          "candidate": 1,
+          "pose": "super",
+          "crc32": "67aa64a2",
+          "touch_ups": [
+            "Candidate c2 (the second of three). Sampled to 1x (234x101, top-left at 75,25 when the logo is drawn where the title screen has it), reduced to five pens (#242949 #405b79 #7c92a8 #bbc7d3 #e6eaee), every other pixel transparent, every letter whole, so the game can cut its 1-pixel gap round the logo at runtime."
+          ]
+        }
+      ],
+      "note": "The maintainer chose candidate c2, 2026-12-12/13. The other two candidates were not kept."
+    },
+    {
+      "at": "2026-12-13T02:07:29Z",
+      "move": "RISING (3.0 title subtitle), round A",
+      "tool": "Antigravity CLI generate_image (Nano Banana 3)",
+      "job": "rising_A_93e554",
+      "cost": 2,
+      "unit": "antigravity-images",
+      "canvas": [
+        1344,
+        756
+      ],
+      "seed": 0,
+      "palette": [
+        "#242949",
+        "#405b79",
+        "#7c92a8",
+        "#bbc7d3",
+        "#e6eaee"
+      ],
+      "references": [
+        {
+          "upload": "1d437736c4e3: our title screen at 2x with the steel-blue SUPER behind the logo",
+          "usage": "the framing to redraw",
+          "note": "base_2x.png"
+        },
+        {
+          "upload": "7b6e1434c6e0: the Super Street Fighter II title screen",
+          "usage": "how its subtitle sits under its logo",
+          "note": "ssf2-title-75.png"
+        }
+      ],
+      "prompt": "Reference 1 is our title screen at 2x (each game pixel is a 2x2 block): the 1987 STREET FIGHTER brush logo in red and gold, with a steel-blue SUPER behind it, on black, and a copyright line at the bottom. Reference 2 is the Super Street Fighter II title; use it ONLY for how its subtitle sits under the logo (a line of subtitle lettering just below the logo, about as wide as the logo, with a thin rule above it). Do not copy its lettering or colours.\n\nRedraw reference 1 exactly as it is, the logo, SUPER, the black background and the copyright line all unchanged in shape, size, position and colour, and add the subtitle RISING below the logo, in the empty black space between the logo and the copyright line. Do not add any other text or decoration beyond what is described here. Output one image with the same framing as reference 1.\n\nDraw RISING as 1987 arcade pixel art on the same 2x pixel grid: hard pixel edges, no anti-aliasing, no blur, no glow, colour only in a few flat bands.\n\nStyle for RISING: like a 1990s arcade subtitle: wide, bold, slightly italic capitals with generous letter spacing, metallic gold banded light to dark, a dark outline, and a thin blue horizontal rule just above the word, spanning the logo's width.",
+      "candidates": 2,
+      "kept": [],
+      "note": "Not kept: the maintainer chose round D candidate c2."
+    },
+    {
+      "at": "2026-12-13T02:08:35Z",
+      "move": "RISING (3.0 title subtitle), round B",
+      "tool": "Antigravity CLI generate_image (Nano Banana 3)",
+      "job": "rising_B_9badb6",
+      "cost": 2,
+      "unit": "antigravity-images",
+      "canvas": [
+        1344,
+        756
+      ],
+      "seed": 0,
+      "palette": [
+        "#242949",
+        "#405b79",
+        "#7c92a8",
+        "#bbc7d3",
+        "#e6eaee"
+      ],
+      "references": [
+        {
+          "upload": "1d437736c4e3: our title screen at 2x with the steel-blue SUPER behind the logo",
+          "usage": "the framing to redraw",
+          "note": "base_2x.png"
+        },
+        {
+          "upload": "7b6e1434c6e0: the Super Street Fighter II title screen",
+          "usage": "how its subtitle sits under its logo",
+          "note": "ssf2-title-75.png"
+        }
+      ],
+      "prompt": "Reference 1 is our title screen at 2x (each game pixel is a 2x2 block): the 1987 STREET FIGHTER brush logo in red and gold, with a steel-blue SUPER behind it, on black, and a copyright line at the bottom. Reference 2 is the Super Street Fighter II title; use it ONLY for how its subtitle sits under the logo (a line of subtitle lettering just below the logo, about as wide as the logo, with a thin rule above it). Do not copy its lettering or colours.\n\nRedraw reference 1 exactly as it is, the logo, SUPER, the black background and the copyright line all unchanged in shape, size, position and colour, and add the subtitle RISING below the logo, in the empty black space between the logo and the copyright line. Do not add any other text or decoration beyond what is described here. Output one image with the same framing as reference 1.\n\nDraw RISING as 1987 arcade pixel art on the same 2x pixel grid: hard pixel edges, no anti-aliasing, no blur, no glow, colour only in a few flat bands.\n\nStyle for RISING: hand-painted brush strokes in the same spirit as the STREET FIGHTER logo, but smaller and calmer, in white fading to pale blue, slanting upward to the right as if rising.",
+      "candidates": 2,
+      "kept": [],
+      "note": "Not kept: the maintainer chose round D candidate c2."
+    },
+    {
+      "at": "2026-12-13T02:09:29Z",
+      "move": "RISING (3.0 title subtitle), round C",
+      "tool": "Antigravity CLI generate_image (Nano Banana 3)",
+      "job": "rising_C_bb3c4c",
+      "cost": 2,
+      "unit": "antigravity-images",
+      "canvas": [
+        1344,
+        756
+      ],
+      "seed": 0,
+      "palette": [
+        "#242949",
+        "#405b79",
+        "#7c92a8",
+        "#bbc7d3",
+        "#e6eaee"
+      ],
+      "references": [
+        {
+          "upload": "1d437736c4e3: our title screen at 2x with the steel-blue SUPER behind the logo",
+          "usage": "the framing to redraw",
+          "note": "base_2x.png"
+        },
+        {
+          "upload": "7b6e1434c6e0: the Super Street Fighter II title screen",
+          "usage": "how its subtitle sits under its logo",
+          "note": "ssf2-title-75.png"
+        }
+      ],
+      "prompt": "Reference 1 is our title screen at 2x (each game pixel is a 2x2 block): the 1987 STREET FIGHTER brush logo in red and gold, with a steel-blue SUPER behind it, on black, and a copyright line at the bottom. Reference 2 is the Super Street Fighter II title; use it ONLY for how its subtitle sits under the logo (a line of subtitle lettering just below the logo, about as wide as the logo, with a thin rule above it). Do not copy its lettering or colours.\n\nRedraw reference 1 exactly as it is, the logo, SUPER, the black background and the copyright line all unchanged in shape, size, position and colour, and add the subtitle RISING below the logo, in the empty black space between the logo and the copyright line. Do not add any other text or decoration beyond what is described here. Output one image with the same framing as reference 1.\n\nDraw RISING as 1987 arcade pixel art on the same 2x pixel grid: hard pixel edges, no anti-aliasing, no blur, no glow, colour only in a few flat bands.\n\nStyle for RISING: heavy, blocky italic capitals filled with a sunrise: deep red at the bottom through orange to pale yellow at the top in flat bands, with a dark outline; behind the word a short flat horizon line with a few rays of a rising sun.",
+      "candidates": 2,
+      "kept": [],
+      "note": "Not kept: the maintainer chose round D candidate c2."
+    },
+    {
+      "at": "2026-12-13T02:11:00Z",
+      "move": "RISING (3.0 title subtitle)",
+      "tool": "Antigravity CLI generate_image (Nano Banana 3)",
+      "job": "rising_D_269a2b",
+      "cost": 2,
+      "unit": "antigravity-images",
+      "canvas": [
+        1344,
+        756
+      ],
+      "seed": 0,
+      "palette": [
+        "#242949",
+        "#405b79",
+        "#7c92a8",
+        "#bbc7d3",
+        "#e6eaee"
+      ],
+      "references": [
+        {
+          "upload": "1d437736c4e3: our title screen at 2x with the steel-blue SUPER behind the logo",
+          "usage": "the framing to redraw",
+          "note": "base_2x.png"
+        },
+        {
+          "upload": "7b6e1434c6e0: the Super Street Fighter II title screen",
+          "usage": "how its subtitle sits under its logo",
+          "note": "ssf2-title-75.png"
+        }
+      ],
+      "prompt": "Reference 1 is our title screen at 2x (each game pixel is a 2x2 block): the 1987 STREET FIGHTER brush logo in red and gold, with a steel-blue SUPER behind it, on black, and a copyright line at the bottom. Reference 2 is the Super Street Fighter II title; use it ONLY for how its subtitle sits under the logo (a line of subtitle lettering just below the logo, about as wide as the logo, with a thin rule above it). Do not copy its lettering or colours.\n\nRedraw reference 1 exactly as it is, the logo, SUPER, the black background and the copyright line all unchanged in shape, size, position and colour, and add the subtitle RISING below the logo, in the empty black space between the logo and the copyright line. Do not add any other text or decoration beyond what is described here. Output one image with the same framing as reference 1.\n\nDraw RISING as 1987 arcade pixel art on the same 2x pixel grid: hard pixel edges, no anti-aliasing, no blur, no glow, colour only in a few flat bands.\n\nStyle for RISING: small, spaced capitals R I S I N G in the plain blocky style of an 8-pixel arcade font, steel blue to white like SUPER, flanked on both sides by thin horizontal lines reaching out to the logo's width.",
+      "candidates": 2,
+      "kept": [
+        {
+          "candidate": 1,
+          "pose": "rising",
+          "crc32": "279c4f41",
+          "touch_ups": [
+            "Candidate c2 (the second of two), round D. Sampled at 1x (234x14, top-left at 75,130 when the logo is drawn where the title screen has it), reduced to the same five pens.",
+            "After sampling, its stray pixels were cleaned by hand: the letters R I S I N G were redrawn pixel by pixel with the same design, pens and spacing, and its two side lines kept as they were. The maintainer approves the cleaned piece before it is committed."
+          ]
+        }
+      ],
+      "note": "The maintainer chose round D candidate c2, 2026-12-12/13. Rounds A to C are recorded above with nothing kept."
+    }
+  ]
+}

@@ -31,6 +31,7 @@ pub mod select;
 pub mod session;
 pub mod show;
 mod style_card;
+mod title_art;
 pub mod settings;
 pub mod stage_select;
 pub mod tune;
@@ -39,6 +40,7 @@ pub mod world_tour;
 
 pub use fight::FightDips;
 pub use menu::{MenuItem, MenuScreen};
+pub use title_art::TitleArt;
 pub use session::{FrameInputs, FrameOutput, GameSession, MenuKeys, PlayerInputs, VideoState};
 pub use tune::{LookParam, LookTuning, Panel, PanelSide, SaveLook, TypedKey};
 

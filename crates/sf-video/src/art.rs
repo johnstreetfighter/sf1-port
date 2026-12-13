@@ -20,6 +20,8 @@
 //! come), or a generated pose of his is missing from the pack or is not the
 //! approved one (decision 9).
 
+use std::collections::BTreeMap;
+
 use serde::Deserialize;
 
 use crate::art_pack::ArtPack;
@@ -287,6 +289,9 @@ impl Catalogue {
     }
 }
 
+/// The art pack's folder of title pieces (the 3.0 title's SUPER and RISING).
+pub const TITLE_FOLDER: &str = "title";
+
 /// What the seam hands the game: the bank and the catalogues.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Art {
@@ -297,6 +302,9 @@ pub struct Art {
     pub built: Vec<(String, String, Pens)>,
     /// Fighters keeping their ROM art, and why.
     pub kept: Vec<(String, String)>,
+    /// The pack's `title/` pieces by name (#337): the pens of an edition's
+    /// title word and subtitle, empty without a pack.
+    pub title: BTreeMap<String, Pens>,
 }
 
 /// What the art is made from.
@@ -384,7 +392,8 @@ pub fn load_art_from(rom: &Assets, sources: &ArtSources) -> Result<Art, String> 
         ),
         None => None,
     };
-    let mut art = Art { bank: SpriteBank::new(), catalogues: Vec::new(), built: Vec::new(), kept: Vec::new() };
+    let title = sources.pack.map(|pack| pack.folder_pens(TITLE_FOLDER)).unwrap_or_default();
+    let mut art = Art { bank: SpriteBank::new(), catalogues: Vec::new(), built: Vec::new(), kept: Vec::new(), title };
     // Built poses are laid out one after another in whole 16-tile rows of
     // the sheet, from the bank's first row.
     let mut next_row = 0usize;

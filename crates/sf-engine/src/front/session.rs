@@ -18,6 +18,7 @@ use sf_video::sprite_bank::SpriteBank;
 
 use super::after_match::AfterMatchBox;
 use super::attract::{showing_title, FreePlay, TitleLogo};
+use super::title_art::TitleArt;
 use super::cabinet::Players;
 use super::dramatic_select::{boot_flag, DramaticGuest, DramaticPicks, DramaticSetupScreen};
 use super::faithful::{Cabinet, CabinetEvent, DipScreen};
@@ -327,6 +328,8 @@ pub struct GameSession {
     free_play: Option<FreePlay>,
     /// The title logo the Main Menu draws, read from the ROM.
     title_logo: Option<TitleLogo>,
+    /// The edition's title word and subtitle (#337), when the art pack has them.
+    title_art: Option<TitleArt>,
     /// The select's busts, decoded from the ROM at startup.
     busts: Arc<[Option<Bust>; 12]>,
     stack: Vec<Screen>,
@@ -432,6 +435,7 @@ impl GameSession {
             attract,
             free_play,
             title_logo,
+            title_art: None,
             busts,
             stack: Vec::new(),
             config,
@@ -728,6 +732,23 @@ impl GameSession {
         let base = self.bank_assets.as_deref().unwrap_or(&self.assets);
         self.bank_assets = Some(Arc::new(base.with_sprite_bank(bank)));
         self
+    }
+
+    /// Builder: the edition's title pieces (#337): the word behind the ROM's
+    /// logo and the subtitle under it, on the title screen and the Main
+    /// Menu. `None`, or an edition with no pieces, keeps both screens as
+    /// they were.
+    pub fn with_title_art(mut self, art: Option<TitleArt>) -> Self {
+        self.title_art = art;
+        self
+    }
+
+    /// Builder: the art pack's `title/` pieces for this build's edition
+    /// ([`Self::with_title_art`] for [`EDITION_NAME`]). An edition without
+    /// pieces of its own, or a pack without them, keeps both screens as
+    /// they were.
+    pub fn with_title_pieces(self, pieces: &std::collections::BTreeMap<String, sf_video::art::Pens>) -> Self {
+        self.with_title_art(TitleArt::from_pack(crate::version::EDITION_NAME, pieces))
     }
 
     /// Builder: the extended background bank (ADR-0009): its tiles and
@@ -2419,6 +2440,23 @@ impl GameSession {
         transition
     }
 
+    /// The edition's title pieces on the attract's title screen (#337): the
+    /// word behind the ROM's logo and the subtitle under it, added to the
+    /// frame the machine drew. Only while the logo block is on screen and
+    /// nothing but the logo stands where the pieces go: the wall the logo
+    /// first appears over, and every other attract screen, are left alone.
+    fn dress_title(&self, font: &RomFont<'_>, frame: &mut Frame) {
+        let (Some(art), Some(logo)) = (&self.title_art, &self.title_logo) else { return };
+        if !logo.showing(&self.attract.state.scene().videoram) {
+            return;
+        }
+        let y = logo.screen_cell().1 * 8;
+        let ink = logo.ink(font, y);
+        if art.area_is_clear(&frame.argb, y, &ink) {
+            art.draw(&mut frame.argb, y, &ink, true);
+        }
+    }
+
     fn title_music(&self) -> Option<FrontMusic> {
         (self.title_theme_available && self.config.preset != RulesetPreset::Faithful1987)
             .then_some(FrontMusic::Title)
@@ -2701,10 +2739,11 @@ impl GameSession {
                 if held.is_none() {
                     self.attract.step();
                 }
-                let frame = match &self.free_play {
+                let mut frame = match &self.free_play {
                     Some(fp) => fp.present(&self.assets, &self.attract.state),
                     None => render_frame(&self.assets, &self.attract.state.scene()),
                 };
+                self.dress_title(&font, &mut frame);
                 match held {
                     Some(cmd) => (frame, Self::front_music_latch(&mut self.front_music, None, cmd), 0, Vec::new()),
                     None => {
@@ -2726,7 +2765,7 @@ impl GameSession {
                     self.sounds.push_back(sound::STOP_MUSIC);
                 }
                 let frame = match screen {
-                    Screen::Menu(m) => m.render_at(&font, self.title_logo.as_ref(), self.notice.as_deref(), self.frames, title_offset),
+                    Screen::Menu(m) => m.render_at(&font, self.title_logo.as_ref(), self.notice.as_deref(), self.frames, title_offset, self.title_art.as_ref()),
                     Screen::Select(s) => s.render_with_title(&font, &self.busts, self.frames, title_offset),
                     Screen::Stage(s) => s.render_with_title_at(&font, title_offset, self.frames),
                     Screen::WorldTour(screen) => screen.render_with_title(&font, &self.busts, &self.world_tour_profile, self.frames, self.notice.as_deref(), title_offset),

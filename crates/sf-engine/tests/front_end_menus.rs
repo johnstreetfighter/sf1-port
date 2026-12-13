@@ -82,13 +82,13 @@ fn tap(s: &mut GameSession, input: FrameInputs) -> FrameOutput {
     out
 }
 
-/// Whether `frame` shows `ch` at cell column `col` and pixel `top` as the
+/// Whether `frame` shows `ch` at pixel column `x` and pixel `top` as the
 /// ROM's 8×8 tile draws it in `pen_color(pen)`, over `background` where the
 /// tile is transparent.
 fn glyph_shows(
     frame: &Frame,
     gfx4: &[u8],
-    col: usize,
+    px_x: usize,
     top: usize,
     ch: char,
     pen_color: impl Fn(u8) -> u32,
@@ -97,7 +97,7 @@ fn glyph_shows(
     let tile = decode_char_tile(gfx4, small_glyph(ch).expect("ROM glyph") as usize);
     (0..8).all(|y| {
         (0..8).all(|x| {
-            let px = frame.argb[(top + y) * WIDTH + col * 8 + x];
+            let px = frame.argb[(top + y) * WIDTH + px_x + x];
             match tile[y][x] {
                 3 => background.map_or(true, |b| px == b),
                 pen => px == pen_color(pen),
@@ -109,13 +109,18 @@ fn glyph_shows(
 /// Whether `text` is drawn from cell column `col` and pixel `top` in text
 /// colour `color` of the boot palette on black.
 fn text_shows(frame: &Frame, a: &Assets, col: usize, top: usize, text: &str, color: u8) -> bool {
+    text_shows_at(frame, a, col * 8, top, text, color)
+}
+
+/// [`text_shows`] from pixel column `x`.
+fn text_shows_at(frame: &Frame, a: &Assets, x: usize, top: usize, text: &str, color: u8) -> bool {
     let font = RomFont::new(&a.gfx4, &a.maincpu);
     // Spaces, and the few characters the ROM's font lacks (drawn as made
     // glyphs), are not checked.
     text.chars().enumerate().all(|(i, ch)| {
         ch == ' '
             || small_glyph(ch).is_none()
-            || glyph_shows(frame, &a.gfx4, col + i, top, ch, |p| font.pen(color, p), Some(0xff00_0000))
+            || glyph_shows(frame, &a.gfx4, x + i * 8, top, ch, |p| font.pen(color, p), Some(0xff00_0000))
     })
 }
 
@@ -127,10 +132,10 @@ fn row_is_black(frame: &Frame, row: usize, first: usize, last: usize) -> bool {
 
 /// The colour a row of `menu` is drawn in, from its first letter's cells.
 fn row_color(frame: &Frame, a: &Assets, menu: &MenuScreen, item: MenuItem, index: usize) -> Option<u8> {
-    let (col, y) = (MenuScreen::item_col(item), menu.item_y(index));
+    let (x, y) = (MenuScreen::item_x(item), menu.item_y_with(index, None));
     [ink::YELLOW, ink::BLUE, ink::DIM]
         .into_iter()
-        .find(|&c| text_shows(frame, a, col, y, item.label(), c))
+        .find(|&c| text_shows_at(frame, a, x, y, item.label(), c))
 }
 
 #[test]
@@ -166,7 +171,7 @@ fn attract_is_the_faithful_power_on_machine_with_free_play_over_insert_coin() {
             for (i, ch) in " FREE PLAY ".chars().enumerate() {
                 if ch != ' ' {
                     assert!(
-                        glyph_shows(&out.frame, &a.gfx4, fp_col + i, fp_row * 8, ch, pen, None),
+                        glyph_shows(&out.frame, &a.gfx4, (fp_col + i) * 8, fp_row * 8, ch, pen, None),
                         "FREE PLAY '{ch}' at frame {f}"
                     );
                 }
@@ -357,8 +362,8 @@ fn main_menu_rows_cursor_greyed_items_and_sounds() {
         [Some(ink::YELLOW), Some(ink::BLUE), Some(ink::BLUE), Some(ink::BLUE), Some(ink::BLUE), Some(ink::BLUE)],
         "cursor on SINGLE PLAYER, every row live"
     );
-    let arrow_col = MenuScreen::item_col(MenuItem::SinglePlayer) - 2;
-    assert!(text_shows(&out.frame, &a, arrow_col, menu.item_y(0), ">", ink::YELLOW));
+    let arrow_x = MenuScreen::item_x(MenuItem::SinglePlayer) - 16;
+    assert!(text_shows_at(&out.frame, &a, arrow_x, menu.item_y_with(0, None), ">", ink::YELLOW));
     assert!(row_is_black(&out.frame, 25, 6, 41), "no preset line (the maintainer, 2026-11-07)");
 
     // Down through MULTI PLAYER, REPLAYS, SETTINGS, 1987 and EXIT, wrapping to
@@ -450,8 +455,8 @@ fn main_and_multi_player_cursors_flash_and_kick_on_the_accepted_input_frame() {
 
     let animated = |mut expected: Frame, menu: &MenuScreen, row: usize, kick: isize, pens| {
         let item = menu.items()[row];
-        let x = MenuScreen::item_col(item) * 8;
-        let y = menu.item_y(row);
+        let x = MenuScreen::item_x(item);
+        let y = menu.item_y_with(row, None);
         let width = item.label().len() * 8;
         for scan in y..y + 8 {
             expected.argb[scan * WIDTH + x - 17..scan * WIDTH + x + width].fill(0xff00_0000);
@@ -468,7 +473,7 @@ fn main_and_multi_player_cursors_flash_and_kick_on_the_accepted_input_frame() {
     assert_eq!(selected_main.transition, Some(Transition::CursorMoved));
     assert_eq!(selected_main.sound_latch, sound::CURSOR);
     let expected_main = animated(main.render(&font, None, None), &main, 1, 2, CREAM);
-    let main_row = main.item_y(1) * WIDTH..(main.item_y(1) + 8) * WIDTH;
+    let main_row = main.item_y_with(1, None) * WIDTH..(main.item_y_with(1, None) + 8) * WIDTH;
     assert_eq!(selected_main.frame.argb[main_row.clone()], expected_main.argb[main_row]);
 
     let multi = MenuScreen::multi_player();
@@ -718,7 +723,7 @@ fn the_main_menu_shows_the_title_logo_inside_an_unbroken_frame() {
 
     // The rows sit under the logo, the last one clear of the frame.
     let main = MenuScreen::main();
-    let item_y: Vec<_> = (0..main.items().len()).map(|i| main.item_y(i)).collect();
+    let item_y: Vec<_> = (0..main.items().len()).map(|i| main.item_y_with(i, None)).collect();
     assert_eq!(item_y, [132, 143, 154, 165, 176, 187]);
     assert_eq!(row_color(&menu.frame, &a, &main, MenuItem::SinglePlayer, 0), Some(ink::YELLOW));
 }
@@ -816,4 +821,30 @@ fn menus_open_where_they_were_left_and_the_positions_survive_the_settings_file()
     tap(&mut t, p_dir(1, UP));
     assert_eq!(tap(&mut t, confirm()).screen, "single player");
     assert_eq!(t.menu_item(), Some(MenuItem::WorldTour), "Single Player restores its own row");
+}
+
+/// The maintainer, 2026-12-13: every list menu's labels are centred to the
+/// pixel on the screen, which is also the gold frame's own centre (the frame
+/// runs from x 40 to 343). A label of an odd number of letters used to sit
+/// 4 pixels left of centre, on the 8-pixel column grid.
+#[test]
+fn every_list_menu_centres_its_labels_to_the_pixel() {
+    let Some(a) = assets() else { return };
+    let font = RomFont::new(&a.gfx4, &a.maincpu);
+    let (mut seen, mut odd) = (0, 0);
+    for menu in [MenuScreen::main(), MenuScreen::single_player(), MenuScreen::multi_player(), MenuScreen::training()] {
+        let frame = menu.render(&font, None, None);
+        for (index, &item) in menu.items().iter().enumerate() {
+            let width = item.label().chars().count() * 8;
+            let x = MenuScreen::item_x(item);
+            assert_eq!(x, (WIDTH - width) / 2, "{}", item.label());
+            assert_eq!(x, WIDTH - (x + width), "{}: as far from the right edge as the left", item.label());
+            let y = menu.item_y_with(index, None);
+            let drawn = [ink::YELLOW, ink::BLUE, ink::DIM].into_iter().any(|c| text_shows_at(&frame, &a, x, y, item.label(), c));
+            assert!(drawn, "{} is drawn at its pixel-centred column", item.label());
+            seen += 1;
+            odd += usize::from(item.label().chars().count() % 2 == 1);
+        }
+    }
+    assert!(seen >= 12 && odd >= 2, "the menus hold odd-length labels ({odd} of {seen})");
 }

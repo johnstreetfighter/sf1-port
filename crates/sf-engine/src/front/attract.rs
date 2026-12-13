@@ -4,7 +4,7 @@
 //! Main Menu borrows from it.
 
 use sf_video::compositor::{small_glyph, RomFont};
-use sf_video::render::{render_frame, Frame};
+use sf_video::render::{render_frame, Frame, HEIGHT, WIDTH};
 use sf_video::romset::Assets;
 
 use crate::machine::MachineState;
@@ -155,6 +155,28 @@ impl TitleLogo {
         let col = ((offset % 0x80) / 2).checked_sub(sf_video::render::VISAREA_X / 8)?;
         let row = (offset / 0x80).checked_sub(sf_video::render::VISAREA_Y / 8)?;
         Some(TitleLogo { col, row, cols, cells })
+    }
+
+    /// Whether the logo is on screen in `videoram` right now, every cell as
+    /// the ROM's block writes it.
+    pub fn showing(&self, videoram: &[u8]) -> bool {
+        let at = (self.row + sf_video::render::VISAREA_Y / 8) * 0x80 + (self.col + sf_video::render::VISAREA_X / 8) * 2;
+        self.cells.iter().enumerate().all(|(i, &w)| {
+            let a = at + (i / self.cols) * 0x80 + (i % self.cols) * 2;
+            videoram.get(a..a + 2) == Some(&w.to_be_bytes()[..])
+        })
+    }
+
+    /// The pixels the logo draws, as a screen-sized mask, when its top row
+    /// of cells is at pixel row `y`: found by drawing it on two different
+    /// grounds, so a pixel of any colour (black included) counts.
+    pub fn ink(&self, font: &RomFont<'_>, y: usize) -> Vec<bool> {
+        const OTHER: u32 = 0xffff_00ff;
+        let mut black = vec![0xff00_0000; WIDTH * HEIGHT];
+        let mut other = vec![OTHER; WIDTH * HEIGHT];
+        self.draw_at(font, &mut black, y);
+        self.draw_at(font, &mut other, y);
+        black.iter().zip(&other).map(|(&a, &b)| a != 0xff00_0000 || b != OTHER).collect()
     }
 
     /// The text cell (column, row) of the logo's top-left on screen.
