@@ -557,6 +557,20 @@ impl SelectScreen {
         }
     }
 
+    /// `side`'s cursor, back from a card or a lock onto a fighter the filter
+    /// hides, on the nearest tile shown that it may pick.
+    fn to_shown(&mut self, side: usize) {
+        let at = self.cursors[side];
+        if self.tile_of(at).is_some() {
+            return;
+        }
+        if let Some(entry) =
+            self.shown().into_iter().filter(|&entry| self.may_pick(side, entry)).min_by_key(|&entry| entry.abs_diff(at))
+        {
+            self.cursors[side] = entry;
+        }
+    }
+
     /// The roster filter: everyone released, or the twelve. A side still
     /// choosing whose fighter the twelve hide moves to the first tile it
     /// may pick; a side with its card open or its pick locked keeps it.
@@ -624,6 +638,7 @@ impl SelectScreen {
                 self.locked[side] = None;
                 self.cards[side] = None;
                 self.last_moved = side;
+                self.to_shown(side);
                 Transition::Unpicked
             });
         }
@@ -635,6 +650,7 @@ impl SelectScreen {
                 }
                 MenuInput::Back => {
                     self.cards[side] = None;
+                    self.to_shown(side);
                     Some(Transition::Unpicked)
                 }
                 _ => card.change(input).then_some(Transition::CursorMoved),
@@ -646,7 +662,8 @@ impl SelectScreen {
             MenuInput::Up => self.next_live(side, 0, -1),
             MenuInput::Down => self.next_live(side, 0, 1),
             MenuInput::Confirm | MenuInput::Start => {
-                if !self.may_pick(side, self.cursors[side]) {
+                // A tile the filter hides is never picked.
+                if !self.may_pick(side, self.cursors[side]) || self.tile_of(self.cursors[side]).is_none() {
                     return None;
                 }
                 // A bonus challenger's card offers his native styles (#349);
@@ -1085,6 +1102,42 @@ mod tests {
         assert_eq!(select.apply_side(1, Confirm), Some(Transition::StyleOpened));
         assert_eq!(select.apply_side(1, Confirm), Some(Transition::Fighters(EvilRyu.into(), Bison.into())));
         assert_eq!(select.locked_style(1).map(|p| p.family), Some(EraFamily::Sf1Plus));
+    }
+
+    #[test]
+    fn backing_out_onto_a_tile_the_filter_hides_moves_to_the_nearest_shown_tile_and_a_hidden_tile_is_never_picked() {
+        let to_evil_ryu = |select: &mut SelectScreen| {
+            for input in [MenuInput::Down, Right, Right, Right, Right, Right] {
+                select.apply_side(0, input);
+            }
+            assert_eq!(select.roster_fighter(0), EvilRyu.into());
+        };
+        // Locked, hidden, then unlocked.
+        let mut select = released(&MatchConfig::default());
+        to_evil_ryu(&mut select);
+        select.apply_side(0, Confirm);
+        assert_eq!(select.apply_side(0, Confirm), Some(Transition::Picked(EvilRyu.into())));
+        select.apply_side(0, MenuInput::Filter);
+        assert_eq!(select.apply_side(0, Back), Some(Transition::Unpicked));
+        assert_eq!(select.roster_fighter(0), TournamentFighter::Sagat.into(), "the nearest shown tile");
+        assert_eq!(select.apply_side(0, Confirm), Some(Transition::StyleOpened));
+        assert_eq!(select.apply_side(0, Confirm), Some(Transition::Picked(TournamentFighter::Sagat.into())));
+
+        // His card open, hidden, then closed.
+        let mut select = released(&MatchConfig::default());
+        to_evil_ryu(&mut select);
+        assert_eq!(select.apply_side(0, Confirm), Some(Transition::StyleOpened));
+        select.apply_side(0, MenuInput::Filter);
+        assert_eq!(select.apply_side(0, Back), Some(Transition::Unpicked));
+        assert_eq!(select.roster_fighter(0), TournamentFighter::Sagat.into());
+
+        // Confirm refuses a hidden tile, wherever the cursor is left.
+        let mut select = released(&MatchConfig::default());
+        to_evil_ryu(&mut select);
+        select.twelve_only = true;
+        assert_eq!(select.apply_side(0, Confirm), None);
+        assert_eq!(select.apply_side(0, MenuInput::Start), None);
+        assert!(select.cards[0].is_none() && select.locked[0].is_none());
     }
 
     #[test]

@@ -98,6 +98,25 @@ fn a_zeroed_sprite_region_draws_no_stances() {
 }
 
 #[test]
+fn an_empty_sprite_region_draws_no_stances_and_no_pose() {
+    // No ROMs needed: a sprite region with no tiles at all (a test's or a
+    // damaged set's) draws nothing, so the select's tiles show names.
+    let assets = Assets {
+        maincpu: vec![0; 0x60000],
+        gfx1: Vec::new(),
+        gfx2: Vec::new(),
+        gfx3: Vec::new(),
+        gfx4: Vec::new(),
+        tilerom: Vec::new(),
+    };
+    let pens = Pens::from_grid(&assets.gfx3, &STANCE_GRIDS[0]);
+    assert_eq!((pens.width, pens.height), (STANCE_GRIDS[0].width(), STANCE_GRIDS[0].height()));
+    assert!(pens.pens.iter().all(|&p| p == TRANSPARENT));
+    assert!(stance_pens(&assets, 3).pens.iter().all(|&p| p == TRANSPARENT));
+    assert!(decode_select_stances(&assets).iter().all(Option::is_none));
+}
+
+#[test]
 fn a_stance_from_pens_is_trimmed_mirrored_and_recoloured() {
     // A 4x3 grid of pens: a 2x2 figure with an empty row and column round it.
     let t = TRANSPARENT;

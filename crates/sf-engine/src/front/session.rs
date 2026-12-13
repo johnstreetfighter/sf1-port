@@ -817,14 +817,16 @@ impl GameSession {
         bust: Option<sf_video::busts::Bust>,
         stance: Option<&sf_video::art::Pens>,
     ) -> Self {
-        let mut art = Arc::try_unwrap(std::mem::take(&mut self.select_art)).unwrap_or_else(|_| SelectArt::from_rom(&self.assets));
+        let art = Arc::get_mut(&mut self.select_art)
+            .expect("the select's art is built with the session, before anything shares it");
+        let mut art = std::mem::take(art);
         if let Some(bust) = bust {
             art = art.with_pack_bust(challenger, bust);
         }
         if let Some(pens) = stance {
             art = art.with_bonus_stance_pens(challenger, pens);
         }
-        self.select_art = Arc::new(art);
+        *Arc::get_mut(&mut self.select_art).expect("still unshared") = art;
         self
     }
 
@@ -2280,8 +2282,9 @@ impl GameSession {
                 Transition::Unpicked => {}
                 Transition::Fighters(p1, p2) => {
                     self.sounds.push_back(sound::CONFIRM);
-                    // Bonus challengers have no fight machinery yet (BC1) and
-                    // no select offers one; if one arrives it starts nothing.
+                    // Bonus challengers have no fight machinery yet (BC1):
+                    // Local and Training offer them once a wave is released
+                    // (#349), and a pick with one starts nothing.
                     let (Some(p1), Some(p2)) = (p1.tournament(), p2.tournament()) else { break };
                     if let Some(Screen::Select(select)) = self.stack.last_mut() {
                         select.clear_motion();
@@ -3209,6 +3212,38 @@ mod filter_tests {
         both.menu = keys(true);
         both.pads[0] = Some(keys(true));
         assert_eq!(select_filter(&p1_pad, &both), Some(1), "one toggle a frame");
+    }
+
+    fn empty_session() -> GameSession {
+        let assets = sf_video::romset::Assets {
+            maincpu: vec![0; 0x60000],
+            gfx1: Vec::new(),
+            gfx2: Vec::new(),
+            gfx3: Vec::new(),
+            gfx4: Vec::new(),
+            tilerom: Vec::new(),
+        };
+        GameSession::new(assets, MatchConfig::default())
+    }
+
+    fn bust() -> sf_video::busts::Bust {
+        sf_video::busts::Bust { argb: vec![0xff11_1111; 4], width: 2, height: 2 }
+    }
+
+    #[test]
+    fn bonus_select_art_builds_up_and_a_shared_set_fails_loudly_rather_than_lose_it() {
+        let session = empty_session()
+            .with_bonus_select_art(BonusChallenger::EvilRyu, Some(bust()), None)
+            .with_bonus_select_art(BonusChallenger::Bison, Some(bust()), None);
+        assert!(session.select_art.bust(BonusChallenger::EvilRyu.into()).is_some(), "kept");
+        assert!(session.select_art.bust(BonusChallenger::Bison.into()).is_some());
+        let shared = Arc::clone(&session.select_art);
+        let built = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            session.with_bonus_select_art(BonusChallenger::Bison, None, None)
+        }));
+        let message = built.err().and_then(|e| e.downcast_ref::<&str>().map(|s| s.to_string()).or(e.downcast_ref::<String>().cloned()));
+        assert!(message.is_some_and(|m| m.contains("before anything shares it")), "fails loudly");
+        drop(shared);
     }
 
     #[test]

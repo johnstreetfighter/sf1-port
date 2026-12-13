@@ -18,8 +18,9 @@
 //!
 //! The select's filter (#349) is the one entry that may be unbound
 //! (`filter = ""`). A file from before it has no filter entry: the filter
-//! takes Tab and Triangle, or starts unbound where the file's other menu
-//! inputs already have them, so an older file is never refused for it.
+//! takes Tab and Triangle, or starts unbound where the file already has
+//! them (Tab on any keyboard key, Triangle on another menu button), so an
+//! older file is never refused for it.
 //!
 //! `Key::Escape` stays fixed to quit and is refused as a binding. Duplicate or
 //! missing bindings are refused. When the file is missing, corrupt, partial, or
@@ -788,8 +789,13 @@ impl BindingsTable {
             table.set_key_unchecked(input, key);
         }
         // A file from before the filter: Tab and Triangle, each unbound
-        // where another menu input already has it (#349).
-        let filter_key = filter_key.unwrap_or_else(|| DEFAULT_MENU_KEYS.filter.filter(|tab| !menu.contains(tab)));
+        // where the file already has it (#349): Tab on any key of the
+        // keyboard's, Triangle on another menu button. The pads' menu
+        // buttons share the player's by design (Triangle is MP on the
+        // Classic pad), so a player's Triangle leaves it bound.
+        let filter_key = filter_key.unwrap_or_else(|| {
+            DEFAULT_MENU_KEYS.filter.filter(|tab| !menu.contains(tab) && !table.entries().iter().any(|(_, key)| key == tab))
+        });
         table.filter_pad =
             filter_pad.unwrap_or_else(|| Some(DEFAULT_FILTER_PAD).filter(|triangle| !table.menu_pad.contains(triangle)));
         table.menu = MenuBindings::from_all(menu, filter_key);

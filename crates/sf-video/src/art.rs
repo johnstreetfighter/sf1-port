@@ -120,10 +120,14 @@ impl Pens {
         out
     }
 
-    /// Draw a ROM grid from the sprite region, facing right.
+    /// Draw a ROM grid from the sprite region, facing right. An empty
+    /// region (no tiles at all) draws nothing.
     pub fn from_grid(gfx3: &[u8], grid: &Grid) -> Pens {
         let mut out = Pens::blank(grid.width(), grid.height());
         let count = gfx3.len() / 128;
+        if count == 0 {
+            return out;
+        }
         for (code, ox, oy) in grid.tiles() {
             let tile = decode_sprite_tile(gfx3, sprite_slot(code) % count);
             for (y, row) in tile.iter().enumerate() {

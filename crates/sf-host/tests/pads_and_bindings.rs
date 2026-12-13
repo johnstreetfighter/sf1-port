@@ -161,6 +161,22 @@ fn an_older_file_without_the_filter_takes_tab_and_triangle_or_leaves_it_unbound_
     assert_eq!((t.menu.filter, t.filter_pad), (None, Some(PadButton::Triangle)));
 }
 
+#[test]
+fn an_older_file_with_tab_on_a_player_or_cabinet_key_leaves_only_the_filters_key_unbound() {
+    let old: String = DEFAULT_BINDINGS.to_toml().lines().filter(|l| !l.starts_with("filter")).map(|l| format!("{l}\n")).collect();
+    // P2's LP on Tab.
+    let p2_lp = old.replace("p2_button1 = \"U\"", "p2_button1 = \"Tab\"");
+    let t = BindingsTable::from_toml(&p2_lp).expect("an older file still loads");
+    let mut expected = DEFAULT_BINDINGS;
+    expected.p2.buttons[0] = Key::Tab;
+    expected.menu.filter = None;
+    assert_eq!(t, expected, "only the filter's key starts unbound");
+    assert_eq!(t.filter_pad, Some(PadButton::Triangle));
+    // Coin 1 on Tab.
+    let coin = old.replace("coin1 = \"Key5\"", "coin1 = \"Tab\"");
+    assert_eq!(BindingsTable::from_toml(&coin).unwrap().menu.filter, None);
+}
+
 fn frame(pads: [Option<PadState>; 2], seen: [bool; 2], lost: [bool; 2]) -> PadFrame {
     PadFrame { pads, seen, lost, pressed: None }
 }
