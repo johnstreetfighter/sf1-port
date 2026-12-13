@@ -96,6 +96,71 @@ fn the_walks_names_turn_back_into_the_table() {
     assert!(DEFAULT_BINDINGS.with_binds(&clash).is_err());
 }
 
+#[test]
+fn the_filter_is_a_sixth_menu_binding_on_tab_and_triangle() {
+    let t = DEFAULT_BINDINGS;
+    assert_eq!((t.menu.filter, t.filter_pad), (Some(Key::Tab), Some(PadButton::Triangle)));
+    let text = t.to_toml();
+    assert!(text.contains("tab_right = \"E\"\nfilter = \"Tab\"\n"), "{text}");
+    assert!(text.contains("tab_right = \"R1\"\nfilter = \"TRIANGLE\""), "{text}");
+    assert_eq!(BindingsTable::from_toml(&text), Ok(t));
+    let binds = t.binds();
+    assert_eq!((binds.menu[5].key, binds.menu[5].pad), ("Tab", "TRIANGLE"));
+
+    // Rebound in the walk, and refused on another menu input's key.
+    let mut changed = binds;
+    changed.menu[5].key = "F";
+    changed.menu[5].pad = "SQUARE";
+    let rebound = t.with_binds(&changed).unwrap();
+    assert_eq!((rebound.menu.filter, rebound.filter_pad), (Some(Key::F), Some(PadButton::Square)));
+    assert_eq!(BindingsTable::from_toml(&rebound.to_toml()), Ok(rebound));
+    let mut clash = binds;
+    clash.menu[5].key = "Q";
+    assert!(t.with_binds(&clash).unwrap_err().contains("duplicate menu key"));
+    let explicit = text.replace("filter = \"Tab\"", "filter = \"Enter\"");
+    assert!(BindingsTable::from_toml(&explicit).unwrap_err().contains("duplicate menu key"));
+}
+
+#[test]
+fn an_older_file_without_the_filter_takes_tab_and_triangle_or_leaves_it_unbound_where_they_clash() {
+    let without = |text: &str| -> String { text.lines().filter(|l| !l.starts_with("filter")).map(|l| format!("{l}\n")).collect() };
+    // Free: the defaults.
+    let old = without(&DEFAULT_BINDINGS.to_toml());
+    assert!(!old.contains("filter"));
+    assert_eq!(BindingsTable::from_toml(&old), Ok(DEFAULT_BINDINGS));
+
+    // Tab already tab left and Triangle already back: nothing is refused
+    // or reset, and only the filter starts unbound.
+    let clashing = old.replace("tab_left = \"Q\"", "tab_left = \"Tab\"").replace("back = \"CIRCLE\"", "back = \"TRIANGLE\"");
+    let t = BindingsTable::from_toml(&clashing).expect("an older file still loads");
+    assert_eq!(t.menu.tab_left, Key::Tab);
+    assert_eq!(t.menu_pad[1], PadButton::Triangle);
+    assert_eq!((t.menu.filter, t.filter_pad), (None, None));
+    let mut expected = DEFAULT_BINDINGS;
+    expected.menu.tab_left = Key::Tab;
+    expected.menu_pad[1] = PadButton::Triangle;
+    expected.menu.filter = None;
+    expected.filter_pad = None;
+    assert_eq!(t, expected, "everything else as the file has it");
+
+    // Saved unbound, it stays unbound, and the walk shows it unbound.
+    let saved = t.to_toml();
+    assert!(saved.contains("filter = \"\""), "{saved}");
+    assert_eq!(BindingsTable::from_toml(&saved), Ok(t));
+    let binds = t.binds();
+    assert_eq!((binds.menu[5].key, binds.menu[5].pad), ("", ""));
+    assert_eq!(t.with_binds(&binds), Ok(t));
+    // Set in Controls: the walk's key binds it.
+    let mut set = binds;
+    set.menu[5].key = "F";
+    assert_eq!(t.with_binds(&set).unwrap().menu.filter, Some(Key::F));
+
+    // Only one of the two clashing: the other default stays.
+    let key_only = old.replace("tab_left = \"Q\"", "tab_left = \"Tab\"");
+    let t = BindingsTable::from_toml(&key_only).unwrap();
+    assert_eq!((t.menu.filter, t.filter_pad), (None, Some(PadButton::Triangle)));
+}
+
 fn frame(pads: [Option<PadState>; 2], seen: [bool; 2], lost: [bool; 2]) -> PadFrame {
     PadFrame { pads, seen, lost, pressed: None }
 }

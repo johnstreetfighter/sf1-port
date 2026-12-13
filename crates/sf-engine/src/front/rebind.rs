@@ -16,7 +16,8 @@ use sf_video::render::Frame;
 use super::draw::framed_wide_at;
 use super::Transition;
 
-/// A logical input's key and pad button, by name.
+/// A logical input's key and pad button, by name. Only the filter may be
+/// unbound ([`UNBOUND`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Bind {
     pub key: &'static str,
@@ -24,21 +25,24 @@ pub struct Bind {
 }
 
 /// Every rebindable input's binding: each player's four directions and six
-/// buttons (right, left, down, up, LP, MP, HP, LK, MK, HK), the five menu
-/// inputs (confirm, back, start, tab left, tab right), and the cabinet's
+/// buttons (right, left, down, up, LP, MP, HP, LK, MK, HK), the six menu
+/// inputs (confirm, back, start, tab left, tab right, filter), and the cabinet's
 /// keys (coin 1, coin 2, start 1, start 2, service 1), which are not
 /// walked but which no walked key may take.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Binds {
     pub p1: [Bind; 10],
     pub p2: [Bind; 10],
-    pub menu: [Bind; 5],
+    pub menu: [Bind; 6],
     pub cabinet: [&'static str; 5],
 }
 
 /// The names the walk shows for each list's inputs.
 pub const PLAYER_INPUTS: [&str; 10] = ["RIGHT", "LEFT", "DOWN", "UP", "LP", "MP", "HP", "LK", "MK", "HK"];
-pub const MENU_INPUTS: [&str; 5] = ["CONFIRM", "BACK", "START", "TAB LEFT", "TAB RIGHT"];
+pub const MENU_INPUTS: [&str; 6] = ["CONFIRM", "BACK", "START", "TAB LEFT", "TAB RIGHT", "FILTER"];
+/// The name of no key or pad button: the filter's, when an older bindings
+/// file's other menu inputs already have its defaults (#349).
+pub const UNBOUND: &str = "";
 const CABINET_INPUTS: [&str; 5] = ["COIN 1", "COIN 2", "START 1", "START 2", "SERVICE 1"];
 
 /// Which list a walk rebinds.
@@ -204,8 +208,9 @@ impl RebindScreen {
                 font.text(argb, LABEL_COL - 2, row, ">", ink::YELLOW);
             }
             font.text(argb, LABEL_COL, row, name, color);
-            font.text(argb, KEY_COL, row, &bind.key.to_ascii_uppercase(), color);
-            font.text(argb, PAD_COL, row, bind.pad, color);
+            let shown = |name: &str| if name == UNBOUND { "-".to_owned() } else { name.to_ascii_uppercase() };
+            font.text(argb, KEY_COL, row, &shown(bind.key), color);
+            font.text(argb, PAD_COL, row, &shown(bind.pad), color);
         }
         if let Some(name) = self.walk.names().get(self.at) {
             font.text_centred(argb, PROMPT_ROW, &format!("PRESS A KEY OR PAD BUTTON FOR {name}"), ink::BLUE);
@@ -214,5 +219,47 @@ impl RebindScreen {
             font.text_centred(argb, NOTICE_ROW, notice, ink::YELLOW);
         }
         frame
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const PADS: [&str; 10] =
+        ["DPAD RIGHT", "DPAD LEFT", "DPAD DOWN", "DPAD UP", "SQUARE", "TRIANGLE", "R1", "CROSS", "CIRCLE", "R2"];
+
+    fn binds(filter: Bind) -> Binds {
+        let b = |key, pad| Bind { key, pad };
+        Binds {
+            p1: std::array::from_fn(|i| b(["Right", "Left", "Down", "Up", "A", "S", "D", "Z", "X", "C"][i], PADS[i])),
+            p2: std::array::from_fn(|i| b(["H", "F", "G", "T", "U", "I", "O", "J", "K", "L"][i], PADS[i])),
+            menu: [b("Enter", "CROSS"), b("Backspace", "CIRCLE"), b("Space", "OPTIONS"), b("Q", "L1"), b("E", "R1"), filter],
+            cabinet: ["Key5", "Key6", "Key1", "Key2", "Key9"],
+        }
+    }
+
+    #[test]
+    fn the_menu_walk_ends_on_the_filter_which_an_unbound_filter_takes_a_free_key_for() {
+        assert_eq!(MENU_INPUTS, ["CONFIRM", "BACK", "START", "TAB LEFT", "TAB RIGHT", "FILTER"]);
+        let mut walk = RebindScreen::open(Walk::Menu, binds(Bind { key: UNBOUND, pad: UNBOUND }));
+        for _ in 0..5 {
+            assert_eq!(walk.press(Press::Key(KEEP_KEY)), Some(Transition::CursorMoved));
+        }
+        assert_eq!(walk.at(), 5, "FILTER waits");
+        // Enter is CONFIRM's: refused.
+        assert_eq!(walk.press(Press::Key("Enter")), None);
+        assert_eq!(walk.notice(), Some("ENTER IS ALREADY MENU CONFIRM"));
+        assert_eq!(walk.press(Press::Key("Tab")), Some(Transition::Back));
+        assert_eq!(walk.binds().menu[5], Bind { key: "Tab", pad: UNBOUND });
+
+        // Esc keeps an unbound filter unbound, and its pad takes a free button.
+        let mut walk = RebindScreen::open(Walk::Menu, binds(Bind { key: UNBOUND, pad: UNBOUND }));
+        for _ in 0..5 {
+            walk.press(Press::Key(KEEP_KEY));
+        }
+        assert_eq!(walk.press(Press::Pad("CROSS")), None, "CONFIRM's pad button");
+        assert_eq!(walk.press(Press::Pad("TRIANGLE")), Some(Transition::Back));
+        assert_eq!(walk.binds().menu[5], Bind { key: UNBOUND, pad: "TRIANGLE" });
     }
 }

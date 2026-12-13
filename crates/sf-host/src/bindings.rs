@@ -10,11 +10,16 @@
 //! - Cabinet switches (`coin1`, `coin2`, `start1`, `start2`, `service1`).
 //!
 //! The front end adds the menu inputs' keys (`[menu]`: confirm, back,
-//! start, tab left, tab right), each side's pad buttons (`[p1_pad]`,
+//! start, tab left, tab right, filter), each side's pad buttons (`[p1_pad]`,
 //! `[p2_pad]`: the four directions and six buttons) and the pads' menu
 //! buttons (`[menu_pad]`). A file without those sections takes their
-//! defaults: Enter, Backspace, Space, Q and E; the Classic pad layout;
-//! Cross, Circle, Options, L1 and R1.
+//! defaults: Enter, Backspace, Space, Q, E and Tab; the Classic pad layout;
+//! Cross, Circle, Options, L1, R1 and Triangle.
+//!
+//! The select's filter (#349) is the one entry that may be unbound
+//! (`filter = ""`). A file from before it has no filter entry: the filter
+//! takes Tab and Triangle, or starts unbound where the file's other menu
+//! inputs already have them, so an older file is never refused for it.
 //!
 //! `Key::Escape` stays fixed to quit and is refused as a binding. Duplicate or
 //! missing bindings are refused. When the file is missing, corrupt, partial, or
@@ -25,7 +30,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use minifb::{Key, Window};
-use sf_engine::front::rebind::{Bind, Binds};
+use sf_engine::front::rebind::{Bind, Binds, UNBOUND};
 use sf_engine::tasks::Io;
 
 use crate::pads::PadButton;
@@ -93,7 +98,8 @@ pub const DEFAULT_CABINET_KEYS: CabinetBindings = CabinetBindings {
 };
 
 /// The front end's menu keys (spec #150: Enter, Backspace, Q and E; Space
-/// is the keyboard's Start). Esc is always back as well and is never bound.
+/// is the keyboard's Start; Tab the select's filter, #349, `None` while
+/// unbound). Esc is always back as well and is never bound.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MenuBindings {
     pub confirm: Key,
@@ -101,6 +107,7 @@ pub struct MenuBindings {
     pub start: Key,
     pub tab_left: Key,
     pub tab_right: Key,
+    pub filter: Option<Key>,
 }
 
 pub const DEFAULT_MENU_KEYS: MenuBindings = MenuBindings {
@@ -109,6 +116,7 @@ pub const DEFAULT_MENU_KEYS: MenuBindings = MenuBindings {
     start: Key::Space,
     tab_left: Key::Q,
     tab_right: Key::E,
+    filter: Some(Key::Tab),
 };
 
 impl MenuBindings {
@@ -117,9 +125,9 @@ impl MenuBindings {
         [self.confirm, self.back, self.start, self.tab_left, self.tab_right]
     }
 
-    fn from_all(keys: [Key; 5]) -> Self {
+    fn from_all(keys: [Key; 5], filter: Option<Key>) -> Self {
         let [confirm, back, start, tab_left, tab_right] = keys;
-        MenuBindings { confirm, back, start, tab_left, tab_right }
+        MenuBindings { confirm, back, start, tab_left, tab_right, filter }
     }
 }
 
@@ -164,9 +172,13 @@ impl PadBindings {
 /// The pads' menu buttons: confirm, back, start, tab left, tab right.
 pub const DEFAULT_MENU_PAD: [PadButton; 5] =
     [PadButton::Cross, PadButton::Circle, PadButton::Options, PadButton::L1, PadButton::R1];
+/// The pads' filter button (#349).
+pub const DEFAULT_FILTER_PAD: PadButton = PadButton::Triangle;
 
 /// The names of the menu sections' and pad sections' entries.
 const MENU_NAMES: [&str; 5] = ["confirm", "back", "start", "tab_left", "tab_right"];
+/// The filter's entry in `[menu]` and `[menu_pad]`; `""` is unbound.
+const FILTER_NAME: &str = "filter";
 const PAD_NAMES: [&str; 10] = [
     "right", "left", "down", "up", "button1", "button2", "button3", "button4", "button5", "button6",
 ];
@@ -183,6 +195,8 @@ pub struct BindingsTable {
     pub p1_pad: PadBindings,
     pub p2_pad: PadBindings,
     pub menu_pad: [PadButton; 5],
+    /// The pads' filter button, `None` while unbound.
+    pub filter_pad: Option<PadButton>,
 }
 
 pub const DEFAULT_BINDINGS: BindingsTable = BindingsTable {
@@ -193,6 +207,7 @@ pub const DEFAULT_BINDINGS: BindingsTable = BindingsTable {
     p1_pad: CLASSIC_PAD,
     p2_pad: CLASSIC_PAD,
     menu_pad: DEFAULT_MENU_PAD,
+    filter_pad: Some(DEFAULT_FILTER_PAD),
 };
 
 impl Default for BindingsTable {
@@ -513,7 +528,8 @@ impl BindingsTable {
     /// the menu's) binds one button twice.
     pub fn validate(&self) -> Result<(), String> {
         let mut menu: BTreeMap<u32, &str> = BTreeMap::new();
-        for (name, key) in MENU_NAMES.iter().zip(self.menu.all()) {
+        let filter = self.menu.filter.map(|key| (&FILTER_NAME, key));
+        for (name, key) in MENU_NAMES.iter().zip(self.menu.all()).chain(filter) {
             if key == Key::Escape {
                 return Err(format!("menu '{name}' cannot bind Escape (Esc is always back)"));
             }
@@ -522,10 +538,11 @@ impl BindingsTable {
                 return Err(format!("duplicate menu key '{key_name}' bound to both '{prev}' and '{name}'"));
             }
         }
+        let menu_pad: Vec<PadButton> = self.menu_pad.iter().copied().chain(self.filter_pad).collect();
         for (section, list) in [
             ("p1_pad", &self.p1_pad.all()[..]),
             ("p2_pad", &self.p2_pad.all()[..]),
-            ("menu_pad", &self.menu_pad[..]),
+            ("menu_pad", &menu_pad[..]),
         ] {
             for (i, b) in list.iter().enumerate() {
                 if list[..i].contains(b) {
@@ -588,6 +605,8 @@ impl BindingsTable {
         for (name, key) in MENU_NAMES.iter().zip(self.menu.all()) {
             out.push_str(&format!("{name} = \"{}\"\n", key_to_name(key).expect("valid key")));
         }
+        let filter = self.menu.filter.map_or("", |key| key_to_name(key).expect("valid key"));
+        out.push_str(&format!("{FILTER_NAME} = \"{filter}\"\n"));
         for (section, pad) in [("p1_pad", &self.p1_pad), ("p2_pad", &self.p2_pad)] {
             out.push_str(&format!("\n[{section}]\n"));
             for (name, b) in PAD_NAMES.iter().zip(pad.all()) {
@@ -598,6 +617,7 @@ impl BindingsTable {
         for (name, b) in MENU_NAMES.iter().zip(self.menu_pad) {
             out.push_str(&format!("{name} = \"{}\"\n", b.name()));
         }
+        out.push_str(&format!("{FILTER_NAME} = \"{}\"\n", self.filter_pad.map_or("", PadButton::name)));
         out
     }
 
@@ -614,7 +634,13 @@ impl BindingsTable {
         Binds {
             p1: player(&self.p1, &self.p1_pad),
             p2: player(&self.p2, &self.p2_pad),
-            menu: std::array::from_fn(|i| Bind { key: name(menu[i]), pad: self.menu_pad[i].name() }),
+            menu: std::array::from_fn(|i| match i {
+                5 => Bind {
+                    key: self.menu.filter.map_or(UNBOUND, name),
+                    pad: self.filter_pad.map_or(UNBOUND, PadButton::name),
+                },
+                _ => Bind { key: name(menu[i]), pad: self.menu_pad[i].name() },
+            }),
             cabinet: [c.coin1, c.coin2, c.start1, c.start2, c.service1].map(name),
         }
     }
@@ -639,11 +665,14 @@ impl BindingsTable {
         (t.p1, t.p1_pad) = player(&binds.p1)?;
         (t.p2, t.p2_pad) = player(&binds.p2)?;
         let mut menu = [Key::Unknown; 5];
-        for (i, b) in binds.menu.iter().enumerate() {
+        for (i, b) in binds.menu[..5].iter().enumerate() {
             menu[i] = key(b.key)?;
             t.menu_pad[i] = pad(b.pad)?;
         }
-        t.menu = MenuBindings::from_all(menu);
+        let filter = &binds.menu[5];
+        let filter_key = (filter.key != UNBOUND).then(|| key(filter.key)).transpose()?;
+        t.filter_pad = (filter.pad != UNBOUND).then(|| pad(filter.pad)).transpose()?;
+        t.menu = MenuBindings::from_all(menu, filter_key);
         t.validate()?;
         Ok(t)
     }
@@ -657,6 +686,9 @@ impl BindingsTable {
         let mut table = Self::default();
         let mut menu = table.menu.all();
         let mut pads = [table.p1_pad.all(), table.p2_pad.all()];
+        // The filter's entries, when the file has them (`""` unbound).
+        let mut filter_key: Option<Option<Key>> = None;
+        let mut filter_pad: Option<Option<PadButton>> = None;
 
         for (line_no, raw_line) in text.lines().enumerate() {
             let line_num = line_no + 1;
@@ -702,6 +734,17 @@ impl BindingsTable {
                 PadButton::from_name(s).ok_or_else(|| format!("line {line_num}: unknown pad button '{s}'"))
             };
             match section.as_deref() {
+                Some("menu") if lhs == FILTER_NAME => {
+                    let key = (!key_str.is_empty())
+                        .then(|| name_to_key(key_str).map_err(|e| format!("line {line_num}: {e}")))
+                        .transpose()?;
+                    filter_key = Some(key);
+                    continue;
+                }
+                Some("menu_pad") if lhs == FILTER_NAME => {
+                    filter_pad = Some((!key_str.is_empty()).then(|| pad(key_str)).transpose()?);
+                    continue;
+                }
                 Some("menu") => {
                     menu[entry(&MENU_NAMES)?] = name_to_key(key_str).map_err(|e| format!("line {line_num}: {e}"))?;
                     continue;
@@ -744,7 +787,12 @@ impl BindingsTable {
         for (input, key) in assigned {
             table.set_key_unchecked(input, key);
         }
-        table.menu = MenuBindings::from_all(menu);
+        // A file from before the filter: Tab and Triangle, each unbound
+        // where another menu input already has it (#349).
+        let filter_key = filter_key.unwrap_or_else(|| DEFAULT_MENU_KEYS.filter.filter(|tab| !menu.contains(tab)));
+        table.filter_pad =
+            filter_pad.unwrap_or_else(|| Some(DEFAULT_FILTER_PAD).filter(|triangle| !table.menu_pad.contains(triangle)));
+        table.menu = MenuBindings::from_all(menu, filter_key);
         table.p1_pad = PadBindings::from_all(pads[0]);
         table.p2_pad = PadBindings::from_all(pads[1]);
         table.validate()?;

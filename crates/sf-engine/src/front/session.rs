@@ -26,7 +26,7 @@ use super::menu::{MenuItem, MenuScreen};
 use super::online::{OnlineAction, OnlineScreen};
 use super::moves::MovesPanel;
 use super::pause::{next_live_preset, PauseBox};
-use super::rebind::{Binds, Press, RebindScreen, Walk};
+use super::rebind::{Bind, Binds, Press, RebindScreen, Walk, UNBOUND};
 use super::replays::ReplaysScreen;
 use super::select::{SelectArt, SelectScreen};
 use super::jukebox::{entries as jukebox_entries, listed_tracks, JukeboxScreen};
@@ -71,7 +71,8 @@ pub struct PlayerInputs {
 }
 
 /// The front end's own inputs: Enter / Cross confirm, Backspace / Esc /
-/// Circle back, the keyboard's or a pad's Start, and the tab pair.
+/// Circle back, the keyboard's or a pad's Start, the tab pair, and the
+/// select's filter (Tab / Triangle), which only the select reads.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct MenuKeys {
     pub confirm: bool,
@@ -79,6 +80,7 @@ pub struct MenuKeys {
     pub start: bool,
     pub tab_left: bool,
     pub tab_right: bool,
+    pub filter: bool,
 }
 
 /// Everything held on one frame: both players, the menu keys, and the
@@ -1617,7 +1619,8 @@ impl GameSession {
             FightKind::TrainingCpu => SelectScreen::training_with_bonus(&self.config, true, self.player_tables(), bonus),
             FightKind::TrainingDummy => SelectScreen::training_with_bonus(&self.config, false, self.player_tables(), bonus),
         };
-        select.with_preferred_eras(self.preferred_eras)
+        let hint = self.binds.as_ref().and_then(|(binds, _)| filter_names(&binds.menu[5]));
+        select.with_preferred_eras(self.preferred_eras).with_filter_hint(hint)
     }
 
     /// Online's select: Local's with the twelve only, until both sides
@@ -2213,9 +2216,17 @@ impl GameSession {
             let input = netplay::local_inputs(*now);
             menu_events(&before, &input).into_iter().map(|event| (0, Event::Menu(event))).collect()
         } else { match self.stack.last() {
-            Some(Screen::Select(s)) if s.two_players() => {
-                side_events(prev, now).into_iter().map(|(side, e)| (side, Event::Menu(e))).collect()
-            }
+            // The select alone reads the filter (#349).
+            Some(Screen::Select(s)) if s.two_players() => side_events(prev, now)
+                .into_iter()
+                .chain(select_filter(prev, now).map(|side| (side, MenuInput::Filter)))
+                .map(|(side, e)| (side, Event::Menu(e)))
+                .collect(),
+            Some(Screen::Select(_)) => menu_events(prev, now)
+                .into_iter()
+                .chain(select_filter(prev, now).map(|_| MenuInput::Filter))
+                .map(|e| (0, Event::Menu(e)))
+                .collect(),
             Some(Screen::Stage(s)) if s.two_players() => {
                 side_events(prev, now).into_iter().map(|(side, e)| (side, Event::Menu(e))).collect()
             }
@@ -3029,6 +3040,25 @@ fn side_events(prev: &FrameInputs, now: &FrameInputs) -> Vec<(usize, MenuInput)>
     events
 }
 
+/// The side whose filter (#349) was pressed on this frame: the keyboard's
+/// goes with the side its menu keys go with, a pad's with its side. One
+/// toggle a frame, however many were pressed.
+fn select_filter(prev: &FrameInputs, now: &FrameInputs) -> Option<usize> {
+    let keys_side = usize::from(now.pads[0].is_some() && now.pads[1].is_none());
+    if edge(prev.menu.filter, now.menu.filter) {
+        return Some(keys_side);
+    }
+    (0..2).find(|&side| pad_edge(prev, now, side, |m| m.filter))
+}
+
+/// The select's hint names for the filter's binding (#349), or `None`
+/// while it is unbound.
+fn filter_names(bind: &Bind) -> Option<String> {
+    let names: Vec<String> =
+        [bind.key, bind.pad].into_iter().filter(|&n| n != UNBOUND).map(|n| n.to_ascii_uppercase()).collect();
+    (!names.is_empty()).then(|| names.join(" OR "))
+}
+
 /// One input to a front-end screen: a menu input, or a key typed into an
 /// open text entry.
 #[derive(Clone, Copy, Debug)]
@@ -3146,4 +3176,47 @@ pub(crate) fn menu_events(prev: &FrameInputs, now: &FrameInputs) -> Vec<MenuInpu
         events.push(MenuInput::TabRight);
     }
     events
+}
+
+#[cfg(test)]
+mod filter_tests {
+    use super::*;
+
+    fn keys(filter: bool) -> MenuKeys {
+        MenuKeys { filter, ..MenuKeys::default() }
+    }
+
+    #[test]
+    fn the_filter_is_its_own_edge_that_no_other_screens_events_carry() {
+        let idle = FrameInputs::default();
+        let mut tab = idle;
+        tab.menu = keys(true);
+        assert_eq!(select_filter(&idle, &tab), Some(0), "the keyboard's goes with P1");
+        assert_eq!(select_filter(&tab, &tab), None, "held, not pressed again");
+        assert!(menu_events(&idle, &tab).is_empty(), "menus never see it");
+        assert!(side_events(&idle, &tab).is_empty(), "nor the side-by-side screens' events");
+        assert!(pad_menu_events(&idle, &tab).is_empty());
+
+        // On P2's pad: P2's. With P1 alone on a pad, the keyboard's is P2's.
+        let mut pads = idle;
+        pads.pads = [Some(MenuKeys::default()), Some(MenuKeys::default())];
+        let mut triangle = pads;
+        triangle.pads[1] = Some(keys(true));
+        assert_eq!(select_filter(&pads, &triangle), Some(1));
+        let mut p1_pad = idle;
+        p1_pad.pads[0] = Some(MenuKeys::default());
+        let mut both = p1_pad;
+        both.menu = keys(true);
+        both.pads[0] = Some(keys(true));
+        assert_eq!(select_filter(&p1_pad, &both), Some(1), "one toggle a frame");
+    }
+
+    #[test]
+    fn the_hint_names_whatever_the_filter_is_bound_to() {
+        let bind = |key, pad| Bind { key, pad };
+        assert_eq!(filter_names(&bind("Tab", "TRIANGLE")).as_deref(), Some("TAB OR TRIANGLE"));
+        assert_eq!(filter_names(&bind(UNBOUND, "TRIANGLE")).as_deref(), Some("TRIANGLE"));
+        assert_eq!(filter_names(&bind("LeftBracket", UNBOUND)).as_deref(), Some("LEFTBRACKET"));
+        assert_eq!(filter_names(&bind(UNBOUND, UNBOUND)), None);
+    }
 }

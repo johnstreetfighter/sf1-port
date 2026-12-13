@@ -787,3 +787,29 @@ fn every_vs_bust_faces_right_on_p1_and_left_on_p2_the_twelve_and_both_challenger
         assert!(panel_shows(&frame, &select, 1, p2_bust), "{p2:?} on P2 faces left");
     }
 }
+
+#[test]
+fn the_filters_hint_sits_under_the_grid_only_when_the_filter_is_bound_and_available() {
+    use sf_engine::roster::MenuInput;
+    let Some(a) = assets() else { return };
+    let font = RomFont::new(&a.gfx4, &a.maincpu);
+    let art = SelectArt::from_rom(&a);
+    let wave = BonusChallenger::WAVE_1;
+    let foot = |frame: &Frame, text: &str| {
+        let col = (48 - text.len()) / 2;
+        text_at(frame, &a, col * 8, 25 * 8, text, ink::DIM)
+    };
+    let foot_blank = |frame: &Frame| (200..208).all(|y| (16..368).all(|x| px(frame, x, y) == 0xff00_0000));
+    let mut select = SelectScreen::local_with_bonus(&MatchConfig::default(), &TournamentFighter::ALL, &wave)
+        .with_filter_hint(Some("TAB OR TRIANGLE".into()));
+    assert!(foot(&select.render(&font, &art), "TAB OR TRIANGLE: SHOW THE TWELVE"));
+    select.apply_side(0, MenuInput::Filter);
+    assert!(foot(&select.render(&font, &art), "TAB OR TRIANGLE: SHOW EVERYONE"));
+    // Unbound: no hint.
+    let unbound = SelectScreen::local_with_bonus(&MatchConfig::default(), &TournamentFighter::ALL, &wave).with_filter_hint(None);
+    assert!(foot_blank(&unbound.render(&font, &art)));
+    // Unavailable (the twelve only): no hint.
+    let twelve = SelectScreen::local(&MatchConfig::default(), &TournamentFighter::ALL).with_filter_hint(Some("TAB".into()));
+    let frame = twelve.render(&font, &art);
+    assert!((200..208).all(|y| (48..336).all(|x| px(&frame, x, y) == 0xff00_0000)), "the twelve's foot stays empty");
+}

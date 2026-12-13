@@ -52,7 +52,7 @@ fn pad_player(pad: &PadState, bindings: &PadBindings) -> PlayerInputs {
     }
 }
 
-fn pad_menu(pad: &PadState, buttons: &[PadButton; 5]) -> MenuKeys {
+fn pad_menu(pad: &PadState, buttons: &[PadButton; 5], filter: Option<PadButton>) -> MenuKeys {
     let [confirm, back, start, tab_left, tab_right] = buttons.map(|b| pad.down(b));
     MenuKeys {
         confirm,
@@ -60,6 +60,7 @@ fn pad_menu(pad: &PadState, buttons: &[PadButton; 5]) -> MenuKeys {
         start,
         tab_left,
         tab_right,
+        filter: filter.is_some_and(|b| pad.down(b)),
     }
 }
 
@@ -83,6 +84,7 @@ pub fn frame_inputs_from(
             start: down(table.menu.start),
             tab_left: down(table.menu.tab_left),
             tab_right: down(table.menu.tab_right),
+            filter: table.menu.filter.is_some_and(&down),
         },
         cabinet: table.cabinet_inputs(&down),
         ..FrameInputs::default()
@@ -98,7 +100,7 @@ pub fn frame_inputs_from(
             }
             Source::Pad(n) => {
                 let pad = pads.pads[n].expect("a connected pad");
-                inputs.pads[side] = Some(pad_menu(&pad, &table.menu_pad));
+                inputs.pads[side] = Some(pad_menu(&pad, &table.menu_pad, table.filter_pad));
                 inputs.cabinet[2 + side] |= pad.down(PadButton::Options);
                 inputs.cabinet[side] |= pad.down(PadButton::Share);
                 pad_player(&pad, pad_bindings[side])

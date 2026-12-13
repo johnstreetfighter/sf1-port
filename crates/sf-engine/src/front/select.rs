@@ -130,6 +130,9 @@ pub struct SelectScreen {
     caption: Vec<&'static str>,
     /// The roster filter shows only the twelve.
     twelve_only: bool,
+    /// The filter's binding by name for the hint under the grid, or `None`
+    /// while it is unbound.
+    filter_hint: Option<String>,
     /// The roster entry under each side's cursor.
     cursors: [usize; 2],
     locked: [Option<RosterFighter>; 2],
@@ -161,6 +164,7 @@ impl SelectScreen {
             allowed,
             caption,
             twelve_only: false,
+            filter_hint: None,
             cursors,
             locked: [None, None],
             arcade_cursors: config.preset != RulesetPreset::Faithful1987,
@@ -176,6 +180,20 @@ impl SelectScreen {
     fn with_style_cards(mut self, config: &MatchConfig) -> Self {
         self.styles = config.era_select_enabled().then_some(config.roster.what_if_styles);
         self
+    }
+
+    /// The filter's binding by name (`TAB OR TRIANGLE`), for the hint the
+    /// grid shows under it while the filter is available; `None` while the
+    /// filter is unbound, and no hint.
+    pub fn with_filter_hint(mut self, names: Option<String>) -> Self {
+        self.filter_hint = names;
+        self
+    }
+
+    /// Whether the filter can switch the roster: everyone released, beside
+    /// the twelve, on a two-sided select.
+    fn filter_available(&self) -> bool {
+        self.wide() && self.two_sides()
     }
 
     pub(super) fn with_preferred_eras(mut self, eras: [EraFamily; 2]) -> Self {
@@ -543,7 +561,7 @@ impl SelectScreen {
     /// choosing whose fighter the twelve hide moves to the first tile it
     /// may pick; a side with its card open or its pick locked keeps it.
     fn filter(&mut self) -> Option<Transition> {
-        if !self.wide() || !self.two_sides() {
+        if !self.filter_available() {
             return None;
         }
         self.twelve_only = !self.twelve_only;
@@ -719,8 +737,13 @@ impl SelectScreen {
         single_cursor: Option<(usize, bool)>,
         title_offset: usize,
     ) -> Frame {
-        let mut frame = if self.two_sides() && self.wide() {
-            framed_wide_at(font, title, "", title_offset)
+        let mut frame = if self.filter_available() {
+            let hint = match &self.filter_hint {
+                Some(names) if self.twelve_only => format!("{names}: SHOW EVERYONE"),
+                Some(names) => format!("{names}: SHOW THE TWELVE"),
+                None => String::new(),
+            };
+            framed_wide_at(font, title, &hint, title_offset)
         } else {
             framed_at(font, title, "", title_offset)
         };
