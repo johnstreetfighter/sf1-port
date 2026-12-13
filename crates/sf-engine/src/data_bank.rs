@@ -563,13 +563,21 @@ pub fn move_header(read_long: impl Fn(u32) -> u32, table: u32, id: u8) -> Option
     (MOVE_HEADERS..=FIGHTER_SPAN - MOVE_HEADER_SIZE).contains(&offset).then_some(header)
 }
 
-/// The fighter whose slot holds `table`, for a bank address.
+/// The tournament fighter whose slot holds `table`, for a bank address; no
+/// one for a bonus challenger's slot ([`roster_fighter_of_table`] names
+/// him).
 pub fn fighter_of_table(table: u32) -> Option<TournamentFighter> {
+    roster_fighter_of_table(table)?.tournament()
+}
+
+/// The roster fighter whose slot holds `table`, for a bank address: a
+/// bonus challenger's slot names him (BC3a, #338).
+pub fn roster_fighter_of_table(table: u32) -> Option<RosterFighter> {
     if !in_bank(table) {
         return None;
     }
-    let index = ((table & 0xff_ffff) - DATA_BANK_BASE) / FIGHTER_SPAN;
-    TournamentFighter::ALL.get(index as usize).copied()
+    let slot = ((table & 0xff_ffff) - DATA_BANK_BASE) / FIGHTER_SPAN;
+    RosterFighter::from_slot(slot as u8)
 }
 
 /// Where a roster fighter's slot starts: his move table. Bonus
@@ -7340,7 +7348,22 @@ mod tests {
         for fighter in RosterFighter::ALL {
             let table = roster_table_address(fighter);
             assert!(in_bank(table) && in_bank(table + FIGHTER_SPAN - 1));
-            assert_eq!(fighter_of_table(table), fighter.tournament());
+            // Any address in his slot names him (BC3a, #338): a bonus
+            // challenger too, though the twelve's lookup still says no one.
+            for at in [table, table + FIGHTER_SPAN - 1] {
+                assert_eq!(roster_fighter_of_table(at), Some(fighter), "{at:#x}");
+                assert_eq!(roster_fighter_of_table(at | 0xff00_0000), Some(fighter), "{at:#x} with the high byte set");
+                assert_eq!(fighter_of_table(at), fighter.tournament(), "{at:#x}");
+                assert_eq!(RosterFighter::from_move_table(at), Some(fighter), "{at:#x}");
+                assert_eq!(TournamentFighter::from_move_table(at), fighter.tournament(), "{at:#x}");
+            }
+        }
+        for fighter in TournamentFighter::ALL {
+            assert_eq!(RosterFighter::from_move_table(fighter.move_table()), Some(fighter.into()), "his ROM table");
+        }
+        for outside in [DATA_BANK_BASE - 1, DATA_BANK_END + 1, ARCADE_TEXT_BASE, 0] {
+            assert_eq!(roster_fighter_of_table(outside), None, "{outside:#x}");
+            assert_eq!(RosterFighter::from_move_table(outside), None, "{outside:#x}");
         }
         assert!(in_bank(DATA_BANK_END) && !in_bank(DATA_BANK_END + 1));
         assert!(!in_bank(ARCADE_TEXT_BASE));

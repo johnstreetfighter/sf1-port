@@ -513,6 +513,15 @@ impl RosterFighter {
         }
     }
 
+    /// The roster fighter a move table belongs to: a tournament fighter's
+    /// ROM table, or any roster fighter's table at his slot of the extended
+    /// data bank, a bonus challenger's included (BC3a, #338). For the twelve
+    /// it answers as [`TournamentFighter::from_move_table`] does.
+    pub fn from_move_table(table: u32) -> Option<Self> {
+        crate::data_bank::roster_fighter_of_table(table)
+            .or_else(|| TournamentFighter::ALL.into_iter().find(|f| f.move_table() == table).map(Self::Tournament))
+    }
+
     pub const fn tournament(self) -> Option<TournamentFighter> {
         match self {
             RosterFighter::Tournament(fighter) => Some(fighter),
