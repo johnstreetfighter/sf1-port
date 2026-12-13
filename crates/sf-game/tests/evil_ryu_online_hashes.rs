@@ -1,6 +1,8 @@
 //! Ticket #339: Evil Ryu's VS screens, Satsui drawings and red eyes are this
-//! machine's own. A game with them hashes as a game without them, so online
-//! play, replays and the art hash stay exactly as they were:
+//! machine's own, as are M. Bison's VS screens and the Local and Training
+//! bank's slots for both (#344). A game with them hashes as a game without
+//! them, so online play, replays and the art hash stay exactly as they
+//! were:
 //!
 //! - the online `bank_hash`, the online art hash and the replay `data_hash`
 //!   of a game built as `sf-game` builds it equal those of the same game
@@ -12,6 +14,8 @@
 
 #![allow(dead_code)]
 
+#[path = "../src/bison_vs.rs"]
+mod bison_vs;
 #[path = "../src/evil_ryu_art.rs"]
 mod evil_ryu_art;
 #[path = "../src/evil_ryu_vs.rs"]
@@ -68,14 +72,16 @@ fn today() -> GameSession {
         .with_background_bank(bank)
 }
 
-/// The game as `sf-game` builds it with #339: his VS screens in the stage
-/// bank's local part, his Satsui drawings and eyes in the sprite bank's.
+/// The game as `sf-game` builds it with #339 and #344: Evil Ryu's and
+/// M. Bison's VS screens in the stage bank's local part, Evil Ryu's Satsui
+/// drawings and eyes in the sprite bank's.
 fn with_evil_ryu() -> GameSession {
     let assets = assets().unwrap();
     let art = art(&assets);
     let mut bank = stages(&assets);
     bank.begin_local();
     assert_eq!(evil_ryu_vs::add_vs_screens(&assets, &mut bank), Ok(25));
+    assert_eq!(bison_vs::add_vs_screens(&assets, &mut bank), Ok(27));
     assert!(bank.has_local());
     let mut sprites = art.bank.clone();
     sprites.begin_local();
@@ -102,8 +108,15 @@ fn his_additions_leave_the_online_and_replay_hashes_as_they_were() {
     assert_eq!(after.compatibility_hashes(), (bank, art, data), "bank_hash, art hash, replay data_hash");
     // His pages and tiles are there all the same.
     let (a, b) = (after.background_bank().unwrap(), before.background_bank().unwrap());
-    assert_eq!(a.pages(), b.pages() + 1, "his one page of VS screens");
+    assert!(a.pages() > b.pages() + 1, "their pages of VS screens");
     assert!(a.view(&vs_key("Evil Ryu", "Ken")).is_some() && b.view(&vs_key("Evil Ryu", "Ken")).is_none());
+    assert!(a.view(&vs_key("M. Bison", "Evil Ryu")).is_some() && b.view(&vs_key("M. Bison", "Ken")).is_none());
+    // The Local and Training bank holds both, the shared bank neither.
+    let local = after.roster_bank().expect("the Local and Training bank");
+    for challenger in [sf_engine::roster::BonusChallenger::EvilRyu, sf_engine::roster::BonusChallenger::Bison] {
+        assert!(local.roster_table(challenger.into()).is_some(), "{challenger:?}");
+        assert!(after.data_bank().unwrap().roster_table(challenger.into()).is_none(), "{challenger:?}");
+    }
 }
 
 fn input(edit: impl FnOnce(&mut FrameInputs)) -> FrameInputs {

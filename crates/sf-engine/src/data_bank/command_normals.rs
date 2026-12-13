@@ -22,8 +22,8 @@ const BISON_POINTERS: usize = 8;
 const BISON: RosterFighter = RosterFighter::Bonus(BonusChallenger::Bison);
 
 /// The bytes `new_roster_slot` keeps for `fighter`'s. Sagat's slot keeps
-/// an empty area as long as M. Bison's, where his `--bison` playtest table
-/// once put his (BC9 #35), so the shared bank's bytes stay as they were.
+/// an empty area as long as M. Bison's, where his BC9 playtest table once
+/// sat in Sagat's slot (#35), so the shared bank's bytes stay as they were.
 pub(super) const fn area_bytes(fighter: RosterFighter) -> usize {
     match fighter {
         RosterFighter::Tournament(TournamentFighter::Sagat) | RosterFighter::Bonus(BonusChallenger::Bison) => {

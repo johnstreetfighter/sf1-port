@@ -54,6 +54,7 @@ use sf_host::shaders::{self, Catalogue};
 use sf_host::themes::{self, ThemeDelivery, ThemeFrame, Themes};
 use sf_video::render::{Frame, HEIGHT, WIDTH};
 
+mod bison_vs;
 mod evil_ryu_art;
 mod evil_ryu_vs;
 mod evil_ryu_vs_name;
@@ -77,7 +78,6 @@ fn evil_ryu_title(playtest: EvilRyuPlaytest) -> &'static str {
 
 /// The wave 1 challengers' approved VS busts in the art pack (#349).
 const EVIL_RYU_VS_BUST: &[u8] = include_bytes!("../../../assets/sf1-port-art/evil-ryu/vs-bust.png");
-const BISON_VS_BUST: &[u8] = include_bytes!("../../../assets/sf1-port-art/bison/vs-bust.png");
 
 /// The `--roms` directory or archive, when given.
 fn roms_arg(args: &[String]) -> Option<PathBuf> {
@@ -383,12 +383,16 @@ impl Game {
         // with the two-player VS screens built from the ROM.
         let mut stages = sf_host::stages::load(&assets, log);
         // Evil Ryu's VS screens against the twelve, both sides (BC3b, #339),
-        // in the bank's local part: online play, replays and the art hash
-        // never see them. His playtests keep their own screen.
+        // and M. Bison's against the twelve and Evil Ryu (BC4a, #344), in
+        // the bank's local part: online play, replays and the art hash
+        // never see them. Evil Ryu's playtests keep their own screen.
         if let Some(bank) = stages.as_mut().filter(|_| self.evil_ryu_playtest.is_none()) {
             bank.begin_local();
             if let Err(e) = evil_ryu_vs::add_vs_screens(&assets, bank) {
                 log.line("stages", &format!("no Evil Ryu VS screens: {e}"));
+            }
+            if let Err(e) = bison_vs::add_vs_screens(&assets, bank) {
+                log.line("stages", &format!("no M. Bison VS screens: {e}"));
             }
         }
         if let Some(playtest) = self.evil_ryu_playtest {
@@ -462,7 +466,7 @@ impl Game {
         // frames, held as the pack's files hold them.
         for (challenger, png) in [
             (sf_engine::roster::BonusChallenger::EvilRyu, EVIL_RYU_VS_BUST),
-            (sf_engine::roster::BonusChallenger::Bison, BISON_VS_BUST),
+            (sf_engine::roster::BonusChallenger::Bison, bison_vs::BUST),
         ] {
             match sf_video::busts::bust_from_png(png) {
                 Ok(bust) => session = session.with_bonus_select_art(challenger, Some(bust), None),

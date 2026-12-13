@@ -42,13 +42,45 @@ const BLOCK_COL: [usize; 2] = [4, 14];
 const NAME_ROWS: [usize; 2] = [10, 11];
 const PLATE_COL: [usize; 2] = [5, 14];
 /// The ROM name's first column by side.
-const NAME_COL: [usize; 2] = [6, 14];
-const PLATE_TILES: usize = 5;
+pub(crate) const NAME_COL: [usize; 2] = [6, 14];
 /// The bracket's ROM column by side, and where it moves for the wider plate.
 const BRACKET_FROM: [usize; 2] = [5, 18];
 const BRACKET_TO: [usize; 2] = [4, 19];
 /// Where a page's built screens start, as `add_vs_screens` places them.
 const FIRST_COLUMN: usize = PAGE_COLS - SCREENS_PER_PAGE * SCREEN_COLUMNS;
+
+/// A bonus challenger's VS portrait and nameplate, as the screens built by
+/// [`build_screens`] draw them.
+pub(crate) struct Portrait {
+    /// The bust block's 96 by 96 pens, row-major; pen 15 the backdrop.
+    pub bust: Vec<u8>,
+    /// Each pen's xRGB444 colour, pen 15 the VS backdrop (`0x111`).
+    pub colours: [u16; 16],
+    /// Whether the bust faces right as held (Evil Ryu's): drawn as held on
+    /// the left and mirrored on the right, as the ROM mirrors a bust; a
+    /// bust facing left (M. Bison's) the other way round.
+    pub faces_right: bool,
+    /// The nameplate's tiles, top row then bottom, left to right.
+    pub plate: Vec<[[u8; 16]; 16]>,
+    /// The plate's first column by side.
+    pub plate_col: [usize; 2],
+    /// Whether the ROM bracket moves out one column for a plate wider than
+    /// the ROM name ([`BRACKET_FROM`] to [`BRACKET_TO`]).
+    pub moves_bracket: bool,
+}
+
+/// Evil Ryu's portrait and EVIL RYU plate.
+pub(crate) fn evil_ryu_portrait(rom: &Assets, bank: &BackgroundBank) -> Result<Portrait, String> {
+    let plate = crate::evil_ryu_vs_name::evil_ryu_plate(rom, bank)?;
+    Ok(Portrait {
+        bust: crate::evil_ryu_art::bust_pens(PORTRAIT),
+        colours: crate::evil_ryu_art::bust_colours(PORTRAIT),
+        faces_right: true,
+        plate: crate::evil_ryu_vs_name::plate_tiles(&plate).to_vec(),
+        plate_col: PLATE_COL,
+        moves_bracket: true,
+    })
+}
 
 /// Evil Ryu's screens for Local Versus and Training (#339): against each
 /// of the twelve on either side, and his mirror match, kept as the views
@@ -64,14 +96,31 @@ const FIRST_COLUMN: usize = PAGE_COLS - SCREENS_PER_PAGE * SCREEN_COLUMNS;
 /// bank. Returns the screens built; on an error the bank is as it was.
 pub(crate) fn add_vs_screens(rom: &Assets, bank: &mut BackgroundBank) -> Result<usize, String> {
     let evil_ryu = BonusChallenger::EvilRyu.name();
-    // (key, source page, Evil Ryu on the left, on the right)
+    let portraits = [evil_ryu_portrait(rom, bank)?];
+    let his = Some(0);
     let mut screens = Vec::new();
     for x in TournamentFighter::ALL.map(TournamentFighter::name) {
         let source = if x == "Ken" { vs_key("Ken", "Ken") } else { vs_key("Ryu", x) };
-        screens.push((vs_key(evil_ryu, x), source, [true, false]));
-        screens.push((vs_key(x, evil_ryu), vs_key(x, "Ryu"), [false, true]));
+        screens.push((vs_key(evil_ryu, x), source, [his, None]));
+        screens.push((vs_key(x, evil_ryu), vs_key(x, "Ryu"), [None, his]));
     }
-    screens.push((vs_key(evil_ryu, evil_ryu), vs_key("Ryu", "Ryu"), [true, true]));
+    screens.push((vs_key(evil_ryu, evil_ryu), vs_key("Ryu", "Ryu"), [his, his]));
+    build_screens(bank, &portraits, &screens)
+}
+
+/// Build `screens`, each `(key, source, the index in `portraits` of each
+/// side's portrait)`: the source
+/// view's cells and palette, each side with a portrait redrawn with his
+/// bust in a colour row nothing else on the screen draws with, and his
+/// nameplate in the ROM name's colour row. The screens fill pages opened
+/// after the bank's others, [`SCREENS_PER_PAGE`] to a page; each
+/// portrait's tiles are added once. Returns the screens built; on an error
+/// the bank is as it was.
+pub(crate) fn build_screens(
+    bank: &mut BackgroundBank,
+    portraits: &[Portrait],
+    screens: &[(String, String, [Option<usize>; 2])],
+) -> Result<usize, String> {
     let sources = screens
         .iter()
         .map(|(_, source, _)| {
@@ -80,15 +129,12 @@ pub(crate) fn add_vs_screens(rom: &Assets, bank: &mut BackgroundBank) -> Result<
             Ok((view, palette))
         })
         .collect::<Result<Vec<_>, String>>()?;
-    let plate = crate::evil_ryu_vs_name::evil_ryu_plate(rom, bank)?;
 
-    // Each screen's cells and palette, with the portrait in a colour row
+    // Each screen's cells and palette, with each portrait in a colour row
     // nothing it keeps draws with.
-    let bust = crate::evil_ryu_art::bust_pens(PORTRAIT);
-    let colours = crate::evil_ryu_art::bust_colours(PORTRAIT);
-    let redrawn = |sides: [bool; 2], col: usize, row: usize| {
+    let redrawn = |sides: [Option<usize>; 2], col: usize, row: usize| {
         (0..2).any(|side| {
-            sides[side]
+            sides[side].is_some()
                 && (BLOCK_COL[side]..BLOCK_COL[side] + BLOCK_TILES).contains(&col)
                 && (BLOCK_ROW..BLOCK_ROW + BLOCK_TILES).contains(&row)
         })
@@ -107,54 +153,75 @@ pub(crate) fn add_vs_screens(rom: &Assets, bank: &mut BackgroundBank) -> Result<
                 }
             }
         }
-        let bust_row = (1u8..16)
-            .find(|&row| !used[usize::from(row)])
-            .ok_or(format!("{source} leaves no colour row for Evil Ryu's portrait"))?;
+        let mut free = (1u8..16).filter(|&row| !used[usize::from(row)]);
         let mut palette = palette.clone();
-        for (pen, word) in colours.iter().enumerate() {
-            let at = usize::from(bust_row) * 32 + pen * 2;
-            palette[at..at + 2].copy_from_slice(&word.to_be_bytes());
+        let mut bust_rows = [0u8; 2];
+        for side in 0..2 {
+            let Some(portrait) = sides[side].map(|k| &portraits[k]) else { continue };
+            // A mirror match draws both busts in one row.
+            if side == 1 && sides[0] == sides[1] {
+                bust_rows[1] = bust_rows[0];
+                continue;
+            }
+            let row = free.next().ok_or(format!("{source} leaves no colour row for a portrait"))?;
+            for (pen, word) in portrait.colours.iter().enumerate() {
+                let at = usize::from(row) * 32 + pen * 2;
+                palette[at..at + 2].copy_from_slice(&word.to_be_bytes());
+            }
+            bust_rows[side] = row;
         }
-        built.push((cells, palette, bust_row));
+        built.push((cells, palette, bust_rows));
     }
 
-    // Nothing below fails: the bank changes from here.
-    let bust_codes: Vec<Vec<u16>> = (0..BLOCK_TILES)
-        .map(|tile_col| {
-            (0..BLOCK_TILES)
-                .map(|tile_row| {
-                    let pens = std::array::from_fn(|y| {
-                        std::array::from_fn(|x| bust[(tile_row * 16 + y) * BLOCK_TILES * 16 + tile_col * 16 + x])
-                    });
-                    bank.add_tile(MapLayer::Bg, &pens)
+    // Nothing below fails: the bank changes from here. Each portrait's
+    // tiles: its bust's, by column then row, and its plate's.
+    let codes: Vec<(Vec<Vec<u16>>, Vec<u16>)> = portraits
+        .iter()
+        .map(|portrait| {
+            let bust_codes = (0..BLOCK_TILES)
+                .map(|tile_col| {
+                    (0..BLOCK_TILES)
+                        .map(|tile_row| {
+                            let pens = std::array::from_fn(|y| {
+                                std::array::from_fn(|x| portrait.bust[(tile_row * 16 + y) * BLOCK_TILES * 16 + tile_col * 16 + x])
+                            });
+                            bank.add_tile(MapLayer::Bg, &pens)
+                        })
+                        .collect()
                 })
-                .collect()
+                .collect();
+            let plate_codes = portrait.plate.iter().map(|tile| bank.add_tile(MapLayer::Bg, tile)).collect();
+            (bust_codes, plate_codes)
         })
         .collect();
-    let plate_codes =
-        crate::evil_ryu_vs_name::plate_tiles(&plate).map(|tile| bank.add_tile(MapLayer::Bg, &tile));
 
     let mut page = 0;
-    for (k, ((key, _, sides), (mut cells, palette, bust_row))) in screens.iter().zip(built).enumerate() {
-        for side in (0..2).filter(|&side| sides[side]) {
+    for (k, ((key, _, sides), (mut cells, palette, bust_rows))) in screens.iter().zip(built).enumerate() {
+        for side in 0..2 {
+            let Some(index) = sides[side] else { continue };
+            let (portrait, (bust_codes, plate_codes)) = (&portraits[index], &codes[index]);
+            // As held on the side it faces in from; mirrored on the other,
+            // its columns backwards, each tile x-flipped.
+            let held = portrait.faces_right == (side == 0);
             for k in 0..BLOCK_TILES {
-                // On the right the portrait's columns run backwards, each
-                // tile x-flipped.
-                let (tile_col, flip) = if side == 0 { (k, 0) } else { (BLOCK_TILES - 1 - k, 1) };
+                let (tile_col, flip) = if held { (k, 0) } else { (BLOCK_TILES - 1 - k, 1) };
                 for tile_row in 0..BLOCK_TILES {
                     let cell = &mut cells[BLOCK_COL[side] + k][BLOCK_ROW + tile_row];
                     cell.code = bust_codes[tile_col][tile_row];
                     cell.attr = cell.attr & !3 | flip;
-                    cell.colour = cell.colour & 0xf0 | bust_row;
+                    cell.colour = cell.colour & 0xf0 | bust_rows[side];
                 }
             }
             // The plate keeps the ROM name's colour row.
             let colour = cells[NAME_COL[side]][NAME_ROWS[0]].colour;
+            let width = plate_codes.len() / NAME_ROWS.len();
             for (i, row) in NAME_ROWS.into_iter().enumerate() {
-                cells[BRACKET_TO[side]][row] = cells[BRACKET_FROM[side]][row];
-                for col in 0..PLATE_TILES {
-                    let code = plate_codes[i * PLATE_TILES + col];
-                    cells[PLATE_COL[side] + col][row] = Cell { code, colour, attr: 0 };
+                if portrait.moves_bracket {
+                    cells[BRACKET_TO[side]][row] = cells[BRACKET_FROM[side]][row];
+                }
+                for col in 0..width {
+                    let code = plate_codes[i * width + col];
+                    cells[portrait.plate_col[side] + col][row] = Cell { code, colour, attr: 0 };
                 }
             }
         }
