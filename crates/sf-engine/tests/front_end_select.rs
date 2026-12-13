@@ -17,9 +17,9 @@ use std::path::Path;
 use sf_engine::config::{MatchConfig, RulesetPreset};
 use sf_engine::fighter::{P1_STRUCT, P2_STRUCT};
 use sf_engine::front::cabinet::flow_position;
-use sf_engine::front::select::SelectScreen;
+use sf_engine::front::select::{bonus_colours, SelectArt, SelectScreen};
 use sf_engine::front::{FrameInputs, FrameOutput, GameSession, Transition};
-use sf_engine::roster::TournamentFighter;
+use sf_engine::roster::{BonusChallenger, RosterFighter, TournamentFighter};
 use sf_video::art::{load_art_from, Art, ArtSources};
 use sf_video::art_pack::ArtPack;
 use sf_video::busts::{decode_busts, decode_select_busts, Bust};
@@ -27,6 +27,7 @@ use sf_video::compositor::{ink, small_glyph, RomFont};
 use sf_video::decode::decode_char_tile;
 use sf_video::render::{Frame, WIDTH};
 use sf_video::romset::{load_assets, Assets};
+use sf_video::stances::{decode_select_stances, Stance};
 
 const ROMS: &str = "../../tools/reference/local/roms/sf";
 const PACK: &str = "../../assets/sf1-port-art";
@@ -257,7 +258,7 @@ fn panel_shows(frame: &Frame, layout: &SelectScreen, side: usize, bust: &Bust) -
 }
 
 #[test]
-fn the_busts_decode_from_the_rom_face_one_way_and_a_damaged_set_shows_names() {
+fn the_busts_and_stances_decode_from_the_rom_face_one_way_and_a_damaged_set_shows_names() {
     let Some(a) = assets() else { return };
     // All twelve decode; Ryu, drawn on the VS screen's left facing right,
     // is mirrored to face left like the other eleven.
@@ -275,21 +276,31 @@ fn the_busts_decode_from_the_rom_face_one_way_and_a_damaged_set_shows_names() {
         assert!(tile_colours(&frame, &arcade, slot) > 8, "tile {slot} shows its bust");
     }
     assert!(panel_shows(&frame, &arcade, 0, select[0].as_ref().unwrap()));
-    // Local: both players' busts, whole and 1:1, P1's mirrored to face P2.
+    // Local: both players' busts, whole and 1:1, P1's mirrored to face P2;
+    // the tiles are windows onto the stances (ADR-0031), not the busts.
     let (_, frame) = to_select(load_assets(ROMS, MANIFEST).unwrap(), MatchConfig::default(), true);
+    let stances = decode_select_stances(&a);
     for slot in 0..12 {
-        assert!(tile_colours(&frame, &local, slot) > 8, "tile {slot} shows its bust");
+        assert!(tile_shows_stance(&frame, &local, slot, stances[slot].as_ref().unwrap()), "tile {slot} shows the stance");
     }
     assert!(panel_shows(&frame, &local, 0, &select[0].as_ref().unwrap().mirrored()), "P1 Ryu");
     assert!(panel_shows(&frame, &local, 1, select[1].as_ref().unwrap()), "P2 Ken");
 
     // A damaged tile set: the background tiles zeroed, so every bust draws
-    // nothing and fails to decode; each tile shows its fighter's name (as
-    // much of it as the tile holds).
+    // nothing and fails to decode; the large frames name the fighters.
     let mut damaged = load_assets(ROMS, MANIFEST).unwrap();
     damaged.gfx1.iter_mut().for_each(|b| *b = 0);
     assert!(decode_select_busts(&damaged).iter().all(Option::is_none));
-    let a = load_assets(ROMS, MANIFEST).unwrap();
+    let (_, frame) = to_select(damaged, MatchConfig::default(), true);
+    for (side, name) in ["RYU", "KEN"].into_iter().enumerate() {
+        let (x, y, w, h) = local.panel_rect(side);
+        assert!(text_at(&frame, &a, x + (w - 8 * name.len()) / 2, y + h / 2 - 4, name, ink::BLUE), "frame {side} shows {name}");
+    }
+    // A damaged sprite set: every stance draws nothing; each Local tile
+    // shows its fighter's name (as much of it as the tile holds).
+    let mut damaged = load_assets(ROMS, MANIFEST).unwrap();
+    damaged.gfx3.iter_mut().for_each(|b| *b = 0);
+    assert!(decode_select_stances(&damaged).iter().all(Option::is_none));
     let (_, frame) = to_select(damaged, MatchConfig::default(), true);
     for slot in 0..12 {
         let name: String = TournamentFighter::ALL[slot].name().to_ascii_uppercase().chars().take(5).collect();
@@ -297,6 +308,27 @@ fn the_busts_decode_from_the_rom_face_one_way_and_a_damaged_set_shows_names() {
         assert!(text_at(&frame, &a, x, y, &name, ink::BLUE), "tile {slot} shows {name}");
     }
 }
+
+/// Whether tile `slot` is a window onto `stance` (ADR-0031): centred across
+/// on the head, the stance's top two pixels below the tile's inside edge;
+/// where the stance draws nothing, black.
+fn tile_shows_stance(frame: &Frame, layout: &SelectScreen, slot: usize, stance: &Stance) -> bool {
+    let (x, y, w, h) = layout.tile_rect(slot);
+    let (iw, ih) = (w - 2, h - 2);
+    let sx = stance.head_x() as isize - iw as isize / 2;
+    // The cursors' brackets cover the corners and their labels the top:
+    // check the middle half across, below the labels.
+    (12..ih * 3 / 4).all(|dy| {
+        (iw / 4..iw * 3 / 4).all(|dx| {
+            let (at_x, at_y) = (sx + dx as isize, dy as isize - 2);
+            let inside = at_x >= 0 && at_y >= 0 && (at_x as usize) < stance.width && (at_y as usize) < stance.height;
+            let want = if inside { stance.argb[at_y as usize * stance.width + at_x as usize] } else { 0 };
+            let want = if want >> 24 == 0 { 0xff00_0000 } else { want };
+            px(frame, x + 1 + dx, y + 1 + dy) == want
+        })
+    })
+}
+
 
 #[test]
 fn local_shows_both_busts_and_two_cursors_that_move_at_once_share_tiles_lock_and_unlock() {
@@ -583,4 +615,78 @@ fn faithful_1987_local_is_ryu_against_ken_on_the_two_country_screen() {
     assert_eq!(table(P1_STRUCT), TournamentFighter::Ryu.move_table());
     assert_eq!(table(P2_STRUCT), TournamentFighter::Ken.move_table());
     assert!(m.unrecovered().is_empty());
+}
+
+/// Whether the full-width frame's left edge (cell column 1) is drawn.
+fn wide_frame(frame: &Frame) -> bool {
+    (96..104).any(|y| (8..16).any(|x| px(frame, x, y) != 0xff00_0000))
+}
+
+#[test]
+fn a_released_wave_shows_fourteen_stance_tiles_with_evil_ryu_in_his_pens_and_bison_from_the_pack() {
+    let Some(a) = assets() else { return };
+    let font = RomFont::new(&a.gfx4, &a.maincpu);
+    let mut art = SelectArt::from_rom(&a);
+    let pack = ArtPack::open(Path::new(PACK)).ok();
+    let bison_pens = pack.as_ref().and_then(|p| p.pose("bison", "stance")).map(|pose| pose.pens.clone());
+    if let Some(pens) = &bison_pens {
+        art = art.with_bonus_stance_pens(BonusChallenger::Bison, pens);
+    } else {
+        eprintln!("no art pack: Bison's tile shows his name");
+    }
+    let wave = BonusChallenger::WAVE_1;
+    let select = SelectScreen::local_with_bonus(&MatchConfig::default(), &TournamentFighter::ALL, &wave);
+    let frame = select.render(&font, &art);
+    assert!(wide_frame(&frame), "the full-width frame");
+    assert_eq!(select.tiles().len(), 14);
+    let stances = decode_select_stances(&a);
+    for slot in 0..12 {
+        assert!(tile_shows_stance(&frame, &select, slot, stances[slot].as_ref().unwrap()), "tile {slot}");
+    }
+    // Evil Ryu: Ryu's ROM stance, pen for pen, in his own colours.
+    let evil = art.stance(BonusChallenger::EvilRyu.into()).expect("Evil Ryu's stance");
+    let ryu = stances[0].as_ref().unwrap();
+    assert_eq!((evil.width, evil.height), (ryu.width, ryu.height));
+    let evil_colours = bonus_colours(BonusChallenger::EvilRyu).unwrap();
+    let ryu_colours = sf_video::stances::rom_sprite_colours(&a, 0);
+    for (e, r) in evil.argb.iter().zip(&ryu.argb) {
+        assert_eq!(*e >> 24 == 0, *r >> 24 == 0, "the same shape");
+        if *r >> 24 != 0 {
+            let pen = ryu_colours[..15].iter().position(|c| c == r).unwrap();
+            assert_eq!(*e, evil_colours[pen] | 0xff00_0000);
+        }
+    }
+    assert!(tile_shows_stance(&frame, &select, 12, evil), "Evil Ryu's tile");
+    match art.stance(BonusChallenger::Bison.into()) {
+        Some(bison) => assert!(tile_shows_stance(&frame, &select, 13, bison), "Bison's tile"),
+        None => {
+            let (x, y) = select.name_origin(13);
+            assert!(text_at(&frame, &a, x, y, "M. BI", ink::BLUE), "Bison named");
+        }
+    }
+    // The twelve's screen keeps today's frame.
+    let twelve = SelectScreen::local(&MatchConfig::default(), &TournamentFighter::ALL).render(&font, &art);
+    assert!(!wide_frame(&twelve));
+}
+
+#[test]
+fn a_released_wave_offers_no_bonus_challenger_whose_slot_is_not_built() {
+    let Some(a) = assets() else { return };
+    // The seam releases wave 1, but no bank slot holds Evil Ryu or Bison
+    // yet (BC3b, BC4a): Local is the twelve, in today's frame.
+    let loaded_art = art(&a);
+    let mut s = GameSession::new(a, MatchConfig::default()).with_released_waves(1);
+    if let Some(art) = &loaded_art {
+        s = s.with_sprite_bank(&art.bank).with_player_tables(&art.catalogues);
+    }
+    assert!(s.data_bank().is_none_or(|bank| bank.roster_fighters().all(|f: RosterFighter| f.tournament().is_some())));
+    for _ in 0..200 {
+        s.step(idle());
+    }
+    tap(&mut s, with(|i| i.menu.start = true));
+    tap(&mut s, p1(DOWN));
+    tap(&mut s, with(|i| i.menu.confirm = true));
+    let out = tap(&mut s, with(|i| i.menu.confirm = true));
+    assert_eq!(out.screen, "select");
+    assert!(!wide_frame(&out.frame));
 }

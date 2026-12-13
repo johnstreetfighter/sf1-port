@@ -8,7 +8,6 @@ use std::collections::VecDeque;
 use std::sync::{Arc, OnceLock};
 
 use sf_video::announcer::AnnouncerLine;
-use sf_video::busts::{decode_select_busts, Bust};
 use sf_video::compositor::RomFont;
 use sf_video::render::{render_frame, Frame, SpriteArt};
 use sf_video::romset::Assets;
@@ -29,7 +28,7 @@ use super::moves::MovesPanel;
 use super::pause::{next_live_preset, PauseBox};
 use super::rebind::{Binds, Press, RebindScreen, Walk};
 use super::replays::ReplaysScreen;
-use super::select::SelectScreen;
+use super::select::{SelectArt, SelectScreen};
 use super::jukebox::{entries as jukebox_entries, listed_tracks, JukeboxScreen};
 use crate::jukebox::TrackFormats;
 use super::stage_select::{random_pick, StageScreen};
@@ -46,7 +45,7 @@ use crate::era::{Costume, EraFamily, GaugeMode, Loadout, Revision, StylePick};
 use crate::jukebox::{Cues, Resolved, TrackCue};
 use crate::fighter::{P1_STRUCT, P2_STRUCT};
 use crate::moves::{facing_right, InputNotation};
-use crate::roster::{MenuInput, PlayMode, StagePick, TournamentFighter};
+use crate::roster::{BonusChallenger, MenuInput, PlayMode, RosterFighter, StagePick, TournamentFighter};
 use crate::theme::{ThemeCue, ThemeId};
 use crate::run::PowerOnMachine;
 use crate::replay::{MatchReplay, ReplayCommand, ReplayMode, ReplayPlayback};
@@ -330,8 +329,12 @@ pub struct GameSession {
     title_logo: Option<TitleLogo>,
     /// The edition's title word and subtitle (#337), when the art pack has them.
     title_art: Option<TitleArt>,
-    /// The select's busts, decoded from the ROM at startup.
-    busts: Arc<[Option<Bust>; 12]>,
+    /// The select's busts and stances by roster slot, the twelve's decoded
+    /// from the ROM at startup.
+    select_art: Arc<SelectArt>,
+    /// The bonus challenger waves the select offers: [`RELEASED_WAVES`],
+    /// or what a test releases ([`Self::with_released_waves`]).
+    released_waves: u8,
     stack: Vec<Screen>,
     config: MatchConfig,
     settings: Settings,
@@ -415,7 +418,7 @@ impl GameSession {
         let attract = PowerOnMachine::new(assets.maincpu.clone());
         let free_play = FreePlay::from_rom(&assets.maincpu);
         let title_logo = TitleLogo::from_rom(&assets.maincpu);
-        let busts = Arc::new(decode_select_busts(&assets));
+        let select_art = Arc::new(SelectArt::from_rom(&assets));
         GameSession {
             assets: Arc::new(assets),
             bank_assets: None,
@@ -436,7 +439,8 @@ impl GameSession {
             free_play,
             title_logo,
             title_art: None,
-            busts,
+            select_art,
+            released_waves: RELEASED_WAVES,
             stack: Vec::new(),
             config,
             settings: Settings::default(),
@@ -799,6 +803,46 @@ impl GameSession {
         }
         self.data_bank = (!bank.is_empty()).then(|| Arc::new(bank));
         self
+    }
+
+    /// Builder: the select's pictures for the art pack's fighters (BC2a,
+    /// #349): `challenger`'s VS bust for the large frames, and his stance
+    /// pens (facing right, as the pack holds them) for his tile, drawn in
+    /// his own colours. Evil Ryu's stance comes from the ROM without it.
+    pub fn with_bonus_select_art(
+        mut self,
+        challenger: BonusChallenger,
+        bust: Option<sf_video::busts::Bust>,
+        stance: Option<&sf_video::art::Pens>,
+    ) -> Self {
+        let mut art = Arc::try_unwrap(std::mem::take(&mut self.select_art)).unwrap_or_else(|_| SelectArt::from_rom(&self.assets));
+        if let Some(bust) = bust {
+            art = art.with_bust(challenger.into(), bust);
+        }
+        if let Some(pens) = stance {
+            art = art.with_bonus_stance_pens(challenger, pens);
+        }
+        self.select_art = Arc::new(art);
+        self
+    }
+
+    /// Test seam: the select offers bonus challenger waves up to `waves`
+    /// in place of [`RELEASED_WAVES`]. A challenger still shows only once
+    /// his roster slot is built and with bonus challengers on.
+    pub fn with_released_waves(mut self, waves: u8) -> Self {
+        self.released_waves = waves;
+        self
+    }
+
+    /// The bonus challengers Local and Training offer: those whose wave
+    /// is released and whose roster slot the extended data bank has built
+    /// (the select itself checks the configuration).
+    fn released_bonus(&self) -> Vec<BonusChallenger> {
+        let Some(bank) = self.data_bank.as_deref() else { return Vec::new() };
+        bank.roster_fighters()
+            .filter(|fighter| fighter.wave() <= self.released_waves)
+            .filter_map(RosterFighter::bonus)
+            .collect()
     }
 
     /// The extended data bank, when one was built.
@@ -1545,6 +1589,13 @@ impl GameSession {
 
     /// The select a fight of `kind` was chosen on.
     fn select_for(&mut self, kind: FightKind) -> SelectScreen {
+        let bonus = self.released_bonus();
+        self.select_offering(kind, &bonus)
+    }
+
+    /// The select for `kind`, offering `bonus` beside the twelve in Local
+    /// and Training.
+    fn select_offering(&mut self, kind: FightKind, bonus: &[BonusChallenger]) -> SelectScreen {
         if self.config.preset != RulesetPreset::Faithful1987 {
             let tables = self.player_tables();
             let missing: Vec<&str> = TournamentFighter::ALL
@@ -1560,13 +1611,19 @@ impl GameSession {
             }
         }
         let select = match kind {
-            FightKind::Local => SelectScreen::local(&self.config, self.player_tables()),
+            FightKind::Local => SelectScreen::local_with_bonus(&self.config, self.player_tables(), bonus),
             FightKind::Arcade => SelectScreen::arcade(&self.config, self.player_tables()),
             FightKind::Dramatic { .. } | FightKind::WorldTour => SelectScreen::single(&self.config, self.player_tables(), 0),
-            FightKind::TrainingCpu => SelectScreen::training(&self.config, true, self.player_tables()),
-            FightKind::TrainingDummy => SelectScreen::training(&self.config, false, self.player_tables()),
+            FightKind::TrainingCpu => SelectScreen::training_with_bonus(&self.config, true, self.player_tables(), bonus),
+            FightKind::TrainingDummy => SelectScreen::training_with_bonus(&self.config, false, self.player_tables(), bonus),
         };
         select.with_preferred_eras(self.preferred_eras)
+    }
+
+    /// Online's select: Local's with the twelve only, until both sides
+    /// share the released roster (BC2c, #351).
+    pub(super) fn online_select(&mut self) -> SelectScreen {
+        self.select_offering(FightKind::Local, &[])
     }
 
     /// Arcade's game over returned the ROM to its attract: that machine
@@ -2766,14 +2823,14 @@ impl GameSession {
                 }
                 let frame = match screen {
                     Screen::Menu(m) => m.render_at(&font, self.title_logo.as_ref(), self.notice.as_deref(), self.frames, title_offset, self.title_art.as_ref()),
-                    Screen::Select(s) => s.render_with_title(&font, &self.busts, self.frames, title_offset),
+                    Screen::Select(s) => s.render_with_title(&font, &self.select_art, self.frames, title_offset),
                     Screen::Stage(s) => s.render_with_title_at(&font, title_offset, self.frames),
-                    Screen::WorldTour(screen) => screen.render_with_title(&font, &self.busts, &self.world_tour_profile, self.frames, self.notice.as_deref(), title_offset),
+                    Screen::WorldTour(screen) => screen.render_with_title(&font, &self.select_art, &self.world_tour_profile, self.frames, self.notice.as_deref(), title_offset),
                     Screen::DramaticSetup(s) => s.render_with_title(&font, self.notice.as_deref(), title_offset),
-                    Screen::DramaticPick(s) => s.render_with_title(&font, &self.busts, self.frames, self.notice.as_deref(), title_offset),
+                    Screen::DramaticPick(s) => s.render_with_title(&font, &self.select_art, self.frames, self.notice.as_deref(), title_offset),
                     Screen::DramaticGuest(s) => {
                         let stages = self.backgrounds.as_ref().map_or(&[][..], |bank| bank.listed_stages());
-                        s.render_with_title(&font, &self.busts, stages, self.frames, self.notice.as_deref(), title_offset)
+                        s.render_with_title(&font, &self.select_art, stages, self.frames, self.notice.as_deref(), title_offset)
                     }
                     Screen::Settings(s) => s.render_with_title_at(&font, title_offset, self.frames),
                     Screen::Dip(d) => d.render_with_title(&font, title_offset),

@@ -440,6 +440,10 @@ impl Game {
         }
         if let Some(art) = &art {
             session = session.with_title_pieces(&art.title);
+            // M. Bison's select tile is a window onto his approved stance.
+            if let Some((_, _, pens)) = art.built.iter().find(|(fighter, pose, _)| fighter == "bison" && pose == "stance") {
+                session = session.with_bonus_select_art(sf_engine::roster::BonusChallenger::Bison, None, Some(pens));
+            }
         }
         if let Some(bank) = &sprite_bank {
             session = session.with_sprite_bank(bank);

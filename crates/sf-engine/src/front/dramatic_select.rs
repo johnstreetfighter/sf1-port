@@ -1,12 +1,11 @@
 //! Local Dramatic Battle setup and the three sequential fighter picks.
 
 use sf_video::background_bank::StageListing;
-use sf_video::busts::Bust;
 use sf_video::compositor::{fallback_text, ink, RomFont};
 use sf_video::render::Frame;
 
 use super::draw::framed_at;
-use super::select::SelectScreen;
+use super::select::{SelectArt, SelectScreen};
 use super::Transition;
 use crate::config::MatchConfig;
 use crate::dramatic::{DramaticRules, LifebarMode};
@@ -304,14 +303,14 @@ impl DramaticPicks {
     pub fn render_with_title(
         &self,
         font: &RomFont<'_>,
-        busts: &[Option<Bust>; 12],
+        art: &SelectArt,
         frame_no: u32,
         notice: Option<&str>,
         title_offset: usize,
     ) -> Frame {
         let mut frame = self
             .select()
-            .render_named_with_title(font, busts, PICK_TITLES[self.role], frame_no, Some((self.picker(), false)), title_offset);
+            .render_named_with_title(font, art, PICK_TITLES[self.role], frame_no, Some((self.picker(), false)), title_offset);
         if let Some(notice) = notice {
             font.text_centred(&mut frame.argb, 26, notice, ink::YELLOW);
         }
@@ -443,13 +442,13 @@ impl DramaticGuest {
     pub fn render_with_title(
         &self,
         font: &RomFont<'_>,
-        busts: &[Option<Bust>; 12],
+        art: &SelectArt,
         stages: &[StageListing],
         frame_no: u32,
         notice: Option<&str>,
         title_offset: usize,
     ) -> Frame {
-        let mut frame = self.select.render_named_with_title(font, busts, PICK_TITLES[1], frame_no, Some((1, self.locked)), title_offset);
+        let mut frame = self.select.render_named_with_title(font, art, PICK_TITLES[1], frame_no, Some((1, self.locked)), title_offset);
         if let Some(rules) = self.rules {
             let listed_stage = self.stage.and_then(|StagePick::Bank(index)| {
                 stages.iter().find(|stage| stage.index == index)

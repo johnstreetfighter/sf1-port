@@ -2,14 +2,13 @@
 
 use std::sync::Arc;
 
-use sf_video::busts::Bust;
 use sf_video::compositor::{ink, outline, RomFont};
 use sf_video::render::{render_frame, Frame, WIDTH};
 use sf_video::romset::Assets;
 use sf_video::scene::SceneState;
 
 use super::draw::{boxed, dimmed, fit};
-use super::select::SelectScreen;
+use super::select::{SelectArt, SelectScreen};
 use super::Transition;
 use crate::config::MatchConfig;
 use crate::era::{EraFamily, Loadout};
@@ -165,14 +164,14 @@ impl WorldTourScreen {
     pub(super) fn render_with_title(
         &self,
         font: &RomFont<'_>,
-        busts: &[Option<Bust>; 12],
+        art: &SelectArt,
         profile: &WorldTourProfile,
         frame_no: u32,
         notice: Option<&str>,
         title_offset: usize,
     ) -> Frame {
         if let Overlay::Select(select) = &self.overlay {
-            return select.render_named_with_title(font, busts, "TOUR FIGHTER", frame_no, None, title_offset);
+            return select.render_named_with_title(font, art, "TOUR FIGHTER", frame_no, None, title_offset);
         }
         let mut frame = (*self.backdrop).clone();
         draw_routes(&mut frame, profile, frame_no);

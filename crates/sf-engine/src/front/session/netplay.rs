@@ -524,7 +524,7 @@ impl GameSession {
             }
             return;
         }
-        let mut select = self.select_for(FightKind::Local);
+        let mut select = self.online_select();
         if phase == LobbyPhase::Stage {
             for side in 0..2 {
                 if select.set_remote_pick(side, rules.fighters[side], true, rules.styles[side]).is_none() {
