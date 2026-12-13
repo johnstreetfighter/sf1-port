@@ -356,3 +356,83 @@ fn each_challengers_bust_faces_the_centre_on_either_side_like_the_rom_busts() {
     // mirror, and one against Bison a side.
     assert_eq!(checked, [28, 28]);
 }
+
+
+/// The letters' pens in the names' colour row: the three reds.
+const LETTER_PENS: std::ops::RangeInclusive<u8> = 8..=10;
+
+/// The runs of columns holding letter pens in a plate strip, as (first,
+/// last) pixel columns.
+fn letter_runs(strip: &[Vec<u8>]) -> Vec<(usize, usize)> {
+    let lettered: Vec<bool> = (0..strip[0].len()).map(|x| strip.iter().any(|row| LETTER_PENS.contains(&row[x]))).collect();
+    let mut runs = Vec::new();
+    for (x, &on) in lettered.iter().enumerate() {
+        match (on, runs.last_mut()) {
+            (true, Some((_, last))) if *last + 1 == x => *last = x,
+            (true, _) => runs.push((x, x)),
+            _ => {}
+        }
+    }
+    runs
+}
+
+#[test]
+fn every_built_nameplate_has_each_letter_apart_and_every_rom_one_is_the_roms() {
+    let Some(rom) = assets() else { return };
+    let (stock, bank) = bank(&rom);
+    let (gfx, stock_gfx) = (rom.with_background_bank(&bank), rom.with_background_bank(&stock));
+    let mut all = pages();
+    for x in TournamentFighter::ALL.map(TournamentFighter::name) {
+        all.push((vs_key(EVIL_RYU, x), vs_key("Ryu", x), [Some(Who::EvilRyu), None]));
+        all.push((vs_key(x, EVIL_RYU), vs_key(x, "Ryu"), [None, Some(Who::EvilRyu)]));
+    }
+    all.push((vs_key(EVIL_RYU, EVIL_RYU), vs_key("Ryu", "Ryu"), [Some(Who::EvilRyu); 2]));
+    let mut caught = Vec::new();
+    let mut plates = 0;
+    for (key, source, sides) in &all {
+        let view = bank.view(key).unwrap();
+        for side in 0..2 {
+            let strip = plate(&bank, &gfx, view, EVIL_NAME_COLS[side].clone());
+            match sides[side] {
+                // The plates built here: one run of letter columns per
+                // letter, so no letter's edge holds a pixel of the next.
+                Some(who) => {
+                    let letters = if who == Who::Bison { "BISON" } else { "EVILRYU" };
+                    let runs = letter_runs(&strip);
+                    if runs.len() != letters.len() {
+                        caught.push(format!("{key} side {side}: {} runs for {letters}: {runs:?}", runs.len()));
+                    }
+                }
+                // A ROM fighter's plate: the ROM's own, pixel for pixel.
+                None => {
+                    // The fighter on this side, and any ROM page with him on it.
+                    let name = TournamentFighter::ALL
+                        .map(TournamentFighter::name)
+                        .into_iter()
+                        .find(|n| if side == 0 { key.starts_with(&vs_key(n, "")) } else { key.ends_with(&format!(":{n}")) })
+                        .unwrap_or_else(|| panic!("{key} side {side}"));
+                    let rom_view = TournamentFighter::ALL
+                        .map(TournamentFighter::name)
+                        .into_iter()
+                        .find_map(|o| stock.view(&if side == 0 { vs_key(name, o) } else { vs_key(o, name) }))
+                        .unwrap_or_else(|| panic!("a ROM page with {name} on side {side}"));
+                    let _ = source;
+                    let rom_strip = plate(&stock, &stock_gfx, rom_view, EVIL_NAME_COLS[side].clone());
+                    if strip != rom_strip {
+                        caught.push(format!("{key} side {side}: not the ROM's plate"));
+                    }
+                }
+            }
+            plates += 1;
+        }
+    }
+    assert_eq!(plates, 104, "52 screens, both sides");
+    // The measure sees a joining mark: the ROM's own KEN plate has one,
+    // the red tick between the K's upper arm and the E, so its K and E
+    // make one run. It is the ROM's art on every page with Ken, kept as
+    // it is.
+    let ken = plate(&stock, &stock_gfx, stock.view(&vs_key("Sagat", "Ken")).unwrap(), EVIL_NAME_COLS[1].clone());
+    assert_eq!(letter_runs(&ken).len(), 2, "{:?}", letter_runs(&ken));
+    assert!(caught.is_empty(), "{}", caught.join("
+"));
+}
