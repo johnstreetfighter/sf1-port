@@ -391,6 +391,12 @@ impl Game {
         // The background bank, from the committed stage records and the ROM,
         // with the two-player VS screens built from the ROM.
         let mut stages = sf_host::stages::load(&assets, log);
+        // Evil Ryu's VS screens against the twelve, both sides (BC3b, #339).
+        if let Some(bank) = stages.as_mut() {
+            if let Err(e) = evil_ryu_vs::add_vs_screens(&assets, bank) {
+                log.line("stages", &format!("no Evil Ryu VS screens: {e}"));
+            }
+        }
         if let Some(playtest) = self.evil_ryu_playtest {
             let bank = stages.get_or_insert_with(Default::default);
             if let Err(error) = evil_ryu_vs::install(&assets, bank, playtest) {
@@ -429,6 +435,21 @@ impl Game {
                 sprite_bank = Some(bank);
             }
         }
+        // Evil Ryu's roster slot (BC3b, #339): his Satsui drawings and his
+        // red-eyed copy of Ryu's sheet, for the Local and Training bank.
+        let mut evil_ryu_art = None;
+        if self.evil_ryu_playtest.is_none() && !bison_playtest(&self.args) {
+            if let Some(bank) = sprite_bank.as_ref() {
+                let frames = evil_ryu_art::apply_evil_ryu_frames(&assets, Some(bank), &player_tables, EvilRyuPlaytest::UltraSf2);
+                let (mut bank, satsui) = match frames {
+                    Some((bank, catalogue)) => (bank, Some(catalogue)),
+                    None => (bank.clone(), None),
+                };
+                let eyes = sf_engine::evil_ryu_palette::add_eye_sheet(&assets.gfx3, &mut bank);
+                sprite_bank = Some(bank);
+                evil_ryu_art = Some((satsui, eyes));
+            }
+        }
         let saved_world_tour = files::load_world_tour(&self.app_dir, log);
         let mut session = GameSession::new(assets, config)
             .with_replays(sf_host::replays::load(&self.app_dir, log))
@@ -465,6 +486,9 @@ impl Game {
                 session = session.with_bison_playtest();
                 log.line("playtest", BISON_TITLE);
             }
+        }
+        if let Some((satsui, eyes)) = evil_ryu_art {
+            session = session.with_evil_ryu_art(satsui, eyes);
         }
         session = session.with_player_tables(&player_tables);
         if let Some(bank) = stages {
