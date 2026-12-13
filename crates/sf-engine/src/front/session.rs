@@ -382,6 +382,8 @@ pub struct GameSession {
     demo: Option<Box<DemoScene>>,
     /// The display, as the host last reported it.
     display: DisplayInfo,
+    /// The pads' names and the sides' `AUTO` claims, as the host last said.
+    pad_names: ([Option<String>; 2], [Option<usize>; 2]),
     /// The look the tuning screen asked to save, until the host takes it.
     save_look: Option<SaveLook>,
     /// The keys typed since the last step, for a text entry.
@@ -460,6 +462,7 @@ impl GameSession {
             tuning: None,
             demo: None,
             display: DisplayInfo::default(),
+            pad_names: ([None, None], [None, None]),
             save_look: None,
             typed: Vec::new(),
             net_events: VecDeque::new(),
@@ -512,6 +515,18 @@ impl GameSession {
         for screen in &mut self.stack {
             if let Screen::Settings(s) = screen {
                 s.set_display(display);
+            }
+        }
+    }
+
+    /// The pads as the host reads them (each frame): the name of the pad
+    /// each number holds, and the pad number each side has claimed under
+    /// `AUTO`. The Controls tab's `DEVICE` rows show the names.
+    pub fn set_pad_names(&mut self, names: [Option<String>; 2], auto: [Option<usize>; 2]) {
+        self.pad_names = (names.clone(), auto);
+        for screen in &mut self.stack {
+            if let Screen::Settings(s) = screen {
+                s.set_pad_names(names.clone(), auto);
             }
         }
     }
@@ -2255,6 +2270,7 @@ impl GameSession {
                                     .with_looks(self.looks.clone())
                                     .with_failed_look(self.failed_look.clone());
                                 screen.set_display(self.display);
+                                screen.set_pad_names(self.pad_names.0.clone(), self.pad_names.1);
                                 screen
                             },
                         ))),

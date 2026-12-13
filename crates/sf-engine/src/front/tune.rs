@@ -838,7 +838,7 @@ pub fn format_value(value: f32, step: f32) -> String {
 
 /// `text` upper-cased in the characters the ROM font draws (others become
 /// spaces), spaces collapsed, cut to `max` characters.
-fn sanitise(text: &str, max: usize) -> String {
+pub(super) fn sanitise(text: &str, max: usize) -> String {
     let drawn = |c: char| small_glyph(c).is_some() || matches!(c, '+' | '-' | '/');
     let upper: String = text.to_uppercase().chars().map(|c| if drawn(c) { c } else { ' ' }).collect();
     let words: Vec<&str> = upper.split_whitespace().collect();
