@@ -3,7 +3,7 @@
 //! the d-pad, Cross), the Local select (each pad its own side, Cross
 //! confirming though it is also LK) and a fight; pulling P1's pad pauses
 //! the fight with `P1 PAD DISCONNECTED`, the keyboard resumes it, P1 idles
-//! until the pad returns, and the returned pad drives P1 again. Then the
+//! until the pad returns and is pressed, and the pressed pad drives P1 again. Then the
 //! Controls tab's rebind walk takes keys and pad buttons, refuses
 //! duplicates with a notice, keeps a binding on Esc, and the result
 //! survives the bindings file; `RESET TAB` brings the defaults back.
@@ -18,7 +18,7 @@ use sf_engine::front::settings::{Device, Settings};
 use sf_engine::front::{FrameInputs, FrameOutput, GameSession, MenuItem, Transition};
 use sf_engine::roster::TournamentFighter;
 use sf_host::bindings::{BindingsTable, DEFAULT_BINDINGS};
-use sf_host::input::frame_inputs_from;
+use sf_host::input::{frame_inputs_from, PadClaims};
 use sf_host::pads::{PadButton, PadFrame, PadState};
 use sf_video::compositor::{ink, small_glyph, RomFont};
 use sf_video::decode::decode_char_tile;
@@ -42,6 +42,8 @@ struct Rig {
     table: BindingsTable,
     plugged: [bool; 2],
     seen: [bool; 2],
+    /// Which pad each side has claimed: a pad drives a side once pressed.
+    claims: std::cell::RefCell<PadClaims>,
 }
 
 impl Rig {
@@ -50,6 +52,7 @@ impl Rig {
             table: DEFAULT_BINDINGS,
             plugged: [false; 2],
             seen: [false; 2],
+            claims: Default::default(),
         }
     }
 
@@ -77,7 +80,7 @@ impl Rig {
             lost,
             pressed: pad1.first().or(pad2.first()).copied(),
         };
-        frame_inputs_from(&self.table, [Device::Auto; 2], &pads, |k| keys.contains(&k), pressed)
+        frame_inputs_from(&self.table, [Device::Auto; 2], &pads, &mut self.claims.borrow_mut(), |k| keys.contains(&k), pressed)
     }
 
     fn idle(&self) -> FrameInputs {
@@ -180,9 +183,10 @@ fn two_pads_drive_the_menus_and_a_fight_and_a_pulled_pad_pauses_it() {
     assert!(s.fight_machine().unwrap().state.frame > frame, "the fight runs on with P1 idle");
     assert_eq!(rig.idle().pads[0], None, "P1 has no pad");
 
-    // The pad is plugged back in: it drives P1 again (its Options pauses).
+    // The pad is plugged back in: silent, it drives nothing; once pressed it
+    // claims P1 again (its Options pauses).
     rig.plug(0);
-    assert!(rig.idle().pads[0].is_some());
+    assert_eq!(rig.idle().pads[0], None, "a pad that is back but silent claims nothing");
     let out = s.step(rig.pad1(&[Options]));
     assert_eq!((out.screen, out.transition), ("pause", Some(Transition::Paused)));
     let out = tap(&mut s, &rig, rig.pad2(&[Cross]));
