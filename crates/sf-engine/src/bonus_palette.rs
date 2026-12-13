@@ -20,8 +20,8 @@
 //!    flicker through) and 13 (every hit spark's) are never borrowed, and
 //!    15 is left unused. Row 0 is Ryu's, which Evil Ryu's records name, so
 //!    it is never borrowed either.
-//! 2. **Pens.** From the fight's first frame (the scene's fight bit, 0x80)
-//!    to the end of the match the borrowed rows hold their pens (Evil
+//! 2. **Pens.** From the fight's first frame (the scene's fight bit, 0x80),
+//!    or the round intro's first frame that draws a challenger, to the end of the match the borrowed rows hold their pens (Evil
 //!    Ryu's [`BODY_PENS`], the flame's [`SHAKUNETSU_PENS`] over the
 //!    fireball row, M. Bison's from the bank's
 //!    [`crate::data_bank::DataBank::recolour`]; the second side's own pens
@@ -272,6 +272,13 @@ impl Bus<'_> {
         crate::data_bank::roster_fighter_of_table(self.rl(ps + 0x12))?.bonus().filter(|c| DRAWN.contains(c))
     }
 
+    /// Whether `ps` plays a drawn bonus challenger whose object region is
+    /// on screen: a fighter's region with entries drawn.
+    fn challenger_drawn(&self, ps: u32) -> bool {
+        let region = self.rw(ps + 0x10);
+        self.drawn_challenger(ps).is_some() && FIGHTER_SLOTS.contains(&region) && self.eb(region, 8) != 0
+    }
+
     /// The row a bonus challenger's records name, and his pens and his
     /// mirror's: Evil Ryu's constants, the bank's for the others.
     fn challenger_pens(&self, challenger: BonusChallenger) -> Option<(u8, [u16; 15], [u16; 15])> {
@@ -288,10 +295,11 @@ impl Bus<'_> {
         let rows = self.bonus_rows();
         let structs = [P1_STRUCT, P2_STRUCT, CPU_STRUCT];
         // The rows are taken on the fight bit (a bit test: slow motion adds
-        // 0x20) and held until the match is over, however the scene byte
-        // changes after a KO.
+        // 0x20), or earlier once a challenger is drawn in the round's intro
+        // (M. Bison's cape, #344), and held until the match is over,
+        // however the scene byte changes after a KO.
         let borrowed = self.toggle_state.bonus.borrowed[0].is_some();
-        let fighting = (borrowed || self.rb(SCENE_MODE) & 0x80 != 0)
+        let fighting = (borrowed || self.rb(SCENE_MODE) & 0x80 != 0 || structs.iter().any(|&ps| self.challenger_drawn(ps)))
             && !match_over
             && self.rb(MODE_DEMO) != 0
             && structs.iter().any(|&ps| self.drawn_challenger(ps).is_some());

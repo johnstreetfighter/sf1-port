@@ -8,6 +8,7 @@
 //!
 //! - **Sagat against him**, both ways: Sagat keeps row 12 and his pens,
 //!   Bison draws in his own.
+//! - **His cape intro**, before the fight bit: already in his own row.
 //! - **Against himself**: the second side in his navy mirror pens.
 //! - **Evil Ryu against him**, both ways: each in his own borrowed rows.
 //! - A snapshot plays on exactly; his colours hold through a KO's slow
@@ -105,6 +106,19 @@ struct Run {
 /// A Versus fight of `p1` and `p2` under `preset`, both in the SF1 style
 /// when the preset has the era engine, at control.
 fn fight(preset: RulesetPreset, p1: RosterFighter, p2: RosterFighter) -> Run {
+    let mut run = start(preset, p1, p2);
+    let mut f = 0;
+    while flow_position(run.m()) != FIGHT_LOOP {
+        run.idle(1);
+        f += 1;
+        assert!(f < 3_000, "the fight loop");
+    }
+    run.idle(90);
+    run
+}
+
+/// The same fight on its first frame, before the round's intro.
+fn start(preset: RulesetPreset, p1: RosterFighter, p2: RosterFighter) -> Run {
     let d = data().unwrap();
     let mut config = MatchConfig::from_preset(preset);
     config.roster.mode = PlayMode::Versus;
@@ -122,15 +136,7 @@ fn fight(preset: RulesetPreset, p1: RosterFighter, p2: RosterFighter) -> Run {
     if preset == RulesetPreset::DefinitiveOverhaul {
         fight.set_selected_styles([Some(StylePick::for_revision(Revision::Arcade1987, Loadout::Standard)); 2]);
     }
-    let mut run = Run { fight };
-    let mut f = 0;
-    while flow_position(run.m()) != FIGHT_LOOP {
-        run.idle(1);
-        f += 1;
-        assert!(f < 3_000, "the fight loop");
-    }
-    run.idle(90);
-    run
+    Run { fight }
 }
 
 fn sf1(p1: RosterFighter, p2: RosterFighter) -> Run {
@@ -312,6 +318,27 @@ fn sagat_against_him_both_ways_keeps_his_row_and_pens_and_bison_draws_in_his_own
     let Some(_) = data() else { return };
     for (p1, p2) in [(sagat(), bison_()), (bison_(), sagat())] {
         play_and_check(p1, p2, 400);
+    }
+}
+
+#[test]
+fn his_cape_intro_draws_in_his_own_row_before_the_fight_bit() {
+    let Some(_) = data() else { return };
+    for (p1, p2) in [(sagat(), bison_()), (bison_(), evil())] {
+        let (expect, sides) = expected(p1, p2);
+        let bison_side = if p1 == bison_() { 0 } else { 1 };
+        let mut run = start(RulesetPreset::DefinitiveOverhaul, p1, p2);
+        let (mut frames, mut f) = (0, 0);
+        while flow_position(run.m()) != FIGHT_LOOP {
+            run.idle(1);
+            f += 1;
+            assert!(f < 3_000, "the fight loop");
+            if region(run.m(), sides[bison_side].0).is_some() {
+                check_frame(run.m(), sides, &expect);
+                frames += 1;
+            }
+        }
+        assert!(frames > 60, "{p1:?} v {p2:?}: {frames} intro frames with him drawn");
     }
 }
 
