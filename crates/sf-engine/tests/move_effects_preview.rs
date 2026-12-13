@@ -68,7 +68,7 @@ fn approach(fight: &mut Fight, assets: &Assets) {
     panic!("fighters never reached close range");
 }
 
-/// George, 2026-11-17: the new effects are simply on under Definitive
+/// The maintainer, 2026-11-17: the new effects are simply on under Definitive
 /// Overhaul, and the pause box no longer offers the arcade's in their place.
 #[test]
 fn the_new_effects_are_on_and_the_pause_menu_has_no_choice() {

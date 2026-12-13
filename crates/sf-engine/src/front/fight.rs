@@ -1124,7 +1124,7 @@ impl Fight {
     }
 
     /// Whether the new move effects are drawn: always under Definitive
-    /// Overhaul outside Dramatic Battle (George, 2026-11-17: no option).
+    /// Overhaul outside Dramatic Battle (the maintainer, 2026-11-17: no option).
     /// A fighter in the 1987 style keeps the arcade's own, since the engine
     /// raises no cues for it (ADR-0015).
     pub fn move_effects_on(&self) -> bool {

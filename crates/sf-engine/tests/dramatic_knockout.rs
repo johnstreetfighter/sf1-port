@@ -1,4 +1,4 @@
-//! George's Dramatic Battle playtest notes, 2026-11-17: a knocked-out boss
+//! The maintainer's Dramatic Battle playtest notes, 2026-11-17: a knocked-out boss
 //! stays on the screen instead of flying past its edge, and both living
 //! allies strike the victory pose. Driven through the front end's Fight on
 //! the native three-fighter slots. Local ROMs only.

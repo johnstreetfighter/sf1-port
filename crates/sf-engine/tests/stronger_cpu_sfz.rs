@@ -400,7 +400,7 @@ fn fighter_specific_moves_are_used_by_the_fighters_who_have_them() {
         (Birdie, 0x1a, charge, "Bull Head, a charge move"),
         // Not Retsu's Izuna Shoulder Throw: his grab plan is scored where he
         // hardly ever takes it, since taking it lost him matches to the old
-        // CPU at Very Difficult (George, 2026-11-22: it goes to #272).
+        // CPU at Very Difficult (the maintainer, 2026-11-22: it goes to #272).
         (Geki, 0x20, throw, "Execution Drop, a command throw"),
         (Geki, 0x1b, teleport, "Utsusemi, a teleport"),
         (Lee, 0x20, charge, "Firewater, a charge move"),

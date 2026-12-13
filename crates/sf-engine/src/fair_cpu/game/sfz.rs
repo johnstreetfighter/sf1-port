@@ -119,7 +119,7 @@ const SAGAT: &[GamePlan] = shared!(&POKE_ST_MP, &MEATY_ST_MP, walk_down(&POKE_ST
 /// range). His Izuna Shoulder Throw grabs up close, scored as the others'
 /// grab, where he hardly ever takes it: scored to be taken (64 and up), or
 /// after a guarded attack, it lost him matches to the old CPU at Very
-/// Difficult (George, 2026-11-22: his grab is follow-up #272).
+/// Difficult (the maintainer, 2026-11-22: his grab is follow-up #272).
 const RETSU: &[GamePlan] = shared!(&POKE_ST_MP, &MEATY_ST_MP, COMMAND_THROW_CLOSE);
 /// Geki: Execution Drop grabs, Utsusemi teleports.
 const GEKI: &[GamePlan] = shared!(&POKE_ST_MP, &MEATY_ST_MP, walk_down(&POKE_ST_MP), COMMAND_THROW_BLOCKED, COMMAND_THROW_CLOSE, TELEPORT_PLAN);

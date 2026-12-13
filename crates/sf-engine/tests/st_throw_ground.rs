@@ -1,5 +1,5 @@
 //! Super Turbo throws with the shipped art keep both fighters on the mat
-//! (George's playtest, 2026-11-17: the thrower was lifted off the ground and
+//! (the maintainer's playtest, 2026-11-17: the thrower was lifted off the ground and
 //! the thrown fighter landed on another plane).
 
 #[path = "support/alpha.rs"]

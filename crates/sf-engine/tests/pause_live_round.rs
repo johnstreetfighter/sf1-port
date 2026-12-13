@@ -1,4 +1,4 @@
-//! George, 2026-11-17: the pause box opens only while a round is being
+//! The maintainer, 2026-11-17: the pause box opens only while a round is being
 //! fought (the ROM's fight loop, where the round timer runs). Start and Esc
 //! do nothing through the walk-in, the round call, the knockout and the
 //! victory pose. Local ROMs only; each test skips without them.
