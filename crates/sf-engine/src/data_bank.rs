@@ -100,7 +100,7 @@
 use sf_video::art::Catalogue;
 
 use crate::era::{EraFamily, Revision};
-use crate::roster::{RosterFighter, TournamentFighter};
+use crate::roster::{BonusChallenger, RosterFighter, TournamentFighter};
 
 pub(crate) mod arcade_text;
 pub mod bison;
@@ -610,19 +610,29 @@ pub struct Cape {
     pub from_centre: (i16, i16),
 }
 
+/// The roster slots the bank keeps per-fighter data for: one for each
+/// [`RosterFighter`], indexed by [`RosterFighter::slot`].
+const ROSTER_SLOTS: usize = RosterFighter::ALL.len();
+
 /// The bank: bytes from [`DATA_BANK_BASE`], and which fighters have a table.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DataBank {
     bytes: Vec<u8>,
     /// Arcade's text blocks, from [`ARCADE_TEXT_BASE`].
     text: Vec<u8>,
+    /// The tournament fighters with a 1987 player table in their slot.
     tables: Vec<TournamentFighter>,
-    throws: [Option<ThrowEntry>; 12],
+    /// The bonus challengers with a table at their own roster slot (none
+    /// is built yet).
+    bonus_tables: Vec<BonusChallenger>,
+    /// By roster slot.
+    throws: [Option<ThrowEntry>; ROSTER_SLOTS],
     /// A fighter's own hit and knock-out reaction tables in his slot, in
-    /// place of his 1987 CPU's ([`Self::reaction_tables`]).
-    reactions: [Option<(u32, u32)>; 12],
-    /// A fighter's own dizzy frame in his slot ([`Self::dizzy_frame`]).
-    dizzy: [Option<u32>; 12],
+    /// place of his 1987 CPU's ([`Self::reaction_tables`]), by roster slot.
+    reactions: [Option<(u32, u32)>; ROSTER_SLOTS],
+    /// A fighter's own dizzy frame in his slot ([`Self::dizzy_frame`]), by
+    /// roster slot.
+    dizzy: [Option<u32>; ROSTER_SLOTS],
     /// The pens a hosted fighter wears in his host's sprite palette row
     /// ([`Self::recolour`]).
     recolour: Option<Recolour>,
@@ -634,12 +644,36 @@ pub struct DataBank {
     notes: Vec<String>,
 }
 
+impl Default for DataBank {
+    fn default() -> Self {
+        DataBank {
+            bytes: Vec::new(),
+            text: Vec::new(),
+            tables: Vec::new(),
+            bonus_tables: Vec::new(),
+            throws: [None; ROSTER_SLOTS],
+            reactions: [None; ROSTER_SLOTS],
+            dizzy: [None; ROSTER_SLOTS],
+            recolour: None,
+            cape: None,
+            evil_ryu: None,
+            notes: Vec::new(),
+        }
+    }
+}
+
 impl DataBank {
     /// Immutable game data and table bindings used by online compatibility.
     /// Build notes are local diagnostics and do not identify the bank.
     pub(crate) fn encode_compatibility(&self, out: &mut crate::canonical::CanonicalHasher) {
         use crate::canonical::Canonical;
-        let Self { bytes, text, tables, throws, reactions, dizzy, recolour, cape, evil_ryu, notes: _ } = self;
+        let Self { bytes, text, tables, bonus_tables, throws, reactions, dizzy, recolour, cape, evil_ryu, notes: _ } = self;
+        // The twelve tournament fighters' entries encode as they did before
+        // the bank was keyed by roster slot; the bonus challengers' follow
+        // only when the bank has any.
+        let (throws, bonus_throws) = throws.split_at(TournamentFighter::ALL.len());
+        let (reactions, bonus_reactions) = reactions.split_at(TournamentFighter::ALL.len());
+        let (dizzy, bonus_dizzy) = dizzy.split_at(TournamentFighter::ALL.len());
         out.tag("data-bank-compatibility/v1");
         bytes.encode(out);
         out.tag("data-bank-text/v1");
@@ -700,6 +734,24 @@ impl DataBank {
                 0u8.encode(out);
             }
         }
+        // Only a bank with a bonus challenger's slot data has these: other
+        // banks hash as before (BC3a, #338).
+        if !bonus_tables.is_empty()
+            || bonus_throws.iter().any(Option::is_some)
+            || bonus_reactions.iter().any(Option::is_some)
+            || bonus_dizzy.iter().any(Option::is_some)
+        {
+            out.tag("data-bank-roster-slots/v1");
+            bonus_tables.encode(out);
+            for entry in bonus_throws {
+                entry.map(|ThrowEntry { throw_header, thrown_header, back_turned_poses }| {
+                    (throw_header, thrown_header, back_turned_poses)
+                })
+                .encode(out);
+            }
+            bonus_reactions.encode(out);
+            bonus_dizzy.encode(out);
+        }
         // Only the Evil Ryu playtests have these: other banks hash as before.
         if let Some(EvilRyuArt { demon_throw, frames }) = evil_ryu {
             out.tag("evil-ryu-art/v1");
@@ -737,7 +789,28 @@ impl DataBank {
 
     /// `fighter`'s move table, when the bank holds one.
     pub fn table(&self, fighter: TournamentFighter) -> Option<u32> {
-        self.tables.contains(&fighter).then(|| table_address(fighter))
+        self.roster_table(fighter.into())
+    }
+
+    /// A roster fighter's move table at his roster slot, when the bank
+    /// holds one.
+    pub fn roster_table(&self, fighter: RosterFighter) -> Option<u32> {
+        let held = match fighter {
+            RosterFighter::Tournament(fighter) => self.tables.contains(&fighter),
+            RosterFighter::Bonus(challenger) => self.bonus_tables.contains(&challenger),
+        };
+        held.then(|| roster_table_address(fighter))
+    }
+
+    /// Mark `fighter`'s slot as holding his move table.
+    fn add_table(&mut self, fighter: RosterFighter) {
+        match fighter {
+            RosterFighter::Tournament(fighter) if !self.tables.contains(&fighter) => self.tables.push(fighter),
+            RosterFighter::Bonus(challenger) if !self.bonus_tables.contains(&challenger) => {
+                self.bonus_tables.push(challenger)
+            }
+            _ => {}
+        }
     }
 
     /// Find an authored bank header, including era moves for Ryu and Ken.
@@ -903,8 +976,12 @@ impl DataBank {
     /// posture and the sound), the stream word read within the slot the
     /// table is in ([`reaction_stream`]).
     pub fn reaction_tables(&self, fighter: TournamentFighter) -> Option<(u32, u32)> {
-        let idx = TournamentFighter::ALL.iter().position(|&f| f == fighter)?;
-        self.reactions[idx]
+        self.roster_reaction_tables(fighter.into())
+    }
+
+    /// [`Self::reaction_tables`] for any roster fighter.
+    pub fn roster_reaction_tables(&self, fighter: RosterFighter) -> Option<(u32, u32)> {
+        self.reactions[usize::from(fighter.slot())]
     }
 
     /// The pens a fighter playing in his host's slot wears (M. Bison's in
@@ -923,22 +1000,41 @@ impl DataBank {
     /// The frame the stun styles' dizzy sway shows for the fighter, when his
     /// table has his own dizzy pose (M. Bison's, BC9 #35).
     pub fn dizzy_frame(&self, fighter: TournamentFighter) -> Option<u32> {
-        let idx = TournamentFighter::ALL.iter().position(|&f| f == fighter)?;
-        self.dizzy[idx]
+        self.roster_dizzy_frame(fighter.into())
+    }
+
+    /// [`Self::dizzy_frame`] for any roster fighter.
+    pub fn roster_dizzy_frame(&self, fighter: RosterFighter) -> Option<u32> {
+        self.dizzy[usize::from(fighter.slot())]
     }
 
     pub fn throw_entry(&self, fighter: TournamentFighter) -> Option<ThrowEntry> {
-        let idx = TournamentFighter::ALL.iter().position(|&f| f == fighter)?;
-        self.throws[idx]
+        self.roster_throw_entry(fighter.into())
     }
 
-    /// The fighters the bank holds tables for.
+    /// [`Self::throw_entry`] for any roster fighter.
+    pub fn roster_throw_entry(&self, fighter: RosterFighter) -> Option<ThrowEntry> {
+        self.throws[usize::from(fighter.slot())]
+    }
+
+    fn set_throw_entry(&mut self, fighter: RosterFighter, entry: Option<ThrowEntry>) {
+        self.throws[usize::from(fighter.slot())] = entry;
+    }
+
+    /// The tournament fighters the bank holds tables for.
     pub fn fighters(&self) -> &[TournamentFighter] {
         &self.tables
     }
 
+    /// Every roster fighter the bank holds a table for: the tournament
+    /// fighters, then the bonus challengers.
+    pub fn roster_fighters(&self) -> impl Iterator<Item = RosterFighter> + '_ {
+        let tournament = self.tables.iter().map(|&fighter| RosterFighter::from(fighter));
+        tournament.chain(self.bonus_tables.iter().map(|&challenger| RosterFighter::from(challenger)))
+    }
+
     pub fn is_empty(&self) -> bool {
-        self.tables.is_empty()
+        self.tables.is_empty() && self.bonus_tables.is_empty()
     }
 
     /// What was built and why anything was not, for the game's log.
@@ -992,8 +1088,8 @@ impl DataBank {
                                 fighter.name(),
                                 region.bytes.len()
                             ));
-                            bank.tables.push(fighter);
-                            bank.throws[idx] = Some(entry.throw);
+                            bank.add_table(fighter.into());
+                            bank.set_throw_entry(fighter.into(), Some(entry.throw));
                             bank.reactions[idx] = Some(entry.reactions);
                             bank.dizzy[idx] = Some(entry.dizzy);
                             bank.recolour = Some(Recolour {
@@ -1086,7 +1182,7 @@ impl DataBank {
                     match fits(region) {
                         Ok(region) => {
                             bank.put_roster_slot(fighter.into(), &region.bytes);
-                            bank.throws[idx] = entry;
+                            bank.set_throw_entry(fighter.into(), entry);
                             if evil_ryu.is_some() {
                                 bank.evil_ryu = evil_ryu;
                             }
@@ -1136,8 +1232,8 @@ impl DataBank {
                         fighter.name(),
                         region.bytes.len()
                     ));
-                    bank.tables.push(fighter);
-                    bank.throws[idx] = Some(entry);
+                    bank.add_table(fighter.into());
+                    bank.set_throw_entry(fighter.into(), Some(entry));
                 }
                 Err(why) => bank.notes.push(format!("{} has no 1987 player table: {why}", fighter.name())),
             }
@@ -7331,6 +7427,63 @@ mod tests {
         assert_eq!(bank.rb(0x1b_0010), 0xff, "unwritten bytes read open bus");
         assert_eq!(bank.rb(0x10_0000), 0xff);
         assert_eq!(bank.rb(0x1d_0000), 0xff);
+    }
+
+    /// BC3a (#338): the bank keeps a table, throws, reactions and a dizzy
+    /// frame for any roster slot, and a bonus challenger's are part of its
+    /// online identity.
+    #[test]
+    fn per_fighter_data_is_kept_by_roster_slot() {
+        use crate::roster::BonusChallenger;
+        let identity = |bank: &DataBank| {
+            let mut hash = crate::canonical::CanonicalHasher::new();
+            bank.encode_compatibility(&mut hash);
+            hash.finish()
+        };
+        let evil = RosterFighter::from(BonusChallenger::EvilRyu);
+        let bison = RosterFighter::from(BonusChallenger::Bison);
+        let throw = ThrowEntry { throw_header: 0x1c_1000, thrown_header: 0x1c_1030, back_turned_poses: 0 };
+        let empty = DataBank::default();
+        let mut seen = vec![identity(&empty)];
+        let mut fresh = |bank: &DataBank, what: &str| {
+            let id = identity(bank);
+            assert!(!seen.contains(&id), "{what} changes the bank's identity");
+            seen.push(id);
+        };
+
+        let mut bank = DataBank::default();
+        bank.add_table(evil);
+        assert_eq!(bank.roster_table(evil), Some(0x1c_0000));
+        assert_eq!(bank.roster_table(bison), None);
+        assert!(bank.fighters().is_empty(), "the twelve's list holds no bonus challenger");
+        assert_eq!(bank.roster_fighters().collect::<Vec<_>>(), [evil]);
+        assert!(!bank.is_empty());
+        fresh(&bank, "a bonus table");
+
+        bank.set_throw_entry(evil, Some(throw));
+        assert_eq!(bank.roster_throw_entry(evil), Some(throw));
+        assert_eq!(bank.roster_throw_entry(bison), None);
+        assert_eq!(bank.throw_entry(TournamentFighter::Ryu), None);
+        fresh(&bank, "a bonus throw");
+
+        bank.reactions[evil.slot() as usize] = Some((0x1c_2000, 0x1c_2040));
+        assert_eq!(bank.roster_reaction_tables(evil), Some((0x1c_2000, 0x1c_2040)));
+        assert_eq!(bank.reaction_tables(TournamentFighter::Ryu), None);
+        fresh(&bank, "bonus reactions");
+
+        bank.dizzy[evil.slot() as usize] = Some(0x1c_3000);
+        assert_eq!(bank.roster_dizzy_frame(evil), Some(0x1c_3000));
+        assert_eq!(bank.dizzy_frame(TournamentFighter::Ryu), None);
+        fresh(&bank, "a bonus dizzy frame");
+
+        // A tournament fighter's entries are where they always were.
+        let mut ryu = DataBank::default();
+        ryu.add_table(TournamentFighter::Ryu.into());
+        ryu.set_throw_entry(TournamentFighter::Ryu.into(), Some(throw));
+        assert_eq!(ryu.fighters(), [TournamentFighter::Ryu]);
+        assert_eq!(ryu.table(TournamentFighter::Ryu), Some(0x10_0000));
+        assert_eq!(ryu.throw_entry(TournamentFighter::Ryu), Some(throw));
+        assert_eq!(ryu.roster_throw_entry(TournamentFighter::Ryu.into()), Some(throw));
     }
 
     /// A hash of every byte of the bank and its text, and its online
