@@ -119,9 +119,9 @@ fn local(mut s: GameSession, p1: Fighter, p2: Fighter) -> GameSession {
             i.p2.buttons[0] = true;
         }
         let expected = if side == 0 {
-            Transition::Picked(p1)
+            Transition::Picked(p1.into())
         } else {
-            Transition::Fighters(p1, p2)
+            Transition::Fighters(p1.into(), p2.into())
         };
         assert_eq!(select::confirm_fighter(&mut s, i, tap).transition, Some(expected));
     }
@@ -131,7 +131,7 @@ fn local(mut s: GameSession, p1: Fighter, p2: Fighter) -> GameSession {
                 s.step(FrameInputs::default());
             }
             let r = s.fight().unwrap().setup().config.roster;
-            assert_eq!((r.p1, r.p2), (p1, p2));
+            assert_eq!((r.p1_tournament(), r.p2_tournament()), (p1, p2));
             return s;
         }
         if matches!(s.screen(), "stage select" | "country select") {
@@ -187,7 +187,7 @@ fn trace(base: &GameSession, side: usize, dirs: &[usize], hold: usize) -> Vec<Sa
             assert!(s.fight_machine().unwrap().unrecovered().is_empty());
             let observed = sample(&s, side);
             let roster = s.fight().unwrap().setup().config.roster;
-            let fighter = if side == 0 { roster.p1 } else { roster.p2 };
+            let fighter = if side == 0 { roster.p1_tournament() } else { roster.p2_tournament() };
             if !fighter.is_shoto() && observed.state == 0x82 && matches!(observed.move_id, 9..=0xb)
             {
                 let m = s.fight_machine().unwrap();
@@ -359,7 +359,7 @@ fn arcade_lee(mut s: GameSession) -> GameSession {
     assert_eq!(s.screen(), "select");
     assert_eq!(
         select::confirm_fighter(&mut s, confirm, tap).transition,
-        Some(Transition::Fighter(Fighter::Ryu))
+        Some(Transition::Fighter(Fighter::Ryu.into()))
     );
     for _ in 0..60 {
         if s.screen() == "country select" {

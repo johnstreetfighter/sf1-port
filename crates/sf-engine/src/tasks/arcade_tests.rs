@@ -79,7 +79,7 @@ fn native_arcade_win_cards_have_distinct_quotes_and_a_rotated_stand_in() {
     let mut quotes = BTreeSet::new();
     let mut final_quotes = BTreeSet::new();
     for fighter in TournamentFighter::ALL {
-        program.match_config.roster.p1 = fighter;
+        program.match_config.roster.p1 = fighter.into();
         let regular = enter_win_card(&mut program, &mut machine, 0, 0);
         let final_quote = enter_win_card(&mut program, &mut machine, 0, 9);
         assert!(
@@ -92,7 +92,7 @@ fn native_arcade_win_cards_have_distinct_quotes_and_a_rotated_stand_in() {
         );
     }
 
-    program.match_config.roster.p1 = TournamentFighter::Retsu;
+    program.match_config.roster.p1 = TournamentFighter::Retsu.into();
     // The China route meets Retsu at step four. Japan meets him at step zero.
     enter_win_card(&mut program, &mut machine, 1, 4);
     assert_eq!(machine.bg_scroll, 0x0900);
@@ -118,7 +118,7 @@ fn native_arcade_ending_swaps_the_montage_slot_then_types_the_epilogue() {
         },
     );
     program.backgrounds = Some(Arc::new(backgrounds));
-    program.match_config.roster.p1 = TournamentFighter::Retsu;
+    program.match_config.roster.p1 = TournamentFighter::Retsu.into();
     let mut machine = state();
     let mut bus = program.bus(&mut machine);
     bus.wb(MODE_DEMO, 1);
@@ -187,7 +187,7 @@ fn native_arcade_keeps_classic_shoto_ending_portraits() {
         (TournamentFighter::Ryu, 0x7700),
         (TournamentFighter::Ken, 0x7880),
     ] {
-        program.match_config.roster.p1 = fighter;
+        program.match_config.roster.p1 = fighter.into();
         let mut bus = program.bus(&mut machine);
         bus.wb(MODE_DEMO, 1);
         bus.wb(GAME_MODE, 2);

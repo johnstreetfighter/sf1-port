@@ -155,7 +155,7 @@ fn the_arcade_select_offers_ryu_and_ken_and_greys_the_bosses() {
     }
     assert_eq!(tap(&mut s, stick(LEFT)).transition, Some(Transition::CursorMoved));
     let out = select::confirm_fighter(&mut s, confirm(), tap);
-    assert_eq!(out.transition, Some(Transition::Fighter(TournamentFighter::Ryu)));
+    assert_eq!(out.transition, Some(Transition::Fighter(TournamentFighter::Ryu.into())));
     assert_eq!(out.screen, "drive");
 }
 
@@ -174,7 +174,7 @@ fn arcade_reaches_the_first_fight_from_each_country_as_ryu_and_ken() {
             for _ in 0..moves {
                 tap(&mut s, stick(RIGHT));
             }
-            assert_eq!(select::confirm_fighter(&mut s, confirm(), tap).transition, Some(Transition::Fighter(fighter)));
+            assert_eq!(select::confirm_fighter(&mut s, confirm(), tap).transition, Some(Transition::Fighter(fighter.into())));
             until(&mut s, "country select", 40, |_| idle());
             assert_eq!(rb(s.fight_machine().unwrap(), GAME_MODE), 2, "one-player game");
             pick_flag(&mut s, &rom, country);
@@ -188,7 +188,7 @@ fn arcade_reaches_the_first_fight_from_each_country_as_ryu_and_ken() {
             let m = s.fight_machine().unwrap();
             assert_eq!(chosen_country(m), country, "{fighter:?}: the flag picked");
             assert_eq!(m.match_config().preset, MatchConfig::default().preset);
-            assert_eq!(m.match_config().roster.p1, fighter);
+            assert_eq!(m.match_config().roster.p1_tournament(), fighter);
             // Boot's DSW2 decode: difficulty 3 (Difficult) to 2 and round
             // time 200 to 2; the factory words to 0 and 0.
             let decoded = if dips.is_some() { (2, 2) } else { (0, 0) };
@@ -363,7 +363,7 @@ fn with_the_art_pack_arcade_opens_all_twelve_and_ryu_stands_in_for_the_players_o
     // on Lee. Confirm Lee and pick China (country 1).
     assert_eq!(tap(&mut s, stick(DOWN)).transition, Some(Transition::CursorMoved));
     assert_eq!(tap(&mut s, stick(DOWN)).transition, Some(Transition::CursorMoved));
-    assert_eq!(select::confirm_fighter(&mut s, confirm(), tap).transition, Some(Transition::Fighter(TournamentFighter::Lee)));
+    assert_eq!(select::confirm_fighter(&mut s, confirm(), tap).transition, Some(Transition::Fighter(TournamentFighter::Lee.into())));
     until(&mut s, "country select", 40, |_| idle());
     pick_flag(&mut s, &rom, 1);
     until(&mut s, "fight", 60, |_| idle());

@@ -195,12 +195,12 @@ fn local_with(mut s: GameSession, p1: TournamentFighter) -> GameSession {
     }
     assert_eq!(
         tap(&mut s, with(|i| i.menu.confirm = true)).transition,
-        Some(Transition::Picked(p1))
+        Some(Transition::Picked(p1.into()))
     );
     let out = s.step(with(|i| i.p2.buttons[0] = true));
     assert_eq!(
         out.transition,
-        Some(Transition::Fighters(p1, TournamentFighter::Ken))
+        Some(Transition::Fighters(p1.into(), TournamentFighter::Ken.into()))
     );
     s.step(idle());
     until(&mut s, "country select", 40);
@@ -735,8 +735,8 @@ fn he_blocks_a_jump_in_standing_and_not_crouching() {
     assert_eq!(
         start.step(with(|i| i.p2.buttons[0] = true)).transition,
         Some(Transition::Fighters(
-            TournamentFighter::Gen,
-            TournamentFighter::Geki
+            TournamentFighter::Gen.into(),
+            TournamentFighter::Geki.into()
         ))
     );
     start.step(idle());
@@ -1805,8 +1805,8 @@ fn a_whole_match_with_gen_on_either_side_runs_clean() {
     assert_eq!(
         out.transition,
         Some(Transition::Fighters(
-            TournamentFighter::Ryu,
-            TournamentFighter::Gen
+            TournamentFighter::Ryu.into(),
+            TournamentFighter::Gen.into()
         ))
     );
     s.step(idle());

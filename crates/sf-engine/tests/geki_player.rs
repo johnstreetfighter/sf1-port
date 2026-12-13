@@ -159,9 +159,9 @@ fn local_with(mut s: GameSession, p1: TournamentFighter) -> GameSession {
     for _ in 0..at % 6 {
         tap(&mut s, hold(&[RIGHT]));
     }
-    assert_eq!(tap(&mut s, with(|i| i.menu.confirm = true)).transition, Some(Transition::Picked(p1)));
+    assert_eq!(tap(&mut s, with(|i| i.menu.confirm = true)).transition, Some(Transition::Picked(p1.into())));
     let out = s.step(with(|i| i.p2.buttons[0] = true));
-    assert_eq!(out.transition, Some(Transition::Fighters(p1, TournamentFighter::Ken)));
+    assert_eq!(out.transition, Some(Transition::Fighters(p1.into(), TournamentFighter::Ken.into())));
     s.step(idle());
     until(&mut s, "country select", 40);
     tap(&mut s, with(|i| i.p1.buttons[0] = true));
@@ -1284,7 +1284,7 @@ fn a_whole_match_with_geki_on_either_side_runs_clean() {
     tap(&mut s, with(|i| i.p2.directions[RIGHT] = true)); // from Ken to Retsu
     tap(&mut s, with(|i| i.p2.directions[RIGHT] = true)); // to Geki
     let out = s.step(with(|i| i.p2.buttons[0] = true));
-    assert_eq!(out.transition, Some(Transition::Fighters(TournamentFighter::Ryu, TournamentFighter::Geki)));
+    assert_eq!(out.transition, Some(Transition::Fighters(TournamentFighter::Ryu.into(), TournamentFighter::Geki.into())));
     s.step(idle());
     until(&mut s, "country select", 40);
     tap(&mut s, with(|i| i.p1.buttons[0] = true));

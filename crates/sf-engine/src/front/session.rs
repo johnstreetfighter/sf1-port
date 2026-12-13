@@ -982,8 +982,8 @@ impl GameSession {
         config.dramatic = None;
         config.world_tour = None;
         config.roster.mode = mode;
-        config.roster.p1 = p1;
-        config.roster.p2 = p2;
+        config.roster.p1 = p1.into();
+        config.roster.p2 = p2.into();
         // `FILL METERS` is Training's: it means nothing in any other fight.
         config.fill_meters = mode == PlayMode::Training && self.settings.fill_meters;
         // The picked stage reaches Local and Training under an overhaul
@@ -1084,7 +1084,7 @@ impl GameSession {
             self.notice = Some("DRAMATIC BATTLE STYLE IS UNAVAILABLE".into());
             return false;
         }
-        let picks = [(0, config.roster.p1), (1, rules.ally2), (1, config.roster.p2)];
+        let picks = [(0, config.roster.p1_tournament()), (1, rules.ally2), (1, config.roster.p2_tournament())];
         if let Some((_, fighter)) = picks.into_iter().find(|&(side, fighter)| {
             !SelectScreen::fighter_available(&config, self.player_tables(), side, fighter)
         }) {
@@ -1114,7 +1114,7 @@ impl GameSession {
 
     fn launch_fight(&mut self, setup: FightSetup, flag: Option<u8>, styles: [Option<StylePick>; 2]) {
         let roster = setup.config.roster;
-        let participants = [roster.p1, roster.p2].map(ThemeId::from);
+        let participants = [roster.p1_tournament(), roster.p2_tournament()].map(ThemeId::from);
         self.launch_fight_with_themes(setup, flag, styles, participants);
     }
 
@@ -1397,7 +1397,7 @@ impl GameSession {
             config.fill_meters = false;
             (config, stage)
         };
-        SyncedMatchRules::new(config, [config.roster.p1, config.roster.p2], self.fight_dips(),
+        SyncedMatchRules::new(config, [config.roster.p1_tournament(), config.roster.p2_tournament()], self.fight_dips(),
             stage, u64::from(self.frames), bank_hash, art.finish())
     }
 
@@ -1629,7 +1629,7 @@ impl GameSession {
             is_theme.then_some(())?;
         }
         let stage = stage_info.as_ref().map(|(name, _)| name.as_str());
-        let (p1, p2) = (setup.config.roster.p1.name(), setup.config.roster.p2.name());
+        let (p1, p2) = (setup.config.roster.p1_tournament().name(), setup.config.roster.p2_tournament().name());
         let (picker, other) = match setup.kind {
             FightKind::Arcade => (p1, arcade_ryu.then_some("Ryu")),
             FightKind::Local if self.picker == 1 => (p2, Some(p1)),
@@ -2041,7 +2041,7 @@ impl GameSession {
                             // The stage screen opens with the loser in
                             // control and the cursor on the stage just
                             // played, so one press keeps it.
-                            let (p1, p2) = (setup.config.roster.p1, setup.config.roster.p2);
+                            let (p1, p2) = (setup.config.roster.p1_tournament(), setup.config.roster.p2_tournament());
                             match self.stage_screen(setup.kind, p1, p2, self.chosen) {
                                 Some(screen) => self.stack.push(Screen::Stage(screen)),
                                 None => self.start_fight(setup.kind, p1, p2, Some(country.unwrap_or(0))),
@@ -2191,6 +2191,9 @@ impl GameSession {
                 Transition::Unpicked => {}
                 Transition::Fighters(p1, p2) => {
                     self.sounds.push_back(sound::CONFIRM);
+                    // Bonus challengers have no fight machinery yet (BC1) and
+                    // no select offers one; if one arrives it starts nothing.
+                    let (Some(p1), Some(p2)) = (p1.tournament(), p2.tournament()) else { break };
                     if let Some(Screen::Select(select)) = self.stack.last_mut() {
                         select.clear_motion();
                     }
@@ -2227,6 +2230,7 @@ impl GameSession {
                 }
                 Transition::Fighter(p1) => {
                     self.sounds.push_back(sound::CONFIRM);
+                    let Some(p1) = p1.tournament() else { break };
                     if let Some(Screen::DramaticPick(picks)) = self.stack.last_mut() {
                         if let Some(matchup) = picks.pick(p1) {
                             let kind = FightKind::Dramatic { co_op: matchup.rules.co_op };
@@ -2238,7 +2242,7 @@ impl GameSession {
                             self.title_started_at = Some(self.frames);
                         }
                     } else {
-                        self.start_fight(FightKind::Arcade, p1, self.config.roster.p2, None);
+                        self.start_fight(FightKind::Arcade, p1, self.config.roster.p2_tournament(), None);
                     }
                     break;
                 }

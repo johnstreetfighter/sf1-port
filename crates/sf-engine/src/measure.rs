@@ -293,8 +293,8 @@ fn measuring_machine(program_rom: &[u8], data: Option<Arc<DataBank>>, spec: &Mea
     let match_level = spec.difficulty[0].max(spec.difficulty[1]);
     let mut config = MatchConfig::definitive();
     config.roster.mode = PlayMode::Versus;
-    config.roster.p1 = spec.fighters[0];
-    config.roster.p2 = spec.fighters[1];
+    config.roster.p1 = (spec.fighters[0]).into();
+    config.roster.p2 = (spec.fighters[1]).into();
     config.roster.what_if_styles = true;
     config.p2_fair_cpu = true;
     config.difficulty = match_level;
@@ -471,8 +471,8 @@ pub fn dramatic_config(spec: &DramaticSpec) -> Result<MatchConfig, String> {
     }
     let mut config = MatchConfig::definitive();
     config.roster.mode = PlayMode::Versus;
-    config.roster.p1 = spec.fighters[0];
-    config.roster.p2 = spec.fighters[1];
+    config.roster.p1 = (spec.fighters[0]).into();
+    config.roster.p2 = (spec.fighters[1]).into();
     config.roster.what_if_styles = true;
     config.p2_fair_cpu = false;
     config.difficulty = spec.difficulty.into_iter().max().unwrap_or(4);

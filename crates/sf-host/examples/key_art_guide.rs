@@ -197,7 +197,7 @@ fn fight(kit: &Kit, p1: TournamentFighter, p2: TournamentFighter, stage: usize) 
     s.step(idle());
     until(&mut s, |s| s.fight_machine().map(flow_position) == Some(FIGHT_LOOP), "the fight loop");
     let roster = s.fight_machine().unwrap().match_config().roster;
-    assert_eq!((roster.p1, roster.p2), (p1, p2), "the select picked the fighters");
+    assert_eq!((roster.p1_tournament(), roster.p2_tournament()), (p1, p2), "the select picked the fighters");
     let listed = s.background_bank().unwrap().listed_stages()[stage].owner.to_ascii_lowercase();
     assert_eq!(listed, STAGE_OWNERS[stage], "the stage screen's order");
     for _ in 0..SETTLE {

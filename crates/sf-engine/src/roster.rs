@@ -679,6 +679,16 @@ impl BanFormat {
             }
         }
     }
+
+    /// As [`Self::allows`] for any roster fighter. Bonus challengers are
+    /// banned like anyone else (ADR-0031), but no format names one yet, so
+    /// every format allows them all.
+    pub const fn allows_roster(self, fighter: RosterFighter, side: u8, shotos_patched: bool) -> bool {
+        match fighter {
+            RosterFighter::Tournament(fighter) => self.allows(fighter, side, shotos_patched),
+            RosterFighter::Bonus(_) => true,
+        }
+    }
 }
 
 /// The stage a Local or Training fight is fought on (spec #192), as the
@@ -705,8 +715,8 @@ pub struct RosterSettings {
     pub secret_intrusions: bool,
     pub ban: BanFormat,
     pub mode: PlayMode,
-    pub p1: TournamentFighter,
-    pub p2: TournamentFighter,
+    pub p1: RosterFighter,
+    pub p2: RosterFighter,
     pub country: StartingCountry,
     /// The picked stage, read by the overhaul-only stage gates in Local and
     /// Training; `None` (always under Faithful 1987, in Arcade and in the
@@ -727,8 +737,8 @@ impl RosterSettings {
                 secret_intrusions: false,
                 ban: BanFormat::Unrestricted,
                 mode: PlayMode::Arcade,
-                p1: TournamentFighter::Ryu,
-                p2: TournamentFighter::Ken,
+                p1: RosterFighter::Tournament(TournamentFighter::Ryu),
+                p2: RosterFighter::Tournament(TournamentFighter::Ken),
                 country: StartingCountry::Japan,
                 stage: None,
             },
@@ -743,8 +753,8 @@ impl RosterSettings {
                 secret_intrusions: false,
                 ban: BanFormat::Unrestricted,
                 mode: PlayMode::Arcade,
-                p1: TournamentFighter::Ryu,
-                p2: TournamentFighter::Ken,
+                p1: RosterFighter::Tournament(TournamentFighter::Ryu),
+                p2: RosterFighter::Tournament(TournamentFighter::Ken),
                 country: StartingCountry::Japan,
                 stage: None,
             },
@@ -756,8 +766,8 @@ impl RosterSettings {
                 secret_intrusions: true,
                 ban: BanFormat::Unrestricted,
                 mode: PlayMode::Arcade,
-                p1: TournamentFighter::Ryu,
-                p2: TournamentFighter::Ken,
+                p1: RosterFighter::Tournament(TournamentFighter::Ryu),
+                p2: RosterFighter::Tournament(TournamentFighter::Ken),
                 country: StartingCountry::Japan,
                 stage: None,
             },
@@ -769,8 +779,8 @@ impl RosterSettings {
                 secret_intrusions: false,
                 ban: BanFormat::Unrestricted,
                 mode: PlayMode::Arcade,
-                p1: TournamentFighter::Ryu,
-                p2: TournamentFighter::Ken,
+                p1: RosterFighter::Tournament(TournamentFighter::Ryu),
+                p2: RosterFighter::Tournament(TournamentFighter::Ken),
                 country: StartingCountry::Japan,
                 stage: None,
             },
@@ -779,6 +789,22 @@ impl RosterSettings {
 
     pub const fn faithful() -> Self {
         Self::for_preset(RulesetPreset::Faithful1987)
+    }
+
+    /// Player 1's tournament fighter, for the fight machinery. Bonus
+    /// challengers have no move table yet (BC1 widens the roster; a wave's
+    /// release makes them playable), and nothing can pick one until then.
+    ///
+    /// # Panics
+    ///
+    /// If player 1 is a bonus challenger.
+    pub fn p1_tournament(&self) -> TournamentFighter {
+        self.p1.tournament().expect("bonus challengers are not playable yet")
+    }
+
+    /// Player 2's tournament fighter; see [`Self::p1_tournament`].
+    pub fn p2_tournament(&self) -> TournamentFighter {
+        self.p2.tournament().expect("bonus challengers are not playable yet")
     }
 }
 
@@ -1330,13 +1356,13 @@ impl CharacterSelectScreen {
         if !self.is_ready() {
             return false;
         }
-        settings.p1 = p1;
+        settings.p1 = p1.into();
         settings.mode = self.mode;
         if self.mode != PlayMode::Arcade {
             let Some(p2) = self.p2 else {
                 return false;
             };
-            settings.p2 = p2;
+            settings.p2 = p2.into();
         }
         if let Some(country) = self.country {
             settings.country = country;
@@ -1410,6 +1436,25 @@ mod tests {
         assert!(evil.released(1, true));
         assert!(!guy.released(2, true));
         assert!(guy.released(3, true));
+    }
+
+    #[test]
+    fn bans_treat_bonus_challengers_like_any_fighter() {
+        for format in BanFormat::ALL {
+            for side in 0..2 {
+                for patched in [false, true] {
+                    for fighter in TournamentFighter::ALL {
+                        assert_eq!(
+                            format.allows_roster(fighter.into(), side, patched),
+                            format.allows(fighter, side, patched)
+                        );
+                    }
+                    for challenger in BonusChallenger::ALL {
+                        assert!(format.allows_roster(challenger.into(), side, patched));
+                    }
+                }
+            }
+        }
     }
 
     #[test]

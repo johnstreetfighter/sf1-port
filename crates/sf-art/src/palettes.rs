@@ -272,8 +272,8 @@ pub fn mirror_fight(rom: &Assets, fighter: TournamentFighter) -> Result<PowerOnM
     let mut config = MatchConfig::default();
     config.roster.mode = PlayMode::Versus;
     config.roster.full_cast = true;
-    config.roster.p1 = fighter;
-    config.roster.p2 = fighter;
+    config.roster.p1 = fighter.into();
+    config.roster.p2 = fighter.into();
     let mut m = PowerOnMachine::new(rom.maincpu.clone()).with_match_config(config);
     drive_to_country_select(&mut m, Players::Two, 4_000).map_err(|e| format!("the drive: {e:?}"))?;
     pick_country(&mut m, &rom.maincpu, 0, 2_000).map_err(|e| format!("the flag: {e:?}"))?;

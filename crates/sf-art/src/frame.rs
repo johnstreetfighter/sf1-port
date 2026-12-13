@@ -40,8 +40,8 @@ fn word(ram: &[u8], at: usize) -> u16 {
 pub fn fight_frame(rom: &Assets, fighter: TournamentFighter, opponent: TournamentFighter) -> Result<FightFrame, String> {
     let mut config = MatchConfig::default();
     config.roster.full_cast = true;
-    config.roster.p1 = fighter;
-    config.roster.p2 = opponent;
+    config.roster.p1 = fighter.into();
+    config.roster.p2 = opponent.into();
     let mut m = PowerOnMachine::new(rom.maincpu.clone()).with_match_config(config);
     drive_to_country_select(&mut m, Players::Two, 4_000).map_err(|e| format!("the drive: {e:?}"))?;
     pick_country(&mut m, &rom.maincpu, 0, 2_000).map_err(|e| format!("the flag: {e:?}"))?;

@@ -5,7 +5,7 @@ use crate::config::{CoreToggles, MatchConfig, RulesetPreset, TourRules};
 use crate::dramatic::{DramaticRules, LifebarMode};
 use crate::era::{loadouts, GaugeMode, Loadout, Revision, StylePick};
 use crate::front::fight::FightDips;
-use crate::roster::{BanFormat, PlayMode, RosterSettings, StagePick, StartingCountry, TournamentFighter};
+use crate::roster::{BanFormat, PlayMode, RosterFighter, RosterSettings, StagePick, StartingCountry, TournamentFighter};
 use crate::session_io::ControlScheme;
 use crate::sf1plus::Sf1PlusRules;
 
@@ -66,7 +66,7 @@ impl SyncedMatchRules {
         stage: StagePick, seed: u64, bank_hash: u64, art_pack_hash: u64,
     ) -> Self {
         [config.p1_scheme, config.p2_scheme] = config.effective_control_schemes();
-        [config.roster.p1, config.roster.p2] = fighters;
+        [config.roster.p1, config.roster.p2] = fighters.map(RosterFighter::from);
         config.roster.stage = Some(stage);
         config.difficulty = dips.difficulty;
         config.round_time = dips.round_time;
@@ -149,7 +149,7 @@ impl SyncedMatchRules {
             return None;
         }
         let stage = StagePick::Bank(read.u8()?);
-        if [config.roster.p1, config.roster.p2] != fighters || config.roster.stage != Some(stage)
+        if [config.roster.p1, config.roster.p2] != fighters.map(RosterFighter::from) || config.roster.stage != Some(stage)
             || config.difficulty != dips.difficulty || config.round_time != dips.round_time
         { return None; }
         let seed = read.u64()?;
@@ -244,6 +244,12 @@ enum_codec!(write_fighter, read_fighter, TournamentFighter, {
     Ryu => 0, Ken => 1, Retsu => 2, Geki => 3, Joe => 4, Mike => 5,
     Lee => 6, Gen => 7, Birdie => 8, Eagle => 9, Adon => 10, Sagat => 11,
 });
+/// A roster fighter as his slot byte (0 to 39). A tournament fighter's byte is
+/// the one [`write_fighter`] has always written. Online matches are
+/// tournament-only for now: a match's rules name `TournamentFighter`s and
+/// reject a roster that holds a bonus challenger.
+fn write_roster_fighter(value: RosterFighter, out: &mut Vec<u8>) { out.push(value.slot()); }
+fn read_roster_fighter(read: &mut Reader<'_>) -> Option<RosterFighter> { RosterFighter::from_slot(read.u8()?) }
 enum_codec!(write_ban, read_ban, BanFormat, { StandardTournament => 0, LowTierNoShoto => 1, Unrestricted => 2 });
 enum_codec!(write_mode, read_mode, PlayMode, { Arcade => 0, Versus => 1, Training => 2, Cpu => 3 });
 enum_codec!(write_country, read_country, StartingCountry, { Japan => 0, China => 1, Usa => 2, England => 3 });
@@ -328,7 +334,7 @@ fn write_roster(value: &RosterSettings, out: &mut Vec<u8>) {
     let RosterSettings { full_cast, four_country, what_if_styles, bonus_challengers, secret_intrusions,
         ban, mode, p1, p2, country, stage } = value;
     for flag in [full_cast, four_country, what_if_styles, bonus_challengers, secret_intrusions] { flag.write(out); }
-    write_ban(*ban, out); write_mode(*mode, out); write_fighter(*p1, out); write_fighter(*p2, out); write_country(*country, out);
+    write_ban(*ban, out); write_mode(*mode, out); write_roster_fighter(*p1, out); write_roster_fighter(*p2, out); write_country(*country, out);
     stage.is_some().write(out);
     match stage { Some(StagePick::Bank(index)) => index.write(out), None => 0u8.write(out) }
 }
@@ -337,7 +343,7 @@ fn read_roster(read: &mut Reader<'_>) -> Option<RosterSettings> {
     let mut value = RosterSettings {
         full_cast: read.boolean()?, four_country: read.boolean()?, what_if_styles: read.boolean()?,
         bonus_challengers: read.boolean()?, secret_intrusions: read.boolean()?, ban: read_ban(read)?,
-        mode: read_mode(read)?, p1: read_fighter(read)?, p2: read_fighter(read)?, country: read_country(read)?, stage: None,
+        mode: read_mode(read)?, p1: read_roster_fighter(read)?, p2: read_roster_fighter(read)?, country: read_country(read)?, stage: None,
     };
     let has_stage = read.boolean()?;
     let stage = read.u8()?;
@@ -669,4 +675,70 @@ impl RttEstimator {
     pub fn rtt_ms(&self) -> u32 { self.rtt.unwrap_or(0) }
     pub fn jitter_ms(&self) -> u32 { self.jitter }
     pub fn auto_delay(&self) -> u8 { (self.rtt_ms() / 34).min(4) as u8 }
+}
+
+#[cfg(test)]
+mod roster_tests {
+    use super::*;
+    use crate::roster::BonusChallenger;
+
+    fn rules() -> SyncedMatchRules {
+        SyncedMatchRules::new(
+            MatchConfig::default(),
+            [TournamentFighter::Ryu, TournamentFighter::Ken],
+            FightDips::default(),
+            StagePick::Bank(0),
+            7,
+            1,
+            2,
+        )
+    }
+
+    #[test]
+    fn roster_fighters_are_their_slot_byte_and_tournament_bytes_are_unchanged() {
+        for fighter in RosterFighter::ALL {
+            let mut out = Vec::new();
+            write_roster_fighter(fighter, &mut out);
+            assert_eq!(out, [fighter.slot()]);
+            assert_eq!(read_roster_fighter(&mut Reader::new(&out)), Some(fighter));
+        }
+        for fighter in TournamentFighter::ALL {
+            let (mut old, mut new) = (Vec::new(), Vec::new());
+            write_fighter(fighter, &mut old);
+            write_roster_fighter(fighter.into(), &mut new);
+            assert_eq!(old, new, "{fighter:?}");
+        }
+        for slot in [40u8, 41, 200, 255] {
+            assert_eq!(read_roster_fighter(&mut Reader::new(&[slot])), None, "slot {slot}");
+        }
+    }
+
+    #[test]
+    fn a_bonus_challenger_never_goes_online() {
+        let ordinary = rules();
+        assert_eq!(SyncedMatchRules::from_bytes(&ordinary.to_bytes()), Some(ordinary.clone()));
+        // A match whose roster holds a challenger is rejected by the reader.
+        let mut bonus = ordinary;
+        bonus.config.roster.p1 = BonusChallenger::Guy.into();
+        assert_eq!(SyncedMatchRules::from_bytes(&bonus.to_bytes()), None);
+        let mut bonus = rules();
+        bonus.config.roster.p2 = BonusChallenger::EvilRyu.into();
+        assert_eq!(SyncedMatchRules::from_bytes(&bonus.to_bytes()), None);
+    }
+
+    #[test]
+    fn a_lobby_pick_names_only_tournament_fighters() {
+        let pick = NetPacket::LobbyPick {
+            generation: 1, seq: 2, side: 0, fighter: TournamentFighter::Sagat, stage: StagePick::Bank(0),
+            locked: false, phase: LobbyPhase::Fighters, random: false, style: None,
+        };
+        let bytes = pick.to_bytes();
+        assert_eq!(NetPacket::from_bytes(&bytes), Some(pick));
+        let at = bytes.iter().rposition(|b| *b == TournamentFighter::Sagat as u8).expect("the fighter byte");
+        for slot in [12u8, 39] {
+            let mut changed = bytes.clone();
+            changed[at] = slot;
+            assert_eq!(NetPacket::from_bytes(&changed), None, "slot {slot}");
+        }
+    }
 }

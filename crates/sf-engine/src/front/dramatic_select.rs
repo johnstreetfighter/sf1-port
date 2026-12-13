@@ -396,8 +396,8 @@ impl DramaticGuest {
         }
         Self {
             select,
-            ally1: config.roster.p1,
-            boss: config.roster.p2,
+            ally1: config.roster.p1_tournament(),
+            boss: config.roster.p2_tournament(),
             rules: config.dramatic,
             stage: config.roster.stage,
             fixed,
@@ -430,7 +430,7 @@ impl DramaticGuest {
             return None;
         }
         match self.select.apply_at(input, frame_no) {
-            Some(Transition::Fighter(fighter)) if fighter == self.fighter() => {
+            Some(Transition::Fighter(fighter)) if fighter.tournament() == Some(self.fighter()) => {
                 self.locked = true;
                 self.select.mark_external_lock(frame_no);
                 Some(Transition::Picked(fighter))
@@ -552,7 +552,7 @@ mod tests {
         assert_eq!(guest.apply_at(MenuInput::Left, 1), None);
         assert_eq!(
             guest.apply_at(MenuInput::Confirm, 2),
-            Some(Transition::Picked(TournamentFighter::Ken))
+            Some(Transition::Picked(TournamentFighter::Ken.into()))
         );
         assert!(guest.locked());
         assert_eq!(guest.revision(), Revision::Sf6);

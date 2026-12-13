@@ -62,7 +62,7 @@ fn style_lock_and_committed_rules_round_trip_and_reject_invalid_choices() {
     assert_eq!(SyncedMatchRules::from_bytes(&rules.to_bytes()), Some(rules));
     assert_ne!(rules.config_hash(), default_hash);
     rules.fighters[0] = TournamentFighter::Joe;
-    rules.config.roster.p1 = TournamentFighter::Joe;
+    rules.config.roster.p1 = TournamentFighter::Joe.into();
     rules.config.roster.what_if_styles = false;
     assert!(SyncedMatchRules::from_bytes(&rules.to_bytes()).is_none());
 }
@@ -349,21 +349,21 @@ fn round_trip_measurements_assign_delay_and_an_integer_jitter_average() {
 #[test]
 fn duplicated_rule_choices_have_one_authority_and_conflicting_wire_records_are_rejected() {
     let mut preferred = MatchConfig::definitive();
-    preferred.roster.p1 = TournamentFighter::Geki;
-    preferred.roster.p2 = TournamentFighter::Joe;
+    preferred.roster.p1 = TournamentFighter::Geki.into();
+    preferred.roster.p2 = TournamentFighter::Joe.into();
     preferred.roster.stage = Some(StagePick::Bank(9));
     preferred.difficulty = 4;
     preferred.round_time = 250;
     let normalized = SyncedMatchRules::new(preferred, [TournamentFighter::Ryu, TournamentFighter::Ken],
         FightDips::default(), StagePick::Bank(0), 42, 123, 456);
-    assert_eq!([normalized.config.roster.p1, normalized.config.roster.p2], normalized.fighters);
+    assert_eq!([normalized.config.roster.p1_tournament(), normalized.config.roster.p2_tournament()], normalized.fighters);
     assert_eq!(normalized.config.difficulty, normalized.dips.difficulty);
     assert_eq!(normalized.config.round_time, normalized.dips.round_time);
     assert_eq!(normalized.config.roster.stage, Some(normalized.stage));
     assert_eq!(SyncedMatchRules::from_bytes(&normalized.to_bytes()), Some(normalized));
     for change in [
-        (|r: &mut SyncedMatchRules| r.config.roster.p1 = TournamentFighter::Sagat) as fn(&mut SyncedMatchRules),
-        |r| r.config.roster.p2 = TournamentFighter::Sagat,
+        (|r: &mut SyncedMatchRules| r.config.roster.p1 = TournamentFighter::Sagat.into()) as fn(&mut SyncedMatchRules),
+        |r| r.config.roster.p2 = TournamentFighter::Sagat.into(),
         |r| r.config.difficulty = 3,
         |r| r.config.round_time = 200,
         |r| r.config.roster.stage = Some(StagePick::Bank(1)),
@@ -542,8 +542,8 @@ fn every_current_gameplay_setting_and_asset_identity_contributes_to_the_rules_ha
         |r| r.config.roster.secret_intrusions ^= true,
         |r| r.config.roster.ban = BanFormat::LowTierNoShoto,
         |r| r.config.roster.mode = PlayMode::Training,
-        |r| { r.fighters[0] = TournamentFighter::Geki; r.config.roster.p1 = TournamentFighter::Geki; },
-        |r| { r.fighters[1] = TournamentFighter::Joe; r.config.roster.p2 = TournamentFighter::Joe; },
+        |r| { r.fighters[0] = TournamentFighter::Geki; r.config.roster.p1 = TournamentFighter::Geki.into(); },
+        |r| { r.fighters[1] = TournamentFighter::Joe; r.config.roster.p2 = TournamentFighter::Joe.into(); },
         |r| r.config.roster.country = StartingCountry::China,
         |r| { r.stage = StagePick::Bank(9); r.config.roster.stage = Some(r.stage); },
         |r| r.config.fill_meters ^= true,

@@ -80,7 +80,7 @@ fn custom_coop_picks_three_roles_and_the_stage_and_moves_follows_the_pausing_pad
     tap(&mut session, |input| input.p1.directions[0] = true); // SF2 ST.
     assert_eq!(
         confirm(&mut session).transition,
-        Some(Transition::Fighter(TournamentFighter::Ryu))
+        Some(Transition::Fighter(TournamentFighter::Ryu.into()))
     );
     assert_eq!(
         confirm(&mut session).transition,
@@ -101,7 +101,7 @@ fn custom_coop_picks_three_roles_and_the_stage_and_moves_follows_the_pausing_pad
     let ally2 = confirm_ally2(&mut session);
     assert_eq!(
         ally2.transition,
-        Some(Transition::Fighter(TournamentFighter::Ken))
+        Some(Transition::Fighter(TournamentFighter::Ken.into()))
     );
     assert_eq!(confirm(&mut session).transition, Some(Transition::StyleOpened));
     tap(&mut session, |input| input.p1.directions[0] = true);
@@ -120,7 +120,7 @@ fn custom_coop_picks_three_roles_and_the_stage_and_moves_follows_the_pausing_pad
         .expect("Dramatic rules reach the fight");
     assert_eq!(setup.kind, FightKind::Dramatic { co_op: true });
     assert_eq!(
-        (setup.config.roster.p1, rules.ally2, setup.config.roster.p2),
+        (setup.config.roster.p1_tournament(), rules.ally2, setup.config.roster.p2_tournament()),
         (
             TournamentFighter::Ryu,
             TournamentFighter::Ken,

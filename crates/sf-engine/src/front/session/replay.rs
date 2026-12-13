@@ -103,7 +103,7 @@ impl GameSession {
                     "{} & {} VS {}",
                     p1_fighter.name(),
                     rules.ally2.name(),
-                    config.roster.p2.name()
+                    config.roster.p2_tournament().name()
                 ),
                 None if setup.kind == FightKind::Arcade => {
                     let name = config

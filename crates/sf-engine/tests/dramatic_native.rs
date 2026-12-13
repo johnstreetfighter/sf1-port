@@ -34,8 +34,8 @@ fn ready_era_fight(
     let data = Arc::new(DataBank::build(&assets.maincpu, &[]));
     let mut config = MatchConfig::from_preset(RulesetPreset::DefinitiveOverhaul);
     config.roster.mode = PlayMode::Versus;
-    config.roster.p1 = TournamentFighter::Ryu;
-    config.roster.p2 = TournamentFighter::Ken;
+    config.roster.p1 = TournamentFighter::Ryu.into();
+    config.roster.p2 = TournamentFighter::Ken.into();
     config.dramatic = Some(DramaticRules {
         co_op,
         ally2: TournamentFighter::Ryu,

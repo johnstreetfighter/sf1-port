@@ -30,7 +30,7 @@ fn advance_to(fight: &mut Fight, slot: u32, position: u32, budget: u32) -> bool 
     }
     panic!(
         "{:?} did not reach {position:#x}: {:?}",
-        fight.setup.config.roster.p1,
+        fight.setup.config.roster.p1_tournament(),
         fight.machine.task_positions()
     );
 }
@@ -132,7 +132,7 @@ fn all_twelve_arcade_fights_take_the_thailand_win_through_name_entry() {
 
     for fighter in TournamentFighter::ALL {
         let mut config = MatchConfig::from_preset(RulesetPreset::DefinitiveOverhaul);
-        config.roster.p1 = fighter;
+        config.roster.p1 = fighter.into();
         config.p2_fair_cpu = true;
         let setup = FightSetup {
             kind: FightKind::Arcade,
@@ -246,7 +246,7 @@ fn tour_finale_uses_the_selected_shoto_or_boss_ending() {
     ] {
         let mut config = MatchConfig::from_preset(RulesetPreset::DefinitiveOverhaul);
         config.roster.mode = PlayMode::Versus;
-        config.roster.p1 = fighter;
+        config.roster.p1 = fighter.into();
         config.world_tour = Some(WorldTourRules {
             mission: node("th-2-era").unwrap().mission,
             bonuses: None,

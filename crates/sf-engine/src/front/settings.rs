@@ -1310,10 +1310,10 @@ impl SettingsScreen {
                 // A preset brings its toggles and roster defaults; the
                 // difficulty, round time and the select's fighters are not
                 // the preset's to change.
-                let (p1, p2) = (self.config.roster.p1, self.config.roster.p2);
+                let (p1, p2) = (self.config.roster.p1_tournament(), self.config.roster.p2_tournament());
                 self.config.apply_preset(next);
-                self.config.roster.p1 = p1;
-                self.config.roster.p2 = p2;
+                self.config.roster.p1 = p1.into();
+                self.config.roster.p2 = p2.into();
             }
             Row::Toggle(i) => {
                 let t = &TOGGLES[i];
@@ -1429,14 +1429,14 @@ impl SettingsScreen {
                 };
             }
             Tab::Roster => {
-                let (p1, p2) = (self.config.roster.p1, self.config.roster.p2);
+                let (p1, p2) = (self.config.roster.p1_tournament(), self.config.roster.p2_tournament());
                 self.config.roster.full_cast = defaults.roster.full_cast;
                 self.config.roster.four_country = defaults.roster.four_country;
                 self.config.roster.what_if_styles =
                     RosterSettings::for_preset(self.config.preset).what_if_styles;
                 self.config.roster.ban = defaults.roster.ban;
-                self.config.roster.p1 = p1;
-                self.config.roster.p2 = p2;
+                self.config.roster.p1 = p1.into();
+                self.config.roster.p2 = p2.into();
             }
             Tab::Video => {
                 self.settings.scale = first.scale;

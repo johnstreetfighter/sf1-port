@@ -58,7 +58,7 @@ fn ready_fight_against(
     let data = Arc::new(DataBank::build(&assets.maincpu, &catalogues));
     let mut config = MatchConfig::definitive();
     config.world_tour = Some(rules);
-    config.roster.p2 = opponent;
+    config.roster.p2 = opponent.into();
     let setup = FightSetup {
         kind: FightKind::WorldTour,
         players: Players::Two,

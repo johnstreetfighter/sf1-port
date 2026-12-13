@@ -1710,9 +1710,9 @@ impl PowerOnMachine {
             if !matches!(table, 0x1605c | 0x1662c) && !crate::data_bank::in_bank(table) {
                 return false;
             }
-            crate::roster::TournamentFighter::from_move_table(table).unwrap_or(cfg.roster.p2)
+            crate::roster::TournamentFighter::from_move_table(table).unwrap_or(cfg.roster.p2_tournament())
         } else {
-            cfg.roster.p2
+            cfg.roster.p2_tournament()
         };
         let (me, foe) = match mode {
             2 => (CPU_STRUCT, P1_STRUCT),
@@ -1784,7 +1784,7 @@ impl PowerOnMachine {
         if self.p1_fair_cpu.is_none() || matches!(self.program.work[0x4002], 2 | 4) {
             return false;
         }
-        let fighter = self.program.match_config.roster.p1;
+        let fighter = self.program.match_config.roster.p1_tournament();
         let family = self.program.toggle_state.era.fighters[0].style.family;
         let forced = self.p1_fair_cpu.as_deref().and_then(crate::fair_cpu::FairCpu::forced_level);
         let mut ctx = self.fair_cpu_context(fighter, 0, P1_STRUCT, forced);
@@ -2115,9 +2115,9 @@ impl PowerOnMachine {
         let fighter = era.fighter.unwrap_or_else(|| {
             let config = self.program.match_config;
             match slot {
-                0 => config.roster.p1,
-                2 => config.dramatic.map_or(config.roster.p2, |rules| rules.ally2),
-                _ => config.roster.p2,
+                0 => config.roster.p1_tournament(),
+                2 => config.dramatic.map_or(config.roster.p2_tournament(), |rules| rules.ally2),
+                _ => config.roster.p2_tournament(),
             }
         });
         Some((slot, me, foe, fighter))
@@ -2199,7 +2199,7 @@ impl PowerOnMachine {
         use crate::fair_cpu::pad_parts;
         use crate::fighter::{CPU_STRUCT, P2_STRUCT};
         let [_, boss_hp, ally_hp] = self.program.toggle_state.dramatic.health;
-        let fighter = self.program.match_config.roster.p2;
+        let fighter = self.program.match_config.roster.p2_tournament();
         let forced = self.dramatic_cpu.get_or_insert_with(Default::default).each_ref().map(crate::fair_cpu::FairCpu::forced_level);
         let mut boss = self.fair_cpu_context(fighter, 1, CPU_STRUCT, forced[0]);
         let families = self.dramatic_era_fighters().map(|era| era.style.family);
@@ -2295,7 +2295,7 @@ impl PowerOnMachine {
         use crate::fighter::{CPU_STRUCT, P1_STRUCT};
         let Some(forced) = self.p1_fair_cpu.as_deref().map(crate::fair_cpu::FairCpu::forced_level) else { return };
         let [p1_hp, boss_hp, _] = self.program.toggle_state.dramatic.health;
-        let fighter = self.program.match_config.roster.p1;
+        let fighter = self.program.match_config.roster.p1_tournament();
         let family = self.dramatic_era_fighters()[0].style.family;
         let mut ctx = self.fair_cpu_context(fighter, 0, P1_STRUCT, forced);
         let owned = self.p1_fair_cpu.as_deref().unwrap().owns_pad(&ctx);
@@ -2824,7 +2824,7 @@ impl PowerOnMachine {
         let table = u32::from_be_bytes(self.program.rom.get(ptr_addr..ptr_addr + 4)?.try_into().ok()?);
         let slot = crate::roster::TournamentFighter::from_move_table(table)?;
         let roster = self.program.match_config.roster;
-        if roster.full_cast && self.program.work[0x0003] != 0 && slot == roster.p1 {
+        if roster.full_cast && self.program.work[0x0003] != 0 && slot == roster.p1_tournament() {
             Some(crate::roster::TournamentFighter::Ryu)
         } else {
             Some(slot)

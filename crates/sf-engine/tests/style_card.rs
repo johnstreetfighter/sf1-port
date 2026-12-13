@@ -41,7 +41,7 @@ fn sides_edit_and_lock_independently_with_flagship_defaults_and_single_option_ro
         None,
         "SF6 has one revision and loadout"
     );
-    assert_eq!(select.apply_side(1, Confirm), Some(Transition::Picked(Ken)));
+    assert_eq!(select.apply_side(1, Confirm), Some(Transition::Picked(Ken.into())));
     assert_style(
         select.locked_style(1).unwrap(),
         EraFamily::Sf6,
@@ -62,7 +62,7 @@ fn sides_edit_and_lock_independently_with_flagship_defaults_and_single_option_ro
     assert_eq!(select.apply_side(0, Right), Some(Transition::CursorMoved)); // V-ISM
     assert_eq!(
         select.apply_side(0, Start),
-        Some(Transition::Fighters(Ryu, Ken))
+        Some(Transition::Fighters(Ryu.into(), Ken.into()))
     );
     assert_style(
         select.locked_style(0).unwrap(),
@@ -81,7 +81,7 @@ fn only_the_overhaul_and_balanced_custom_offer_the_card() {
         let expected = if config.era_select_enabled() {
             Transition::StyleOpened
         } else {
-            Transition::Picked(locked)
+            Transition::Picked(locked.into())
         };
         assert_eq!(
             screen.apply_side(0, MenuInput::Confirm),
@@ -100,7 +100,7 @@ fn only_the_overhaul_and_balanced_custom_offer_the_card() {
     );
     assert_eq!(
         arcade.apply(MenuInput::Start),
-        Some(Transition::Fighter(TournamentFighter::Ryu))
+        Some(Transition::Fighter(TournamentFighter::Ryu.into()))
     );
     assert_eq!(arcade.locked_style(0), Some(StylePick::default()));
 }
@@ -286,8 +286,8 @@ fn local_cards_darken_the_portraits_update_the_badge_and_remember_each_era() {
     assert_eq!(
         confirm_both(&mut session).transition,
         Some(Transition::Fighters(
-            TournamentFighter::Ryu,
-            TournamentFighter::Ken
+            TournamentFighter::Ryu.into(),
+            TournamentFighter::Ken.into()
         ))
     );
     let fight = session.fight().expect("real local fight");

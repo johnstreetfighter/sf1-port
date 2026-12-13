@@ -150,7 +150,7 @@ fn local(mut s: GameSession, p1: TournamentFighter, p2: TournamentFighter) -> Ga
     }
     assert_eq!(
         select::confirm_fighter(&mut s, with(|i| i.menu.confirm = true), tap).transition,
-        Some(Transition::Picked(p1))
+        Some(Transition::Picked(p1.into()))
     );
     let at2 = TournamentFighter::ALL
         .iter()
@@ -167,7 +167,7 @@ fn local(mut s: GameSession, p1: TournamentFighter, p2: TournamentFighter) -> Ga
         tap(&mut s, with(|i| i.p2.directions[RIGHT] = true));
     }
     let out = select::confirm_fighter(&mut s, with(|i| i.p2.buttons[0] = true), GameSession::step);
-    assert_eq!(out.transition, Some(Transition::Fighters(p1, p2)));
+    assert_eq!(out.transition, Some(Transition::Fighters(p1.into(), p2.into())));
     s.step(idle());
     until(&mut s, "country select", 40);
     tap(&mut s, with(|i| i.p1.buttons[0] = true));
@@ -337,8 +337,8 @@ fn walk_to_throw_range(s: &mut GameSession) {
         distance(s) <= RANGE,
         "fighters walked into throw range (distance {}, positions=({}, {}), fighters={:?}/{:?}, moves={:?})",
         distance(s), center_x(s, P1_STRUCT), center_x(s, P2_STRUCT),
-        s.fight_machine().unwrap().match_config().roster.p1,
-        s.fight_machine().unwrap().match_config().roster.p2,
+        s.fight_machine().unwrap().match_config().roster.p1_tournament(),
+        s.fight_machine().unwrap().match_config().roster.p2_tournament(),
         read(s).fighters.map(|f| (f.move_id, f.state))
     );
 }
@@ -405,13 +405,13 @@ fn walk_pair_to_edge(s: &mut GameSession, direction: usize, attacker: Side) {
         distance(s) <= RANGE,
         "wall fixture remains within throw range: {}, fighters={:?}/{:?}, positions=({}, {})",
         distance(s),
-        s.fight_machine().unwrap().match_config().roster.p1,
-        s.fight_machine().unwrap().match_config().roster.p2,
+        s.fight_machine().unwrap().match_config().roster.p1_tournament(),
+        s.fight_machine().unwrap().match_config().roster.p2_tournament(),
         center_x(s, P1_STRUCT),
         center_x(s, P2_STRUCT)
     );
     let remaining = edge_distance(s, direction);
-    assert!(remaining <= 24, "wall fixture reaches the edge: remaining={remaining}, fighters={:?}/{:?}, wall={direction}, positions=({}, {})", s.fight_machine().unwrap().match_config().roster.p1, s.fight_machine().unwrap().match_config().roster.p2, center_x(s, P1_STRUCT), center_x(s, P2_STRUCT));
+    assert!(remaining <= 24, "wall fixture reaches the edge: remaining={remaining}, fighters={:?}/{:?}, wall={direction}, positions=({}, {})", s.fight_machine().unwrap().match_config().roster.p1_tournament(), s.fight_machine().unwrap().match_config().roster.p2_tournament(), center_x(s, P1_STRUCT), center_x(s, P2_STRUCT));
 }
 
 fn edge_distance(s: &GameSession, direction: usize) -> u16 {

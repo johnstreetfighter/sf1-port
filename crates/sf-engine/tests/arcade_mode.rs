@@ -28,7 +28,7 @@ fn roms() -> Option<Assets> {
 
 fn arcade(assets: &Assets, flag: u8, mut config: MatchConfig) -> Fight {
     config.roster.mode = PlayMode::Arcade;
-    config.roster.p1 = TournamentFighter::Ken;
+    config.roster.p1 = TournamentFighter::Ken.into();
     Fight::start(
         &assets.maincpu,
         FightSetup {

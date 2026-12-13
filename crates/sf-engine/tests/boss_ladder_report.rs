@@ -2,7 +2,7 @@
 //!
 //! An ignored-by-default probe, not a gate. For each of the ten bosses it
 //! drives a `PowerOnMachine` from power-on under the Definitive Overhaul
-//! preset (`MatchConfig::default()` with `roster.p1` set to the boss) through
+//! preset (`MatchConfig::default()` with `roster.p1_tournament()` set to the boss) through
 //! the one-player game with cabinet and player inputs only: coin, 1P Start,
 //! the Japan flag, the ladder's ten fights, the bonus stages, the flights, the
 //! ending, name entry and the return to the attract. It records the stage the
@@ -898,7 +898,7 @@ fn flow_pad(m: &PowerOnMachine) -> Pad {
 
 fn run_boss(rom: &[u8], bank: &Arc<DataBank>, boss: TournamentFighter) -> BossRun {
     let mut cfg = MatchConfig::default();
-    cfg.roster.p1 = boss;
+    cfg.roster.p1 = boss.into();
     cfg.p2_fair_cpu = true;
     let mut m = power_on(rom, bank, cfg);
     let mut run = BossRun {
@@ -1111,8 +1111,8 @@ fn mirror_sample(m: &mut PowerOnMachine, seed: u64) -> Sample {
 /// 1's fight loop, then `MIRROR_SAMPLES` seeded first rounds from there.
 fn run_mirror(rom: &[u8], bank: &Arc<DataBank>, fighter: TournamentFighter) -> MirrorRun {
     let mut cfg = MatchConfig::default();
-    cfg.roster.p1 = fighter;
-    cfg.roster.p2 = fighter;
+    cfg.roster.p1 = fighter.into();
+    cfg.roster.p2 = fighter.into();
     let mut m = power_on(rom, bank, cfg);
     let mut run = MirrorRun {
         fighter,
@@ -1454,7 +1454,7 @@ fn write_report(bosses: &[BossRun], mirrors: &[MirrorRun], seconds: f64) -> Stri
     let _ = writeln!(w);
     let _ = writeln!(
         w,
-        "- **Machine.** `PowerOnMachine` from power-on with `MatchConfig::default()` (Definitive Overhaul: full cast, four-country select, every Tier 1 toggle on) and `roster.p1` set to the boss; for a mirror match `roster.p2` too. Factory DIP words `DSW1 = 0x{DSW1:04x}`, `DSW2 = 0x{DSW2:04x}`: Normal difficulty, round time 100, continuation to the 5th stage."
+        "- **Machine.** `PowerOnMachine` from power-on with `MatchConfig::default()` (Definitive Overhaul: full cast, four-country select, every Tier 1 toggle on) and `roster.p1_tournament()` set to the boss; for a mirror match `roster.p2_tournament()` too. Factory DIP words `DSW1 = 0x{DSW1:04x}`, `DSW2 = 0x{DSW2:04x}`: Normal difficulty, round time 100, continuation to the 5th stage."
     );
     let _ = writeln!(
         w,
@@ -1590,7 +1590,7 @@ fn write_report(bosses: &[BossRun], mirrors: &[MirrorRun], seconds: f64) -> Stri
     let _ = writeln!(w);
     let _ = writeln!(
         w,
-        "Two-player versus from power-on with the same fighter on both sides (`roster.p1 = roster.p2`), idle to round 1's fight loop, then {MIRROR_SAMPLES} samples of round 1 from that frame's snapshot, both sides driven by seeded scripted players (no search). A sample is clean when round 1 is decided and round 2's fight loop is reached with `unrecovered()` empty. *Clean first round* is *yes* when both player structures were bound to the fighter's move table at round 1's fight loop and every sample was clean. Samples are evidence, not proof: a *yes* says no sample reached an untranslated branch; a *no* names the branch a player reached."
+        "Two-player versus from power-on with the same fighter on both sides (`roster.p1 = (roster.p2_tournament()`), idle to round 1's fight loop, then {MIRROR_SAMPLES} samples of round 1 from that frame's snapshot, both sides driven by seeded scripted players (no search). A sample is clean when round 1 is decided and round 2's fight loop is reached with `unrecovered()` empty. *Clean first round* is *yes* when both player structures were bound to the fighter's move table at round 1's fight loop and every sample was clean. Samples are evidence, not proof: a *yes* says no sample reached an untranslated branch).into(); a *no* names the branch a player reached."
     );
     let _ = writeln!(w);
     let _ = writeln!(

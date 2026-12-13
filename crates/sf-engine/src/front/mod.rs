@@ -42,7 +42,7 @@ pub use menu::{MenuItem, MenuScreen};
 pub use session::{FrameInputs, FrameOutput, GameSession, MenuKeys, PlayerInputs, VideoState};
 pub use tune::{LookParam, LookTuning, Panel, PanelSide, SaveLook, TypedKey};
 
-use crate::roster::{StagePick, TournamentFighter};
+use crate::roster::{RosterFighter, StagePick};
 
 /// What a screen asks the session to do after an input.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -56,15 +56,15 @@ pub enum Transition {
     /// The attract's Start: open the Main Menu over the paused attract.
     OpenMainMenu,
     /// The select locked P1's fighter.
-    Picked(TournamentFighter),
+    Picked(RosterFighter),
     /// A fighter tile opened its Style card.
     StyleOpened,
     /// The select unlocked P1's fighter.
     Unpicked,
     /// The select is done: P1's and P2's fighters.
-    Fighters(TournamentFighter, TournamentFighter),
+    Fighters(RosterFighter, RosterFighter),
     /// The select is done for a one-player mode: P1's fighter.
-    Fighter(TournamentFighter),
+    Fighter(RosterFighter),
     /// Dramatic Battle setup is ready to start or choose a custom team.
     StartDramatic,
     /// Launch the selected World Tour mission.

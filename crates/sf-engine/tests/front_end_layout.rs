@@ -459,8 +459,8 @@ fn lee_against_mike() -> (GameSession, Assets) {
     tap(&mut s, with(|i| i.p1.buttons[0] = true));
     to_fight_loop(&mut s);
     let roster = s.fight().unwrap().setup().config.roster;
-    assert_eq!(roster.p1, TournamentFighter::Lee, "the result fixture selects Lee");
-    assert_eq!(roster.p2, TournamentFighter::Mike, "the result fixture selects Mike");
+    assert_eq!(roster.p1_tournament(), TournamentFighter::Lee, "the result fixture selects Lee");
+    assert_eq!(roster.p2_tournament(), TournamentFighter::Mike, "the result fixture selects Mike");
     let a = load_assets(ROMS, MANIFEST).expect("local ROM set assembles").with_sprite_bank(&art.bank);
     (s, a)
 }

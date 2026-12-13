@@ -199,8 +199,8 @@ fn all_eighteen_nodes_launch_the_authored_native_matchup_and_stage() {
             "{}",
             node.id
         );
-        assert_eq!(config.roster.p1, TournamentFighter::Ken);
-        assert_eq!(config.roster.p2, node.opponents[0]);
+        assert_eq!(config.roster.p1_tournament(), TournamentFighter::Ken);
+        assert_eq!(config.roster.p2_tournament(), node.opponents[0]);
         assert_eq!(config.world_tour.unwrap().mission, node.mission);
         assert_eq!(config.world_tour.unwrap().bonuses, None);
         if matches!(node.mission, MissionKind::EraStyleMastery { .. }) || node.is_finale() {
@@ -252,7 +252,7 @@ fn survival_carries_native_life_with_the_authored_recovery_and_cap() {
     ] {
         knockout_opponent(&mut game, remaining);
         until(&mut game, |game| {
-            in_round(game) && game.fight().unwrap().setup().config.roster.p2 == next
+            in_round(game) && game.fight().unwrap().setup().config.roster.p2_tournament() == next
         });
         let machine = game.fight_machine().unwrap();
         assert_eq!(machine.era_fighters()[0].sub_hp, expected);
@@ -284,7 +284,7 @@ fn survival_carries_native_life_with_the_authored_recovery_and_cap() {
     ] {
         knockout_opponent(&mut game, 500);
         until(&mut game, |game| {
-            in_round(game) && game.fight().unwrap().setup().config.roster.p2 == next
+            in_round(game) && game.fight().unwrap().setup().config.roster.p2_tournament() == next
         });
         assert_eq!(game.fight_machine().unwrap().era_fighters()[0].sub_hp, 740);
     }

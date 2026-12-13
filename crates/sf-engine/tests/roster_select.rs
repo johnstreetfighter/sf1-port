@@ -107,8 +107,8 @@ fn arcade_with(cfg: MatchConfig) -> FightMachine {
 
 fn definitive_cast(p1: TournamentFighter, p2: TournamentFighter) -> MatchConfig {
     let mut cfg = MatchConfig::from_preset(RulesetPreset::DefinitiveOverhaul);
-    cfg.roster.p1 = p1;
-    cfg.roster.p2 = p2;
+    cfg.roster.p1 = p1.into();
+    cfg.roster.p2 = p2.into();
     cfg
 }
 
@@ -200,7 +200,7 @@ fn select_offers_all_twelve_in_arcade_versus_and_training() {
                 "{mode:?} {fighter:?} {}",
                 screen.phase_name()
             );
-            assert_eq!(settings.p1, fighter, "{mode:?}");
+            assert_eq!(settings.p1, fighter.into(), "{mode:?}");
             let roster_rows = screen
                 .rows()
                 .into_iter()
@@ -464,7 +464,7 @@ fn faithful_roster_leaves_the_original_tables_alone() {
     assert_eq!(move_table(&machine, P2_STRUCT), p2);
 
     let mut cfg = cfg;
-    cfg.roster.p1 = TournamentFighter::Sagat;
+    cfg.roster.p1 = TournamentFighter::Sagat.into();
     let mut machine = versus_with(cfg);
     for _ in 0..4 {
         machine.set_p1_buttons([true, false, false, false, false, false]);
@@ -479,12 +479,12 @@ fn faithful_roster_leaves_the_original_tables_alone() {
 #[test]
 fn roster_round_trips_in_toml_without_retargeting_the_preset() {
     let mut cfg = MatchConfig::from_preset(RulesetPreset::DefinitiveOverhaul);
-    cfg.roster.p1 = TournamentFighter::Adon;
+    cfg.roster.p1 = TournamentFighter::Adon.into();
     cfg.roster.country = StartingCountry::China;
     cfg.roster.ban = BanFormat::LowTierNoShoto;
     let parsed = MatchConfig::from_toml(&cfg.to_toml()).unwrap();
     assert_eq!(parsed.preset, RulesetPreset::DefinitiveOverhaul);
-    assert_eq!(parsed.roster.p1, TournamentFighter::Adon);
+    assert_eq!(parsed.roster.p1_tournament(), TournamentFighter::Adon);
     assert_eq!(parsed.roster.country, StartingCountry::China);
     assert_eq!(parsed.roster.ban, BanFormat::LowTierNoShoto);
     assert!(parsed.roster.full_cast);

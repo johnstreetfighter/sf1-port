@@ -395,13 +395,13 @@ fn drive_local(session: &mut GameSession, fighter: TournamentFighter) -> Result<
     for _ in 0..index % 6 {
         drive.tap(p1(RIGHT));
     }
-    drive.confirm_fighter(p1(LP), Transition::Picked(fighter))?;
+    drive.confirm_fighter(p1(LP), Transition::Picked(fighter.into()))?;
     drive.confirm_fighter(
         Input {
             p2: LP,
             ..Input::default()
         },
-        Transition::Fighters(fighter, TournamentFighter::Ken),
+        Transition::Fighters(fighter.into(), TournamentFighter::Ken.into()),
     )?;
     drive.until(|s| s.screen() == "country select", 40, "country select")?;
     drive.tap(p1(LP));

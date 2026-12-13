@@ -108,8 +108,8 @@ impl EraPreview {
     ) -> Result<Fight, FightEvent> {
         let mut config = MatchConfig::default();
         config.roster.mode = PlayMode::Versus;
-        config.roster.p1 = TournamentFighter::Ryu;
-        config.roster.p2 = TournamentFighter::Ken;
+        config.roster.p1 = TournamentFighter::Ryu.into();
+        config.roster.p2 = TournamentFighter::Ken.into();
         let setup = FightSetup {
             kind: FightKind::Local,
             players: Players::Two,

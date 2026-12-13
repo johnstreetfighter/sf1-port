@@ -31,8 +31,8 @@ fn assets() -> Assets {
 fn setup() -> FightSetup {
     let mut config = MatchConfig::from_preset(RulesetPreset::DefinitiveOverhaul);
     config.roster.mode = PlayMode::Versus;
-    config.roster.p1 = TournamentFighter::Ryu;
-    config.roster.p2 = TournamentFighter::Ken;
+    config.roster.p1 = TournamentFighter::Ryu.into();
+    config.roster.p2 = TournamentFighter::Ken.into();
     FightSetup {
         kind: FightKind::Local,
         players: Players::Two,

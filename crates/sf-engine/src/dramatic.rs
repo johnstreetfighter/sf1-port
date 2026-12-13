@@ -60,7 +60,7 @@ impl DramaticRules {
 
     pub(crate) fn styles_available(self, config: &MatchConfig) -> bool {
         (self.rivalry.is_none() || self.styles == [self.styles[0]; 3])
-            && [config.roster.p1, config.roster.p2, self.ally2]
+            && [config.roster.p1_tournament(), config.roster.p2_tournament(), self.ally2]
                 .into_iter()
                 .zip(self.styles)
                 .all(|(fighter, revision)| Self::style_available(config, fighter, revision))

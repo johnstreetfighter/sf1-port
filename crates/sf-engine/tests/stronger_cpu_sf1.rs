@@ -292,11 +292,11 @@ fn arcade_fight(
     let mut config = MatchConfig::definitive();
     config.roster.mode = PlayMode::Arcade;
     config.roster.p1 = if fighter == TournamentFighter::Ryu {
-        TournamentFighter::Ken
+        TournamentFighter::Ken.into()
     } else {
-        TournamentFighter::Ryu
+        TournamentFighter::Ryu.into()
     };
-    config.roster.p2 = fighter;
+    config.roster.p2 = fighter.into();
     config.p2_fair_cpu = true;
     config.stronger_cpu = stronger;
     config.difficulty = level;
@@ -628,7 +628,7 @@ fn watch(
                 );
                 assert_eq!(
                     TournamentFighter::from_move_table(long(&m, human_struct + 0x12)),
-                    Some(m.match_config().roster.p1),
+                    Some(m.match_config().roster.p1_tournament()),
                     "mode{mode}: the human occupies its own native struct"
                 );
                 assert_ne!(
@@ -1004,7 +1004,7 @@ fn world_tour_1987_style_fixture_uses_real_plans_without_modern_offense() {
             let d = data().unwrap();
             let mut config = MatchConfig::definitive();
             config.roster.mode = PlayMode::Versus;
-            config.roster.p2 = fighter;
+            config.roster.p2 = fighter.into();
             config.p2_fair_cpu = true;
             config.stronger_cpu = true;
             config.difficulty = 4;

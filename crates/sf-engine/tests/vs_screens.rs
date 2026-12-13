@@ -374,7 +374,7 @@ fn arcade(s: &mut GameSession, fighter: TournamentFighter, country: u8) {
         f += 1;
         assert!(f < 600, "Arcade country select (at {})", s.screen());
     }
-    assert_eq!(s.fight_machine().unwrap().match_config().roster.p1, fighter, "the selected Arcade player");
+    assert_eq!(s.fight_machine().unwrap().match_config().roster.p1_tournament(), fighter, "the selected Arcade player");
     let flag = s.assets().maincpu[0x3e2ea..0x3e2ee].iter().position(|&c| c == country).unwrap();
     if flag >= 2 {
         tap(s, with(|i| i.p1.directions[DOWN_DIR] = true));
@@ -424,7 +424,7 @@ fn arcades_next_match_uses_the_new_ladder_opponent_and_restores_the_stage() {
     arcade(&mut s, TournamentFighter::Ken, 0);
     to_fight(&mut s);
     let start = s.fight_machine().unwrap();
-    assert_eq!(start.match_config().roster.p1, TournamentFighter::Ken);
+    assert_eq!(start.match_config().roster.p1_tournament(), TournamentFighter::Ken);
     let mut m = (0..40u32).find_map(|offset| {
         let mut m = start.clone();
         let mut inputs = offset;
@@ -452,7 +452,7 @@ fn arcades_next_match_uses_the_new_ladder_opponent_and_restores_the_stage() {
         let scene = m.state.scene();
         held = if scene.active & 0x60 == 0x20 { held + 1 } else { 0 };
         if held == 60 {
-            assert_eq!(m.match_config().roster.p1, TournamentFighter::Ken);
+            assert_eq!(m.match_config().roster.p1_tournament(), TournamentFighter::Ken);
             assert!(scene.bg_page > 0, "Ken/Geki uses a built VS page");
             let frame = render_frame(&banked, &scene);
             check_pair(&rom, &frame.argb, index(TournamentFighter::Ken), index(TournamentFighter::Geki), "Arcade's next match: Ken vs Geki");
@@ -480,7 +480,7 @@ fn local_fights_show_the_picked_pair() {
         let mut s = session(load_assets(ROMS, MANIFEST).unwrap(), RulesetPreset::DefinitiveOverhaul, true);
         local(&mut s, at(p1), at(p2));
         let roster = s.fight_machine().unwrap().match_config().roster;
-        assert_eq!((roster.mode, roster.p1.name(), roster.p2.name()), (PlayMode::Versus, p1, p2));
+        assert_eq!((roster.mode, roster.p1_tournament().name(), roster.p2_tournament().name()), (PlayMode::Versus, p1, p2));
         let frames = to_fight(&mut s);
         let (frame, scene) = vs_frame(&frames);
         let what = format!("Local {p1} vs {p2}");
@@ -527,7 +527,7 @@ fn training_against_a_dummy_shows_the_picked_pair() {
     country(&mut s);
     let roster = s.fight_machine().unwrap().match_config().roster;
     assert_eq!(roster.mode, PlayMode::Training);
-    let (p1, p2) = (index(roster.p1), index(roster.p2));
+    let (p1, p2) = (index(roster.p1_tournament()), index(roster.p2_tournament()));
     assert_ne!((p1, p2), (0, 1), "a built pair");
     let frames = to_fight(&mut s);
     let (frame, scene) = vs_frame(&frames);

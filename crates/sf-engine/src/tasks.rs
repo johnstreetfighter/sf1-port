@@ -5969,7 +5969,7 @@ fn ending_message_start(bus: &mut Bus, at: &mut Flow) -> Yield {
 
 fn ending_player(bus: &Bus) -> Option<TournamentFighter> {
     (bus.preset != crate::config::RulesetPreset::Faithful1987 && bus.rb(MODE_DEMO) != 0)
-        .then_some(bus.roster.p1)
+        .then_some(bus.roster.p1_tournament())
 }
 
 fn boss_ending(bus: &Bus) -> Option<(LayerView, u32)> {
@@ -6444,7 +6444,7 @@ fn start_satsui_awakening(bus: &mut Bus) {
         return;
     }
 
-    let side = match (bus.roster.p1, bus.arcade_opponent()) {
+    let side = match (bus.roster.p1_tournament(), bus.arcade_opponent()) {
         (Ryu, Some(Sagat)) => player,
         (Sagat, Some(Ryu)) => AwakeningSide::Cpu,
         _ => return,
@@ -6517,7 +6517,7 @@ fn picked_vs(bus: &Bus) -> Option<LayerView> {
         return None;
     }
     let opponent = match bus.roster.mode {
-        PlayMode::Versus | PlayMode::Training => bus.roster.p2,
+        PlayMode::Versus | PlayMode::Training => bus.roster.p2_tournament(),
         PlayMode::Arcade if bus.rb(MODE_DEMO) != 0 && matches!(bus.rb(GAME_MODE), 2 | 4) => {
             bus.arcade_opponent()?
         }
@@ -6529,7 +6529,7 @@ fn picked_vs(bus: &Bus) -> Option<LayerView> {
             return Some(view);
         }
     }
-    bank.view(&vs_key(bus.roster.p1.name(), opponent.name()))
+    bank.view(&vs_key(bus.roster.p1_tournament().name(), opponent.name()))
 }
 
 /// Whether the country intro (events 2 and 3) is skipped: in every fight
@@ -6657,7 +6657,7 @@ fn stage_music(bus: &mut Bus) {
     let id = bus.toggle_state.selected_theme.map(|theme| theme.id)
         .or_else(|| {
             (bus.dramatic_rules().is_some() || bus.world_tour_rules().is_some())
-                .then(|| ThemeId::from(bus.roster.p2))
+                .then(|| ThemeId::from(bus.roster.p2_tournament()))
         })
         .or_else(|| {
             if bus.roster.mode == PlayMode::Arcade {

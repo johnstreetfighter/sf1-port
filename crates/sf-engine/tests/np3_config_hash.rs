@@ -24,8 +24,8 @@ fn config_identity_tracks_native_rules_fighter_selection_and_seed() {
         ("native round timer", |c| {
             c.round_time = if c.round_time == 100 { 150 } else { 100 }
         }),
-        ("P1 fighter", |c| c.roster.p1 = TournamentFighter::Ken),
-        ("P2 fighter", |c| c.roster.p2 = TournamentFighter::Ryu),
+        ("P1 fighter", |c| c.roster.p1 = TournamentFighter::Ken.into()),
+        ("P2 fighter", |c| c.roster.p2 = TournamentFighter::Ryu.into()),
         ("command release grace", |c| {
             c.toggles.command_release_grace += 1
         }),

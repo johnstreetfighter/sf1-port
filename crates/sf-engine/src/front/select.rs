@@ -351,8 +351,8 @@ impl SelectScreen {
         self.last_moved = side;
         self.update_motion(side, before, frame_no);
         Some(match (self.locked[0], self.locked[1]) {
-            (Some(p1), Some(p2)) => Transition::Fighters(p1, p2),
-            _ if locked => Transition::Picked(fighter),
+            (Some(p1), Some(p2)) => Transition::Fighters(p1.into(), p2.into()),
+            _ if locked => Transition::Picked(fighter.into()),
             _ => Transition::CursorMoved,
         })
     }
@@ -516,14 +516,14 @@ impl SelectScreen {
     fn lock(&mut self, side: usize) -> Transition {
         let fighter = self.fighter(side);
         if self.picks == Picks::One && self.cards[side].is_none() {
-            return Transition::Fighter(fighter);
+            return Transition::Fighter(fighter.into());
         }
         self.locked[side] = Some(fighter);
         self.last_moved = side;
         match (self.picks, self.locked) {
-            (Picks::One, _) => Transition::Fighter(fighter),
-            (_, [Some(p1), Some(p2)]) => Transition::Fighters(p1, p2),
-            _ => Transition::Picked(fighter),
+            (Picks::One, _) => Transition::Fighter(fighter.into()),
+            (_, [Some(p1), Some(p2)]) => Transition::Fighters(p1.into(), p2.into()),
+            _ => Transition::Picked(fighter.into()),
         }
     }
 
@@ -745,13 +745,13 @@ mod tests {
         assert_eq!(select.set_remote_pick_at(1, Ken, true, None, 13), None);
         assert_eq!(select.fighter(1), Ryu);
         let style = Some(StylePick::default());
-        assert_eq!(select.set_remote_pick_at(1, Ryu, true, style, 14), Some(Transition::Picked(Ryu)));
-        assert_eq!(select.set_remote_pick_at(1, Ryu, true, style, 15), Some(Transition::Picked(Ryu)));
+        assert_eq!(select.set_remote_pick_at(1, Ryu, true, style, 14), Some(Transition::Picked(Ryu.into())));
+        assert_eq!(select.set_remote_pick_at(1, Ryu, true, style, 15), Some(Transition::Picked(Ryu.into())));
         assert_eq!(select.motion[1].latch, Some(StyleLatch::Lock(14)));
         assert_eq!(select.motion[0], SideMotion::default());
 
         let mut fresh = SelectScreen::local(&MatchConfig::default(), &[]);
-        assert_eq!(fresh.set_remote_pick(1, Ryu, true, style), Some(Transition::Picked(Ryu)));
+        assert_eq!(fresh.set_remote_pick(1, Ryu, true, style), Some(Transition::Picked(Ryu.into())));
         assert_eq!(fresh.motion[1], SideMotion::default());
     }
 }

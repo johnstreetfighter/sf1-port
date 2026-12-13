@@ -414,8 +414,8 @@ fn a_toggle_edit_flips_the_preset_to_custom_and_a_preset_change_keeps_the_fighte
     // The preset row: Classic Competitive's toggles and roster, the select's
     // fighters kept.
     let mut config = MatchConfig::default();
-    config.roster.p1 = TournamentFighter::Sagat;
-    config.roster.p2 = TournamentFighter::Gen;
+    config.roster.p1 = TournamentFighter::Sagat.into();
+    config.roster.p2 = TournamentFighter::Gen.into();
     config.p1_scheme = sf_engine::session_io::ControlScheme::Modern;
     config.p2_scheme = sf_engine::session_io::ControlScheme::Pneumatic;
     let mut s = SettingsScreen::open(config, Settings::default());
@@ -423,7 +423,7 @@ fn a_toggle_edit_flips_the_preset_to_custom_and_a_preset_change_keeps_the_fighte
     s.apply(MenuInput::Right);
     assert_eq!(s.config().preset, RulesetPreset::ClassicCompetitive);
     assert_eq!(s.config().toggles, MatchConfig::from_preset(RulesetPreset::ClassicCompetitive).toggles);
-    assert_eq!((s.config().roster.p1, s.config().roster.p2), (TournamentFighter::Sagat, TournamentFighter::Gen));
+    assert_eq!((s.config().roster.p1_tournament(), s.config().roster.p2_tournament()), (TournamentFighter::Sagat, TournamentFighter::Gen));
     assert_eq!(s.config().control_schemes(), config.control_schemes());
 }
 

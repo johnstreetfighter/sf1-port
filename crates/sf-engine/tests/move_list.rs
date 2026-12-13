@@ -546,7 +546,7 @@ fn every_listed_move_comes_out_through_shows_input_path_under_every_preset() {
                 continue;
             }
             let mut ready = fight(Mode::Dummy, preset, fighter);
-            assert_eq!(ready.fight().unwrap().setup().config.roster.p1, fighter, "{preset:?}");
+            assert_eq!(ready.fight().unwrap().setup().config.roster.p1_tournament(), fighter, "{preset:?}");
             // The round's intro, until the fighters take control.
             for _ in 0..240 {
                 ready.step(idle());
@@ -638,7 +638,7 @@ fn start_in_the_list_resumes_the_fight_and_a_lost_pad_closes_it_to_the_pause_box
 }
 
 fn p2_of(s: &GameSession) -> TournamentFighter {
-    s.fight().unwrap().setup().config.roster.p2
+    s.fight().unwrap().setup().config.roster.p2_tournament()
 }
 
 fn pad_start() -> MenuKeys {

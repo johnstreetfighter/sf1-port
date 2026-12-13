@@ -110,8 +110,8 @@ fn walk_in(rom: &[u8], fighter: T) -> u32 {
 fn at_stage_start(a: &Assets, mode: PlayMode, p1: T, p2: T) -> PowerOnMachine {
     let mut cfg = MatchConfig::default();
     cfg.roster.mode = mode;
-    cfg.roster.p1 = p1;
-    cfg.roster.p2 = p2;
+    cfg.roster.p1 = p1.into();
+    cfg.roster.p2 = p2.into();
     assert!(cfg.roster.full_cast, "the default preset binds the full cast");
     let mut m = PowerOnMachine::new(a.maincpu.clone())
         .with_match_config(cfg)

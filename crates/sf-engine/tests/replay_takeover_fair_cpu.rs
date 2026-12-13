@@ -120,8 +120,8 @@ fn recording(kind: FightKind, difficulty: u8, frames: Vec<(u16, u16)>, commands:
     replay.kind = kind;
     let stage = replay.config.roster.stage;
     replay.config = MatchConfig::definitive();
-    replay.config.roster.p1 = sf_engine::roster::TournamentFighter::Ryu;
-    replay.config.roster.p2 = sf_engine::roster::TournamentFighter::Ryu;
+    replay.config.roster.p1 = sf_engine::roster::TournamentFighter::Ryu.into();
+    replay.config.roster.p2 = sf_engine::roster::TournamentFighter::Ryu.into();
     replay.config.roster.stage = stage;
     replay.config.difficulty = difficulty;
     if matches!(kind, FightKind::TrainingCpu | FightKind::TrainingDummy) {
@@ -131,7 +131,7 @@ fn recording(kind: FightKind, difficulty: u8, frames: Vec<(u16, u16)>, commands:
     if let FightKind::Dramatic { co_op } = kind {
         // Ryu and his ally Ryu against the boss Ken.
         replay.config.roster.mode = PlayMode::Versus;
-        replay.config.roster.p2 = TournamentFighter::Ken;
+        replay.config.roster.p2 = TournamentFighter::Ken.into();
         replay.config.dramatic = Some(sf_engine::dramatic::DramaticRules {
             co_op,
             ally2: TournamentFighter::Ryu,
@@ -373,7 +373,7 @@ fn taking_over_a_one_player_arcade_replay_gives_a_fair_cpu_computer_opponent() {
     // Player 1 plays Joe himself: with the full cast Ryu stands in for him.
     let joe = |mut replay: MatchReplay| {
         replay.config.roster.full_cast = true;
-        replay.config.roster.p1 = TournamentFighter::Joe;
+        replay.config.roster.p1 = TournamentFighter::Joe.into();
         replay.p1_fighter = TournamentFighter::Joe.into();
         replay.p1_style = StylePick::default();
         replay

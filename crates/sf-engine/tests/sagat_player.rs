@@ -194,12 +194,12 @@ fn local_with(mut s: GameSession, p1: TournamentFighter) -> GameSession {
     }
     assert_eq!(
         select::confirm_fighter(&mut s, with(|i| i.menu.confirm = true), tap).transition,
-        Some(Transition::Picked(p1))
+        Some(Transition::Picked(p1.into()))
     );
     let out = select::confirm_fighter(&mut s, with(|i| i.p2.buttons[0] = true), GameSession::step);
     assert_eq!(
         out.transition,
-        Some(Transition::Fighters(p1, TournamentFighter::Ken))
+        Some(Transition::Fighters(p1.into(), TournamentFighter::Ken.into()))
     );
     s.step(idle());
     until(&mut s, "country select", 40);
@@ -1952,8 +1952,8 @@ fn a_whole_match_with_sagat_on_either_side_runs_clean() {
     assert_eq!(
         out.transition,
         Some(Transition::Fighters(
-            TournamentFighter::Ryu,
-            TournamentFighter::Sagat
+            TournamentFighter::Ryu.into(),
+            TournamentFighter::Sagat.into()
         ))
     );
     s.step(idle());

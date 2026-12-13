@@ -107,7 +107,7 @@ fn training(a: Assets, preset: RulesetPreset, dummy: bool) -> GameSession {
     tap(&mut s, confirm()); // CPU or DUMMY
     select::confirm_fighter(&mut s, confirm(), tap); // P1 Ryu
     let out = select::confirm_fighter(&mut s, confirm(), GameSession::step);
-    assert!(matches!(out.transition, Some(Transition::Fighters(TournamentFighter::Ryu, _))), "{:?}", out.transition);
+    assert!(matches!(out.transition, Some(Transition::Fighters(sf_engine::roster::RosterFighter::Tournament(TournamentFighter::Ryu), _))), "{:?}", out.transition);
     if dummy {
         while s.screen() != "country select" {
             s.step(idle());

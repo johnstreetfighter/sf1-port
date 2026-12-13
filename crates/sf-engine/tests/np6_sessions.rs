@@ -282,7 +282,7 @@ fn dramatic_host_setup_launches_the_same_fight_for_both_allies_and_late_spectato
     for peer in &room.peers[..2] {
         let config = peer.fight().expect("the peer starts the committed co-op fight").setup().config;
         let rules = config.dramatic.expect("the native rules reach Fight");
-        assert_eq!([config.roster.p1, rules.ally2, config.roster.p2],
+        assert_eq!([config.roster.p1_tournament(), rules.ally2, config.roster.p2_tournament()],
             [TournamentFighter::Ryu, TournamentFighter::Ken, TournamentFighter::Sagat]);
         assert_eq!(rules.stage, TournamentFighter::Sagat);
         assert_eq!(rules.lifebar, LifebarMode::Independent);
@@ -355,7 +355,7 @@ fn dramatic_custom_styles_and_team_meter_survive_rollback_and_spectating() {
     let assets = host.fight_assets().unwrap();
     let mut direct = host.fight().unwrap().clone();
     let host_theme = direct.selected_theme().expect("the designated boss owns this theme");
-    assert_eq!(config(0).roster.p2, TournamentFighter::Ryu);
+    assert_eq!(config(0).roster.p2_tournament(), TournamentFighter::Ryu);
     assert_eq!(host_theme.id, sf_engine::theme::ThemeId::Ryu);
     assert_eq!(flow_position(direct.machine()), 0x3eafa, "the native round is live");
     let active_styles = |fight: &Fight| {

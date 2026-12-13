@@ -33,8 +33,8 @@ fn ready_fight(boss: TournamentFighter, lifebar: LifebarMode) -> Option<(Assets,
     let data = Arc::new(DataBank::build(&assets.maincpu, &[]));
     let mut config = MatchConfig::from_preset(RulesetPreset::DefinitiveOverhaul);
     config.roster.mode = PlayMode::Versus;
-    config.roster.p1 = TournamentFighter::Ryu;
-    config.roster.p2 = boss;
+    config.roster.p1 = TournamentFighter::Ryu.into();
+    config.roster.p2 = boss.into();
     config.dramatic = Some(DramaticRules {
         co_op: true,
         ally2: TournamentFighter::Ken,

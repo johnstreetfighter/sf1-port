@@ -119,6 +119,7 @@ impl WorldTourScreen {
                     (Some(Transition::StyleOpened), false)
                 }
                 Some(Transition::Fighter(fighter)) => {
+                    let Some(fighter) = fighter.tournament() else { return (None, false) };
                     let style = select.locked_style(0).unwrap_or_default();
                     let changed = (profile.fighter, profile.style) != (fighter, style);
                     (profile.fighter, profile.style) = (fighter, style);

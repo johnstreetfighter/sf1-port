@@ -304,7 +304,7 @@ fn all_twelve_online_picks_use_the_approved_bank_and_boss_fights_converge() {
         assert!(!fight.driving() && flow_position(fight.machine()) == 0x3eafa);
         let config = fight.setup().config;
         assert_eq!(
-            (config.roster.p1, config.roster.p2),
+            (config.roster.p1_tournament(), config.roster.p2_tournament()),
             (TournamentFighter::Lee, TournamentFighter::Sagat)
         );
         assert_eq!(config.roster.stage, Some(StagePick::Bank(sagat)));

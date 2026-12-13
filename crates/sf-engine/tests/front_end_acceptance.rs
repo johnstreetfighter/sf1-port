@@ -178,7 +178,7 @@ fn the_front_end_from_power_on_to_exit() {
     // second loss whose countdown runs out, the Main Menu.
     assert_eq!(choose(&mut s, MenuItem::SinglePlayer).screen, "single player");
     assert_eq!(choose(&mut s, MenuItem::Arcade).screen, "select");
-    assert_eq!(select::confirm_fighter(&mut s, confirm(), tap).transition, Some(Transition::Fighter(TournamentFighter::Ryu)));
+    assert_eq!(select::confirm_fighter(&mut s, confirm(), tap).transition, Some(Transition::Fighter(TournamentFighter::Ryu.into())));
     until(&mut s, "country select", 60, |_| idle());
     tap(&mut s, lp(0));
     to_fight_loop(&mut s);
@@ -251,7 +251,7 @@ fn the_front_end_from_power_on_to_exit() {
     choose(&mut s, MenuItem::SinglePlayer);
     choose(&mut s, MenuItem::Training);
     assert_eq!(choose(&mut s, MenuItem::TrainingDummy).screen, "select");
-    assert_eq!(select::confirm_fighter(&mut s, confirm(), tap).transition, Some(Transition::Picked(TournamentFighter::Ryu)));
+    assert_eq!(select::confirm_fighter(&mut s, confirm(), tap).transition, Some(Transition::Picked(TournamentFighter::Ryu.into())));
     select::confirm_fighter(&mut s, confirm(), GameSession::step); // the dummy's fighter
     until(&mut s, "country select", 60, |_| idle());
     tap(&mut s, lp(0));

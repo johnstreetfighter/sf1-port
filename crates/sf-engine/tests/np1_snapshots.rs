@@ -39,8 +39,8 @@ fn setup(kind: FightKind) -> FightSetup {
         FightKind::TrainingCpu | FightKind::TrainingDummy => PlayMode::Training,
         _ => PlayMode::Versus,
     };
-    config.roster.p1 = TournamentFighter::Ryu;
-    config.roster.p2 = TournamentFighter::Ken;
+    config.roster.p1 = TournamentFighter::Ryu.into();
+    config.roster.p2 = TournamentFighter::Ken.into();
     FightSetup {
         kind,
         players: Players::Two,

@@ -7,6 +7,7 @@ use super::*;
 use crate::front::settings::NetplayHudMode;
 use crate::netplay::protocol::LobbyPhase;
 use crate::netplay::{AfterMatchChoice, NetPacket, RollbackEvent};
+use crate::roster::RosterFighter;
 
 /// Namespaces remain retired when a room closes or a former client becomes host.
 #[derive(Clone, Default)]
@@ -165,7 +166,7 @@ impl GameSession {
         let config = play.fight.setup().config;
         let mut rules = SyncedMatchRules::new(
             config,
-            [config.roster.p1, config.roster.p2],
+            [config.roster.p1_tournament(), config.roster.p2_tournament()],
             previous.dips,
             stage,
             previous.seed,
@@ -567,7 +568,7 @@ impl GameSession {
         ) else { return false };
         let previous = connection.rules();
         let rules = SyncedMatchRules::new(
-            config, [config.roster.p1, config.roster.p2], previous.dips,
+            config, [config.roster.p1_tournament(), config.roster.p2_tournament()], previous.dips,
             config.roster.stage.unwrap_or(previous.stage), previous.seed,
             previous.bank_hash, previous.art_pack_hash,
         );
@@ -905,7 +906,11 @@ impl GameSession {
 
     pub(super) fn net_lobby_transition(&mut self, transition: Transition) {
         match transition {
-            Transition::Fighters(p1, p2) => self.net_open_stage(p1, p2),
+            Transition::Fighters(p1, p2) => {
+                if let Some([p1, p2]) = online_pair(p1, p2) {
+                    self.net_open_stage(p1, p2);
+                }
+            }
             Transition::Stage(pick) => self.net_start_stage(Some(pick)),
             Transition::RandomStage => self.net_start_stage(None),
             _ => {}
@@ -1057,6 +1062,29 @@ impl GameSession {
             }
         }
         self.net_commands.extend(connection.drain_commands());
+    }
+}
+
+/// The two picks an online lobby can carry. Online matches are
+/// tournament-only (BC1): a pick of a bonus challenger is rejected, never
+/// sent.
+pub(super) fn online_pair(p1: RosterFighter, p2: RosterFighter) -> Option<[TournamentFighter; 2]> {
+    Some([p1.tournament()?, p2.tournament()?])
+}
+
+#[cfg(test)]
+mod online_roster_tests {
+    use super::*;
+    use crate::roster::{BonusChallenger, TournamentFighter};
+
+    #[test]
+    fn a_lobby_pair_with_a_bonus_challenger_is_rejected() {
+        let ryu = RosterFighter::from(TournamentFighter::Ryu);
+        let ken = RosterFighter::from(TournamentFighter::Ken);
+        let guy = RosterFighter::from(BonusChallenger::Guy);
+        assert_eq!(online_pair(ryu, ken), Some([TournamentFighter::Ryu, TournamentFighter::Ken]));
+        assert_eq!(online_pair(guy, ken), None);
+        assert_eq!(online_pair(ryu, guy), None);
     }
 }
 

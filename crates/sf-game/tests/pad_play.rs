@@ -134,7 +134,7 @@ fn two_pads_drive_the_menus_and_a_fight_and_a_pulled_pad_pauses_it() {
     let out = tap(&mut s, &rig, rig.pad1(&[Cross]));
     assert_eq!(out.transition, Some(Transition::StyleOpened));
     let out = tap(&mut s, &rig, rig.pad1(&[Cross]));
-    assert_eq!(out.transition, Some(Transition::Picked(TournamentFighter::Ryu)));
+    assert_eq!(out.transition, Some(Transition::Picked(TournamentFighter::Ryu.into())));
     let out = tap(&mut s, &rig, rig.pad2(&[Cross]));
     assert_eq!(out.transition, Some(Transition::StyleOpened));
     let out = tap(&mut s, &rig, rig.pad2(&[Cross]));

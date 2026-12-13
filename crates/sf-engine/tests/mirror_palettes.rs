@@ -157,7 +157,7 @@ fn local_fight(a: Assets, p1: TournamentFighter, p2: TournamentFighter) -> GameS
     for d in std::iter::repeat(DOWN).take(row).chain(std::iter::repeat(RIGHT).take(col)) {
         assert_eq!(tap(&mut s, with(|i| i.p1.directions[d] = true)).transition, Some(Transition::CursorMoved));
     }
-    assert_eq!(select::confirm_fighter(&mut s, with(|i| i.menu.confirm = true), tap).transition, Some(Transition::Picked(p1)));
+    assert_eq!(select::confirm_fighter(&mut s, with(|i| i.menu.confirm = true), tap).transition, Some(Transition::Picked(p1.into())));
     let (row, col) = (tile(p2) / 6, tile(p2) % 6);
     let mut moves: Vec<usize> = std::iter::repeat(DOWN).take(row).collect();
     if col >= 1 {
@@ -169,7 +169,7 @@ fn local_fight(a: Assets, p1: TournamentFighter, p2: TournamentFighter) -> GameS
         assert_eq!(tap(&mut s, with(|i| i.p2.directions[d] = true)).transition, Some(Transition::CursorMoved));
     }
     let out = select::confirm_fighter(&mut s, with(|i| i.p2.buttons[0] = true), GameSession::step);
-    assert_eq!(out.transition, Some(Transition::Fighters(p1, p2)));
+    assert_eq!(out.transition, Some(Transition::Fighters(p1.into(), p2.into())));
     s.step(idle());
     until(&mut s, "country select", 30);
     tap(&mut s, with(|i| i.p1.buttons[0] = true));
@@ -552,12 +552,12 @@ fn training_fight(a: Assets, dummy: bool, p1: TournamentFighter, p1_moves: usize
     for _ in 0..p1_moves {
         tap(&mut s, with(|i| i.p1.directions[RIGHT] = true));
     }
-    assert_eq!(select::confirm_fighter(&mut s, with(|i| i.menu.confirm = true), tap).transition, Some(Transition::Picked(p1)));
+    assert_eq!(select::confirm_fighter(&mut s, with(|i| i.menu.confirm = true), tap).transition, Some(Transition::Picked(p1.into())));
     for &d in opp_moves {
         tap(&mut s, with(|i| i.p1.directions[d] = true));
     }
     let out = select::confirm_fighter(&mut s, with(|i| i.menu.confirm = true), GameSession::step);
-    assert_eq!(out.transition, Some(Transition::Fighters(p1, opponent)));
+    assert_eq!(out.transition, Some(Transition::Fighters(p1.into(), opponent.into())));
     if dummy {
         until(&mut s, "country select", 60);
         tap(&mut s, with(|i| i.p1.buttons[0] = true));
@@ -619,8 +619,8 @@ fn joes_mirror_wears_his_palette_too_though_local_does_not_offer_it_yet() {
     let f = TournamentFighter::Joe;
     let mut config = MatchConfig::default();
     config.roster.mode = PlayMode::Versus;
-    config.roster.p1 = f;
-    config.roster.p2 = f;
+    config.roster.p1 = f.into();
+    config.roster.p2 = f.into();
     let mut m = PowerOnMachine::new(a.maincpu.clone())
         .with_match_config(config)
         .with_data_bank(bank);
@@ -677,7 +677,7 @@ fn faithful_1987_never_applies_the_gate_whatever_the_roster_says() {
     // left on the 1987 defaults.
     let machine = |p1: TournamentFighter, p2: TournamentFighter| {
         let mut config = MatchConfig::faithful();
-        config.roster = RosterSettings { mode: PlayMode::Versus, p1, p2, ..config.roster };
+        config.roster = RosterSettings { mode: PlayMode::Versus, p1: p1.into(), p2: p2.into(), ..config.roster };
         assert!(!config.roster.full_cast, "Faithful 1987 does not bind the full cast");
         let mut m = PowerOnMachine::new(a.maincpu.clone()).with_match_config(config);
         drive_to_country_select(&mut m, Players::Two, 4_000).expect("country select");
@@ -717,7 +717,7 @@ fn faithful_1987_with_full_cast_switched_on_still_draws_ryu_against_ryu_as_the_r
     let machine = |preset: RulesetPreset| {
         let mut config = MatchConfig::faithful();
         config.preset = preset;
-        config.roster = RosterSettings { mode: PlayMode::Versus, full_cast: true, p1: TournamentFighter::Ryu, p2: TournamentFighter::Ryu, ..config.roster };
+        config.roster = RosterSettings { mode: PlayMode::Versus, full_cast: true, p1: TournamentFighter::Ryu.into(), p2: TournamentFighter::Ryu.into(), ..config.roster };
         let mut m = PowerOnMachine::new(a.maincpu.clone()).with_match_config(config);
         drive_to_country_select(&mut m, Players::Two, 4_000).expect("country select");
         pick_country(&mut m, &a.maincpu, 0, 2_000).expect("the flag");
@@ -765,8 +765,8 @@ fn a_snapshot_taken_mid_fight_replays_the_mirror_exactly_as_the_fight_played_str
     let f = TournamentFighter::Ryu;
     let mut config = MatchConfig::default();
     config.roster.mode = PlayMode::Versus;
-    config.roster.p1 = f;
-    config.roster.p2 = f;
+    config.roster.p1 = f.into();
+    config.roster.p2 = f.into();
     let mut played = PowerOnMachine::new(a.maincpu.clone()).with_match_config(config);
     drive_to_country_select(&mut played, Players::Two, 4_000).expect("country select");
     pick_country(&mut played, &a.maincpu, 0, 2_000).expect("the flag");

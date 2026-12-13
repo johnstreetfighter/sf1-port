@@ -2209,8 +2209,8 @@ fn a_round_that_could_end_the_match_is_known_from_the_rounds_won() {
     let assets = load_assets(ROMS, MANIFEST).expect("local ROM set assembles");
     let mut config = MatchConfig::definitive();
     config.roster.mode = PlayMode::Versus;
-    config.roster.p1 = TournamentFighter::Ryu;
-    config.roster.p2 = TournamentFighter::Ryu;
+    config.roster.p1 = TournamentFighter::Ryu.into();
+    config.roster.p2 = TournamentFighter::Ryu.into();
     config.p2_fair_cpu = true;
     config.stronger_cpu = true;
     config.difficulty = 4;
@@ -2594,8 +2594,8 @@ fn a_versus_match_starts_with_nothing_noted_and_keeps_its_notes_into_the_next_ro
     let assets = load_assets(ROMS, MANIFEST).expect("local ROM set assembles");
     let mut config = MatchConfig::definitive();
     config.roster.mode = PlayMode::Versus;
-    config.roster.p1 = TournamentFighter::Ryu;
-    config.roster.p2 = TournamentFighter::Ryu;
+    config.roster.p1 = TournamentFighter::Ryu.into();
+    config.roster.p2 = TournamentFighter::Ryu.into();
     config.p2_fair_cpu = true;
     config.stronger_cpu = true;
     config.difficulty = 4;
@@ -2652,7 +2652,7 @@ fn an_arcade_continue_starts_the_next_match_with_nothing_noted() {
     let art = load_art_from(&assets, &ArtSources { recipes: &RECIPES, reviews: Some(&REVIEWS), pack: Ok(&pack) }).expect("the art loads");
     let mut config = MatchConfig::definitive();
     config.roster.mode = PlayMode::Arcade;
-    config.roster.p1 = TournamentFighter::Ryu;
+    config.roster.p1 = TournamentFighter::Ryu.into();
     config.p2_fair_cpu = true;
     config.stronger_cpu = true;
     config.difficulty = 4;

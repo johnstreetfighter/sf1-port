@@ -187,8 +187,8 @@ fn drill_fight(
     use sf_engine::roster::PlayMode;
     let mut config = MatchConfig::default();
     config.roster.mode = PlayMode::Training;
-    config.roster.p1 = TournamentFighter::Ryu;
-    config.roster.p2 = TournamentFighter::Ken;
+    config.roster.p1 = TournamentFighter::Ryu.into();
+    config.roster.p2 = TournamentFighter::Ken.into();
     config.p2_fair_cpu = kind == FightKind::TrainingCpu;
     config.stronger_cpu = stronger;
     let setup = FightSetup {

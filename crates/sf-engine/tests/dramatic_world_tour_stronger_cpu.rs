@@ -83,8 +83,8 @@ fn dramatic_fight(assets: &Assets, stronger: bool, styles: [Revision; 3], level:
     let data = Arc::new(DataBank::build(&assets.maincpu, &[]));
     let mut config = MatchConfig::from_preset(RulesetPreset::DefinitiveOverhaul);
     config.roster.mode = PlayMode::Versus;
-    config.roster.p1 = TournamentFighter::Ryu;
-    config.roster.p2 = TournamentFighter::Ryu;
+    config.roster.p1 = TournamentFighter::Ryu.into();
+    config.roster.p2 = TournamentFighter::Ryu.into();
     config.roster.what_if_styles = true;
     config.difficulty = level;
     config.stronger_cpu = stronger;
@@ -519,8 +519,8 @@ fn tour_fight_as(assets: &Assets, mission: Option<MissionKind>, style: Revision,
     let data = Arc::new(DataBank::build(&assets.maincpu, &[]));
     let mut config = MatchConfig::from_preset(RulesetPreset::DefinitiveOverhaul);
     config.roster.mode = PlayMode::Versus;
-    config.roster.p1 = TournamentFighter::Ryu;
-    config.roster.p2 = fighter;
+    config.roster.p1 = TournamentFighter::Ryu.into();
+    config.roster.p2 = fighter.into();
     config.roster.what_if_styles = true;
     config.p2_fair_cpu = true;
     config.difficulty = 4;

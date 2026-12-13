@@ -223,7 +223,7 @@ fn lock_fighters(s: &mut GameSession, mode: Mode) -> Option<Transition> {
 
 /// The row of the stage `p2` is sent to (the ten 1987 stages in order).
 fn home_row(p2: TournamentFighter) -> usize {
-    OWNERS.iter().position(|o| *o == home_owner(p2)).expect("a 1987 stage")
+    OWNERS.iter().position(|o| Some(*o) == home_owner(p2)).expect("a 1987 stage")
 }
 
 /// The Main Menu to the stage screen of `mode`. Returns the row the
@@ -232,6 +232,7 @@ fn to_stage_screen(s: &mut GameSession, mode: Mode) -> usize {
     open_select(s, mode);
     let transition = lock_fighters(s, mode);
     let Some(Transition::Fighters(_, p2)) = transition else { panic!("{mode:?}: {transition:?}") };
+    let p2 = p2.tournament().expect("a tournament fighter");
     s.step(idle());
     assert_eq!(s.screen(), "stage select", "{mode:?}");
     home_row(p2)
@@ -592,7 +593,7 @@ fn a_training_fight_on_a_non_japan_flag_holds_the_picked_stage() {
     let sagat = b.listed_stages()[9].index;
     let mut config = MatchConfig::from_preset(RulesetPreset::DefinitiveOverhaul);
     config.roster.mode = PlayMode::Training;
-    config.roster.p2 = TournamentFighter::Ken;
+    config.roster.p2 = TournamentFighter::Ken.into();
     config.roster.stage = Some(StagePick::Bank(sagat));
     let flag = first_opponent_flag(TournamentFighter::Joe);
     assert!(flag.is_some_and(|f| f != 0), "Joe's first fight is a non-Japan flag: {flag:?}");
@@ -1062,7 +1063,7 @@ fn the_cursor_starts_on_the_home_stage_of_player_2s_fighter() {
     s.step(idle());
     tap(&mut s, with(|i| i.p1.directions[RIGHT] = true));
     let t = select::confirm_fighter(&mut s, confirm(), GameSession::step).transition;
-    assert_eq!(t, Some(Transition::Fighters(TournamentFighter::Ken, TournamentFighter::Ryu)));
+    assert_eq!(t, Some(Transition::Fighters(TournamentFighter::Ken.into(), TournamentFighter::Ryu.into())));
     s.step(idle());
     assert_eq!(s.screen(), "stage select");
     assert_eq!(tap(&mut s, confirm()), "drive");
@@ -1085,11 +1086,12 @@ fn training_against_the_cpu_starts_on_the_opponents_home_stage_and_any_stage_pic
             tap(&mut s, with(|i| i.p1.directions[LEFT] = true));
         }
         let Some(Transition::Fighters(_, p2)) = select::confirm_fighter(&mut s, confirm(), GameSession::step).transition else { panic!("the CPU select, {cpu:?}") };
-        assert_eq!(p2, cpu);
+        assert_eq!(p2, cpu.into());
+        let p2 = p2.tournament().expect("a tournament fighter");
         s.step(idle());
         assert_eq!(s.screen(), "stage select");
         let want = home_row(p2);
-        assert_eq!(home_owner(p2), OWNERS[want]);
+        assert_eq!(home_owner(p2), Some(OWNERS[want]));
         assert_eq!(tap(&mut s, confirm()), "drive");
         assert_eq!(fight_stage(&s), Some(listed(&s, want)), "{p2:?}'s home stage");
     }

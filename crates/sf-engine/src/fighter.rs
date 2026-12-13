@@ -6215,7 +6215,7 @@ impl Bus<'_> {
     /// pointer array at A5+0x401c).
     pub fn setup_cpu_opponent(&mut self) {
         let d0 = ((self.rb(0xffc003) as u32) << 1).wrapping_add(self.rb(0xffc004) as u32) << 2;
-        let player_opponent = self.dramatic_rules().map(|_| self.roster.p2)
+        let player_opponent = self.dramatic_rules().map(|_| self.roster.p2_tournament())
             .or_else(|| self.arcade_player_opponent_at_round_start());
         let moves = player_opponent
             .map_or_else(|| self.rl(self.rl(0xffc01c).wrapping_add(d0)), |opp| self.player_table(opp));
@@ -6276,7 +6276,7 @@ impl Bus<'_> {
         }
         let d0 = (((self.rb(0xffc003) as u32) << 1).wrapping_add(self.rb(0xffc004) as u32)) << 2;
         let slot = crate::roster::TournamentFighter::from_move_table(self.rl(base.wrapping_add(d0)))?;
-        if self.roster.full_cast && self.rb(MODE_DEMO) != 0 && slot == self.roster.p1 {
+        if self.roster.full_cast && self.rb(MODE_DEMO) != 0 && slot == self.roster.p1_tournament() {
             Some(crate::roster::TournamentFighter::Ryu)
         } else {
             Some(slot)
@@ -6411,8 +6411,8 @@ impl Bus<'_> {
     pub fn boss_on_struct(&self, ps: u32) -> bool {
         if let Some(rules) = self.dramatic_rules() {
             return match ps {
-                P1_STRUCT => !self.roster.p1.is_shoto(),
-                CPU_STRUCT => !self.roster.p2.is_shoto(),
+                P1_STRUCT => !self.roster.p1_tournament().is_shoto(),
+                CPU_STRUCT => !self.roster.p2_tournament().is_shoto(),
                 P2_STRUCT => !rules.ally2.is_shoto(),
                 _ => false,
             };
@@ -6421,9 +6421,9 @@ impl Bus<'_> {
             return false;
         }
         let fighter = if ps == P1_STRUCT {
-            self.roster.p1
+            self.roster.p1_tournament()
         } else if ps == P2_STRUCT {
-            self.roster.p2
+            self.roster.p2_tournament()
         } else if ps == CPU_STRUCT {
             let Some(opp) = self.arcade_player_opponent() else {
                 return false;
@@ -6486,27 +6486,27 @@ impl Bus<'_> {
     /// 1987 player table (SP14, `#266`).
     fn roster_sides(&self) -> Vec<(u32, crate::roster::TournamentFighter)> {
         if let Some(rules) = self.dramatic_rules() {
-            return vec![(P1_STRUCT, self.roster.p1), (CPU_STRUCT, self.roster.p2), (P2_STRUCT, rules.ally2)];
+            return vec![(P1_STRUCT, self.roster.p1_tournament()), (CPU_STRUCT, self.roster.p2_tournament()), (P2_STRUCT, rules.ally2)];
         }
         if !self.roster.full_cast {
             return Vec::new();
         }
         match self.rb(GAME_MODE) {
             2 => {
-                let mut sides = vec![(P1_STRUCT, self.roster.p1)];
+                let mut sides = vec![(P1_STRUCT, self.roster.p1_tournament())];
                 if let Some(opp) = self.arcade_player_opponent_at_round_start() {
                     sides.push((CPU_STRUCT, opp));
                 }
                 sides
             }
             4 => {
-                let mut sides = vec![(P2_STRUCT, self.roster.p1)];
+                let mut sides = vec![(P2_STRUCT, self.roster.p1_tournament())];
                 if let Some(opp) = self.arcade_player_opponent_at_round_start() {
                     sides.push((CPU_STRUCT, opp));
                 }
                 sides
             }
-            _ => vec![(P1_STRUCT, self.roster.p1), (P2_STRUCT, self.roster.p2)],
+            _ => vec![(P1_STRUCT, self.roster.p1_tournament()), (P2_STRUCT, self.roster.p2_tournament())],
         }
     }
 
@@ -6568,7 +6568,7 @@ impl Bus<'_> {
             self.throw_frame();
         }
         if let Some(rules) = self.dramatic_rules() {
-            for (slot, fighter) in [self.roster.p1, self.roster.p2, rules.ally2].into_iter().enumerate() {
+            for (slot, fighter) in [self.roster.p1_tournament(), self.roster.p2_tournament(), rules.ally2].into_iter().enumerate() {
                 if self.toggle_state.dramatic.health[slot] != 0 {
                     self.drive_roster_side(DRAMATIC_PLAYERS[slot], fighter);
                 }
@@ -6604,7 +6604,7 @@ impl Bus<'_> {
         }
         match self.rb(GAME_MODE) {
             2 => {
-                self.drive_roster_side(P1_STRUCT, self.roster.p1);
+                self.drive_roster_side(P1_STRUCT, self.roster.p1_tournament());
                 if let Some(opp) = self.arcade_player_opponent() {
                     self.wl(CPU_STRUCT + 2, 0xff868e);
                     self.drive_roster_side(CPU_STRUCT, opp);
@@ -6615,7 +6615,7 @@ impl Bus<'_> {
             4 => {
                 // Mode 4 is the original single-human side (Ken's struct).
                 // The selected arcade fighter is bound there without a versus join.
-                self.drive_roster_side(P2_STRUCT, self.roster.p1);
+                self.drive_roster_side(P2_STRUCT, self.roster.p1_tournament());
                 if let Some(opp) = self.arcade_player_opponent() {
                     self.wl(CPU_STRUCT + 2, self.arcade_cpu_input_copy());
                     self.drive_roster_side(CPU_STRUCT, opp);
@@ -6625,11 +6625,11 @@ impl Bus<'_> {
             }
             _ => {
                 if self.st_throw_p2_input_first() {
-                    self.drive_roster_side(P2_STRUCT, self.roster.p2);
-                    self.drive_roster_side(P1_STRUCT, self.roster.p1);
+                    self.drive_roster_side(P2_STRUCT, self.roster.p2_tournament());
+                    self.drive_roster_side(P1_STRUCT, self.roster.p1_tournament());
                 } else {
-                    self.drive_roster_side(P1_STRUCT, self.roster.p1);
-                    self.drive_roster_side(P2_STRUCT, self.roster.p2);
+                    self.drive_roster_side(P1_STRUCT, self.roster.p1_tournament());
+                    self.drive_roster_side(P2_STRUCT, self.roster.p2_tournament());
                 }
             }
         }

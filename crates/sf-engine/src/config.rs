@@ -1179,10 +1179,10 @@ impl MatchConfig {
             "ban" => self.roster.ban = crate::roster::BanFormat::from_name(quoted(key, value)?)?,
             "mode" => self.roster.mode = crate::roster::PlayMode::from_name(quoted(key, value)?)?,
             "p1" => {
-                self.roster.p1 = crate::roster::TournamentFighter::from_name(quoted(key, value)?)?
+                self.roster.p1 = crate::roster::TournamentFighter::from_name(quoted(key, value)?)?.into()
             }
             "p2" => {
-                self.roster.p2 = crate::roster::TournamentFighter::from_name(quoted(key, value)?)?
+                self.roster.p2 = crate::roster::TournamentFighter::from_name(quoted(key, value)?)?.into()
             }
             "country" => {
                 self.roster.country =
@@ -1384,8 +1384,8 @@ impl MatchConfig {
             self.roster.secret_intrusions,
             self.roster.ban.slug(),
             self.roster.mode.slug(),
-            self.roster.p1.name(),
-            self.roster.p2.name(),
+            self.roster.p1_tournament().name(),
+            self.roster.p2_tournament().name(),
             self.roster.country.name(),
             self.p1_scheme.slug(),
             self.p2_scheme.slug(),

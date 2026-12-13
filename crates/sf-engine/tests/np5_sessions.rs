@@ -417,7 +417,7 @@ fn each_local_p1_controls_its_assigned_fighter_and_both_locks_reach_a_real_rollb
     let picked = pair.confirm_fighter(1);
     assert_eq!(
         picked,
-        Some(Transition::Picked(TournamentFighter::Ken)),
+        Some(Transition::Picked(TournamentFighter::Ken.into())),
         "the client's physical P1 locks the assigned P2 fighter, never the host's P1"
     );
     assert!(
@@ -496,8 +496,8 @@ fn each_local_p1_controls_its_assigned_fighter_and_both_locks_reach_a_real_rollb
         let fight = peer.fight().unwrap();
         assert_eq!(
             (
-                fight.setup().config.roster.p1,
-                fight.setup().config.roster.p2
+                fight.setup().config.roster.p1_tournament(),
+                fight.setup().config.roster.p2_tournament()
             ),
             (TournamentFighter::Ryu, TournamentFighter::Ken)
         );
@@ -928,7 +928,7 @@ fn dropped_vote_and_epoch_messages_recover_and_reselect_resets_both_locks() {
     let client = pair.confirm_fighter(1);
     assert_eq!(
         client,
-        Some(Transition::Picked(TournamentFighter::Ken)),
+        Some(Transition::Picked(TournamentFighter::Ken.into())),
         "Reselect clears the previous client lock"
     );
     assert!(pair.peers.iter().all(|peer| peer.fight().is_none()));
@@ -1009,7 +1009,7 @@ fn assert_shared_stage_back(mut pair: Pair, picker: usize) {
     let chosen = pair.confirm_fighter(0);
     assert_eq!(
         chosen,
-        Some(Transition::Picked(TournamentFighter::Ryu)),
+        Some(Transition::Picked(TournamentFighter::Ryu.into())),
         "a delayed old character lock cannot relock P2 after Stage Back"
     );
 }

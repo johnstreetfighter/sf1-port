@@ -3751,7 +3751,7 @@ fn awakening_arcade(
 ) -> Fight {
     let mut config = MatchConfig::from_preset(preset);
     config.roster.mode = PlayMode::Arcade;
-    config.roster.p1 = fighter;
+    config.roster.p1 = fighter.into();
     config.p2_fair_cpu = fighter == TournamentFighter::Sagat;
     let mut fight = Fight::start_banked(
         &assets.maincpu,

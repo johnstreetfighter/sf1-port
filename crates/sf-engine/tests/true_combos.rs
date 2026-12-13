@@ -196,7 +196,7 @@ fn local(mut s: GameSession, p1: TournamentFighter, p2: TournamentFighter) -> Ga
     }
     assert_eq!(
         select::confirm_fighter(&mut s, with(|i| i.menu.confirm = true), tap).transition,
-        Some(Transition::Picked(p1))
+        Some(Transition::Picked(p1.into()))
     );
     // P2's cursor starts on Ken (row 0, col 1).
     let at2 = TournamentFighter::ALL
@@ -214,7 +214,7 @@ fn local(mut s: GameSession, p1: TournamentFighter, p2: TournamentFighter) -> Ga
         tap(&mut s, with(|i| i.p2.directions[RIGHT] = true));
     }
     let out = select::confirm_fighter(&mut s, with(|i| i.p2.buttons[0] = true), GameSession::step);
-    assert_eq!(out.transition, Some(Transition::Fighters(p1, p2)));
+    assert_eq!(out.transition, Some(Transition::Fighters(p1.into(), p2.into())));
     s.step(idle());
     until(&mut s, "country select", 40);
     tap(&mut s, with(|i| i.p1.buttons[0] = true));

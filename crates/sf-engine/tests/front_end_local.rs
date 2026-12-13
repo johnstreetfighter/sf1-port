@@ -145,8 +145,8 @@ fn every_fighter_on_either_side_is_bound_and_plays_a_clean_first_round() {
         for (p1, p2) in [(fighter, other), (other, fighter)] {
             let mut cfg = MatchConfig::default();
             cfg.roster.mode = PlayMode::Versus;
-            cfg.roster.p1 = p1;
-            cfg.roster.p2 = p2;
+            cfg.roster.p1 = p1.into();
+            cfg.roster.p2 = p2.into();
             let mut m = PowerOnMachine::new(a.maincpu.clone())
                 .with_match_config(cfg)
                 .with_data_bank(bank.clone());
@@ -275,13 +275,13 @@ fn local_walk_sagat_against_gen_rematch_and_back_to_the_attract() {
     for d in [DOWN, RIGHT, RIGHT, RIGHT, RIGHT, RIGHT] {
         assert_eq!(tap(&mut s, stick(d)).transition, Some(Transition::CursorMoved));
     }
-    assert_eq!(select::confirm_fighter(&mut s, confirm(), tap).transition, Some(Transition::Picked(TournamentFighter::Sagat)));
+    assert_eq!(select::confirm_fighter(&mut s, confirm(), tap).transition, Some(Transition::Picked(TournamentFighter::Sagat.into())));
     // P2 picks with P2's own stick and LP: from Ken down to Gen.
     tap(&mut s, p2_stick(DOWN));
     let out = select::confirm_fighter(&mut s, p2_lp(), GameSession::step);
     assert_eq!(
         out.transition,
-        Some(Transition::Fighters(TournamentFighter::Sagat, TournamentFighter::Gen))
+        Some(Transition::Fighters(TournamentFighter::Sagat.into(), TournamentFighter::Gen.into()))
     );
     assert_eq!(out.screen, "drive", "the hidden drive shows black");
     assert!(out.frame.argb.iter().all(|&p| p == 0xff00_0000));

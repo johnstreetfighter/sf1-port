@@ -57,10 +57,10 @@ fn banked_fight(dramatic: Option<(LifebarMode, bool)>) -> (Assets, Fight) {
     let assets = assets.with_sprite_bank(&art.bank);
     let mut config = MatchConfig::from_preset(RulesetPreset::DefinitiveOverhaul);
     config.roster.mode = PlayMode::Versus;
-    config.roster.p1 = TournamentFighter::Ryu;
-    config.roster.p2 = TournamentFighter::Ken;
+    config.roster.p1 = TournamentFighter::Ryu.into();
+    config.roster.p2 = TournamentFighter::Ken.into();
     if let Some((lifebar, friendly_fire)) = dramatic {
-        config.roster.p2 = TournamentFighter::Sagat;
+        config.roster.p2 = TournamentFighter::Sagat.into();
         config.dramatic = Some(DramaticRules {
             co_op: true,
             ally2: TournamentFighter::Ken,

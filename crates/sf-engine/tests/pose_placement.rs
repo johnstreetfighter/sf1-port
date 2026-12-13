@@ -210,9 +210,9 @@ fn at_control_seed(
         assert_eq!(
             got,
             Some(if pick == 0 {
-                Transition::Picked(p1)
+                Transition::Picked(p1.into())
             } else {
-                Transition::Fighters(p1, p2)
+                Transition::Fighters(p1.into(), p2.into())
             })
         );
     }

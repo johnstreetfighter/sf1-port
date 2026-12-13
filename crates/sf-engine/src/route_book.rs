@@ -728,8 +728,8 @@ pub fn opening(
     };
     let mut config = MatchConfig::definitive();
     config.roster.mode = PlayMode::Training;
-    config.roster.p1 = fighter;
-    config.roster.p2 = defender;
+    config.roster.p1 = fighter.into();
+    config.roster.p2 = defender.into();
     config.roster.what_if_styles = true;
     config.fill_meters = true;
     let setup = FightSetup {

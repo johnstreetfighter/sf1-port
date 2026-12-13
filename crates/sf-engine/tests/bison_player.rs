@@ -162,12 +162,12 @@ fn to_fight_screen(mut s: GameSession) -> GameSession {
     }
     assert_eq!(
         select::confirm_fighter(&mut s, with(|i| i.menu.confirm = true), tap).transition,
-        Some(Transition::Picked(TournamentFighter::Sagat))
+        Some(Transition::Picked(TournamentFighter::Sagat.into()))
     );
     let out = select::confirm_fighter(&mut s, with(|i| i.p2.buttons[0] = true), GameSession::step);
     assert_eq!(
         out.transition,
-        Some(Transition::Fighters(TournamentFighter::Sagat, TournamentFighter::Ken))
+        Some(Transition::Fighters(TournamentFighter::Sagat.into(), TournamentFighter::Ken.into()))
     );
     s.step(idle());
     until(&mut s, "country select", 40);

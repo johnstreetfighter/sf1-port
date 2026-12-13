@@ -65,23 +65,23 @@ impl Bus<'_> {
     pub fn mirror_match(&self) -> Option<(&'static MirrorPalette, u32)> {
         let r = &self.roster;
         if let Some(rules) = self.dramatic_rules() {
-            if rules.ally2 == r.p1 || rules.ally2 == r.p2 {
+            if rules.ally2 == r.p1_tournament() || rules.ally2 == r.p2_tournament() {
                 return Some((mirror_palette::for_fighter(rules.ally2.name())?, P2_STRUCT));
             }
-            if r.p1 == r.p2 {
-                return Some((mirror_palette::for_fighter(r.p2.name())?, CPU_STRUCT));
+            if r.p1_tournament() == r.p2_tournament() {
+                return Some((mirror_palette::for_fighter(r.p2_tournament().name())?, CPU_STRUCT));
             }
             return None;
         }
-        if self.preset == RulesetPreset::Faithful1987 || !r.full_cast || r.p1 != r.p2 {
+        if self.preset == RulesetPreset::Faithful1987 || !r.full_cast || r.p1_tournament() != r.p2_tournament() {
             return None;
         }
         let side = match (r.mode, self.rb(GAME_MODE)) {
             (PlayMode::Versus | PlayMode::Training, 1) => P2_STRUCT,
-            (PlayMode::Training, 2) if self.rl(CPU_STRUCT + 0x12) == r.p2.move_table() => CPU_STRUCT,
+            (PlayMode::Training, 2) if self.rl(CPU_STRUCT + 0x12) == r.p2_tournament().move_table() => CPU_STRUCT,
             _ => return None,
         };
-        Some((mirror_palette::for_fighter(r.p2.name())?, side))
+        Some((mirror_palette::for_fighter(r.p2_tournament().name())?, side))
     }
 
     /// One machine frame of the gate: see the module docs. Nothing outside a

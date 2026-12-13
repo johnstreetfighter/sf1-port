@@ -999,9 +999,9 @@ impl Fight {
     pub fn player_fighter(&self, side: usize) -> TournamentFighter {
         let roster = self.setup.config.roster;
         if side == 0 {
-            roster.p1
+            roster.p1_tournament()
         } else {
-            self.setup.config.dramatic.map_or(roster.p2, |rules| rules.ally2)
+            self.setup.config.dramatic.map_or(roster.p2_tournament(), |rules| rules.ally2)
         }
     }
 
@@ -1171,8 +1171,8 @@ impl Fight {
         config.p1_scheme = self.setup.config.p1_scheme;
         config.p2_scheme = self.setup.config.p2_scheme;
         config.roster.mode = self.setup.config.roster.mode;
-        config.roster.p1 = self.setup.config.roster.p1;
-        config.roster.p2 = self.setup.config.roster.p2;
+        config.roster.p1 = (self.setup.config.roster.p1_tournament()).into();
+        config.roster.p2 = (self.setup.config.roster.p2_tournament()).into();
         config.fill_meters = self.setup.config.fill_meters;
         // Who plays P2's pad, and the match settings, are the fight's.
         config.p2_fair_cpu = self.setup.config.p2_fair_cpu;

@@ -27,7 +27,7 @@ use sf_video::stage_preview::{StagePreview, StagePreviews};
 use super::draw::{fit, framed_wide_at};
 use super::fight::FightKind;
 use super::Transition;
-use crate::roster::{MenuInput, StagePick, TournamentFighter};
+use crate::roster::{MenuInput, RosterFighter, StagePick, TournamentFighter};
 
 use self::motion::{Direction, StageMotion};
 
@@ -95,12 +95,14 @@ pub fn random_pick(stages: &[StageListing], seed: u32) -> StagePick {
 
 /// The owner of the stage a fighter's opponent is sent to: a fighter's own
 /// stage, and for Ryu and Ken, who have none, a stage of their home
-/// country (Retsu's in Japan, Joe's in the USA).
-pub fn home_owner(fighter: TournamentFighter) -> &'static str {
-    match fighter {
-        TournamentFighter::Ryu => "Retsu",
-        TournamentFighter::Ken => "Joe",
-        other => other.name(),
+/// country (Retsu's in Japan, Joe's in the USA). A bonus challenger has no
+/// stage of his own until his wave ships one, so he has no home stage: `None`.
+pub fn home_owner(fighter: impl Into<RosterFighter>) -> Option<&'static str> {
+    match fighter.into() {
+        RosterFighter::Tournament(TournamentFighter::Ryu) => Some("Retsu"),
+        RosterFighter::Tournament(TournamentFighter::Ken) => Some("Joe"),
+        RosterFighter::Tournament(other) => Some(other.name()),
+        RosterFighter::Bonus(_) => None,
     }
 }
 
@@ -118,7 +120,10 @@ impl StageScreen {
         picker: usize,
         played: Option<StagePick>,
     ) -> Option<Self> {
-        let home = || stages.iter().position(|s| s.owner.eq_ignore_ascii_case(home_owner(p2)));
+        let home = || {
+            let owner = home_owner(p2)?;
+            stages.iter().position(|s| s.owner.eq_ignore_ascii_case(owner))
+        };
         let cursor = match played {
             Some(StagePick::Bank(index)) => stages.iter().position(|s| s.index == index),
             None => None,
@@ -403,5 +408,21 @@ fn blank_or_random(argb: &mut [u32], to: Rect, random: bool, mark: u32) {
 fn put(argb: &mut [u32], x: usize, y: usize, color: u32) {
     if x < WIDTH && y < HEIGHT {
         argb[y * WIDTH + x] = color;
+    }
+}
+
+#[cfg(test)]
+mod home_owner_tests {
+    use super::*;
+    use crate::roster::BonusChallenger;
+
+    #[test]
+    fn home_stages_follow_the_tournament_rule_and_challengers_have_none() {
+        assert_eq!(home_owner(TournamentFighter::Ryu), Some("Retsu"));
+        assert_eq!(home_owner(TournamentFighter::Ken), Some("Joe"));
+        assert_eq!(home_owner(TournamentFighter::Sagat), Some("Sagat"));
+        for challenger in BonusChallenger::ALL {
+            assert_eq!(home_owner(challenger), None, "{challenger:?}");
+        }
     }
 }

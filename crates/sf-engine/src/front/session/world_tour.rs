@@ -73,8 +73,8 @@ impl GameSession {
             return;
         };
         let mut config = self.world_tour_config();
-        config.roster.p1 = fighter;
-        config.roster.p2 = boss;
+        config.roster.p1 = fighter.into();
+        config.roster.p2 = boss.into();
         config.roster.stage = Some(StagePick::Bank(stage));
         let loaned_style =
             matches!(node.mission, MissionKind::EraStyleMastery { .. }) || node.is_finale();

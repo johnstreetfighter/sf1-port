@@ -141,7 +141,7 @@ fn training_under(a: Assets, config: MatchConfig, dummy: bool, moves: usize, set
         tap(&mut s, down());
     }
     assert_eq!(tap(&mut s, confirm()).screen, "select");
-    assert_eq!(select::confirm_fighter(&mut s, confirm(), tap).transition, Some(Transition::Picked(TournamentFighter::Ryu)));
+    assert_eq!(select::confirm_fighter(&mut s, confirm(), tap).transition, Some(Transition::Picked(TournamentFighter::Ryu.into())));
     for _ in 0..moves {
         tap(&mut s, with(|i| i.p1.directions[0] = true));
     }
@@ -434,7 +434,8 @@ fn training_against_a_cpu_fights_the_chosen_opponent_and_runs_on_with_no_match_e
     let Some(Transition::Fighters(p1, opponent)) = out.transition else {
         panic!("Training picks two fighters, got {:?}", out.transition)
     };
-    assert_eq!(p1, TournamentFighter::Ryu);
+    let opponent = opponent.tournament().expect("a tournament fighter");
+    assert_eq!(p1, TournamentFighter::Ryu.into());
     let flag = FIRST_OPPONENT_TABLES.iter().position(|&t| t == opponent.move_table());
     assert!(flag.is_some(), "{opponent:?} is a flag's first opponent");
     assert_eq!(out.screen, "drive");
@@ -461,7 +462,7 @@ fn a_training_dummy_never_moves_and_the_fight_runs_on_with_no_match_end() {
     let Some(a) = assets() else { return };
     let mut s = training(a, true, 0); // P1 Ryu, the dummy Ken (where its cursor starts)
     let out = select::confirm_fighter(&mut s, confirm(), GameSession::step);
-    assert_eq!(out.transition, Some(Transition::Fighters(TournamentFighter::Ryu, TournamentFighter::Ken)));
+    assert_eq!(out.transition, Some(Transition::Fighters(TournamentFighter::Ryu.into(), TournamentFighter::Ken.into())));
     while s.screen() != "country select" {
         s.step(idle());
     }
@@ -705,7 +706,7 @@ fn the_settings_box_moves_cycles_and_saves_its_rows_and_steps_no_frames() {
         assert_eq!(s.fight_machine().unwrap().match_config().preset, preset);
         assert_eq!(s.fight().unwrap().setup().config.preset, preset);
         let cfg = s.fight_machine().unwrap().match_config();
-        assert_eq!((cfg.roster.p1, cfg.roster.p2), (TournamentFighter::Ryu, TournamentFighter::Ken));
+        assert_eq!((cfg.roster.p1_tournament(), cfg.roster.p2_tournament()), (TournamentFighter::Ryu, TournamentFighter::Ken));
     }
     let shown = settled_value(&mut s);
     let value = short_preset_name(preset);

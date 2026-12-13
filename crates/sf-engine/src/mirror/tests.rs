@@ -26,8 +26,8 @@ fn same_fighter(f: TournamentFighter, mode: PlayMode) -> MatchConfig {
     let mut config = MatchConfig::default();
     config.roster.full_cast = true;
     config.roster.mode = mode;
-    config.roster.p1 = f;
-    config.roster.p2 = f;
+    config.roster.p1 = f.into();
+    config.roster.p2 = f.into();
     config
 }
 
@@ -65,7 +65,7 @@ fn the_gate_acts_only_in_a_same_fighter_fight_outside_faithful_1987() {
                 for game_mode in [0u8, 1, 2, 4] {
                     let mut config = same_fighter(ryu, mode);
                     config.roster.full_cast = full_cast;
-                    config.roster.p2 = if same { ryu } else { TournamentFighter::Ken };
+                    config.roster.p2 = (if same { ryu } else { TournamentFighter::Ken }).into();
                     let (mut program, mut state) = world(config);
                     let mut bus = program.bus(&mut state);
                     bus.wb(GAME_MODE, game_mode);
@@ -100,8 +100,8 @@ fn the_gate_acts_only_in_a_same_fighter_fight_outside_faithful_1987() {
             let mut config = MatchConfig::faithful();
             config.roster.mode = mode;
             config.roster.full_cast = full_cast;
-            config.roster.p1 = ryu;
-            config.roster.p2 = ryu;
+            config.roster.p1 = ryu.into();
+            config.roster.p2 = ryu.into();
             let (mut program, mut state) = world(config);
             let mut bus = program.bus(&mut state);
             bus.wb(GAME_MODE, 1);
@@ -188,14 +188,14 @@ fn nothing_changes_outside_a_same_fighter_fight() {
     for mode in [PlayMode::Versus, PlayMode::Training] {
         let mut faithful = MatchConfig::faithful();
         faithful.roster.mode = mode;
-        faithful.roster.p1 = ryu;
-        faithful.roster.p2 = ryu;
+        faithful.roster.p1 = ryu.into();
+        faithful.roster.p2 = ryu.into();
         cases.push(("Faithful 1987", faithful, 1));
         let mut faithful_cast = faithful;
         faithful_cast.roster.full_cast = true;
         cases.push(("Faithful 1987 with FULL CAST on", faithful_cast, 1));
         let mut two = same_fighter(ryu, mode);
-        two.roster.p2 = TournamentFighter::Ken;
+        two.roster.p2 = TournamentFighter::Ken.into();
         cases.push(("two fighters", two, 1));
         let mut no_cast = same_fighter(ryu, mode);
         no_cast.roster.full_cast = false;

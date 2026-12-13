@@ -156,7 +156,7 @@ fn cpu_fight_with_era(
     for _ in 0..(at(p1) % 6) {
         tap(&mut s, stick(RIGHT));
     }
-    assert_eq!(select::confirm_fighter(&mut s, confirm(), tap).transition, Some(Transition::Picked(p1)));
+    assert_eq!(select::confirm_fighter(&mut s, confirm(), tap).transition, Some(Transition::Picked(p1.into())));
     // The opponent's cursor starts on Ken (row 0, col 1), the first fighter
     // after Ryu the fair CPU can play.
     let to = at(cpu);
@@ -182,7 +182,7 @@ fn cpu_fight_with_era(
     } else {
         select::confirm_fighter(&mut s, confirm(), GameSession::step)
     };
-    assert_eq!(out.transition, Some(Transition::Fighters(p1, cpu)));
+    assert_eq!(out.transition, Some(Transition::Fighters(p1.into(), cpu.into())));
     s.step(idle());
     let mut f = 0;
     while s.fight_machine().map(flow_position) != Some(FIGHT_LOOP) {
@@ -898,11 +898,11 @@ fn under_an_overhaul_preset_the_cpu_can_be_any_fighter_the_1987_player_code_runs
     tap(&mut s, stick(DOWN));
     tap(&mut s, confirm());
     tap(&mut s, confirm());
-    assert_eq!(tap(&mut s, confirm()).transition, Some(Transition::Picked(TournamentFighter::Ryu)));
+    assert_eq!(tap(&mut s, confirm()).transition, Some(Transition::Picked(TournamentFighter::Ryu.into())));
     assert_eq!(tap(&mut s, stick(RIGHT)).transition, None, "no live opponent right of Ken");
     assert_eq!(tap(&mut s, stick(DOWN)).transition, None, "nor below");
     assert_eq!(tap(&mut s, stick(LEFT)).transition, Some(Transition::CursorMoved));
-    assert_eq!(s.step(confirm()).transition, Some(Transition::Fighters(TournamentFighter::Ryu, TournamentFighter::Ryu)));
+    assert_eq!(s.step(confirm()).transition, Some(Transition::Fighters(TournamentFighter::Ryu.into(), TournamentFighter::Ryu.into())));
     // With it, Retsu, Geki and Joe too.
     let a = assets().unwrap();
     let Some(art) = art(&a) else { return };
@@ -925,7 +925,7 @@ fn faithful_1987_training_keeps_capcoms_cpu() {
     tap(&mut s, confirm()); // Ryu
     let out = s.step(confirm()); // the first live opponent, a flag's first CPU
     let Some(Transition::Fighters(_, opponent)) = out.transition else { panic!("{:?}", out.transition) };
-    assert!(!opponent.is_shoto());
+    assert!(!opponent.tournament().expect("a tournament fighter").is_shoto());
     let mut f = 0;
     while s.fight_machine().map(flow_position) != Some(FIGHT_LOOP) {
         s.step(idle());

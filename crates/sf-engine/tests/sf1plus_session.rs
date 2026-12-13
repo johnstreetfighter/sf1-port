@@ -65,8 +65,8 @@ fn local(
     mut config: MatchConfig,
 ) -> Fight {
     config.roster.mode = PlayMode::Versus;
-    config.roster.p1 = fighter;
-    config.roster.p2 = TournamentFighter::Ken;
+    config.roster.p1 = fighter.into();
+    config.roster.p2 = TournamentFighter::Ken.into();
     let mut fight = Fight::start_banked(
         &assets.maincpu,
         FightSetup {

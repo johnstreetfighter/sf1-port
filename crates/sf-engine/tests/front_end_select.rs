@@ -348,7 +348,7 @@ fn local_shows_both_busts_and_two_cursors_that_move_at_once_share_tiles_lock_and
 
     // Locking just 1P leaves its own brackets bright through 2P's dim phase.
     let locked = select::confirm_fighter(&mut s, p1_lp(), tap);
-    assert_eq!(locked.transition, Some(Transition::Picked(TournamentFighter::Gen)));
+    assert_eq!(locked.transition, Some(Transition::Picked(TournamentFighter::Gen.into())));
     let (panel_x, panel_y, panel_w, _) = l.panel_rect(0);
     for y in panel_y + 2..panel_y + 7 {
         for x in [panel_x, panel_x + 1, panel_x + panel_w - 2, panel_x + panel_w - 1] {
@@ -365,15 +365,15 @@ fn local_shows_both_busts_and_two_cursors_that_move_at_once_share_tiles_lock_and
     assert_cursor(&unlocked, &l, 7, 0, true, false);
     tap(&mut s, p1(LEFT)); // P1 to Lee
     // P1 locks Lee: P1's stick no longer moves; back unlocks it.
-    assert_eq!(select::confirm_fighter(&mut s, p1_lp(), tap).transition, Some(Transition::Picked(TournamentFighter::Lee)));
+    assert_eq!(select::confirm_fighter(&mut s, p1_lp(), tap).transition, Some(Transition::Picked(TournamentFighter::Lee.into())));
     assert_eq!(tap(&mut s, p1(RIGHT)).transition, None);
     assert_cursor(&s.step(idle()), &l, 6, 0, false, true);
     assert_eq!(tap(&mut s, p1_lk()).transition, Some(Transition::Unpicked));
     assert_eq!(tap(&mut s, p1(UP)).transition, Some(Transition::CursorMoved)); // to Ryu
     // P2 locks Gen, then P1 locks Ryu: the screen moves on at once.
-    assert_eq!(select::confirm_fighter(&mut s, p2_lp(), tap).transition, Some(Transition::Picked(TournamentFighter::Gen)));
+    assert_eq!(select::confirm_fighter(&mut s, p2_lp(), tap).transition, Some(Transition::Picked(TournamentFighter::Gen.into())));
     let out = select::confirm_fighter(&mut s, p1_lp(), GameSession::step);
-    assert_eq!(out.transition, Some(Transition::Fighters(TournamentFighter::Ryu, TournamentFighter::Gen)));
+    assert_eq!(out.transition, Some(Transition::Fighters(TournamentFighter::Ryu.into(), TournamentFighter::Gen.into())));
     assert_eq!(out.screen, "drive");
 }
 
@@ -475,7 +475,7 @@ fn a_mirror_match_is_offered_only_where_the_ladder_report_found_it_clean() {
     for _ in 0..4 {
         tap(&mut s, p1(RIGHT));
     }
-    assert_eq!(select::confirm_fighter(&mut s, p1_lp(), tap).transition, Some(Transition::Picked(TournamentFighter::Joe)));
+    assert_eq!(select::confirm_fighter(&mut s, p1_lp(), tap).transition, Some(Transition::Picked(TournamentFighter::Joe.into())));
     tap(&mut s, p2(RIGHT)); // Retsu
     tap(&mut s, p2(RIGHT)); // Geki
     let out = tap(&mut s, p2(RIGHT)); // onto Joe
@@ -483,13 +483,13 @@ fn a_mirror_match_is_offered_only_where_the_ladder_report_found_it_clean() {
     assert_cursor(&out, &l, 4, 0, true, true);
     assert_moving_cursor(&out, &l, 4, 1, true);
     let out = select::confirm_fighter(&mut s, p2_lp(), GameSession::step);
-    assert_eq!(out.transition, Some(Transition::Fighters(TournamentFighter::Joe, TournamentFighter::Joe)));
+    assert_eq!(out.transition, Some(Transition::Fighters(TournamentFighter::Joe.into(), TournamentFighter::Joe.into())));
     // Ryu's mirror is clean too: both may lock Ryu.
     let (mut s, _) = to_select(load_assets(ROMS, MANIFEST).unwrap(), MatchConfig::default(), true);
     select::confirm_fighter(&mut s, p1_lp(), tap);
     tap(&mut s, p2(LEFT));
     let out = select::confirm_fighter(&mut s, p2_lp(), GameSession::step);
-    assert_eq!(out.transition, Some(Transition::Fighters(TournamentFighter::Ryu, TournamentFighter::Ryu)));
+    assert_eq!(out.transition, Some(Transition::Fighters(TournamentFighter::Ryu.into(), TournamentFighter::Ryu.into())));
 }
 
 #[test]
@@ -523,7 +523,7 @@ fn without_the_art_pack_the_ten_bosses_are_greyed_out_on_every_select_with_a_log
     assert_eq!(tap(&mut s, p1(DOWN)).transition, None, "second row skipped");
     select::confirm_fighter(&mut s, p1_lp(), tap); // P1 Ryu
     let out = select::confirm_fighter(&mut s, p2_lp(), GameSession::step); // P2 Ken
-    assert_eq!(out.transition, Some(Transition::Fighters(TournamentFighter::Ryu, TournamentFighter::Ken)));
+    assert_eq!(out.transition, Some(Transition::Fighters(TournamentFighter::Ryu.into(), TournamentFighter::Ken.into())));
     while s.screen() != "country select" {
         s.step(idle());
     }
@@ -556,7 +556,7 @@ fn faithful_1987_local_is_ryu_against_ken_on_the_two_country_screen() {
     let (mut s, _) = to_select(a, faithful, true);
     tap(&mut s, p1_lp());
     let out = s.step(p2_lp());
-    assert_eq!(out.transition, Some(Transition::Fighters(TournamentFighter::Ryu, TournamentFighter::Ken)));
+    assert_eq!(out.transition, Some(Transition::Fighters(TournamentFighter::Ryu.into(), TournamentFighter::Ken.into())));
     let mut f = 0;
     while s.screen() != "country select" {
         s.step(idle());
