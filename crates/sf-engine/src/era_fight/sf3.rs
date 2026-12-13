@@ -257,19 +257,6 @@ fn shoto_art(fighter: TournamentFighter, revision: Revision, index: usize) -> Op
     Some(art)
 }
 
-pub(crate) fn style_art(
-    fighter: TournamentFighter,
-    revision: Revision,
-    loadout: Loadout,
-) -> Option<(&'static str, u8)> {
-    let index = art_index(loadout)?;
-    if let Some(art) = shoto_art(fighter, revision, index) {
-        return Some((art.name, art.stocks));
-    }
-    let kit = super::what_if::kit(fighter, EraFamily::Sf3, false)?;
-    Some((kit.supers[index], 3))
-}
-
 impl EraFighterState {
     fn sf3_art(&self) -> Option<Art> {
         if self.style.family != EraFamily::Sf3 || self.max_sub_hp == 0 {

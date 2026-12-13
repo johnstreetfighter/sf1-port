@@ -1,6 +1,6 @@
 //! The three spinners inside a Character Select portrait.
 
-use sf_video::compositor::{darken, fallback_text, ink, outline, RomFont};
+use sf_video::compositor::{fallback_text, ink, outline, RomFont};
 use sf_video::render::WIDTH;
 
 use crate::dramatic::DramaticRules;
@@ -8,9 +8,7 @@ use crate::era::{
     listed_families, listed_revisions, loadouts, EraFamily, Loadout, Revision, StylePick,
 };
 use crate::roster::{MenuInput, TournamentFighter};
-use crate::era_fight::sf3::style_art;
 
-use super::draw::fit;
 
 const ERA_ORDER: [EraFamily; 9] = [
     EraFamily::Sf1Plus,
@@ -200,52 +198,161 @@ impl StyleCard {
         self.pick = StylePick::for_revision(revision, self.loadouts[0]);
     }
 
+    /// The labelless card (#334) low in `panel`, the side's large frame: a
+    /// backing tinted in the side's colour over the portrait's lower part
+    /// only, a border and a gem clasp in that colour, and the three values
+    /// between their arrows, the era's with a pip per listed era under it.
+    /// The active row is gold, flashing, and underlined.
     pub(super) fn render(
         &self,
         argb: &mut [u32],
         font: &RomFont<'_>,
         panel: (usize, usize, usize, usize),
         side_ink: u8,
+        frame: u32,
     ) {
-        let (x, y, w, h) = panel;
-        darken(argb, x + 2, y + 2, w - 4, h - 4);
-        let lengths = self.row_lengths();
-        let labels = ["ERA", "REV", "LOAD"];
-        let values = [
-            self.pick.family.name(),
-            revision_label(self.pick.revision),
-            loadout_label(self.pick),
-        ];
-        let accent = font.pen(side_ink, 0);
-        for (i, (label, value)) in labels.into_iter().zip(values).enumerate() {
-            let row_y = y + 11 + 17 * i;
-            let active = self.row == i;
-            let color = if active {
-                accent
-            } else {
-                font.pen(if lengths[i] > 1 { ink::BLUE } else { ink::DIM }, 0)
-            };
-            outline(
-                argb,
-                x + 5,
-                row_y,
-                w - 10,
-                13,
-                if active { color } else { font.pen(ink::DIM, 1) },
-            );
-            fallback_text(argb, x + 9, row_y + 4, label, color, 1);
-            let value_x = x + 33;
-            let value_w = w - 40;
-            if lengths[i] > 1 {
-                fallback_text(argb, value_x, row_y + 4, "<", color, 1);
-                fallback_text(argb, value_x + value_w - ADVANCE, row_y + 4, ">", color, 1);
-            }
-            centered(argb, value_x, row_y + 4, value_w, value, color);
-        }
-        let footer = fit(&summary(self.fighter, self.pick), (w - 6) / ADVANCE);
-        centered(argb, x, y + 69, w, &footer, font.pen(ink::GOLD_A, 0));
-        centered(argb, x, y + 87, w, "CONFIRM / START: LOCK", accent);
+        self.draw(argb, panel, CardInk::new(font, side_ink), frame);
     }
+
+    fn values(&self) -> [&'static str; 3] {
+        [self.pick.family.name(), revision_label(self.pick.revision), loadout_label(self.pick)]
+    }
+
+    fn draw(&self, argb: &mut [u32], panel: (usize, usize, usize, usize), ink: CardInk, frame: u32) {
+        self.draw_with_values(argb, panel, ink, frame, self.values());
+    }
+
+    fn draw_with_values(
+        &self,
+        argb: &mut [u32],
+        panel: (usize, usize, usize, usize),
+        ink: CardInk,
+        frame: u32,
+        values: [&str; 3],
+    ) {
+        let rect @ (cx, cy, cw, ch) = card_rect(panel);
+        // The backing: an eighth of the portrait's brightness, a sixth of
+        // the side's colour in it.
+        for yy in cy..cy + ch {
+            for p in &mut argb[yy * WIDTH + cx..yy * WIDTH + cx + cw] {
+                let under = *p;
+                *p = [16, 8, 0].into_iter().fold(0xff00_0000, |colour, shift| {
+                    let v = ((under >> shift & 0xff) / 8 * 5 + (ink.side >> shift & 0xff)) / 6;
+                    colour | (v << shift)
+                });
+            }
+        }
+        outline(argb, cx, cy, cw, ch, ink.side);
+        gem(argb, cx + cw / 2, cy, ink);
+        let lengths = self.row_lengths();
+        let bright = (frame / FLASH) % 2 == 0;
+        for (i, (value, row_y)) in values.into_iter().zip(row_tops(cy)).enumerate() {
+            let active = self.row == i;
+            let colour = match (active, bright) {
+                (true, true) => ink.gold,
+                (true, false) => ink.gold_dim,
+                _ if lengths[i] > 1 => ink.light,
+                _ => ink.dim,
+            };
+            let text_w = ADVANCE * value.chars().count();
+            let vx = cx + (cw - text_w) / 2;
+            fallback_text(argb, vx, row_y, value, colour, 1);
+            if lengths[i] > 1 {
+                fallback_text(argb, vx - ARROW_GAP, row_y, "<", colour, 1);
+                fallback_text(argb, vx + text_w + ARROW_GAP - ADVANCE, row_y, ">", colour, 1);
+            }
+            if active {
+                let (x0, x1) = row_span(cx, cw, value);
+                argb[(row_y + 6) * WIDTH + x0..(row_y + 6) * WIDTH + x1].fill(ink.gold);
+            }
+        }
+        let lit = if self.row == 0 { ink.gold } else { ink.side };
+        for ((x, y), family) in pip_positions(self, rect).into_iter().zip(&self.families) {
+            let colour = if *family == self.pick.family { lit } else { ink.dim };
+            for dy in 0..PIP {
+                argb[(y + dy) * WIDTH + x..(y + dy) * WIDTH + x + PIP].fill(colour);
+            }
+        }
+    }
+}
+
+/// The colours a card is drawn in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct CardInk {
+    /// The side's colour: the backing's tint, the border, the gem.
+    side: u32,
+    /// Rows with more than one choice.
+    light: u32,
+    /// Rows with one choice, and the unlit pips.
+    dim: u32,
+    /// The active row, its underline and the lit pip.
+    gold: u32,
+    /// The active row's other flash phase.
+    gold_dim: u32,
+}
+
+impl CardInk {
+    fn new(font: &RomFont<'_>, side_ink: u8) -> Self {
+        CardInk {
+            side: font.pen(side_ink, 2),
+            light: font.pen(side_ink, 0),
+            dim: font.pen(ink::DIM, 0),
+            gold: font.pen(ink::GOLD_A, 0),
+            gold_dim: font.pen(ink::GOLD_A, 2),
+        }
+    }
+}
+
+/// A value row's height, and the strip of era pips under the first.
+const ROW: usize = 9;
+const PIP_STRIP: usize = 5;
+const PIP: usize = 2;
+const PIP_PITCH: usize = 4;
+/// The card: a 4-pixel margin, the three rows and the pip strip.
+const CARD_H: usize = 4 + ROW + PIP_STRIP + 2 * ROW + 3;
+/// From a value's left edge to its `<`, and from its right edge to its `>`.
+const ARROW_GAP: usize = 7;
+/// Frames per phase of the active row's flash (the grid cursor's pace).
+const FLASH: u32 = 15;
+
+/// The card's rectangle in `panel`: the portrait's lower part, four pixels
+/// in from the frame.
+fn card_rect((px, py, pw, ph): (usize, usize, usize, usize)) -> (usize, usize, usize, usize) {
+    (px + 4, py + ph - 4 - CARD_H, pw - 8, CARD_H)
+}
+
+/// The top of each value row's text.
+fn row_tops(cy: usize) -> [usize; 3] {
+    let first = cy + 4;
+    [first, first + ROW + PIP_STRIP, first + 2 * ROW + PIP_STRIP]
+}
+
+/// The pixels a row's value, its arrows and its underline span.
+fn row_span(cx: usize, cw: usize, value: &str) -> (usize, usize) {
+    let text_w = ADVANCE * value.chars().count();
+    let vx = cx + (cw - text_w) / 2;
+    (vx - ARROW_GAP, vx + text_w + ARROW_GAP - 1)
+}
+
+/// The top-left pixel of each listed era's pip, centred under the era row.
+fn pip_positions(card: &StyleCard, (cx, cy, cw, _): (usize, usize, usize, usize)) -> Vec<(usize, usize)> {
+    let n = card.families.len();
+    let span = n * PIP_PITCH - (PIP_PITCH - PIP);
+    let x0 = cx + (cw - span) / 2;
+    let y = row_tops(cy)[0] + ROW;
+    (0..n).map(|k| (x0 + PIP_PITCH * k, y)).collect()
+}
+
+/// The clasp: a 7×5 diamond on the card's top edge at `x`, with a glint.
+fn gem(argb: &mut [u32], x: usize, top: usize, ink: CardInk) {
+    for (dy, half) in [1usize, 2, 3, 2, 1].into_iter().enumerate() {
+        let y = top - 2 + dy;
+        for xx in x - half..=x + half {
+            let edge = xx == x - half || xx == x + half;
+            argb[y * WIDTH + xx] = if edge { ink.gold } else { ink.side };
+        }
+    }
+    argb[(top - 1) * WIDTH + x - 1] = 0xffff_ffff;
 }
 
 fn cycle<T: Copy + PartialEq>(options: &[T], current: T, delta: isize) -> T {
@@ -308,40 +415,198 @@ fn loadout_label(pick: StylePick) -> &'static str {
     }
 }
 
-fn summary(fighter: TournamentFighter, pick: StylePick) -> String {
-    match (pick.family, pick.loadout) {
-        (EraFamily::Sf1987, _) => "1987 ARCADE STYLE",
-        (EraFamily::Sf1Plus, _) => "OVERHAUL STYLE",
-        (EraFamily::Sf2, Loadout::Old) => return format!("O.{} (NO SUPER GAUGE)", fighter.name()),
-        (EraFamily::Sf2, _) if pick.revision == Revision::St => "SUPER COMBO GAUGE",
-        (EraFamily::Sf2, _) => "NO SUPER GAUGE",
-        (EraFamily::SfZ, Loadout::VIsm) => "CUSTOM COMBO GAUGE",
-        (EraFamily::SfZ, Loadout::XIsm) => "1-LEVEL SUPER GAUGE",
-        (EraFamily::SfZ, _) => "3-LEVEL SUPER GAUGE",
-        (EraFamily::Sf3, art) => {
-            let (name, stocks) = style_art(fighter, pick.revision, art).unwrap_or(("SUPER ART", 3));
-            let unit = if stocks == 1 { "STOCK" } else { "STOCKS" };
-            let full = format!("{name} ({stocks} {unit})");
-            if full.len() <= 24 {
-                return full;
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const PANEL: (usize, usize, usize, usize) = (48, 28, 102, 102);
+    const ARCADE_PANEL: (usize, usize, usize, usize) = (52, 28, 104, 104);
+    const BACKDROP: u32 = 0xff80_6040;
+    const INK: CardInk = CardInk {
+        side: 0xffff_bb00,
+        light: 0xffff_dd88,
+        dim: 0xff66_6699,
+        gold: 0xffff_ffaa,
+        gold_dim: 0xff99_8855,
+    };
+    const OTHER_SIDE: CardInk = CardInk { side: 0xff88_bbff, light: 0xffcc_ddff, ..INK };
+
+    fn canvas() -> Vec<u32> {
+        vec![BACKDROP; WIDTH * sf_video::render::HEIGHT]
+    }
+
+    fn drawn(card: &StyleCard, panel: (usize, usize, usize, usize), ink: CardInk, frame: u32) -> Vec<u32> {
+        let mut argb = canvas();
+        card.draw(&mut argb, panel, ink, frame);
+        argb
+    }
+
+    fn every_card() -> Vec<StyleCard> {
+        let mut cards = Vec::new();
+        for fighter in TournamentFighter::ALL {
+            for what_if in [false, true] {
+                for dramatic in [false, true] {
+                    let card = StyleCard::with_mode(fighter, EraFamily::Sf1Plus, what_if, dramatic);
+                    for &family in &card.families {
+                        cards.push(StyleCard::with_mode(fighter, family, what_if, dramatic));
+                    }
+                }
             }
-            let short = format!("{name} ({stocks} STK)");
-            return if short.len() <= 24 { short } else { name.into() };
         }
-        (EraFamily::Sf4, _) => "SUPER / REVENGE GAUGES",
-        (EraFamily::Sf5, _) => "EX / V-GAUGE",
-        (EraFamily::Sf6, _) => "6-BAR DRIVE · SA1/2/3",
-        (EraFamily::Kessen, loadout) => {
-            let Some(ration) = loadout.kessen_ration() else { return "SF KESSEN".into() };
-            let stocks = if ration.opening == ration.cap {
-                format!("{}", ration.cap)
-            } else {
-                format!("{}-{}", ration.opening, ration.cap)
-            };
-            return format!("{} SUPER / {stocks} VERSATILE", ration.super_stocks);
+        cards
+    }
+
+    #[test]
+    fn every_era_revision_and_loadout_value_fits_between_its_arrows_inside_the_card() {
+        let mut checked = 0;
+        for card in every_card() {
+            for &revision in &card.revisions {
+                for loadout in StyleCard::loadouts_for(revision, card.dramatic) {
+                    let pick = StylePick::for_revision(revision, loadout);
+                    let values = [pick.family.name(), revision_label(revision), loadout_label(pick)];
+                    for panel in [PANEL, ARCADE_PANEL] {
+                        let (cx, _, cw, _) = card_rect(panel);
+                        for value in values {
+                            let (x0, x1) = row_span(cx, cw, value);
+                            assert!(
+                                x0 >= cx + 2 && x1 <= cx + cw - 2,
+                                "{:?} {value:?}: {x0}..{x1} outside {}..{}",
+                                card.fighter,
+                                cx + 2,
+                                cx + cw - 2
+                            );
+                            checked += 1;
+                        }
+                    }
+                }
+            }
+        }
+        assert!(checked > 500, "walked {checked} values");
+    }
+
+    #[test]
+    fn the_card_covers_only_the_lower_part_and_leaves_the_portraits_top_55_percent() {
+        for panel @ (px, py, pw, ph) in [PANEL, ARCADE_PANEL] {
+            for card in every_card() {
+                let argb = drawn(&card, panel, INK, 0);
+                let inner = ph - 4;
+                let keep = py + 2 + (inner * 55).div_ceil(100);
+                for y in 0..keep {
+                    assert!(argb[y * WIDTH..(y + 1) * WIDTH].iter().all(|&p| p == BACKDROP), "row {y} untouched");
+                }
+                // Nothing outside the portrait's frame.
+                for y in keep..sf_video::render::HEIGHT {
+                    for x in (0..px + 2).chain(px + pw - 2..WIDTH) {
+                        assert_eq!(argb[y * WIDTH + x], BACKDROP, "({x}, {y}) outside the frame");
+                    }
+                }
+                let (_, cy, _, ch) = card_rect(panel);
+                assert!(cy + ch <= py + ph - 2);
+                assert!(ch * 100 / inner <= 45, "the card covers about the lower 40%");
+            }
         }
     }
-    .into()
+
+    #[test]
+    fn the_backing_border_and_gem_take_the_sides_colour() {
+        let card = StyleCard::open(TournamentFighter::Ryu, EraFamily::Sf1Plus, true);
+        let (cx, cy, cw, ch) = card_rect(PANEL);
+        let ones = drawn(&card, PANEL, INK, 0);
+        let twos = drawn(&card, PANEL, OTHER_SIDE, 0);
+        // Border: the card's outline in the side's colour.
+        assert_eq!(ones[(cy + ch - 1) * WIDTH + cx + 3], INK.side);
+        assert_eq!(twos[(cy + ch - 1) * WIDTH + cx + 3], OTHER_SIDE.side);
+        // Gem: above the top edge, in the middle.
+        let gem = (cy - 1) * WIDTH + cx + cw / 2;
+        assert_ne!(ones[gem], BACKDROP);
+        assert_ne!(ones[gem], twos[gem]);
+        // Backing: darker than the portrait, tinted toward the side.
+        let inside = (cy + 2) * WIDTH + cx + 2;
+        let (a, b) = (ones[inside], twos[inside]);
+        let channel = |p: u32, shift: u32| (p >> shift) & 0xff;
+        assert!(channel(a, 16) < channel(BACKDROP, 16) && channel(a, 8) < channel(BACKDROP, 8));
+        assert!(channel(a, 16) > channel(b, 16), "1P's backing leans to its colour");
+        assert!(channel(b, 0) > channel(a, 0), "2P's backing leans to its colour");
+        // Dark enough for clean text over any portrait: white under it.
+        let mut white = vec![0xffff_ffff; WIDTH * sf_video::render::HEIGHT];
+        card.draw(&mut white, PANEL, INK, 0);
+        let p = white[inside];
+        assert!((0..3).all(|k| channel(p, 8 * k) <= 0x60), "backing over white is {p:08x}");
+    }
+
+    #[test]
+    fn no_labels_summary_or_hint_and_the_rows_hold_only_values() {
+        // Today's card printed ERA / REV / LOAD, a summary and a lock hint
+        // below the rows. The new card's text is its three values only:
+        // with every value blank, nothing but the card's own shapes draws.
+        let card = StyleCard::open(TournamentFighter::Ryu, EraFamily::Sf3, true);
+        let argb = drawn(&card, PANEL, INK, 0);
+        let mut expected = canvas();
+        card.draw_with_values(&mut expected, PANEL, INK, 0, ["", "", ""]);
+        let text: Vec<usize> = (0..argb.len()).filter(|&i| argb[i] != expected[i]).collect();
+        assert!(!text.is_empty());
+        let (cx, cy, cw, ch) = card_rect(PANEL);
+        let rows = row_tops(cy);
+        let pick = card.pick;
+        let values = [pick.family.name(), revision_label(pick.revision), loadout_label(pick)];
+        for i in text {
+            let (x, y) = (i % WIDTH, i / WIDTH);
+            let row = rows.iter().position(|&r| (r..r + 7).contains(&y));
+            let row = row.unwrap_or_else(|| panic!("text at row {y} outside the three value rows"));
+            let (x0, x1) = row_span(cx, cw, values[row]);
+            assert!((x0..x1).contains(&x), "row {row}: ({x}, {y}) outside its value's span {x0}..{x1}");
+        }
+        assert!(rows[2] + 7 <= cy + ch);
+    }
+
+    #[test]
+    fn the_era_strip_has_one_pip_per_listed_era_with_the_current_one_lit() {
+        for card in every_card() {
+            let argb = drawn(&card, PANEL, INK, 0);
+            let pips = pip_positions(&card, card_rect(PANEL));
+            assert_eq!(pips.len(), card.families.len());
+            for (k, &(x, y)) in pips.iter().enumerate() {
+                let lit = card.families[k] == card.pick.family;
+                let colour = argb[y * WIDTH + x];
+                // The era row is active when the card opens: the lit pip is gold.
+                assert_eq!(colour, if lit { INK.gold } else { INK.dim }, "{:?} pip {k}", card.fighter);
+            }
+        }
+    }
+
+    #[test]
+    fn the_active_row_is_gold_flashes_and_moves_with_the_row() {
+        let mut card = StyleCard::open(TournamentFighter::Ryu, EraFamily::Sf2, true);
+        let rect = card_rect(PANEL);
+        let underline = |argb: &[u32], row: usize| {
+            let y = row_tops(rect.1)[row] + 6;
+            argb[y * WIDTH + rect.0 + rect.2 / 2] == INK.gold
+        };
+        let colours_on = |argb: &[u32], row: usize| {
+            let top = row_tops(rect.1)[row];
+            (top..top + 5)
+                .flat_map(|y| (rect.0..rect.0 + rect.2).map(move |x| y * WIDTH + x))
+                .map(|i| argb[i])
+                .collect::<std::collections::BTreeSet<u32>>()
+        };
+        let bright = drawn(&card, PANEL, INK, 0);
+        let dim = drawn(&card, PANEL, INK, 15);
+        assert!(underline(&bright, 0) && underline(&dim, 0), "the underline stays gold");
+        assert!(colours_on(&bright, 0).contains(&INK.gold));
+        assert!(!colours_on(&dim, 0).contains(&INK.gold) && colours_on(&dim, 0).contains(&INK.gold_dim), "it flashes");
+        assert!(colours_on(&bright, 1).contains(&INK.light), "other rows in the side's light pen");
+        assert!(!underline(&bright, 1));
+        assert!(card.change(MenuInput::Down));
+        let moved = drawn(&card, PANEL, INK, 0);
+        assert!(underline(&moved, 1) && !underline(&moved, 0), "moving between rows moves the gold");
+        assert!(colours_on(&moved, 1).contains(&INK.gold) && !colours_on(&moved, 0).contains(&INK.gold));
+        // A row with one choice is dim: SF2 WW has one loadout.
+        assert!(colours_on(&moved, 2).contains(&INK.light));
+        assert!(card.change(MenuInput::Right));
+        assert_eq!(card.pick.revision, Revision::Ww);
+        let single = drawn(&card, PANEL, INK, 0);
+        assert!(colours_on(&single, 2).contains(&INK.dim) && !colours_on(&single, 2).contains(&INK.light));
+    }
 }
 
 pub(super) fn render_badge(

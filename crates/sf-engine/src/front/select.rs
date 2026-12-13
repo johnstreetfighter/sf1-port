@@ -599,7 +599,7 @@ impl SelectScreen {
             }
             if !locked {
                 if let Some(card) = &self.cards[side] {
-                    card.render(argb, font, self.panel_rect(side), side_ink[side]);
+                    card.render(argb, font, self.panel_rect(side), side_ink[side], frame_no);
                 }
             }
             if let Some(latch) = self.motion[side].latch {

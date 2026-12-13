@@ -10,7 +10,7 @@ use sf_engine::front::select::SelectScreen;
 use sf_engine::front::settings::{Row, Settings, SettingsScreen};
 use sf_engine::front::{FrameInputs, FrameOutput, GameSession, PlayerInputs, Transition};
 use sf_engine::roster::{MenuInput, TournamentFighter};
-use sf_video::compositor::{darken, fallback_text, ink, RomFont};
+use sf_video::compositor::{fallback_text, ink, RomFont};
 use sf_video::render::{Frame, HEIGHT, WIDTH};
 use sf_video::romset::{load_assets, Assets};
 
@@ -206,6 +206,12 @@ fn assert_text(frame: &Frame, x: usize, y: usize, text: &str, color: u32) {
     }
 }
 
+fn text_drawn(frame: &Frame, x: usize, y: usize, text: &str, color: u32) -> bool {
+    let mut expected = vec![0; WIDTH * HEIGHT];
+    fallback_text(&mut expected, x, y, text, color, 1);
+    frame.argb.iter().zip(expected).all(|(actual, glyph)| glyph == 0 || *actual == glyph)
+}
+
 fn confirm_both(session: &mut GameSession) -> FrameOutput {
     tap(session, |i| {
         let mut player = PlayerInputs::default();
@@ -216,7 +222,7 @@ fn confirm_both(session: &mut GameSession) -> FrameOutput {
 }
 
 #[test]
-fn local_cards_darken_the_portraits_update_the_badge_and_remember_each_era() {
+fn local_cards_sit_low_in_the_portraits_update_the_badge_and_remember_each_era() {
     let Some(rom) = assets() else { return };
     let font = RomFont::new(&rom.gfx4, &rom.maincpu);
     let mut session = GameSession::new(assets().expect("local ROM set"), MatchConfig::default());
@@ -229,15 +235,16 @@ fn local_cards_darken_the_portraits_update_the_badge_and_remember_each_era() {
     assert_eq!(p1.frame.argb[35 * WIDTH + 51], 0xffca_d8ff);
     assert_eq!(p1.frame.argb[35 * WIDTH + 146], 0xffca_d8ff);
 
-    // The card dims just P1's bust. The pixels between the spinners and
-    // captions still show the portrait at one-quarter brightness.
-    let mut dimmed = grid.frame.argb.clone();
-    darken(&mut dimmed, 50, 30, 98, 98);
+    // The labelless card (#334) sits low in P1's frame: the portrait's top
+    // 55% is drawn unchanged (but for the opening latch's rail on row 35),
+    // the card covers the rest, and P2's frame is untouched.
     let mut changed = false;
     for y in 30..128 {
-        if matches!(y, 30..=34 | 36..=38 | 86..=96 | 102..=114 | 120..=127) {
-            let strip = y * WIDTH + 50..y * WIDTH + 148;
-            assert_eq!(p1.frame.argb[strip.clone()], dimmed[strip.clone()]);
+        let strip = y * WIDTH + 50..y * WIDTH + 148;
+        if y < 30 + 54 && y != 35 {
+            assert_eq!(p1.frame.argb[strip.clone()], grid.frame.argb[strip.clone()], "row {y} unchanged");
+        }
+        if y >= 30 + 54 {
             changed |= p1.frame.argb[strip.clone()] != grid.frame.argb[strip];
         }
         let p2_panel = y * WIDTH + 234..y * WIDTH + 336;
@@ -248,13 +255,14 @@ fn local_cards_darken_the_portraits_update_the_badge_and_remember_each_era() {
     tap(&mut session, |i| i.p1.directions[0] = true);
     tap(&mut session, |i| i.p1.directions[0] = true);
     let sf3 = tap(&mut session, |i| i.p1.directions[0] = true);
-    assert_text(
-        &sf3.frame,
-        53,
-        97,
-        "SHINKUU HADOKEN (2 STK)",
-        font.pen(ink::GOLD_A, 0),
+    // The values alone, centred in the card (x 52..146, rows 91 and 114):
+    // the active era row gold (in either flash phase), the loadout row in
+    // P1's light pen.
+    assert!(
+        [font.pen(ink::GOLD_A, 0), font.pen(ink::GOLD_A, 2)].into_iter().any(|gold| text_drawn(&sf3.frame, 93, 91, "SF3", gold)),
+        "SF3 in gold"
     );
+    assert_text(&sf3.frame, 91, 114, "SA I", font.pen(ink::YELLOW, 0));
     assert_text(
         &sf3.frame,
         166,
@@ -266,12 +274,11 @@ fn local_cards_darken_the_portraits_update_the_badge_and_remember_each_era() {
     tap(&mut session, |i| i.p2.directions[0] = true); // SF2 ST
     tap(&mut session, |i| i.p2.directions[3] = true); // LOAD
     let old = tap(&mut session, |i| i.p2.directions[0] = true); // Old
-    assert_text(
-        &old.frame,
-        241,
-        97,
-        "O.KEN (NO SUPER GAUGE)",
-        font.pen(ink::GOLD_A, 0),
+    // P2's card: the era row in P2's light pen, the active loadout in gold.
+    assert_text(&old.frame, 279, 91, "SF2", font.pen(ink::P2_BLUE, 0));
+    assert!(
+        [font.pen(ink::GOLD_A, 0), font.pen(ink::GOLD_A, 2)].into_iter().any(|gold| text_drawn(&old.frame, 279, 114, "OLD", gold)),
+        "OLD in gold"
     );
     assert_text(
         &old.frame,
