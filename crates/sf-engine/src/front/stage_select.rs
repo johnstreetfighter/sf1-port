@@ -97,6 +97,7 @@ pub fn random_pick(stages: &[StageListing], seed: u32) -> StagePick {
 /// stage, and for Ryu and Ken, who have none, a stage of their home
 /// country (Retsu's in Japan, Joe's in the USA). A bonus challenger has no
 /// stage of his own until his wave ships one, so he has no home stage: `None`.
+/// ADR-0020 already names the Wave 2 owners (Gouken's, G. Hibiki's, Dorai's).
 pub fn home_owner(fighter: impl Into<RosterFighter>) -> Option<&'static str> {
     match fighter.into() {
         RosterFighter::Tournament(TournamentFighter::Ryu) => Some("Retsu"),

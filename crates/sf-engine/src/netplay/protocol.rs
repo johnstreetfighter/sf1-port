@@ -348,6 +348,10 @@ fn read_roster(read: &mut Reader<'_>) -> Option<RosterSettings> {
     let has_stage = read.boolean()?;
     let stage = read.u8()?;
     if has_stage { value.stage = Some(StagePick::Bank(stage)); } else if stage != 0 { return None; }
+    // Matches and replays are tournament-only until a wave ships: a roster
+    // naming a bonus challenger is refused here, before a fight could meet it.
+    value.p1.tournament()?;
+    value.p2.tournament()?;
     Some(value)
 }
 
@@ -724,6 +728,24 @@ mod roster_tests {
         let mut bonus = rules();
         bonus.config.roster.p2 = BonusChallenger::EvilRyu.into();
         assert_eq!(SyncedMatchRules::from_bytes(&bonus.to_bytes()), None);
+    }
+
+    #[test]
+    fn a_stored_roster_naming_a_bonus_challenger_is_refused() {
+        // Replays read their rules through the same reader: a file whose roster
+        // byte names a challenger is rejected, not handed to a fight.
+        let mut out = Vec::new();
+        write_config(&rules().config, &mut out);
+        assert!(read_config(&mut Reader::new(&out)).is_some());
+        for (p1, p2) in [(BonusChallenger::EvilRyu.into(), TournamentFighter::Ken.into()),
+                         (TournamentFighter::Ryu.into(), BonusChallenger::Bison.into())] {
+            let mut config = rules().config;
+            config.roster.p1 = p1;
+            config.roster.p2 = p2;
+            let mut out = Vec::new();
+            write_config(&config, &mut out);
+            assert_eq!(read_config(&mut Reader::new(&out)), None);
+        }
     }
 
     #[test]

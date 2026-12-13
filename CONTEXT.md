@@ -41,7 +41,7 @@ Any of the forty fighters a roster can hold: the twelve tournament fighters, the
 _Avoid_: character (bare), cast member
 
 **Roster slot**:
-A roster fighter's place from 0 to 39: the twelve tournament fighters take 0 to 11, and the bonus challengers take 12 to 39, each wave in release order. The select's tile order, the extended data bank's fighter slots and the replay and online codecs all follow it.
+A roster fighter's place from 0 to 39: the twelve tournament fighters take 0 to 11, and the bonus challengers take 12 to 39, each wave in release order. The select's tile order and the extended data bank's fighter slots follow it.
 _Avoid_: fighter index, character ID
 
 **Roster wave**:
@@ -401,7 +401,7 @@ The tiles above the ROM's own sprite tiles, loaded only in overhaul modes, where
 _Avoid_: expansion ROM
 
 **Extended data bank**:
-The bosses' move tables in Ryu's format, with their streams and frame records, held above the ROM's program region and read by the translated 1987 player code only in overhaul fights. It has one fixed slot for every roster slot (forty), though only the tournament fighters' slots are built so far; Arcade's text lives apart from it, in the Arcade text window.
+The bosses' move tables in Ryu's format, with their streams and frame records, held above the ROM's program region and read by the translated 1987 player code only in overhaul fights. It has one fixed slot for every roster slot (forty); Arcade's text lives apart from it, in the Arcade text window.
 _Avoid_: mod data, patch table
 
 **Arcade text window**:
