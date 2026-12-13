@@ -309,6 +309,8 @@ fn text_code(b: u8) -> u16 {
     match b {
         b'0'..=b'9' => u16::from(b - b'0'),
         b'A'..=b'Z' => 10 + u16::from(b - b'A'),
+        // The ROM font's period, for M. Bison's name (#344).
+        b'.' => 0x27,
         _ => BLANK_TILE,
     }
 }
@@ -2695,6 +2697,8 @@ mod roster_identity_tests {
         }
         let (_assets, mut fight) = crate::impact::tests::close_local_fight();
         assert_eq!(p1_bar_name(&fight), codes("RYU"));
+        // M. Bison's period is the ROM font's own (#344), not a blank.
+        assert_eq!(codes("M. BISON")[1], sf_video::compositor::small_glyph('.').unwrap());
         let at = (LABELS[0].2 + MOVE_TABLE - 0xff8000) as usize;
         for (challenger, name) in [(BonusChallenger::EvilRyu, "EVIL RYU"), (BonusChallenger::Bison, "M. BISON")] {
             let mut snapshot = fight.save_netplay_snapshot(0);
