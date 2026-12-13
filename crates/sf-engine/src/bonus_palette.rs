@@ -148,7 +148,8 @@ pub struct BonusRows {
 
 /// The rows the fight of `p1` and `p2` borrows, or `None` when neither is
 /// a bonus challenger with his own rows: the first rows of
-/// [`BORROW_ORDER`] that no tournament fighter in it draws his body in,
+/// [`BORROW_ORDER`] that no fighter in it draws his body in or his records
+/// name,
 /// Evil Ryu's first (his body, his flame, the second Evil Ryu's body),
 /// then M. Bison's in side order.
 pub fn bonus_rows(p1: RosterFighter, p2: RosterFighter) -> Option<BonusRows> {
@@ -157,7 +158,16 @@ pub fn bonus_rows(p1: RosterFighter, p2: RosterFighter) -> Option<BonusRows> {
     if !sides.into_iter().any(drawn) {
         return None;
     }
-    let taken: Vec<u8> = sides.iter().filter_map(|f| f.tournament()).map(|f| f.sprite_palette()).collect();
+    // The rows the fighters in it draw in: a tournament fighter's own, and
+    // the row M. Bison's records name (Evil Ryu's, 0, is never borrowed).
+    let taken: Vec<u8> = sides
+        .iter()
+        .filter_map(|&f| match f {
+            RosterFighter::Tournament(f) => Some(f.sprite_palette()),
+            RosterFighter::Bonus(BonusChallenger::Bison) => Some(crate::data_bank::bison::RECORD_ROW),
+            RosterFighter::Bonus(_) => None,
+        })
+        .collect();
     let mut free = BORROW_ORDER.into_iter().filter(|row| !taken.contains(row));
     let mut rows = BonusRows { sides: [None; 2], flame: None };
     for challenger in DRAWN {
@@ -427,13 +437,14 @@ mod tests {
             }
         }
         assert_eq!(bonus_rows(TournamentFighter::Sagat.into(), bison()), Some(BonusRows { sides: [None, Some(14)], flame: None }));
-        assert_eq!(bonus_rows(bison(), bison()), Some(BonusRows { sides: [Some(14), Some(12)], flame: None }));
-        // Evil Ryu's rows are his as without Bison; Bison takes the next.
+        // Row 12, the one his records name, is never his.
+        assert_eq!(bonus_rows(bison(), bison()), Some(BonusRows { sides: [Some(14), Some(11)], flame: None }));
+        // Evil Ryu's rows come first; Bison takes the next.
         for (p1, p2) in [(evil(), bison()), (bison(), evil())] {
             let rows = bonus_rows(p1, p2).unwrap();
-            assert_eq!(rows_for(p1, p2), Some(EvilRyuRows { body: 14, flame: 12, mirror: None }));
+            assert_eq!(rows_for(p1, p2), Some(EvilRyuRows { body: 14, flame: 11, mirror: None }));
             let bison_side = usize::from(p2 == bison());
-            assert_eq!((rows.sides[bison_side], rows.sides[1 - bison_side], rows.flame), (Some(11), Some(14), Some(12)));
+            assert_eq!((rows.sides[bison_side], rows.sides[1 - bison_side], rows.flame), (Some(10), Some(14), Some(11)));
         }
         assert_eq!(bonus_rows(TournamentFighter::Ryu.into(), TournamentFighter::Sagat.into()), None);
         assert_ne!(crate::data_bank::bison::MIRROR_PENS, crate::data_bank::bison::palette_words());
