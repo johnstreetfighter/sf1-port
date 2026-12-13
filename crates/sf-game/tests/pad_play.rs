@@ -128,6 +128,7 @@ fn two_pads_drive_the_menus_and_a_fight_and_a_pulled_pad_pauses_it() {
     }
     rig.plug(0);
     rig.plug(1);
+    s.step(rig.idle()); // the pads' baseline frame
     use PadButton::*;
     assert_eq!(tap(&mut s, &rig, rig.pad1(&[Options])).screen, "main menu", "Options opens the menu");
     tap(&mut s, &rig, rig.pad1(&[DpadDown]));
@@ -204,6 +205,7 @@ fn the_rebind_walk_binds_keys_and_pad_buttons_and_the_bindings_survive_the_file(
         s.step(rig.idle());
     }
     rig.plug(0);
+    s.step(rig.idle()); // the pad's baseline frame
     use PadButton::*;
     tap(&mut s, &rig, rig.pad1(&[Options]));
     for _ in 0..3 {

@@ -210,6 +210,13 @@ fn silent_pad() -> Option<PadState> {
     Some(PadState::default())
 }
 
+/// Claims after the pads' baseline frame: both pads connected and silent.
+fn primed() -> PadClaims {
+    let mut claims = PadClaims::default();
+    claims.update([Device::Auto; 2], &frame([silent_pad(), silent_pad()], [true, true], [false; 2]), true);
+    claims
+}
+
 fn step(t: &BindingsTable, claims: &mut PadClaims, devices: [Device; 2], pads: &PadFrame, keys: &[Key]) -> sf_engine::front::FrameInputs {
     frame_inputs_from(t, devices, pads, claims, |k| keys.contains(&k), None)
 }
@@ -244,7 +251,7 @@ fn a_silent_pad_claims_nothing_and_the_arrows_drive_p1_until_a_pad_is_pressed() 
 #[test]
 fn a_different_pad_pressed_later_claims_p2_and_the_p1_pad_pressed_again_does_not() {
     let t = DEFAULT_BINDINGS;
-    let mut claims = PadClaims::default();
+    let mut claims = primed();
     let first = frame([pressed_pad(), silent_pad()], [true, true], [false; 2]);
     step(&t, &mut claims, [Device::Auto; 2], &first, &[]);
     assert_eq!(claims.take_new(), vec![(0, 0)]);
@@ -265,7 +272,7 @@ fn a_different_pad_pressed_later_claims_p2_and_the_p1_pad_pressed_again_does_not
 #[test]
 fn two_pads_pressed_on_one_frame_go_in_pad_order() {
     let t = DEFAULT_BINDINGS;
-    let mut claims = PadClaims::default();
+    let mut claims = primed();
     let both = frame([pressed_pad(), pressed_pad()], [true, true], [false; 2]);
     step(&t, &mut claims, [Device::Auto; 2], &both, &[]);
     assert_eq!(claims.take_new(), vec![(0, 0), (1, 1)]);
@@ -293,9 +300,9 @@ fn the_stick_claims_only_past_its_deadzone() {
 #[test]
 fn a_claimed_pad_lost_idles_its_side_with_the_notice_and_a_pad_pressed_claims_it_again() {
     let t = DEFAULT_BINDINGS;
-    let mut claims = PadClaims::default();
+    let mut claims = primed();
     step(&t, &mut claims, [Device::Auto; 2], &frame([pressed_pad(), None], [true, false], [false; 2]), &[]);
-    claims.take_new();
+    assert_eq!(claims.take_new(), vec![(0, 0)]);
     let keys = [Key::Right, Key::A];
     let i = step(&t, &mut claims, [Device::Auto; 2], &frame([None, None], [true, false], [true, false]), &keys);
     assert_eq!(i.pad_lost, [true, false], "the notice, on the frame it is lost");
@@ -339,19 +346,101 @@ fn fixed_devices_keep_their_meaning_and_claim_nothing() {
 
 #[test]
 fn a_window_without_focus_claims_nothing_and_a_side_set_to_a_fixed_device_forgets_its_claim() {
-    let mut claims = PadClaims::default();
-    claims.update([Device::Auto; 2], &frame([pressed_pad(), None], [true, false], [false; 2]), false);
+    let silent = frame([silent_pad(), None], [true, false], [false; 2]);
+    let pressed = frame([pressed_pad(), None], [true, false], [false; 2]);
+    let mut claims = primed();
+    claims.update([Device::Auto; 2], &pressed, false);
     assert!(claims.take_new().is_empty(), "a press in another window claims nothing");
-    claims.update([Device::Auto; 2], &frame([pressed_pad(), None], [true, false], [false; 2]), true);
+    claims.update([Device::Auto; 2], &silent, true);
+    claims.update([Device::Auto; 2], &pressed, true);
     assert_eq!(claims.take_new(), vec![(0, 0)]);
-    claims.update([Device::Keyboard, Device::Auto], &frame([silent_pad(), None], [true, false], [false; 2]), true);
-    claims.update([Device::Auto; 2], &frame([silent_pad(), None], [true, false], [false; 2]), true);
-    assert_eq!(source(Device::Auto, 0, &frame([silent_pad(), None], [true, false], [false; 2]), &claims), Source::Keyboard);
+    claims.update([Device::Keyboard, Device::Auto], &silent, true);
+    claims.update([Device::Auto; 2], &silent, true);
+    assert_eq!(source(Device::Auto, 0, &silent, &claims), Source::Keyboard);
+}
+
+fn stuck_axis() -> Option<PadState> {
+    let mut pad = PadState::default();
+    pad.stick = stick_past_deadzone(0.0, -1.0);
+    Some(pad)
+}
+
+#[test]
+fn a_pad_connected_with_an_axis_stuck_at_an_extreme_never_claims() {
+    // A virtual pad such as vJoy: its axis sits at -1.0 from the first frame.
+    let t = DEFAULT_BINDINGS;
+    let mut claims = PadClaims::default();
+    for _ in 0..5 {
+        let i = step(&t, &mut claims, [Device::Auto; 2], &frame([stuck_axis(), silent_pad()], [true, true], [false; 2]), &[Key::Right]);
+        assert!(claims.take_new().is_empty());
+        assert_eq!(i.p1.directions, [true, false, false, false], "the arrows still drive P1");
+        assert_eq!(i.pads, [None, None]);
+    }
+    // The real pad beside it, pressed, is P1's.
+    let i = step(&t, &mut claims, [Device::Auto; 2], &frame([stuck_axis(), pressed_pad()], [true, true], [false; 2]), &[Key::Right]);
+    assert_eq!(claims.take_new(), vec![(0, 1)]);
+    assert_eq!(i.p1.directions, [false; 4], "the stuck pad drives nothing");
+    // Only once released and pushed again does the stuck one claim (P2).
+    step(&t, &mut claims, [Device::Auto; 2], &frame([silent_pad(), silent_pad()], [true, true], [false; 2]), &[]);
+    step(&t, &mut claims, [Device::Auto; 2], &frame([stuck_axis(), silent_pad()], [true, true], [false; 2]), &[]);
+    assert_eq!(claims.take_new(), vec![(1, 0)]);
+}
+
+#[test]
+fn a_pad_connected_with_a_button_held_claims_only_after_a_release_and_a_new_press() {
+    let t = DEFAULT_BINDINGS;
+    let mut claims = PadClaims::default();
+    for _ in 0..3 {
+        step(&t, &mut claims, [Device::Auto; 2], &frame([pressed_pad(), None], [true, false], [false; 2]), &[]);
+        assert!(claims.take_new().is_empty(), "held since connection");
+    }
+    step(&t, &mut claims, [Device::Auto; 2], &frame([silent_pad(), None], [true, false], [false; 2]), &[]);
+    assert!(claims.take_new().is_empty(), "the release claims nothing");
+    let i = step(&t, &mut claims, [Device::Auto; 2], &frame([pressed_pad(), None], [true, false], [false; 2]), &[]);
+    assert_eq!(claims.take_new(), vec![(0, 0)], "a new press does");
+    assert!(i.p1.buttons[0]);
+    // A held pad that presses another button is a change too.
+    let mut claims = PadClaims::default();
+    step(&t, &mut claims, [Device::Auto; 2], &frame([pressed_pad(), None], [true, false], [false; 2]), &[]);
+    let two = Some(PadState::holding(&[PadButton::Square, PadButton::Cross]));
+    step(&t, &mut claims, [Device::Auto; 2], &frame([two, None], [true, false], [false; 2]), &[]);
+    assert_eq!(claims.take_new(), vec![(0, 0)]);
+}
+
+#[test]
+fn a_normal_pad_claims_on_its_first_press_after_its_baseline_frame() {
+    let t = DEFAULT_BINDINGS;
+    let mut claims = PadClaims::default();
+    step(&t, &mut claims, [Device::Auto; 2], &frame([silent_pad(), None], [true, false], [false; 2]), &[]);
+    let i = step(&t, &mut claims, [Device::Auto; 2], &frame([pressed_pad(), None], [true, false], [false; 2]), &[]);
+    assert_eq!(claims.take_new(), vec![(0, 0)]);
+    assert!(i.p1.buttons[0], "on the frame of the press");
+}
+
+#[test]
+fn a_reconnected_pad_needs_a_fresh_press() {
+    let t = DEFAULT_BINDINGS;
+    let mut claims = primed();
+    step(&t, &mut claims, [Device::Auto; 2], &frame([pressed_pad(), silent_pad()], [true, true], [false; 2]), &[]);
+    assert_eq!(claims.take_new(), vec![(0, 0)]);
+    step(&t, &mut claims, [Device::Auto; 2], &frame([None, silent_pad()], [true, true], [true, false]), &[]);
+    // It comes back with the button held: its baseline, no claim.
+    for _ in 0..2 {
+        let i = step(&t, &mut claims, [Device::Auto; 2], &frame([pressed_pad(), silent_pad()], [true, true], [false; 2]), &[Key::Right]);
+        assert!(claims.take_new().is_empty());
+        assert_eq!(i.p1.buttons, [false; 6], "P1 is idle");
+    }
+    step(&t, &mut claims, [Device::Auto; 2], &frame([silent_pad(), silent_pad()], [true, true], [false; 2]), &[]);
+    step(&t, &mut claims, [Device::Auto; 2], &frame([pressed_pad(), silent_pad()], [true, true], [false; 2]), &[]);
+    assert_eq!(claims.take_new(), vec![(0, 0)]);
+    // Lost and back on the same frame: the frame is the baseline too.
+    step(&t, &mut claims, [Device::Auto; 2], &frame([pressed_pad(), silent_pad()], [true, true], [true, false]), &[]);
+    assert!(claims.take_new().is_empty());
 }
 
 #[test]
 fn the_pad_driving_each_side_and_the_log_line() {
-    let mut claims = PadClaims::default();
+    let mut claims = primed();
     let pads = frame([silent_pad(), pressed_pad()], [true, true], [false; 2]);
     assert_eq!(driving_pads([Device::Auto; 2], &pads, &claims), [None, None], "nothing claimed yet");
     claims.update([Device::Auto; 2], &pads, true);
@@ -369,7 +458,7 @@ fn a_pad_side_reads_its_pad_and_the_keyboard_never_takes_over() {
     let pads = frame([Some(held), None], [true, false], [false; 2]);
     // The keyboard holds P1's Right and LP and P2's LP.
     let keys = [Key::Right, Key::A, Key::U];
-    let mut claims = PadClaims::default();
+    let mut claims = primed();
     let i = step(&t, &mut claims, [Device::Auto; 2], &pads, &keys);
     assert_eq!(i.p1.directions, [false, false, true, false], "P1's stick is the pad's d-pad, not the arrows");
     assert_eq!(i.p1.buttons, [true, false, false, true, false, false], "Square is LP, Cross is LK");
