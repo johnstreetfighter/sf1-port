@@ -997,7 +997,27 @@ impl Fight {
         &self.era_combatants()[slot]
     }
 
-    /// Fighters assigned to the two local or network pads.
+    /// The roster fighters on the two local or network pads: a bonus
+    /// challenger as himself, not his host.
+    pub fn player_roster_fighter(&self, side: usize) -> RosterFighter {
+        let roster = self.setup.config.roster;
+        if side == 0 {
+            roster.p1
+        } else {
+            self.setup.config.dramatic.map_or(roster.p2, |rules| rules.ally2.into())
+        }
+    }
+
+    /// Whether `side`'s fighter has a move list, with Show and the combo
+    /// trials: the twelve. A bonus challenger's would be his host's
+    /// (Sagat's for M. Bison, Ryu's for Evil Ryu; #344), so he has none yet.
+    pub fn has_move_list(&self, side: usize) -> bool {
+        self.player_roster_fighter(side).tournament().is_some()
+    }
+
+    /// Fighters assigned to the two local or network pads, a bonus
+    /// challenger as his host (walk-in, stun rows, theme, Training CPU):
+    /// not for anything that names or lists his moves.
     pub fn player_fighter(&self, side: usize) -> TournamentFighter {
         let roster = self.setup.config.roster;
         if side == 0 {
@@ -1485,6 +1505,7 @@ impl Fight {
 
     pub fn set_combo_trial(&mut self, index: Option<u8>) {
         if !self.training() { return; }
+        let index = index.filter(|_| self.has_move_list(0));
         self.trial = index.filter(|index| (1..=5).contains(index)).map(|index| {
             let fighter = if self.setup.config.evil_ryu_playtest.is_some() {
                 RosterFighter::Bonus(crate::roster::BonusChallenger::EvilRyu)

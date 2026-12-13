@@ -103,6 +103,19 @@ struct Run {
 /// A fight of `p1` and `p2` under `preset`, in `revision`'s style when the
 /// preset has the era engine, at control.
 fn fight(preset: RulesetPreset, mode: PlayMode, p1: RosterFighter, p2: RosterFighter, revision: Option<Revision>) -> Run {
+    let mut run = start(preset, mode, p1, p2, revision);
+    let mut f = 0;
+    while flow_position(run.m()) != FIGHT_LOOP {
+        run.idle(1);
+        f += 1;
+        assert!(f < 3_000, "the fight loop");
+    }
+    run.idle(90);
+    run
+}
+
+/// The same fight on its first frame, before the round's intro.
+fn start(preset: RulesetPreset, mode: PlayMode, p1: RosterFighter, p2: RosterFighter, revision: Option<Revision>) -> Run {
     let d = data().unwrap();
     let mut config = MatchConfig::from_preset(preset);
     config.roster.mode = mode;
@@ -121,15 +134,7 @@ fn fight(preset: RulesetPreset, mode: PlayMode, p1: RosterFighter, p2: RosterFig
     if let Some(revision) = revision {
         fight.set_selected_styles([Some(StylePick::for_revision(revision, Loadout::Standard)); 2]);
     }
-    let mut run = Run { fight };
-    let mut f = 0;
-    while flow_position(run.m()) != FIGHT_LOOP {
-        run.idle(1);
-        f += 1;
-        assert!(f < 3_000, "the fight loop");
-    }
-    run.idle(90);
-    run
+    Run { fight }
 }
 
 fn sf1(p1: RosterFighter, p2: RosterFighter) -> Run {
@@ -628,6 +633,40 @@ fn a_snapshot_mid_fight_plays_on_exactly_and_keeps_the_borrowed_rows() {
         assert!(restored.m().state == played.m().state, "frame {}", played.m().state.frame);
         assert_eq!(restored.m().toggle_state(), played.m().toggle_state());
     }
+}
+
+#[test]
+fn his_walk_in_draws_in_his_own_rows_before_the_fight_bit_and_gives_them_back() {
+    let Some(_) = data() else { return };
+    let rows = rows_for(evil(), ken()).unwrap();
+    let mut run = start(RulesetPreset::ClassicCompetitive, PlayMode::Versus, evil(), ken(), None);
+    let (mut frames, mut f) = (0, 0);
+    while flow_position(run.m()) != FIGHT_LOOP {
+        run.idle(1);
+        f += 1;
+        assert!(f < 3_000, "the fight loop");
+        if region(run.m(), P1_STRUCT).is_some() {
+            check_frame(run.m(), [(P1_STRUCT, Some(rows.body)), (P2_STRUCT, None)], rows);
+            frames += 1;
+        }
+    }
+    assert!(frames > 60, "{frames} intro frames with him drawn");
+    // Ken left standing still; P1 sweeps him until the match ends.
+    let mut f = 0;
+    while !run.fight.is_over() {
+        let p1 = match f % 40 {
+            0..=11 => pad(&[R], &[]),
+            12 => pad(&[D], &[MK]),
+            _ => PlayerInputs::default(),
+        };
+        run.step(p1, PlayerInputs::default());
+        f += 1;
+        assert!(f < 20_000, "the match never ended");
+    }
+    run.idle(5);
+    let ram = &run.m().state.paletteram[0x400..0x600];
+    let rom = &data().unwrap().assets.maincpu[ROM_SPRITE_PALETTES..ROM_SPRITE_PALETTES + 0x200];
+    assert_eq!(ram, rom, "every row is the ROM's once the match is over");
 }
 
 #[test]

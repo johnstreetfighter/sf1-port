@@ -193,6 +193,8 @@ pub struct PauseBox {
     gauge_layout: GaugeLayout,
     /// The quit row is asking `QUIT?`: whether `YES` is the answer chosen.
     quit_asked: Option<bool>,
+    /// Whether `MOVES` opens: not for a bonus challenger (#344).
+    moves: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -214,7 +216,15 @@ impl PauseBox {
             value_motion: [None; 2],
             gauge_layout: GaugeLayout::Classic,
             quit_asked: None,
+            moves: true,
         }
+    }
+
+    /// The same box with `MOVES` greyed out unless `offered`: the fighter
+    /// it would open for has no move list of his own (#344).
+    pub fn offering_moves(mut self, offered: bool) -> Self {
+        self.moves = offered;
+        self
     }
 
     /// Whether the quit row is asking `QUIT?`, and if so whether `YES` is
@@ -246,11 +256,12 @@ impl PauseBox {
         Self { kind: PauseKind::Replay { has_bookmark, takeover }, ..Self::open(false) }
     }
 
-    fn enabled(&self, item: MenuItem) -> bool {
+    pub(crate) fn enabled(&self, item: MenuItem) -> bool {
         match (self.kind, item) {
             (PauseKind::Replay { has_bookmark, .. }, MenuItem::RewindBookmark) => has_bookmark,
             (PauseKind::Replay { takeover, .. }, MenuItem::TakeoverP1) => takeover[0],
             (PauseKind::Replay { takeover, .. }, MenuItem::TakeoverP2) => takeover[1],
+            (_, MenuItem::Moves) => self.moves,
             _ => true,
         }
     }

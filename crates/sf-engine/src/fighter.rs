@@ -7067,7 +7067,7 @@ impl Bus<'_> {
         }
         let strength = scheme.shortcut_strength;
         let era = self.era_state(ps).copied().unwrap_or_default();
-        let Some(fighter) = era.fighter.or_else(|| self.fighter_of_entity(entity)) else { return false };
+        let Some(fighter) = era.fighter.or_else(|| self.modern_kit(entity)) else { return false };
         let specials = crate::moves::live_move_list(fighter, self.preset, self.on_bank_player_table(ps), &era);
 
         let candidates = specials.iter().filter(|entry| {
@@ -9735,6 +9735,22 @@ impl Bus<'_> {
     fn fighter_of_entity(&self, e: u16) -> Option<crate::roster::TournamentFighter> {
         let table = self.rl(self.el(e, 0x38) + 0x12);
         crate::roster::RosterFighter::from_move_table(table).and_then(crate::roster::RosterFighter::fight_host)
+    }
+
+    /// Whose move list `e`'s modern shortcuts pick from, chosen for each
+    /// fighter rather than by his host (#344): the twelve their own; Evil
+    /// Ryu Ryu's, whose ROM specials his table copies at Ryu's moves
+    /// (BC3b, #339), so each shortcut starts his own Hadoken, Shoryuken or
+    /// Tatsumaki; none for M. Bison, whose charge specials the shortcuts
+    /// do not describe yet, so they start nothing rather than whatever of
+    /// his sits at Sagat's moves.
+    fn modern_kit(&self, e: u16) -> Option<crate::roster::TournamentFighter> {
+        use crate::roster::{BonusChallenger, RosterFighter, TournamentFighter};
+        match self.roster_fighter_of_entity(e)? {
+            RosterFighter::Tournament(fighter) => Some(fighter),
+            RosterFighter::Bonus(BonusChallenger::EvilRyu) => Some(TournamentFighter::Ryu),
+            RosterFighter::Bonus(_) => None,
+        }
     }
 
     /// The roster fighter `e` plays, a bonus challenger on his own table.

@@ -1908,8 +1908,10 @@ impl GameSession {
                 } else {
                     play.paused_by = if online { local_side } else { 0 };
                     play.stop_recorded_try();
+                    let moves = play.fight.has_move_list(moves_side(play.fight.setup().kind, play.paused_by));
                     play.pause = Some(if online { PauseBox::with_online_notice(notice) }
-                        else { PauseBox::with_notice(training, notice) }.showing_layout(play.fight.gauge_layout()));
+                        else { PauseBox::with_notice(training, notice) }.showing_layout(play.fight.gauge_layout())
+                        .offering_moves(moves));
                     return Some(Transition::Paused);
                 }
             }
@@ -1937,8 +1939,9 @@ impl GameSession {
             play.paused_by = if online { local_side }
                 else { (0..2).find(|&s| pad_edge(prev, now, s, |m| m.start)).unwrap_or(0) };
             play.stop_recorded_try();
+            let moves = play.fight.has_move_list(moves_side(play.fight.setup().kind, play.paused_by));
             play.pause = Some(if online { PauseBox::open_online() } else { PauseBox::open(training) }
-                .showing_layout(play.fight.gauge_layout()));
+                .showing_layout(play.fight.gauge_layout()).offering_moves(moves));
             return Some(Transition::Paused);
         }
         None
@@ -2100,8 +2103,7 @@ impl GameSession {
                             // written in the chosen notation, the arrows for the
                             // way that fighter faces now (the fight is frozen
                             // behind the list).
-                            let setup = play.fight.setup();
-                            play.moves_side = if two_human_move_lists(setup.kind) { play.paused_by } else { 0 };
+                            play.moves_side = moves_side(play.fight.setup().kind, play.paused_by);
                             play.moves = Some(side_moves(&play.fight, play.moves_side, self.settings.move_inputs));
                         }
                         MenuItem::HoldCombo => {
@@ -3058,6 +3060,12 @@ fn two_human_move_lists(kind: FightKind) -> bool {
     matches!(kind, FightKind::Local | FightKind::Dramatic { co_op: true })
 }
 
+/// The side whose move list `MOVES` opens: in Local the side whose pad
+/// paused; every other fight has one player, P1.
+fn moves_side(kind: FightKind, paused_by: usize) -> usize {
+    if two_human_move_lists(kind) { paused_by } else { 0 }
+}
+
 fn edge(prev: bool, now: bool) -> bool {
     now && !prev
 }
@@ -3364,8 +3372,8 @@ mod bonus_fight_tests {
             return None;
         }
         let assets = sf_video::romset::load_assets(&roms, root.join("tools/reference/rom-manifest.json")).unwrap();
-        let recipes = [std::fs::read_to_string(root.join("art/recipes/ryu.json")).unwrap()];
-        let reviews = [std::fs::read_to_string(root.join("art/review/ryu.json")).unwrap()];
+        let recipes = ["ryu", "bison"].map(|f| std::fs::read_to_string(root.join(format!("art/recipes/{f}.json"))).unwrap());
+        let reviews = ["ryu", "bison"].map(|f| std::fs::read_to_string(root.join(format!("art/review/{f}.json"))).unwrap());
         let pack = ArtPack::open(&pack).unwrap();
         let art = load_art_from(
             &assets,
@@ -3402,6 +3410,34 @@ mod bonus_fight_tests {
         for kind in [FightKind::Local, FightKind::TrainingCpu, FightKind::TrainingDummy] {
             s.start_fight(kind, evil(), ken, None);
             assert!(s.play.take().is_some(), "{kind:?} with him");
+        }
+    }
+
+    /// #344: a bonus challenger's Training offers no move list, Show or
+    /// combo trials, which would be his host's (Sagat's for Bison, Ryu's
+    /// for Evil Ryu); the twelve's still do.
+    #[test]
+    fn his_training_offers_no_host_move_list_or_trials() {
+        let Some(mut s) = session() else { return };
+        let bison = RosterFighter::from(BonusChallenger::Bison);
+        let ryu = RosterFighter::from(TournamentFighter::Ryu);
+        for (p1, offered) in [(ryu, true), (evil(), false), (bison, false)] {
+            s.start_fight(FightKind::TrainingDummy, p1, TournamentFighter::Ken, None);
+            assert!(s.play.is_some(), "{p1:?}: Training starts");
+            let mut start = FrameInputs::default();
+            start.menu.start = true;
+            let paused = (0..3_000).any(|f| {
+                let input = if f % 2 == 1 { start } else { FrameInputs::default() };
+                s.step(input).transition == Some(Transition::Paused)
+            });
+            assert!(paused, "{p1:?}: the fight pauses");
+            let play = s.play.as_mut().unwrap();
+            let pause = play.pause.as_ref().expect("the pause box");
+            assert!(pause.items().contains(&MenuItem::Moves));
+            assert_eq!(pause.enabled(MenuItem::Moves), offered, "{p1:?}: MOVES");
+            play.fight.set_combo_trial(Some(1));
+            assert_eq!(play.fight.active_trial().is_some(), offered, "{p1:?}: TRIAL");
+            s.play = None;
         }
     }
 
