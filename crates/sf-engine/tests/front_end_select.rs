@@ -690,3 +690,45 @@ fn a_released_wave_offers_no_bonus_challenger_whose_slot_is_not_built() {
     assert_eq!(out.screen, "select");
     assert!(!wide_frame(&out.frame));
 }
+
+/// The interior of `side`'s large frame, where the bust is drawn.
+fn panel_interior(frame: &Frame, layout: &SelectScreen, side: usize) -> Vec<u32> {
+    let (x, y, w, h) = layout.panel_rect(side);
+    (y + 2..y + h - 2).flat_map(|yy| (x + 2..x + w - 2).map(move |xx| (xx, yy))).map(|(xx, yy)| px(frame, xx, yy)).collect()
+}
+
+#[test]
+fn a_bonus_challengers_pack_bust_faces_his_opponent_on_either_side_as_ryus_rom_bust_does() {
+    let Some(a) = assets() else { return };
+    let font = RomFont::new(&a.gfx4, &a.maincpu);
+    let rom = SelectArt::from_rom(&a);
+    let ryu = decode_select_busts(&a)[0].take().expect("Ryu's ROM bust");
+    assert_eq!(rom.bust(TournamentFighter::Ryu.into()).map(|b| &b.argb), Some(&ryu.argb), "the select's Ryu");
+    // The art pack holds its VS busts facing right, the opposite of the
+    // ROM busts in the select's art: Evil Ryu here wears Ryu's bust as the
+    // pack would hold it.
+    let art = rom.with_pack_bust(BonusChallenger::EvilRyu.into(), ryu.mirrored());
+    let wave = BonusChallenger::WAVE_1;
+    let fourteen = || SelectScreen::local_with_bonus(&MatchConfig::default(), &TournamentFighter::ALL, &wave);
+    let to_evil_ryu = |select: &mut SelectScreen, side: usize| {
+        select.apply_side(side, sf_engine::roster::MenuInput::Down);
+        while select.roster_fighter(side) != BonusChallenger::EvilRyu.into() {
+            assert!(select.apply_side(side, sf_engine::roster::MenuInput::Right).is_some());
+        }
+    };
+    // Ryu on P1 against Evil Ryu on P2, then the swap.
+    let mut ryu_p1 = fourteen();
+    to_evil_ryu(&mut ryu_p1, 1);
+    let mut evil_p1 = fourteen();
+    to_evil_ryu(&mut evil_p1, 0);
+    evil_p1.apply_side(1, sf_engine::roster::MenuInput::Left);
+    assert_eq!(evil_p1.roster_fighter(1), TournamentFighter::Ryu.into());
+    let (ryu_first, evil_first) = (ryu_p1.render(&font, &art), evil_p1.render(&font, &art));
+    let rom_p1 = panel_interior(&ryu_first, &ryu_p1, 0);
+    let rom_p2 = panel_interior(&evil_first, &evil_p1, 1);
+    assert_ne!(rom_p1, rom_p2, "P1's bust is mirrored, P2's is not");
+    assert!(panel_shows(&ryu_first, &ryu_p1, 0, &ryu.mirrored()), "Ryu's bust on P1 faces P2");
+    assert!(panel_shows(&evil_first, &evil_p1, 1, &ryu), "Ryu's bust on P2 faces P1");
+    assert_eq!(panel_interior(&evil_first, &evil_p1, 0), rom_p1, "the pack bust on P1 is drawn as Ryu's on P1");
+    assert_eq!(panel_interior(&ryu_first, &ryu_p1, 1), rom_p2, "the pack bust on P2 is drawn as Ryu's on P2");
+}

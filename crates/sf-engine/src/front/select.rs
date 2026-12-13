@@ -35,7 +35,7 @@ use super::fight::{first_opponent_flag, FightKind};
 use super::style_card::{render_badge, StyleCard, StyleLatch};
 use super::Transition;
 use crate::config::{MatchConfig, RulesetPreset};
-use crate::era::{EraFamily, StylePick};
+use crate::era::{roster_listed_families, EraFamily, StylePick};
 use crate::roster::{BonusChallenger, MenuInput, RosterFighter, TournamentFighter};
 
 mod art;
@@ -631,9 +631,10 @@ impl SelectScreen {
                 if !self.may_pick(side, self.cursors[side]) {
                     return None;
                 }
-                // A bonus challenger has no era list yet: he locks as he is.
-                let tournament = self.roster_fighter(side).tournament();
-                if let (Some(what_if), Some(fighter)) = (self.styles, tournament) {
+                // A bonus challenger's card offers his native styles (#349);
+                // one with no era list yet locks as he is.
+                let fighter = self.roster_fighter(side);
+                if let Some(what_if) = self.styles.filter(|&what_if| !roster_listed_families(fighter, what_if).is_empty()) {
                     let open = if self.dramatic_styles { StyleCard::open_dramatic } else { StyleCard::open };
                     self.cards[side] = Some(open(fighter, self.preferred_eras[side], what_if));
                     return Some(Transition::StyleOpened);
@@ -752,7 +753,10 @@ impl SelectScreen {
             let shown = self.roster_fighter(side);
             match art.bust(shown) {
                 Some(b) => {
-                    let facing = if self.two_sides() && side == 0 { Some(b.mirrored()) } else { None };
+                    // The ROM's busts face left: P1's turns to face P2. An
+                    // art-pack bust faces right, so it turns on P2 instead.
+                    let face_right = self.two_sides() && side == 0;
+                    let facing = (face_right != art.bust_faces_right(shown)).then(|| b.mirrored());
                     let b = facing.as_ref().unwrap_or(b);
                     let (sx, sy) = (
                         (b.width as isize - (pw - 4) as isize) / 2,
@@ -828,7 +832,12 @@ impl SelectScreen {
             let drawn = if self.two_sides() {
                 art.stance(fighter).map(|s| stance_window(argb, (x + 1, y + 1, iw, ih), s)).is_some()
             } else {
-                art.bust(fighter).map(|b| face_window(argb, (x + 1, y + 1, iw, ih), b)).is_some()
+                art.bust(fighter)
+                    .map(|b| match art.bust_faces_right(fighter) {
+                        true => face_window(argb, (x + 1, y + 1, iw, ih), &b.mirrored()),
+                        false => face_window(argb, (x + 1, y + 1, iw, ih), b),
+                    })
+                    .is_some()
             };
             if !drawn {
                 let name: String = fighter.name().to_ascii_uppercase().chars().take(iw / 8).collect();
@@ -1017,6 +1026,7 @@ mod tests {
             select.apply_side(0, input);
         }
         assert_eq!(select.roster_fighter(0), EvilRyu.into());
+        assert_eq!(select.apply_side(0, MenuInput::Confirm), Some(Transition::StyleOpened));
         assert_eq!(select.apply_side(0, MenuInput::Confirm), Some(Transition::Picked(EvilRyu.into())));
         select.apply_side(0, MenuInput::Filter);
         assert_eq!(select.roster_locked(0), Some(EvilRyu.into()));
@@ -1026,6 +1036,32 @@ mod tests {
             select.apply_side(1, MenuInput::Confirm),
             Some(Transition::Fighters(EvilRyu.into(), TournamentFighter::Ken.into()))
         );
+    }
+
+    #[test]
+    fn a_wave_1_challenger_opens_a_card_of_his_two_native_styles_and_locks_with_the_one_chosen() {
+        use crate::era::{EraFamily, Loadout, Revision, StylePick};
+        let mut select = released(&MatchConfig::default());
+        for input in [MenuInput::Down, Right, Right, Right, Right, Right] {
+            select.apply_side(0, input);
+        }
+        assert_eq!(select.apply_side(0, Confirm), Some(Transition::StyleOpened));
+        let card = select.cards[0].as_ref().expect("Evil Ryu has a card");
+        assert_eq!(card.pick(), StylePick::for_revision(Revision::Sf1Plus, Loadout::Standard));
+        // Right turns the era to SF1, and Confirm locks him in it.
+        assert_eq!(select.apply_side(0, Right), Some(Transition::CursorMoved));
+        assert_eq!(select.apply_side(0, Confirm), Some(Transition::Picked(EvilRyu.into())));
+        let pick = select.locked_style(0).expect("a locked bonus pick carries its style");
+        assert_eq!((pick.family, pick.revision, pick.loadout), (EraFamily::Sf1987, Revision::Arcade1987, Loadout::Standard));
+
+        // Bison, reached from Ken's side, locks in SF1+.
+        select.apply_side(1, MenuInput::Down);
+        while select.roster_fighter(1) != Bison.into() {
+            assert!(select.apply_side(1, Right).is_some());
+        }
+        assert_eq!(select.apply_side(1, Confirm), Some(Transition::StyleOpened));
+        assert_eq!(select.apply_side(1, Confirm), Some(Transition::Fighters(EvilRyu.into(), Bison.into())));
+        assert_eq!(select.locked_style(1).map(|p| p.family), Some(EraFamily::Sf1Plus));
     }
 
     #[test]
@@ -1072,11 +1108,13 @@ mod tests {
                 select.apply(MenuInput::Right);
             }
             assert_eq!(select.roster_fighter(0), EvilRyu.into());
+            assert_eq!(select.apply(MenuInput::Confirm), Some(Transition::StyleOpened), "his card opens");
             assert_eq!(select.apply(MenuInput::Confirm), Some(Transition::Picked(EvilRyu.into())));
             // The same cursor now picks the opponent.
             select.apply(MenuInput::Down);
             while select.apply(MenuInput::Right).is_some() {}
             assert_eq!(select.roster_fighter(1), Bison.into());
+            assert_eq!(select.apply(MenuInput::Confirm), Some(Transition::StyleOpened));
             assert_eq!(select.apply(MenuInput::Confirm), Some(Transition::Fighters(EvilRyu.into(), Bison.into())));
         }
     }

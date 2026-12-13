@@ -5,7 +5,7 @@
 //! Turbo stock fills from hits and specials, and a full stock is what lets a
 //! Super Combo or a Super cancel come out.
 
-use crate::roster::TournamentFighter;
+use crate::roster::{BonusChallenger, RosterFighter, TournamentFighter};
 use crate::config::RulesetPreset;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -536,6 +536,36 @@ pub fn what_if_sfz(fighter: TournamentFighter) -> bool {
             | TournamentFighter::Mike
             | TournamentFighter::Lee
     )
+}
+
+/// A bonus challenger's styles: his two native ones, `SF1` and `SF1+`,
+/// each with its single revision and no loadout, until his later eras land
+/// (#340, #346). A challenger whose kit is not built yet has none.
+pub fn bonus_families(challenger: BonusChallenger) -> Vec<EraFamily> {
+    match challenger {
+        BonusChallenger::EvilRyu | BonusChallenger::Bison => vec![EraFamily::Sf1987, EraFamily::Sf1Plus],
+        _ => Vec::new(),
+    }
+}
+
+/// [`listed_families`] for any roster fighter.
+pub fn roster_listed_families(fighter: RosterFighter, what_if: bool) -> Vec<EraFamily> {
+    match fighter {
+        RosterFighter::Tournament(fighter) => listed_families(fighter, what_if),
+        RosterFighter::Bonus(challenger) => bonus_families(challenger),
+    }
+}
+
+/// [`listed_revisions`] for any roster fighter.
+pub fn roster_listed_revisions(fighter: RosterFighter, family: EraFamily, what_if: bool) -> Vec<Revision> {
+    match fighter {
+        RosterFighter::Tournament(fighter) => listed_revisions(fighter, family, what_if),
+        RosterFighter::Bonus(challenger) if bonus_families(challenger).contains(&family) => match family {
+            EraFamily::Sf1987 => vec![Revision::Arcade1987],
+            _ => vec![Revision::Sf1Plus],
+        },
+        RosterFighter::Bonus(_) => Vec::new(),
+    }
 }
 
 pub fn revisions(fighter: TournamentFighter, family: EraFamily) -> Vec<Revision> {

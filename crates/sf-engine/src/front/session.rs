@@ -806,8 +806,8 @@ impl GameSession {
     }
 
     /// Builder: the select's pictures for the art pack's fighters (BC2a,
-    /// #349): `challenger`'s VS bust for the large frames, and his stance
-    /// pens (facing right, as the pack holds them) for his tile, drawn in
+    /// #349): `challenger`'s VS bust for the large frames and his stance
+    /// pens for his tile, both facing right as the pack holds them; drawn in
     /// his own colours. Evil Ryu's stance comes from the ROM without it.
     pub fn with_bonus_select_art(
         mut self,
@@ -817,7 +817,7 @@ impl GameSession {
     ) -> Self {
         let mut art = Arc::try_unwrap(std::mem::take(&mut self.select_art)).unwrap_or_else(|_| SelectArt::from_rom(&self.assets));
         if let Some(bust) = bust {
-            art = art.with_bust(challenger.into(), bust);
+            art = art.with_pack_bust(challenger.into(), bust);
         }
         if let Some(pens) = stance {
             art = art.with_bonus_stance_pens(challenger, pens);

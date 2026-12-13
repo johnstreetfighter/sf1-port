@@ -5,9 +5,9 @@ use sf_video::render::WIDTH;
 
 use crate::dramatic::DramaticRules;
 use crate::era::{
-    listed_families, listed_revisions, loadouts, EraFamily, Loadout, Revision, StylePick,
+    loadouts, roster_listed_families, roster_listed_revisions, EraFamily, Loadout, Revision, StylePick,
 };
-use crate::roster::{MenuInput, TournamentFighter};
+use crate::roster::{MenuInput, RosterFighter, TournamentFighter};
 
 
 const ERA_ORDER: [EraFamily; 9] = [
@@ -68,7 +68,7 @@ impl StyleLatch {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct StyleCard {
-    fighter: TournamentFighter,
+    fighter: RosterFighter,
     what_if: bool,
     dramatic: bool,
     families: Vec<EraFamily>,
@@ -93,16 +93,16 @@ impl StyleCard {
         Some(card)
     }
 
-    pub(super) fn open(fighter: TournamentFighter, preferred: EraFamily, what_if: bool) -> Self {
-        Self::with_mode(fighter, preferred, what_if, false)
+    pub(super) fn open(fighter: impl Into<RosterFighter>, preferred: EraFamily, what_if: bool) -> Self {
+        Self::with_mode(fighter.into(), preferred, what_if, false)
     }
 
-    pub(super) fn open_dramatic(fighter: TournamentFighter, preferred: EraFamily, what_if: bool) -> Self {
-        Self::with_mode(fighter, preferred, what_if, true)
+    pub(super) fn open_dramatic(fighter: impl Into<RosterFighter>, preferred: EraFamily, what_if: bool) -> Self {
+        Self::with_mode(fighter.into(), preferred, what_if, true)
     }
 
-    fn with_mode(fighter: TournamentFighter, preferred: EraFamily, what_if: bool, dramatic: bool) -> Self {
-        let available = listed_families(fighter, what_if);
+    fn with_mode(fighter: RosterFighter, preferred: EraFamily, what_if: bool, dramatic: bool) -> Self {
+        let available = roster_listed_families(fighter, what_if);
         let families: Vec<_> = ERA_ORDER
             .into_iter()
             .filter(|family| available.contains(family)
@@ -177,8 +177,8 @@ impl StyleCard {
         true
     }
 
-    fn revisions_for(fighter: TournamentFighter, family: EraFamily, what_if: bool, dramatic: bool) -> Vec<Revision> {
-        let mut revisions = listed_revisions(fighter, family, what_if);
+    fn revisions_for(fighter: RosterFighter, family: EraFamily, what_if: bool, dramatic: bool) -> Vec<Revision> {
+        let mut revisions = roster_listed_revisions(fighter, family, what_if);
         if dramatic {
             revisions.retain(|&revision| DramaticRules::supports_style(revision));
         }
@@ -443,7 +443,9 @@ mod tests {
 
     fn every_card() -> Vec<StyleCard> {
         let mut cards = Vec::new();
-        for fighter in TournamentFighter::ALL {
+        let bonus = [crate::roster::BonusChallenger::EvilRyu, crate::roster::BonusChallenger::Bison];
+        let fighters = TournamentFighter::ALL.map(RosterFighter::from).into_iter().chain(bonus.map(RosterFighter::Bonus));
+        for fighter in fighters {
             for what_if in [false, true] {
                 for dramatic in [false, true] {
                     let card = StyleCard::with_mode(fighter, EraFamily::Sf1Plus, what_if, dramatic);
@@ -454,6 +456,35 @@ mod tests {
             }
         }
         cards
+    }
+
+    #[test]
+    fn each_wave_1_challengers_card_lists_exactly_sf1_and_sf1_plus() {
+        use crate::roster::{BonusChallenger, RosterFighter};
+        for challenger in [BonusChallenger::EvilRyu, BonusChallenger::Bison] {
+            for what_if in [false, true] {
+                for preferred in [EraFamily::Sf3, EraFamily::Sf1987] {
+                    let mut card = StyleCard::open(RosterFighter::Bonus(challenger), preferred, what_if);
+                    assert_eq!(card.families, [EraFamily::Sf1Plus, EraFamily::Sf1987], "{challenger:?}");
+                    let mut seen = Vec::new();
+                    for _ in 0..2 {
+                        assert_eq!(card.revisions.len(), 1, "{challenger:?}: one revision");
+                        assert_eq!(card.loadouts, [Loadout::Standard], "{challenger:?}: no loadout");
+                        assert_eq!(card.row_lengths(), [2, 1, 1]);
+                        seen.push((card.pick.family, card.pick.revision));
+                        assert!(card.change(MenuInput::Right));
+                    }
+                    seen.sort_by_key(|&(family, _)| family.name());
+                    assert_eq!(
+                        seen,
+                        [(EraFamily::Sf1987, Revision::Arcade1987), (EraFamily::Sf1Plus, Revision::Sf1Plus)],
+                        "{challenger:?}"
+                    );
+                    // Up and Down have no other row to reach.
+                    assert!(!card.change(MenuInput::Down));
+                }
+            }
+        }
     }
 
     #[test]

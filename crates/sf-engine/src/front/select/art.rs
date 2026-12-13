@@ -28,11 +28,14 @@ const BISON_FILE: &str = include_str!("../../../../../art/bonus/bison.json");
 pub struct SelectArt {
     busts: Vec<Option<Bust>>,
     stances: Vec<Option<Stance>>,
+    /// Per slot, whether the bust faces right: an art-pack bust, held the
+    /// way the pack holds its art, where the ROM's face left.
+    faces_right: Vec<bool>,
 }
 
 impl Default for SelectArt {
     fn default() -> Self {
-        SelectArt { busts: (0..SLOTS).map(|_| None).collect(), stances: vec![None; SLOTS] }
+        SelectArt { busts: (0..SLOTS).map(|_| None).collect(), stances: vec![None; SLOTS], faces_right: vec![false; SLOTS] }
     }
 }
 
@@ -57,7 +60,22 @@ impl SelectArt {
     /// `fighter`'s VS bust for the large frames, facing left.
     pub fn with_bust(mut self, fighter: RosterFighter, bust: Bust) -> Self {
         self.busts[fighter.slot() as usize] = Some(bust);
+        self.faces_right[fighter.slot() as usize] = false;
         self
+    }
+
+    /// `fighter`'s VS bust from the art pack, which holds it facing right
+    /// (Evil Ryu's and Bison's `vs-bust.png` both do): the draw turns it
+    /// so that it faces the opponent on either side, as the ROM's busts do.
+    pub fn with_pack_bust(mut self, fighter: RosterFighter, bust: Bust) -> Self {
+        self.busts[fighter.slot() as usize] = Some(bust);
+        self.faces_right[fighter.slot() as usize] = true;
+        self
+    }
+
+    /// Whether `fighter`'s bust faces right as held; see [`Self::with_pack_bust`].
+    pub fn bust_faces_right(&self, fighter: RosterFighter) -> bool {
+        self.faces_right[fighter.slot() as usize]
     }
 
     /// `fighter`'s stance for his tile, facing left.
