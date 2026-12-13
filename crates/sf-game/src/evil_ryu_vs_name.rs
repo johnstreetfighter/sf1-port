@@ -81,10 +81,13 @@ fn compose_evil_ryu(ryu: &NamePixels, eagle: &NamePixels, birdie: &NamePixels, v
         (eagle, 0, 13, 11, 1, false),
         (versus, 16, 16, 12, 1, true),
         (birdie, 13, 5, 5, 1, false),
-        (eagle, 40, 12, 11, 3, false),
-        (ryu, 0, 23, 11, 1, false),
-        (ryu, 23, 22, 11, 1, false),
-        (ryu, 45, 18, 11, 0, false),
+        // Eagle's L in its own eleven columns: a twelfth reached into the
+        // next letter, whose edge read as an apostrophe (EVIL'RYU). RYU at
+        // ten columns a letter leaves a six-pixel space before it.
+        (eagle, 40, 11, 11, 6, false),
+        (ryu, 0, 23, 10, 1, false),
+        (ryu, 23, 22, 10, 1, false),
+        (ryu, 45, 18, 10, 0, false),
     ] {
         for y in 8..24 {
             for x in 0..width {

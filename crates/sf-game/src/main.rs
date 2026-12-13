@@ -391,8 +391,11 @@ impl Game {
         // The background bank, from the committed stage records and the ROM,
         // with the two-player VS screens built from the ROM.
         let mut stages = sf_host::stages::load(&assets, log);
-        // Evil Ryu's VS screens against the twelve, both sides (BC3b, #339).
-        if let Some(bank) = stages.as_mut() {
+        // Evil Ryu's VS screens against the twelve, both sides (BC3b, #339),
+        // in the bank's local part: online play, replays and the art hash
+        // never see them. His playtests keep their own screen.
+        if let Some(bank) = stages.as_mut().filter(|_| self.evil_ryu_playtest.is_none()) {
+            bank.begin_local();
             if let Err(e) = evil_ryu_vs::add_vs_screens(&assets, bank) {
                 log.line("stages", &format!("no Evil Ryu VS screens: {e}"));
             }
@@ -439,8 +442,10 @@ impl Game {
         // red-eyed copy of Ryu's sheet, for the Local and Training bank.
         let mut evil_ryu_art = None;
         if self.evil_ryu_playtest.is_none() && !bison_playtest(&self.args) {
-            if let Some(bank) = sprite_bank.as_ref() {
-                let frames = evil_ryu_art::apply_evil_ryu_frames(&assets, Some(bank), &player_tables, EvilRyuPlaytest::UltraSf2);
+            if let Some(mut bank) = sprite_bank.clone() {
+                // His tiles are the bank's local part (#339).
+                bank.begin_local();
+                let frames = evil_ryu_art::apply_evil_ryu_frames(&assets, Some(&bank), &player_tables, EvilRyuPlaytest::UltraSf2);
                 let (mut bank, satsui) = match frames {
                     Some((bank, catalogue)) => (bank, Some(catalogue)),
                     None => (bank.clone(), None),

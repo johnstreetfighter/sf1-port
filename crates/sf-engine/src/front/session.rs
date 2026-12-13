@@ -310,6 +310,9 @@ pub struct GameSession {
     /// Evil Ryu's Satsui drawings and the first code of his red-eyed copy
     /// of Ryu's sheet, for the Local and Training bank only.
     evil_ryu_art: Option<(Option<sf_video::art::Catalogue>, u16)>,
+    /// The sprite bank's shared part, when it has local tiles (Evil Ryu's
+    /// Satsui drawings and eyes, #339): the online art hash covers it alone.
+    online_sprite_bank: Option<SpriteBank>,
     /// The listed stages' backdrops at preview size, drawn the first time a
     /// stage screen opens (spec #192, ticket #197).
     previews: OnceLock<Arc<StagePreviews>>,
@@ -439,6 +442,7 @@ impl GameSession {
             data_bank: None,
             roster_bank: None,
             evil_ryu_art: None,
+            online_sprite_bank: None,
             previews: OnceLock::new(),
             stage: None,
             chosen: None,
@@ -745,6 +749,7 @@ impl GameSession {
     /// Builder: the extended sprite bank, drawn in fights under an
     /// overhaul preset.
     pub fn with_sprite_bank(mut self, bank: &SpriteBank) -> Self {
+        self.online_sprite_bank = bank.has_local().then(|| bank.shared_part());
         let base = self.bank_assets.as_deref().unwrap_or(&self.assets);
         self.bank_assets = Some(Arc::new(base.with_sprite_bank(bank)));
         self
@@ -826,6 +831,40 @@ impl GameSession {
             .filter(|bank| bank.roster_table(BonusChallenger::EvilRyu.into()).is_some())
             .map(Arc::new);
         self
+    }
+
+    /// The online art hash: every graphics region the fights draw from,
+    /// without the sprite and background banks' local parts (#339), so a
+    /// game with Evil Ryu's drawings and VS screens hashes as one without.
+    fn online_art_hash(&self) -> u64 {
+        let mut art = CanonicalHasher::new();
+        art.tag("sf1-port/online-art/v1");
+        let assets = self.bank_assets.as_deref().unwrap_or(&self.assets);
+        let sprites = self.online_sprite_bank.as_ref().map(|bank| self.assets.with_sprite_bank(bank));
+        let backgrounds = self.backgrounds.as_deref().filter(|bank| bank.has_local())
+            .map(|bank| self.assets.with_background_bank(&bank.shared_part()));
+        let gfx3 = sprites.as_ref().map_or(&assets.gfx3, |a| &a.gfx3);
+        let (gfx1, gfx2, tilerom) = backgrounds.as_ref().map_or((&assets.gfx1, &assets.gfx2, &assets.tilerom), |a| (&a.gfx1, &a.gfx2, &a.tilerom));
+        for bytes in [gfx1, gfx2, gfx3, &assets.gfx4, tilerom] { bytes.encode(&mut art); }
+        art.finish()
+    }
+
+    /// The hashes another game must match (#339): the online `bank_hash`
+    /// and art hash, and the `data_hash` a replay of a fight of the twelve
+    /// records and is checked against.
+    #[doc(hidden)]
+    pub fn compatibility_hashes(&self) -> (u64, u64, u64) {
+        let shared;
+        let data = match self.data_bank.as_deref() {
+            Some(data) => data,
+            None => {
+                shared = DataBank::build(&self.assets.maincpu, &[]);
+                &shared
+            }
+        };
+        let bank_hash = fight_data_hash(&self.assets.maincpu, Some(data), self.backgrounds.as_deref());
+        let replay = fight_data_hash(&self.assets.maincpu, self.data_bank.as_deref(), self.backgrounds.as_deref());
+        (bank_hash, self.online_art_hash(), replay)
     }
 
     /// Builder: Evil Ryu's own drawings for his roster slot (BC3b, #339):
@@ -1488,11 +1527,7 @@ impl GameSession {
     fn online_rules(&mut self, kind: RoomKind) -> SyncedMatchRules {
         let data = self.data_bank.get_or_insert_with(|| Arc::new(DataBank::build(&self.assets.maincpu, &[])));
         let bank_hash = fight_data_hash(&self.assets.maincpu, Some(data), self.backgrounds.as_deref());
-        let mut art = CanonicalHasher::new();
-        art.tag("sf1-port/online-art/v1");
-        let assets = self.bank_assets.as_deref().unwrap_or(&self.assets);
-        let Assets { maincpu: _, gfx1, gfx2, gfx3, gfx4, tilerom } = assets;
-        for bytes in [gfx1, gfx2, gfx3, gfx4, tilerom] { bytes.encode(&mut art); }
+        let art = self.online_art_hash();
         let stage = self.chosen.or_else(|| {
             self.backgrounds.as_ref()?.listed_stages().first().map(|stage| StagePick::Bank(stage.index))
         }).unwrap_or(StagePick::Bank(0));
@@ -1509,7 +1544,7 @@ impl GameSession {
             (config, stage)
         };
         SyncedMatchRules::new(config, [config.roster.p1_tournament(), config.roster.p2_tournament()], self.fight_dips(),
-            stage, u64::from(self.frames), bank_hash, art.finish())
+            stage, u64::from(self.frames), bank_hash, art)
     }
 
     fn online_actions(&mut self) {

@@ -34,8 +34,10 @@ use sf_video::vs_screens::vs_key;
 #[path = "../src/evil_ryu_art.rs"]
 mod evil_ryu_art;
 #[path = "../src/evil_ryu_vs.rs"]
+#[allow(dead_code)]
 mod evil_ryu_vs;
 #[path = "../src/evil_ryu_vs_name.rs"]
+#[allow(dead_code)]
 mod evil_ryu_vs_name;
 #[path = "../src/kage_frames.rs"]
 #[allow(dead_code)]

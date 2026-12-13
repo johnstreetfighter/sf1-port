@@ -54,6 +54,8 @@ pub fn encode_sprite_tile(pens: &[[u8; 16]; 16]) -> [[u8; HALF_TILE]; 2] {
 pub struct SpriteBank {
     first: Vec<u8>,
     second: Vec<u8>,
+    /// Bytes of each half when [`Self::begin_local`] was called (#339).
+    local_from: Option<usize>,
 }
 
 impl SpriteBank {
@@ -67,6 +69,10 @@ impl SpriteBank {
         let slot = sprite_slot(code);
         assert!(slot >= ROM_SPRITE_TILES, "tile code {code:#06x} belongs to the ROM");
         let at = (slot - ROM_SPRITE_TILES) * HALF_TILE;
+        assert!(
+            self.local_from.is_none_or(|from| at >= from),
+            "tile code {code:#06x} is in the shared part: local tiles go above it"
+        );
         if self.first.len() < at + HALF_TILE {
             self.first.resize(at + HALF_TILE, 0);
             self.second.resize(at + HALF_TILE, 0);
@@ -74,6 +80,24 @@ impl SpriteBank {
         let [first, second] = encode_sprite_tile(pens);
         self.first[at..at + HALF_TILE].copy_from_slice(&first);
         self.second[at..at + HALF_TILE].copy_from_slice(&second);
+    }
+
+    /// Everything put from here on is local (#339): this machine's Local and
+    /// Training drawings, which the online art hash never sees. Tiles put
+    /// below the mark afterwards would change the shared part: don't.
+    pub fn begin_local(&mut self) {
+        self.local_from.get_or_insert(self.first.len());
+    }
+
+    /// Whether tiles were put after [`Self::begin_local`].
+    pub fn has_local(&self) -> bool {
+        self.local_from.is_some_and(|len| len != self.first.len())
+    }
+
+    /// The bank as it was when [`Self::begin_local`] was called.
+    pub fn shared_part(&self) -> SpriteBank {
+        let len = self.local_from.unwrap_or(self.first.len());
+        SpriteBank { first: self.first[..len].to_vec(), second: self.second[..len].to_vec(), local_from: None }
     }
 
     /// Slots the bank spans above the ROM's tiles (gaps included).

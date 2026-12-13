@@ -207,6 +207,20 @@ pub struct BackgroundBank {
     views: BTreeMap<String, LayerView>,
     /// The extended tune commands the music CPU can play (ticket #199).
     playable: BTreeSet<u8>,
+    /// Where the shared bank ends, once [`Self::begin_local`] was called:
+    /// what is added after it is this machine's own (#339).
+    local: Option<LocalMark>,
+}
+
+/// The shared bank's extent when the local part began (#339).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+struct LocalMark {
+    /// Bytes of each layer's tile halves.
+    tiles: [usize; 2],
+    pages: usize,
+    palettes: usize,
+    /// The views added after the mark.
+    views: BTreeSet<String>,
 }
 
 impl BackgroundBank {
@@ -214,7 +228,14 @@ impl BackgroundBank {
     /// Local availability of theme audio is excluded. Current online stages
     /// use native themes; future extended-stage integration must normalize
     /// any gameplay-side sound fallback before enabling it online.
+    ///
+    /// Only the shared part counts: tiles, pages, palettes and views added
+    /// after [`Self::begin_local`] are left out, so a bank with local pages
+    /// hashes as the same bank without them.
     pub fn compatibility_bytes(&self) -> Vec<u8> {
+        if self.local.is_some() {
+            return self.shared_part().compatibility_bytes();
+        }
         fn bytes(out: &mut Vec<u8>, value: &[u8]) {
             out.extend((value.len() as u64).to_le_bytes());
             out.extend_from_slice(value);
@@ -226,7 +247,7 @@ impl BackgroundBank {
             out.extend(scroll.to_le_bytes());
             out.extend(palette.to_le_bytes());
         }
-        let Self { tiles, pages, palettes, stages, listed, views, playable: _ } = self;
+        let Self { tiles, pages, palettes, stages, listed, views, playable: _, local: _ } = self;
         let mut out = b"background-bank/v1".to_vec();
         count(&mut out, tiles.len());
         for Tiles { first, second } in tiles { bytes(&mut out, first); bytes(&mut out, second); }
@@ -255,6 +276,47 @@ impl BackgroundBank {
 
     pub fn new() -> Self {
         BackgroundBank::default()
+    }
+
+    /// Everything added from here on is local (#339): Local and Training
+    /// screens that online play, replays and the art hash never see. The
+    /// shared part may not change after this: its pages and views are
+    /// fixed, and [`Self::compatibility_bytes`] covers it alone.
+    pub fn begin_local(&mut self) {
+        if self.local.is_none() {
+            self.local = Some(LocalMark {
+                tiles: [self.tiles[0].first.len(), self.tiles[1].first.len()],
+                pages: self.pages.len(),
+                palettes: self.palettes.len(),
+                views: BTreeSet::new(),
+            });
+        }
+    }
+
+    /// Whether anything was added after [`Self::begin_local`].
+    pub fn has_local(&self) -> bool {
+        self.local.as_ref().is_some_and(|mark| {
+            mark.tiles != [self.tiles[0].first.len(), self.tiles[1].first.len()]
+                || mark.pages != self.pages.len()
+                || mark.palettes != self.palettes.len()
+                || !mark.views.is_empty()
+        })
+    }
+
+    /// The bank as it was when [`Self::begin_local`] was called: the shared
+    /// part alone (a copy of the whole bank when nothing is local).
+    pub fn shared_part(&self) -> BackgroundBank {
+        let Some(mark) = &self.local else { return self.clone() };
+        let mut bank = self.clone();
+        bank.local = None;
+        for (tiles, &len) in bank.tiles.iter_mut().zip(&mark.tiles) {
+            tiles.first.truncate(len);
+            tiles.second.truncate(len);
+        }
+        bank.pages.truncate(mark.pages);
+        bank.palettes.truncate(mark.palettes);
+        bank.views.retain(|key, _| !mark.views.contains(key));
+        bank
     }
 
     /// Store `pens` (0..=15; 15 is transparent on the foreground) as the
@@ -295,6 +357,10 @@ impl BackgroundBank {
     /// Panics on page 0, which is the ROM's, or on a page not opened.
     pub fn set_cell(&mut self, page: u8, layer: MapLayer, col: usize, row: usize, cell: Cell) {
         assert!(page >= 1, "page 0 is the ROM's");
+        assert!(
+            self.local.as_ref().is_none_or(|mark| usize::from(page) > mark.pages),
+            "page {page} is shared: a local screen draws on its own pages"
+        );
         assert!(col < PAGE_COLS && row < MAP_ROWS, "cell ({col}, {row}) is off the map");
         cell.write(&mut self.pages[page as usize - 1], layer.base(), col * MAP_ROWS + row);
     }
@@ -419,6 +485,13 @@ impl BackgroundBank {
     /// Keep a view under `key`, for a gate that is not a stage's (#215's VS
     /// screens, one per pair).
     pub fn set_view(&mut self, key: &str, view: LayerView) {
+        if let Some(mark) = &mut self.local {
+            assert!(
+                mark.views.contains(key) || !self.views.contains_key(key),
+                "the shared view {key} cannot be replaced by a local one"
+            );
+            mark.views.insert(key.to_owned());
+        }
         self.views.insert(key.to_owned(), view);
     }
 
