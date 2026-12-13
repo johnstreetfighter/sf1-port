@@ -12,7 +12,6 @@
 //!   cargo run -p sf-game --release [-- --roms <folder>] [--stage <name>]
 //!   cargo run -p sf-game --release -- --console  # live diagnostic log
 //!   cargo run -p sf-game --release -- --stronger-cpu  # developer only: the stronger Fair CPU (spec #192)
-//!   cargo run -p sf-game --release -- --bison  # playtest: M. Bison in Sagat's place (BC9, #35)
 //!   cargo run -p sf-game --release -- --version
 //!   cargo run -p sf-game --release -- smoke [--roms <folder>]   # the host smoke check
 //!
@@ -76,14 +75,6 @@ fn evil_ryu_title(playtest: EvilRyuPlaytest) -> &'static str {
     }
 }
 
-/// The `--bison` playtest (BC9, #35): the normal menus, with M. Bison
-/// playing wherever Sagat's tile is picked for a human side, until he has
-/// his own slot (BC1, #27). Its settings, replays and log live apart.
-fn bison_playtest(args: &[String]) -> bool {
-    args.iter().any(|arg| arg == "--bison")
-}
-
-const BISON_TITLE: &str = "Street Fighter 1987 playtest: M. Bison in Sagat's place";
 /// The wave 1 challengers' approved VS busts in the art pack (#349).
 const EVIL_RYU_VS_BUST: &[u8] = include_bytes!("../../../assets/sf1-port-art/evil-ryu/vs-bust.png");
 const BISON_VS_BUST: &[u8] = include_bytes!("../../../assets/sf1-port-art/bison/vs-bust.png");
@@ -209,7 +200,6 @@ fn main() {
         Some(EvilRyuPlaytest::Kage) => normal_app_dir.join("kage-sfv"),
         Some(EvilRyuPlaytest::KageII) => normal_app_dir.join("kage-sfv-ii"),
         Some(EvilRyuPlaytest::Sf6) => normal_app_dir.join("evil-ryu-sf6"),
-        None if bison_playtest(&args) => normal_app_dir.join("bison-playtest"),
         None => normal_app_dir.clone(),
     };
     let mut log = Log::create(&files::log_path(&app_dir));
@@ -265,8 +255,6 @@ fn main() {
     }
     let title = if let Some(playtest) = evil_ryu_playtest {
         evil_ryu_title(playtest).to_owned()
-    } else if bison_playtest(&game.args) {
-        BISON_TITLE.to_owned()
     } else {
         format!("{} (v{})", sf_engine::version::EDITION_NAME, sf_engine::version::VERSION)
     };
@@ -444,7 +432,7 @@ impl Game {
         // Evil Ryu's roster slot (BC3b, #339): his Satsui drawings and his
         // red-eyed copy of Ryu's sheet, for the Local and Training bank.
         let mut evil_ryu_art = None;
-        if self.evil_ryu_playtest.is_none() && !bison_playtest(&self.args) {
+        if self.evil_ryu_playtest.is_none() {
             if let Some(mut bank) = sprite_bank.clone() {
                 // His tiles are the bank's local part (#339).
                 bank.begin_local();
@@ -453,7 +441,7 @@ impl Game {
                     Some((bank, catalogue)) => (bank, Some(catalogue)),
                     None => (bank.clone(), None),
                 };
-                let eyes = sf_engine::evil_ryu_palette::add_eye_sheet(&assets.gfx3, &mut bank);
+                let eyes = sf_engine::bonus_palette::add_eye_sheet(&assets.gfx3, &mut bank);
                 sprite_bank = Some(bank);
                 evil_ryu_art = Some((satsui, eyes));
             }
@@ -490,10 +478,6 @@ impl Game {
         }
         if let Some(bank) = &sprite_bank {
             session = session.with_sprite_bank(bank);
-            if bison_playtest(&self.args) {
-                session = session.with_bison_playtest();
-                log.line("playtest", BISON_TITLE);
-            }
         }
         if let Some((satsui, eyes)) = evil_ryu_art {
             session = session.with_evil_ryu_art(satsui, eyes);

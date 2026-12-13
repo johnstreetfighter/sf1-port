@@ -59,7 +59,7 @@ pub mod fighter;
 pub mod machine;
 pub mod measure;
 pub mod mirror;
-pub mod evil_ryu_palette;
+pub mod bonus_palette;
 pub mod moves;
 pub mod mugen_extract;
 pub mod overlay;

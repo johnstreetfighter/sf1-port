@@ -8,19 +8,29 @@
 //! otherwise start.
 
 use super::ERA_HEADER_END;
-use crate::roster::TournamentFighter;
+use crate::roster::{BonusChallenger, RosterFighter, TournamentFighter};
 
 /// The command-normal pointers a fighter that has them keeps: a ground
 /// move's header takes one, an air move's streams one for each jump
 /// (straight up, forward, back).
 const POINTERS: usize = 6;
-/// M. Bison's host keeps more: his Axe, his Skull Diver and its window,
-/// and the light and medium Crusher and Knee Press.
+/// M. Bison keeps more: his Axe, his Skull Diver and its window, and the
+/// light and medium Crusher and Knee Press.
 const BISON_POINTERS: usize = 8;
 
-/// The bytes `new_slot` keeps for `fighter`'s.
-pub(super) const fn area_bytes(fighter: TournamentFighter) -> usize {
-    if matches!(fighter, TournamentFighter::Sagat) { BISON_POINTERS * 4 } else { POINTERS * 4 }
+/// M. Bison's roster slot.
+const BISON: RosterFighter = RosterFighter::Bonus(BonusChallenger::Bison);
+
+/// The bytes `new_roster_slot` keeps for `fighter`'s. Sagat's slot keeps
+/// an empty area as long as M. Bison's, where his `--bison` playtest table
+/// once put his (BC9 #35), so the shared bank's bytes stay as they were.
+pub(super) const fn area_bytes(fighter: RosterFighter) -> usize {
+    match fighter {
+        RosterFighter::Tournament(TournamentFighter::Sagat) | RosterFighter::Bonus(BonusChallenger::Bison) => {
+            BISON_POINTERS * 4
+        }
+        _ => POINTERS * 4,
+    }
 }
 
 /// One of the bosses' command normals.
@@ -37,7 +47,7 @@ pub enum CommandNormal {
     /// opponent.
     LeeDiveKick,
     /// M. Bison's forward + HP on the ground: the Psycho Axe (SF1+, BC9
-    /// #35), in his host's slot while he plays there.
+    /// #35).
     BisonPsychoAxe,
     /// M. Bison's punch in his Head Press's bounce: the Somersault Skull
     /// Diver (BC9 #35). Its area keeps two more pointers after its header:
@@ -54,17 +64,19 @@ pub enum CommandNormal {
 }
 
 impl CommandNormal {
-    /// The fighter whose slot holds it.
-    pub const fn fighter(self) -> TournamentFighter {
+    /// The roster fighter whose slot holds it.
+    pub const fn fighter(self) -> RosterFighter {
         match self {
-            CommandNormal::EagleTwoStickThrust | CommandNormal::EagleDiveThrust => TournamentFighter::Eagle,
-            CommandNormal::LeeKneeUpKick | CommandNormal::LeeDiveKick => TournamentFighter::Lee,
+            CommandNormal::EagleTwoStickThrust | CommandNormal::EagleDiveThrust => {
+                RosterFighter::Tournament(TournamentFighter::Eagle)
+            }
+            CommandNormal::LeeKneeUpKick | CommandNormal::LeeDiveKick => RosterFighter::Tournament(TournamentFighter::Lee),
             CommandNormal::BisonPsychoAxe
             | CommandNormal::BisonSkullDiver
             | CommandNormal::BisonLightCrusher
             | CommandNormal::BisonMediumCrusher
             | CommandNormal::BisonLightKneePress
-            | CommandNormal::BisonMediumKneePress => super::bison::HOST,
+            | CommandNormal::BisonMediumKneePress => BISON,
         }
     }
 
@@ -110,7 +122,11 @@ impl CommandNormal {
 }
 
 /// Whether `fighter`'s slot keeps a command-normal area: Eagle's, Lee's,
-/// and M. Bison's host's (empty unless he plays there).
-pub(super) const fn has_area(fighter: TournamentFighter) -> bool {
-    matches!(fighter, TournamentFighter::Eagle | TournamentFighter::Lee | TournamentFighter::Sagat)
+/// M. Bison's, and Sagat's (always empty: see [`area_bytes`]).
+pub(super) const fn has_area(fighter: RosterFighter) -> bool {
+    matches!(
+        fighter,
+        RosterFighter::Tournament(TournamentFighter::Eagle | TournamentFighter::Lee | TournamentFighter::Sagat)
+            | RosterFighter::Bonus(BonusChallenger::Bison)
+    )
 }

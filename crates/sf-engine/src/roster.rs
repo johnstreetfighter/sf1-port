@@ -545,11 +545,15 @@ impl RosterFighter {
 
     /// The tournament fighter whose 1987 identity he fights with: himself
     /// for the twelve; for Evil Ryu, Ryu, whose ROM moves his own table
-    /// copies (BC3b, #339). Other bonus challengers have no fight yet.
+    /// copies (BC3b, #339); for M. Bison, Sagat, his art host, whose ROM
+    /// table his own is modelled on (a boss's walk-in, stun rows, theme
+    /// and Training CPU; BC4a, #344). Other bonus challengers have no
+    /// fight yet.
     pub const fn fight_host(self) -> Option<TournamentFighter> {
         match self {
             RosterFighter::Tournament(fighter) => Some(fighter),
             RosterFighter::Bonus(BonusChallenger::EvilRyu) => Some(TournamentFighter::Ryu),
+            RosterFighter::Bonus(BonusChallenger::Bison) => Some(TournamentFighter::Sagat),
             RosterFighter::Bonus(_) => None,
         }
     }

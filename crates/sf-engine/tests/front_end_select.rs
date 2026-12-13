@@ -673,8 +673,9 @@ fn a_released_wave_shows_fourteen_stance_tiles_with_evil_ryu_in_his_pens_and_bis
 fn a_released_wave_offers_evil_ryu_whose_slot_is_built_and_his_pick_plays_his_table() {
     let Some(a) = assets() else { return };
     // BC3b (#339): the Local and Training bank holds Evil Ryu's table at
-    // roster slot 12, so a released wave offers him; Bison's slot is not
-    // built yet (BC4a). The shared bank stays the twelve's.
+    // roster slot 12, so a released wave offers him (and M. Bison from
+    // slot 13, BC4a: `tests/bison_player.rs`). The shared bank stays the
+    // twelve's.
     let Some(loaded_art) = art(&a) else {
         eprintln!("skipping: no art pack, so no player tables");
         return;

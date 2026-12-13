@@ -1,13 +1,15 @@
-//! M. Bison's 1987 player table (BC9, #35; his moveset is BC4's, #30).
+//! M. Bison's 1987 player table (BC9, #35; his roster slot, BC4a #344; his
+//! moveset is BC4's, #30).
 //!
-//! M. Bison is a Bonus Challenger with no ROM art. Until the bank widens to
-//! forty fighters (BC1, #27) and he has a slot of his own at `0x1d_0000`, the
-//! `--bison` playtest puts him in his art host's place (Sagat's, as
-//! `art/bonus/bison.json` names him): [`DataBank::build_with_bison`] writes
-//! this table into the host's slot from his approved catalogue
-//! (`art/recipes/bison.json`), and his pens replace the host's sprite
-//! palette row ([`palette_words`]). Nothing here reads the host's ROM art:
-//! every pose is his.
+//! M. Bison is a Bonus Challenger with no ROM art. His table is at his own
+//! roster slot, 13 ([`TABLE`]), in the Local and Training bank
+//! ([`DataBank::build_local`]), built from his approved catalogue
+//! (`art/recipes/bison.json`). Nothing here reads any fighter's ROM art:
+//! every pose is his. Sagat's ROM table is his [`TEMPLATE`] for what is
+//! not art (his block and win sounds, the 1987 CPU reaction tables his own
+//! reactions follow), and the palette row his records name
+//! ([`RECORD_ROW`]), which the fight points at a row it borrows for his
+//! pens ([`crate::bonus_palette`]); Sagat's slot and pens are never his.
 //!
 //! Boxes ([`BOXES`]) are rectangles in each drawing's own pixels, proposed
 //! from the drawn pens about his centre (the anchor) and checked against
@@ -15,8 +17,22 @@
 
 use super::*;
 
-/// The fighter whose place he takes until he has his own slot.
-pub const HOST: TournamentFighter = TournamentFighter::Sagat;
+/// His table: roster slot 13 of the extended data bank.
+pub const TABLE: u32 = roster_table_address(RosterFighter::Bonus(BonusChallenger::Bison));
+
+/// The tournament fighter whose ROM table his is modelled on (Sagat, his
+/// art host in `art/bonus/bison.json`): sounds and reaction tables only.
+pub const TEMPLATE: TournamentFighter = TournamentFighter::Sagat;
+
+/// The sprite palette row his frame records name: his template's.
+pub const RECORD_ROW: u8 = TEMPLATE.sprite_palette();
+
+/// The second M. Bison's pens when he fights himself: the same skin, greys
+/// and white, his reds turned to navy (red and blue swapped). A
+/// port-authored stand-in (`docs/planning/art-upgrades.md`).
+pub const MIRROR_PENS: [u16; 15] = [
+    0x104, 0x212, 0x205, 0x217, 0x334, 0x218, 0x326, 0x31a, 0x742, 0x555, 0xb74, 0x888, 0xaab, 0xda7, 0xddd,
+];
 
 /// His Psycho Crusher torpedo's grid, rows and columns less one (large
 /// cells): the move effects tell its flight by it.
@@ -28,8 +44,8 @@ pub const TORPEDO_LIFT: i32 = 18;
 /// His 15 pens (`art/bonus/bison.json`), pen 0 to 14.
 const BONUS_FILE: &str = include_str!("../../../../art/bonus/bison.json");
 
-/// His 15 pens as the palette RAM's `xRGB_444` words; pen 15 is the host
-/// row's own (transparent).
+/// His 15 pens as the palette RAM's `xRGB_444` words; pen 15 is the
+/// borrowed row's own (transparent).
 pub fn palette_words() -> [u16; 15] {
     let v: serde_json::Value = serde_json::from_str(BONUS_FILE).expect("art/bonus/bison.json parses");
     let pens = v["pens"].as_array().expect("his pens");
@@ -42,9 +58,9 @@ pub fn palette_words() -> [u16; 15] {
     })
 }
 
-/// The host's sprite palette row: the palette his stance header names.
-pub fn host_palette_row(rom: &[u8], host: TournamentFighter) -> u16 {
-    rom_w(rom, host.move_table() + 0x30 + 2) & 0xff
+/// A fighter's sprite palette row as his ROM stance header names it.
+pub fn rom_palette_row(rom: &[u8], fighter: TournamentFighter) -> u16 {
+    rom_w(rom, fighter.move_table() + 0x30 + 2) & 0xff
 }
 
 /// Every pose's boxes, in its own pixels.
@@ -288,11 +304,11 @@ pub(crate) struct Entries {
     pub dizzy: u32,
 }
 
-/// His table in `host`'s slot, his throw entry and his reaction tables.
-pub(crate) fn build(rom: &[u8], catalogue: &Catalogue, host: TournamentFighter) -> Result<(Region, Entries), String> {
-    let base = table_address(host);
-    let mut region = new_slot(host);
-    let palette = host_palette_row(rom, host);
+/// His table at his roster slot, his throw entry and his reaction tables.
+pub(crate) fn build(rom: &[u8], catalogue: &Catalogue) -> Result<(Region, Entries), String> {
+    let base = TABLE;
+    let mut region = new_roster_slot(RosterFighter::Bonus(BonusChallenger::Bison));
+    let palette = u16::from(RECORD_ROW);
     let geom = |name: &str| catalogue_pose(catalogue, name, palette);
     let pose = |name: &str| -> Result<(PoseGeom, [u8; 16]), String> {
         let p = geom(name)?;
@@ -330,7 +346,7 @@ pub(crate) fn build(rom: &[u8], catalogue: &Catalogue, host: TournamentFighter) 
     // The held postures: still headers, no stream.
     let h = header(&still(stance, 1, stance_boxes).bytes(), stance.top_on_ground(), 0x12, 0x01, [0; 3], 0);
     put_header(&mut region, base, 0x01, &h);
-    let block_sound = rom_b(rom, host.move_table() + 4 * 0x30 + 0x10);
+    let block_sound = rom_b(rom, TEMPLATE.move_table() + 4 * 0x30 + 0x10);
     let (block, block_boxes) = pose("block")?;
     let h = header(&still(block, 1, block_boxes).bytes(), block.top_on_ground(), 0x22, 0x04, [block_sound, 0, 0], 0);
     put_header(&mut region, base, 0x04, &h);
@@ -377,7 +393,7 @@ pub(crate) fn build(rom: &[u8], catalogue: &Catalogue, host: TournamentFighter) 
     // [`WIN_POSE`] instead (the owner, 2026-12-11). As the 1987 wins, a busy
     // move whose stream ends on the pose (the round's end holds it).
     let (win, win_boxes) = pose(WIN_POSE)?;
-    let win_sound = rom_b(rom, host.move_table() + 0x0c * 0x30 + 0x10);
+    let win_sound = rom_b(rom, TEMPLATE.move_table() + 0x0c * 0x30 + 0x10);
     let win_stream = {
         let mut s = Stream::new(&mut region, win, win.top_on_ground());
         let at = s.hold(win, win.top_on_ground(), 4, win_boxes, 0, 0);
@@ -744,8 +760,8 @@ pub(crate) fn build(rom: &[u8], catalogue: &Catalogue, host: TournamentFighter) 
             note: String::new(),
         });
     }
-    let throw = build_throws(rom, &mut region, host, &with_get_up, &|pose| pose)?;
-    let reactions = build_reactions(rom, &mut region, host, &pose)?;
+    let throw = build_throws(rom, &mut region, TEMPLATE, &with_get_up, &|pose| pose)?;
+    let reactions = build_reactions(rom, &mut region, &pose)?;
     // His dizzy: the stun styles' sway shows this frame in place of a hit
     // reaction's, from his stance, standing on the ground.
     let dizzy = {
@@ -861,11 +877,10 @@ fn reaction_items(rom: &[u8], mut a: u32) -> Result<Vec<Item>, String> {
 fn build_reactions(
     rom: &[u8],
     region: &mut Region,
-    host: TournamentFighter,
     pose: &dyn Fn(&str) -> Result<(PoseGeom, [u8; 16]), String>,
 ) -> Result<(u32, u32), String> {
-    let (alive_rom, ko_rom) = host.reaction_tables().ok_or("his host has no reaction tables")?;
-    let slot = table_address(host);
+    let (alive_rom, ko_rom) = TEMPLATE.reaction_tables().ok_or("his template has no reaction tables")?;
+    let slot = region.base;
     let centre_record = |region: &mut Region, p: &PoseGeom| {
         let centre = (p.top_on_ground() + p.half().1) as u16;
         let [hi, lo] = centre.to_be_bytes();

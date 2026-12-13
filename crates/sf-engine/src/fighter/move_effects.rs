@@ -175,8 +175,9 @@ impl Bus<'_> {
         self.toggle_state.era.move_effects = cues;
     }
 
-    /// The capes thrown this frame (BC9, #35): a side playing the slot of a
-    /// bank's hosted fighter throws his cape on the first frame his intro
+    /// The capes thrown this frame (BC9, #35): a side playing the table of
+    /// the roster fighter whose cape the bank holds (M. Bison's, at his
+    /// roster slot) throws it on the first frame his intro
     /// (move 0) shows the pose it leaves his hand on, from where his throw
     /// pose holds it. Each round's intro throws it once.
     fn throw_capes(&mut self) -> [Option<SignatureImpact>; 2] {
@@ -184,7 +185,7 @@ impl Bus<'_> {
         let Some(cape) = self.data_bank.and_then(|bank| bank.cape()) else {
             return out;
         };
-        let table = crate::data_bank::table_address(cape.host);
+        let table = crate::data_bank::roster_table_address(cape.fighter);
         let camera = i32::from(self.rw(CAMERA));
         let camera_x = if *self.flip_screen { -camera } else { camera };
         for side in Side::BOTH {

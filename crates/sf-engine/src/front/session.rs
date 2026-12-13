@@ -288,9 +288,6 @@ pub struct GameSession {
     bank_assets: Option<Arc<Assets>>,
     /// Alternate sprite art for the active Arcade awakening.
     satsui_art: Option<Arc<SatsuiArt>>,
-    /// The `--bison` playtest (BC9, #35): M. Bison plays in Sagat's place in
-    /// overhaul fights ([`Self::with_bison_playtest`]).
-    bison_playtest: bool,
     /// The developer-only switch for the stronger Fair CPU (spec `#192`):
     /// stamped on every offline fight's match configuration.
     stronger_cpu: bool,
@@ -438,7 +435,6 @@ impl GameSession {
             assets: Arc::new(assets),
             bank_assets: None,
             satsui_art: None,
-            bison_playtest: false,
             stronger_cpu: false,
             backgrounds: None,
             data_bank: None,
@@ -809,42 +805,33 @@ impl GameSession {
     /// given by [`Self::with_sprite_bank`] holds): the bosses whose poses
     /// loaded play on 1987 player tables in fights under an overhaul preset.
     /// Its notes (who has a table, and why anyone does not) go to the log.
-    /// Builder: the `--bison` playtest (BC9, #35). M. Bison takes Sagat's
-    /// place in overhaul fights: [`Self::with_player_tables`], which must
-    /// come after, writes his table into Sagat's slot of the extended data
-    /// bank, and the fight draws him in his own pens
-    /// ([`DataBank::recolour`]).
-    pub fn with_bison_playtest(mut self) -> Self {
-        self.bison_playtest = true;
-        self
-    }
-
-    /// Whether this is the `--bison` playtest.
-    pub fn bison_playtest(&self) -> bool {
-        self.bison_playtest
-    }
-
+    /// Local and Training fights with a bonus challenger get the Local and
+    /// Training bank ([`DataBank::build_local`]): his own table at his
+    /// roster slot beside the shared bank's, its notes in the log too.
     pub fn with_player_tables(mut self, catalogues: &[sf_video::art::Catalogue]) -> Self {
-        let bank = if self.bison_playtest {
-            DataBank::build_with_bison(&self.assets.maincpu, catalogues)
-        } else {
-            DataBank::build(&self.assets.maincpu, catalogues)
-        };
+        let bank = DataBank::build(&self.assets.maincpu, catalogues);
         for note in bank.notes() {
             self.log.push(format!("fighters: {note}"));
         }
         self.data_bank = (!bank.is_empty()).then(|| Arc::new(bank));
-        // The playtests keep their own banks; the session's other fights
-        // get Evil Ryu's table beside the shared bank's.
-        self.roster_bank = (!self.bison_playtest && self.config.evil_ryu_playtest.is_none())
+        // The Evil Ryu playtests keep their own banks.
+        self.roster_bank = self
+            .config
+            .evil_ryu_playtest
+            .is_none()
             .then(|| {
                 let mut catalogues = catalogues.to_vec();
                 catalogues.extend(self.evil_ryu_art.as_ref().and_then(|(satsui, _)| satsui.clone()));
                 let eyes = self.evil_ryu_art.as_ref().map(|&(_, eyes)| eyes);
-                DataBank::build_with_evil_ryu(&self.assets.maincpu, &catalogues).with_evil_ryu_eyes(eyes)
+                DataBank::build_local(&self.assets.maincpu, &catalogues).with_evil_ryu_eyes(eyes)
             })
-            .filter(|bank| bank.roster_table(BonusChallenger::EvilRyu.into()).is_some())
+            .filter(|bank| bank.roster_fighters().any(|fighter| fighter.bonus().is_some()))
             .map(Arc::new);
+        if let Some(local) = &self.roster_bank {
+            for note in local.notes().iter().filter(|note| note.starts_with("Evil Ryu") || note.starts_with("M. Bison")) {
+                self.log.push(format!("fighters: {note}"));
+            }
+        }
         self
     }
 
@@ -885,7 +872,7 @@ impl GameSession {
     /// Builder: Evil Ryu's own drawings for his roster slot (BC3b, #339):
     /// `satsui`, his Satsui poses already placed in the sprite bank, and
     /// `eyes`, the first code of his red-eyed copy of Ryu's sheet there
-    /// ([`crate::evil_ryu_palette::add_eye_sheet`]). Only the Local and
+    /// ([`crate::bonus_palette::add_eye_sheet`]). Only the Local and
     /// Training bank reads them; give them before
     /// [`Self::with_player_tables`].
     pub fn with_evil_ryu_art(mut self, satsui: Option<sf_video::art::Catalogue>, eyes: u16) -> Self {
@@ -938,6 +925,12 @@ impl GameSession {
     /// The extended data bank, when one was built.
     pub fn data_bank(&self) -> Option<&DataBank> {
         self.data_bank.as_deref()
+    }
+
+    /// The Local and Training bank, when one was built: the shared bank's
+    /// tables and the bonus challengers' own ([`DataBank::build_local`]).
+    pub fn roster_bank(&self) -> Option<&DataBank> {
+        self.roster_bank.as_deref()
     }
 
     /// The bosses the extended data bank holds 1987 player tables for.

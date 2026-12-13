@@ -1,16 +1,16 @@
-//! BC9 (#35): M. Bison in real fights, the `--bison` playtest.
+//! BC9 (#35) from his roster slot (BC4a, #344): M. Bison in real fights.
 //!
-//! Until the bank widens (BC1, #27) M. Bison takes his art host's place:
-//! Sagat's tile plays Bison. [`GameSession::with_bison_playtest`] puts his
-//! 15 pens in Sagat's sprite palette row of the overhaul graphics, and
 //! [`GameSession::with_player_tables`] writes his 1987 player table, built
-//! from his approved catalogue alone, into Sagat's slot of the extended data
-//! bank. At the headless session's seam, driven by inputs in Local under
-//! Classic Competitive: he is bound to that table, every tile he shows is
-//! one of his own poses, he walks, crouches, blocks and jumps, every normal
-//! comes out with the frames its data says, and the boxes the bank writes
-//! hold his drawings. Local ROMs and the local art pack only; each test
-//! skips without them.
+//! from his approved catalogue alone, at his own roster slot, 13, of the
+//! Local and Training bank; the shared bank never holds it. Picking him in
+//! Local's select (wave 1 released through the test seam) binds it, and
+//! the fight draws him in his own pens in a row borrowed for the fight. At
+//! the headless session's seam, driven by inputs in Local under Classic
+//! Competitive with bonus challengers on: he is bound to that table, every
+//! tile he shows is one of his own poses, he walks, crouches, blocks and
+//! jumps, every normal comes out with the frames its data says, and the
+//! boxes the bank writes hold his drawings. Local ROMs and the local art
+//! pack only; each test skips without them.
 
 #[path = "support/select.rs"]
 mod select;
@@ -24,7 +24,8 @@ use sf_engine::fight_reader::FighterRead;
 use sf_engine::fighter::{P1_STRUCT, P2_STRUCT};
 use sf_engine::front::cabinet::flow_position;
 use sf_engine::front::{FrameInputs, FrameOutput, GameSession, Transition};
-use sf_engine::roster::TournamentFighter;
+use sf_engine::bonus_palette;
+use sf_engine::roster::{BonusChallenger, RosterFighter, TournamentFighter};
 use sf_video::art::{load_art_from, Art, ArtSources, Pens, TRANSPARENT};
 use sf_video::art_pack::ArtPack;
 use sf_video::romset::{load_assets, Assets};
@@ -48,10 +49,8 @@ const LEFT: usize = 1;
 const DOWN: usize = 2;
 const UP: usize = 3;
 const CLASSIC: RulesetPreset = RulesetPreset::ClassicCompetitive;
-/// Sagat's slot of the extended data bank, which Bison's table takes.
-const HOST_TABLE: u32 = 0x1b_0000;
-/// The ROM's sprite palettes.
-const ROM_SPRITE_PALETTES: usize = 0x1ba68;
+/// His roster slot, 13, of the extended data bank: his table.
+const TABLE: u32 = 0x1d_0000;
 
 struct Local {
     a: Assets,
@@ -127,23 +126,41 @@ fn to_fight_loop(s: &mut GameSession, settle: u32) {
     }
 }
 
-/// A session given the extended sprite bank and the extended data bank,
-/// as the `--bison` playtest when `bison`.
-fn session(l: &Local, bison: bool) -> GameSession {
+/// A session under `config` given the extended sprite bank and the
+/// extended data banks, wave 1 released through the test seam.
+fn session_with(l: &Local, config: MatchConfig) -> GameSession {
     let a = load_assets(ROMS, MANIFEST).expect("local ROM set assembles");
-    let s = GameSession::new(a, MatchConfig::from_preset(CLASSIC)).with_sprite_bank(&l.art.bank);
-    let s = if bison { s.with_bison_playtest() } else { s };
-    s.with_player_tables(&l.art.catalogues)
+    GameSession::new(a, config)
+        .with_released_waves(1)
+        .with_sprite_bank(&l.art.bank)
+        .with_player_tables(&l.art.catalogues)
 }
 
-/// Local: P1 on Sagat's tile, P2 Ken, at the fight loop.
+/// Classic Competitive with bonus challengers on.
+fn session(l: &Local) -> GameSession {
+    let mut config = MatchConfig::from_preset(CLASSIC);
+    config.roster.bonus_challengers = true;
+    session_with(l, config)
+}
+
+/// The Definitive Overhaul, in his default style.
+fn definitive(l: &Local) -> GameSession {
+    session_with(l, MatchConfig::definitive())
+}
+
+/// The bank his fights bind: the Local and Training bank.
+fn his_bank(s: &GameSession) -> DataBank {
+    s.roster_bank().expect("the Local and Training bank").clone()
+}
+
+/// Local: P1 on Bison's tile, P2 Ken, at the fight loop.
 fn local_at_loop(s: GameSession, settle: u32) -> GameSession {
     let mut s = to_fight_screen(s);
     to_fight_loop(&mut s, settle);
     s
 }
 
-/// Local: P1 on Sagat's tile, P2 Ken, on the fight screen.
+/// Local: P1 on Bison's tile, P2 Ken, on the fight screen.
 fn to_fight_screen(mut s: GameSession) -> GameSession {
     for _ in 0..200 {
         s.step(idle());
@@ -152,23 +169,19 @@ fn to_fight_screen(mut s: GameSession) -> GameSession {
     tap(&mut s, hold(&[DOWN]));
     tap(&mut s, with(|i| i.menu.confirm = true)); // Multi Player
     tap(&mut s, with(|i| i.menu.confirm = true)); // Local
-    let at = TournamentFighter::ALL
-        .iter()
-        .position(|&f| f == TournamentFighter::Sagat)
-        .unwrap();
+    // The released roster's seven-by-two grid: Bison's tile is the last,
+    // down a row and six right of Ryu's.
     tap(&mut s, hold(&[DOWN]));
-    for _ in 0..at % 6 {
+    for _ in 0..6 {
         tap(&mut s, hold(&[RIGHT]));
     }
+    let bison = RosterFighter::from(BonusChallenger::Bison);
     assert_eq!(
         select::confirm_fighter(&mut s, with(|i| i.menu.confirm = true), tap).transition,
-        Some(Transition::Picked(TournamentFighter::Sagat.into()))
+        Some(Transition::Picked(bison))
     );
     let out = select::confirm_fighter(&mut s, with(|i| i.p2.buttons[0] = true), GameSession::step);
-    assert_eq!(
-        out.transition,
-        Some(Transition::Fighters(TournamentFighter::Sagat.into(), TournamentFighter::Ken.into()))
-    );
+    assert_eq!(out.transition, Some(Transition::Fighters(bison, TournamentFighter::Ken.into())));
     s.step(idle());
     until(&mut s, "country select", 40);
     tap(&mut s, with(|i| i.p1.buttons[0] = true));
@@ -176,9 +189,9 @@ fn to_fight_screen(mut s: GameSession) -> GameSession {
     s
 }
 
-/// The `--bison` playtest in Local, Bison against Ken, at control.
+/// Bison picked in Local against Ken, at control.
 fn bison_local(l: &Local) -> GameSession {
-    local_at_loop(session(l, true), 240)
+    local_at_loop(session(l), 240)
 }
 
 /// Bison and Ken backed away from each other, so nothing connects.
@@ -322,7 +335,7 @@ impl Data<'_> {
         };
         match normal {
             Some(n) => self.header_frames(self.bank.command_normal_header(n).expect("his header")),
-            None => self.move_frames(HOST_TABLE, id),
+            None => self.move_frames(TABLE, id),
         }
     }
 
@@ -421,55 +434,50 @@ fn normals() -> Vec<(String, Vec<FrameInputs>, FrameInputs, u8, u32)> {
 // ---- the tests ---------------------------------------------------------------
 
 #[test]
-fn his_pens_are_the_bonus_files_for_the_hosts_palette_row() {
+fn his_pens_are_the_bonus_files_kept_for_his_roster_slot() {
     let Some(l) = local_roms() else { return };
     let words = bison::palette_words();
     // Pen 0 of `art/bonus/bison.json` is #440011.
     assert_eq!(words[0], 0x401);
-    let row = bison::host_palette_row(&l.a.maincpu, bison::HOST) as usize;
-    let at = |rom: &[u8], pen: usize| {
-        let a = ROM_SPRITE_PALETTES + row * 32 + pen * 2;
-        u16::from_be_bytes([rom[a], rom[a + 1]])
-    };
-    let rom_pens: Vec<u16> = (0..16).map(|p| at(&l.a.maincpu, p)).collect();
-    assert_ne!(rom_pens[..15], words[..], "Sagat's own pens differ from Bison's");
-    // The playtest's bank carries them for Sagat's row; a plain bank none.
-    let s = session(&l, true);
-    let recolour = s.data_bank().unwrap().recolour().expect("his pens");
-    assert_eq!((recolour.host, usize::from(recolour.row), recolour.pens), (TournamentFighter::Sagat, row, words));
-    assert!(session(&l, false).data_bank().is_none_or(|b| b.recolour().is_none()));
+    // The Local and Training bank carries them for his slot, with the row
+    // his records name; the shared bank has none.
+    let s = session(&l);
+    let recolour = his_bank(&s).recolour().expect("his pens");
+    let bison = RosterFighter::from(BonusChallenger::Bison);
+    assert_eq!((recolour.fighter, recolour.pens), (bison, words));
+    assert_ne!(recolour.mirror, words, "his mirror match's second side differs");
+    assert!(s.data_bank().is_none_or(|b| b.recolour().is_none()));
 }
 
 #[test]
-fn he_plays_on_his_table_in_sagats_place_and_only_in_the_playtest() {
+fn he_plays_on_his_table_at_his_roster_slot_and_only_from_the_local_and_training_bank() {
     let Some(l) = local_roms() else { return };
     let mut s = bison_local(&l);
-    assert_eq!(rl(&s, P1_STRUCT + 0x12), HOST_TABLE, "bound to the host's slot");
+    assert_eq!(rl(&s, P1_STRUCT + 0x12), TABLE, "bound to his roster slot");
     assert_eq!(rl(&s, P2_STRUCT + 0x12), TournamentFighter::Ken.move_table());
-    let bank = s.data_bank().unwrap().clone();
-    assert_eq!(bank.table(TournamentFighter::Sagat), Some(HOST_TABLE));
+    let bank = his_bank(&s);
+    let bison = RosterFighter::from(BonusChallenger::Bison);
+    assert_eq!(bank.roster_table(bison), Some(TABLE));
+    assert_eq!(bison::TABLE, TABLE);
     let log = s.take_log();
-    assert!(
-        log.iter().any(|l| l.contains("M. Bison plays a 1987 player table in Sagat's place")),
-        "{log:?}"
-    );
+    assert!(log.iter().any(|l| l.contains("M. Bison plays his own table at roster slot 13")), "{log:?}");
     // Every move his table holds draws his poses: each header's grid is one
     // of his catalogue's.
     let data = Data { rom: &l.a.maincpu, bank: &bank };
     for id in [0x00u8, 0x01, 0x02, 0x03, 0x04, 0x05, 0x08, 0x09, 0x0c, 0x0d, 0x10, 0x16, 0x18] {
-        let h = sf_engine::data_bank::move_header(|a| data.l(a), HOST_TABLE, id).expect("a header");
+        let h = sf_engine::data_bank::move_header(|a| data.l(a), TABLE, id).expect("a header");
         let code = data.w(h);
         assert!(pose_at(&l, code).is_some(), "move {id:#04x} starts on {code:#06x}, a pose of his");
     }
-    let stance = sf_engine::data_bank::move_header(|a| data.l(a), HOST_TABLE, 0x01).unwrap();
+    let stance = sf_engine::data_bank::move_header(|a| data.l(a), TABLE, 0x01).unwrap();
     assert_eq!(pose_at(&l, data.w(stance)).as_deref(), Some("stance"));
 
-    // Without the playtest Sagat's slot is Sagat's (or empty without his
-    // poses): never Bison's.
-    let plain = session(&l, false);
-    if let Some(bank) = plain.data_bank() {
-        let note = bank.notes().join("\n");
-        assert!(!note.contains("M. Bison"), "{note}");
+    // The shared bank (when the art built one) never holds his table, and
+    // Sagat's slot in either bank is Sagat's (or empty without his poses):
+    // never Bison's.
+    let shared = s.data_bank();
+    assert!(shared.is_none_or(|b| b.roster_table(bison).is_none() && !b.notes().join(" ").contains("M. Bison")));
+    for bank in shared.into_iter().chain([&bank]) {
         if let Some(table) = bank.table(TournamentFighter::Sagat) {
             let data = Data { rom: &l.a.maincpu, bank };
             let h = sf_engine::data_bank::move_header(|a| data.l(a), table, 0x01).unwrap();
@@ -487,7 +495,7 @@ fn he_plays_on_his_table_in_sagats_place_and_only_in_the_playtest() {
 #[test]
 fn his_intro_throws_off_the_cape_and_he_stands_in_his_stance() {
     let Some(l) = local_roms() else { return };
-    let mut s = to_fight_screen(session(&l, true));
+    let mut s = to_fight_screen(session(&l));
     let mut shown = Vec::new();
     for _ in 0..600 {
         if s.fight_machine().is_none() {
@@ -520,7 +528,7 @@ fn centre_x(s: &GameSession, ps: u32) -> i32 {
 #[test]
 fn he_warps_in_as_far_from_his_edge_as_ken_walks_in_from_his() {
     let Some(l) = local_roms() else { return };
-    let mut s = to_fight_screen(session(&l, true));
+    let mut s = to_fight_screen(session(&l));
     // From his first frame on the fight screen he stands where he fights
     // from: he appears there (a warp), throws off the cape and takes his
     // stance without stepping.
@@ -627,7 +635,7 @@ fn he_walks_crouches_blocks_and_jumps() {
 fn every_normal_comes_out_and_its_frames_match_its_data() {
     let Some(l) = local_roms() else { return };
     let start = apart(&l);
-    let bank = start.data_bank().unwrap().clone();
+    let bank = his_bank(&start);
     let data = Data { rom: &l.a.maincpu, bank: &bank };
     for (name, inputs, after, id, level) in normals() {
         let mut s = start.clone();
@@ -639,9 +647,9 @@ fn every_normal_comes_out_and_its_frames_match_its_data() {
                     0x21 | 0x24 => 0x0a,
                     _ => 0x0b,
                 };
-                data.jump_frames(HOST_TABLE, jump, id >= 0x23, level)
+                data.jump_frames(TABLE, jump, id >= 0x23, level)
             }
-            _ => data.move_frames(HOST_TABLE, id),
+            _ => data.move_frames(TABLE, id),
         };
         assert!(measured.iter().any(|&a| a), "{name}: an attack");
         assert_eq!(measured, expected, "{name}: the frames are the move's data");
@@ -794,15 +802,15 @@ fn his_hit_reactions_are_his_poses_on_his_own_tables() {
     let Some(l) = local_roms() else { return };
     let his = his_codes(&l);
     let start = bison_local(&l);
-    let bank = start.data_bank().unwrap().clone();
-    let (alive, ko) = bank.reaction_tables(TournamentFighter::Sagat).expect("his own reaction tables");
+    let bank = his_bank(&start);
+    let (alive, ko) = bank.roster_reaction_tables(BonusChallenger::Bison.into()).expect("his own reaction tables");
     assert!(in_bank(alive) && in_bank(ko));
     // Every entry's stream is in his slot and starts on one of his poses.
     let data = Data { rom: &l.a.maincpu, bank: &bank };
     for (table, count) in [(alive, 13u32), (ko, 11)] {
         for k in 0..count {
             let stream = sf_engine::data_bank::reaction_stream(table, data.w(table + 4 * k), false);
-            assert_eq!(stream & !0xffff, HOST_TABLE, "entry {k} of {table:#x}");
+            assert_eq!(stream & !0xffff, TABLE, "entry {k} of {table:#x}");
             let mut a = stream;
             while data.b(a) == 0xff {
                 a += 6;
@@ -850,18 +858,19 @@ fn his_hit_reactions_are_his_poses_on_his_own_tables() {
 #[test]
 fn his_dizzy_frame_is_his_dizzy_pose_standing_from_his_stance() {
     let Some(l) = local_roms() else { return };
-    let s = session(&l, true);
-    let bank = s.data_bank().unwrap();
-    let frame = bank.dizzy_frame(TournamentFighter::Sagat).expect("his dizzy frame");
-    let data = Data { rom: &l.a.maincpu, bank };
+    let s = session(&l);
+    let bank = his_bank(&s);
+    let frame = bank.roster_dizzy_frame(BonusChallenger::Bison.into()).expect("his dizzy frame");
+    let data = Data { rom: &l.a.maincpu, bank: &bank };
     assert_eq!(pose_at(&l, data.w(frame + 2)).as_deref(), Some("dizzy"));
     // Loaded over his stance, the frame's step stands the pose on the ground.
     let (stance, dizzy) = (geom(&l, "stance"), geom(&l, "dizzy"));
     let top = stance.top_on_ground() + stance.half().1 - dizzy.half().1 + i32::from(data.b(frame + 6) as i8);
     assert_eq!(top, dizzy.top_on_ground());
-    // Without the playtest no fighter has one.
-    let plain = session(&l, false);
-    assert!(plain.data_bank().is_none_or(|b| b.dizzy_frame(TournamentFighter::Sagat).is_none()));
+    // No tournament fighter has one, in either bank.
+    for bank in [s.data_bank(), Some(&bank)].into_iter().flatten() {
+        assert!(TournamentFighter::ALL.iter().all(|&f| bank.dizzy_frame(f).is_none()));
+    }
 }
 
 #[test]
@@ -911,13 +920,9 @@ fn knocked_out_he_falls_and_lies_on_the_ground_in_his_poses() {
 fn under_definitive_overhaul_in_his_default_style_he_fights_in_his_own_poses() {
     let Some(l) = local_roms() else { return };
     let his = his_codes(&l);
-    let a = load_assets(ROMS, MANIFEST).expect("local ROM set assembles");
-    let s = GameSession::new(a, MatchConfig::definitive())
-        .with_sprite_bank(&l.art.bank)
-        .with_bison_playtest()
-        .with_player_tables(&l.art.catalogues);
+    let s = definitive(&l);
     let mut s = local_at_loop(s, 240);
-    assert_eq!(rl(&s, P1_STRUCT + 0x12), HOST_TABLE);
+    assert_eq!(rl(&s, P1_STRUCT + 0x12), TABLE);
     let style = s.fight_machine().unwrap().era_fighters()[0].style;
     println!("his style: {style:?}");
     // Walk, crouch, jump and press every button while Ken attacks.
@@ -954,12 +959,19 @@ fn live_row(s: &GameSession, row: usize) -> Vec<u16> {
 fn the_fight_draws_him_in_his_own_pens() {
     let Some(l) = local_roms() else { return };
     let words = bison::palette_words();
-    let row = bison::host_palette_row(&l.a.maincpu, bison::HOST) as usize;
+    // His records name Sagat's row, as the ROM's stance header names it.
+    assert_eq!(bison::rom_palette_row(&l.a.maincpu, TournamentFighter::Sagat), u16::from(bison::RECORD_ROW));
+    // Against Ken the fight borrows row 14 for him.
+    let rows = bonus_palette::bonus_rows(BonusChallenger::Bison.into(), TournamentFighter::Ken.into()).unwrap();
+    let row = usize::from(rows.sides[0].unwrap());
+    assert_eq!(row, 14);
     // Every tile he shows names that row.
     let mut s = bison_local(&l);
     let o = &s.fight_machine().unwrap().state.objectram;
     let e = entity(&s, P1_STRUCT);
     assert_eq!(usize::from(u16::from_be_bytes([o[e + 2], o[e + 3]]) & 0xf), row);
+    let sagat_row = live_row(&s, usize::from(bison::RECORD_ROW));
+    assert_ne!(sagat_row[..15], words[..], "Sagat's row keeps Sagat's pens");
     for f in 0..300u32 {
         s.step(with(|i| {
             i.p1.directions[RIGHT] = f < 100;
@@ -1101,11 +1113,7 @@ fn every_grounded_pose_stands_on_the_ground_line_and_painted_shadows_stay_on_it(
 #[test]
 fn an_early_jump_attack_under_definitive_overhaul_arcs_through_the_air() {
     let Some(l) = local_roms() else { return };
-    let a = load_assets(ROMS, MANIFEST).expect("local ROM set assembles");
-    let s = GameSession::new(a, MatchConfig::definitive())
-        .with_sprite_bank(&l.art.bank)
-        .with_bison_playtest()
-        .with_player_tables(&l.art.catalogues);
+    let s = definitive(&l);
     let mut start = local_at_loop(s, 240);
     for _ in 0..40 {
         start.step(hold(&[RIGHT]));
@@ -1168,11 +1176,7 @@ fn fight_p1(f: &sf_engine::front::fight::Fight) -> (u8, u16, i32) {
 #[test]
 fn under_definitive_overhaul_his_intro_throws_the_cape_up_and_away() {
     let Some(l) = local_roms() else { return };
-    let a = load_assets(ROMS, MANIFEST).expect("local ROM set assembles");
-    let s = GameSession::new(a, MatchConfig::definitive())
-        .with_sprite_bank(&l.art.bank)
-        .with_bison_playtest()
-        .with_player_tables(&l.art.catalogues);
+    let s = definitive(&l);
     let s = to_fight_screen(s);
     let assets = s.fight_assets().unwrap();
     let stance = geom(&l, "stance").code;
@@ -1285,7 +1289,7 @@ fn no_special(start: &GameSession, held: &[usize], frames: u32, wait: u32, dirs:
 fn back_charged_then_forward_and_a_punch_is_his_psycho_crusher() {
     let Some(l) = local_roms() else { return };
     let start = apart(&l);
-    let bank = start.data_bank().unwrap().clone();
+    let bank = his_bank(&start);
     let data = Data { rom: &l.a.maincpu, bank: &bank };
     // Back or down-back charges, and any punch fires it.
     for (held, b) in [(vec![LEFT], 0), (vec![DOWN, LEFT], 1), (vec![LEFT], 2)] {
@@ -1302,7 +1306,7 @@ fn back_charged_then_forward_and_a_punch_is_his_psycho_crusher() {
 fn back_charged_then_forward_and_a_kick_is_his_double_knee_press() {
     let Some(l) = local_roms() else { return };
     let start = apart(&l);
-    let bank = start.data_bank().unwrap().clone();
+    let bank = his_bank(&start);
     let data = Data { rom: &l.a.maincpu, bank: &bank };
     for (held, b) in [(vec![LEFT], 3), (vec![DOWN, LEFT], 4), (vec![LEFT], 5)] {
         charged_special(&start, &data, &held, &[RIGHT], b, 0x1b);
@@ -1311,7 +1315,7 @@ fn back_charged_then_forward_and_a_kick_is_his_double_knee_press() {
     // Super Turbo's 190 pixels a light one lands only the second, as there.
     // One lands, as Lee's Double Kick: a 1987 hit reaction leaves the
     // opponent untouchable.
-    let first = data.move_frames(HOST_TABLE, 0x1b).iter().position(|&a| a).unwrap();
+    let first = data.move_frames(TABLE, 0x1b).iter().position(|&a| a).unwrap();
     for (walk, knee, b) in [(80, 1, 5), (0, 2, 3)] {
         let mut s = bison_local(&l);
         for f in 0..120 {
@@ -1343,7 +1347,7 @@ fn back_charged_then_forward_and_a_kick_is_his_double_knee_press() {
 fn down_charged_then_up_and_a_kick_is_his_head_press() {
     let Some(l) = local_roms() else { return };
     let start = apart(&l);
-    let bank = start.data_bank().unwrap().clone();
+    let bank = his_bank(&start);
     let data = Data { rom: &l.a.maincpu, bank: &bank };
     for (held, dirs, b) in [(vec![DOWN], vec![UP], 3), (vec![DOWN, LEFT], vec![UP, RIGHT], 4), (vec![DOWN], vec![UP, LEFT], 5)] {
         if let Some(closed) = charged_special(&start, &data, &held, &dirs, b, 0x19) {
@@ -1363,7 +1367,7 @@ fn down_charged_then_up_and_a_kick_is_his_head_press() {
 fn down_charged_then_up_and_a_punch_is_his_devil_reverse() {
     let Some(l) = local_roms() else { return };
     let start = apart(&l);
-    let bank = start.data_bank().unwrap().clone();
+    let bank = his_bank(&start);
     let data = Data { rom: &l.a.maincpu, bank: &bank };
     for (held, dirs, b) in [(vec![DOWN], vec![UP], 0), (vec![DOWN, LEFT], vec![UP, RIGHT], 1), (vec![DOWN], vec![UP, LEFT], 2)] {
         charged_special(&start, &data, &held, &dirs, b, 0x1f);
@@ -1377,12 +1381,12 @@ fn down_charged_then_up_and_a_punch_is_his_devil_reverse() {
 fn a_punch_in_his_head_press_bounce_follows_with_the_skull_diver() {
     let Some(l) = local_roms() else { return };
     let start = apart(&l);
-    let bank = start.data_bank().unwrap().clone();
+    let bank = his_bank(&start);
     let data = Data { rom: &l.a.maincpu, bank: &bank };
     let diver = bank
         .command_normal_header(sf_engine::data_bank::command_normals::CommandNormal::BisonSkullDiver)
         .expect("his Skull Diver");
-    let press_frames = data.move_frames(HOST_TABLE, 0x19).len();
+    let press_frames = data.move_frames(TABLE, 0x19).len();
     // A punch on each frame of the Head Press: only the bounce follows up.
     let mut followed = Vec::new();
     for at in 2..press_frames {
@@ -1417,7 +1421,7 @@ fn a_punch_in_his_head_press_bounce_follows_with_the_skull_diver() {
     assert!(!followed.is_empty(), "a punch in the bounce follows up");
     assert!(followed.len() <= 20, "only in the bounce: {followed:?}");
     assert!(followed.windows(2).all(|w| w[1] == w[0] + 1), "one window: {followed:?}");
-    let stomp_end = data.move_frames(HOST_TABLE, 0x19).iter().rposition(|&a| a).unwrap();
+    let stomp_end = data.move_frames(TABLE, 0x19).iter().rposition(|&a| a).unwrap();
     assert!(*followed.first().unwrap() > stomp_end, "not before the stomp ends: {followed:?}");
     assert!(!data.header_frames(diver).is_empty());
 }
@@ -1426,7 +1430,7 @@ fn a_punch_in_his_head_press_bounce_follows_with_the_skull_diver() {
 fn forward_and_heavy_punch_is_his_psycho_axe() {
     let Some(l) = local_roms() else { return };
     let start = apart(&l);
-    let bank = start.data_bank().unwrap().clone();
+    let bank = his_bank(&start);
     let data = Data { rom: &l.a.maincpu, bank: &bank };
     let axe = bank
         .command_normal_header(sf_engine::data_bank::command_normals::CommandNormal::BisonPsychoAxe)
@@ -1438,11 +1442,10 @@ fn forward_and_heavy_punch_is_his_psycho_axe() {
     // Standing, it stays his fierce punch.
     let mut s = start.clone();
     let measured = measure_then(&mut s, &[press(&[], 2), press(&[], 2)], idle(), 0x10);
-    assert_eq!(measured, data.move_frames(HOST_TABLE, 0x10), "HP is his fierce punch");
-    assert_ne!(data.header_frames(axe), data.move_frames(HOST_TABLE, 0x10));
-    // Sagat on his own table has none.
-    let plain = session(&l, false);
-    if let Some(b) = plain.data_bank() {
+    assert_eq!(measured, data.move_frames(TABLE, 0x10), "HP is his fierce punch");
+    assert_ne!(data.header_frames(axe), data.move_frames(TABLE, 0x10));
+    // The shared bank has none.
+    if let Some(b) = start.data_bank() {
         assert!(b.command_normal_header(sf_engine::data_bank::command_normals::CommandNormal::BisonPsychoAxe).is_none());
     }
 }
@@ -1450,7 +1453,7 @@ fn forward_and_heavy_punch_is_his_psycho_axe() {
 /// The frames of the Knee Press before its second knee: its start and the
 /// first knee (the stream's first frame record).
 fn data_knee_first_frames(data: &Data) -> u8 {
-    let h = sf_engine::data_bank::move_header(|a| data.l(a), HOST_TABLE, 0x1b).unwrap();
+    let h = sf_engine::data_bank::move_header(|a| data.l(a), TABLE, 0x1b).unwrap();
     let mut a = data.l(h + 0x2c);
     while data.b(a) == 0xff {
         a += 6;
@@ -1472,10 +1475,10 @@ fn his_moves_keep_super_turbo_frame_data() {
     use sf_engine::data_bank::command_normals::CommandNormal as C;
     let Some(l) = local_roms() else { return };
     let start = apart(&l);
-    let bank = start.data_bank().unwrap().clone();
+    let bank = his_bank(&start);
     let data = Data { rom: &l.a.maincpu, bank: &bank };
     let normal = |n: C| data.header_frames(bank.command_normal_header(n).expect("his header"));
-    let table = |id: u8| data.move_frames(HOST_TABLE, id);
+    let table = |id: u8| data.move_frames(TABLE, id);
     let cases = [
         ("jab", table(0x0d), (4, 8, 12)),
         ("strong", table(0x0f), (7, 11, 19)),
@@ -1579,11 +1582,7 @@ fn his_psycho_crusher_lands_once() {
 #[test]
 fn under_definitive_overhaul_his_crusher_burns_and_flashes() {
     let Some(l) = local_roms() else { return };
-    let a = load_assets(ROMS, MANIFEST).expect("local ROM set assembles");
-    let s = GameSession::new(a, MatchConfig::definitive())
-        .with_sprite_bank(&l.art.bank)
-        .with_bison_playtest()
-        .with_player_tables(&l.art.catalogues);
+    let s = definitive(&l);
     let s = to_fight_screen(s);
     let assets = s.fight_assets().unwrap();
     let torpedo = geom(&l, "crusher-torpedo");

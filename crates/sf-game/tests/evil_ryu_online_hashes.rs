@@ -82,7 +82,7 @@ fn with_evil_ryu() -> GameSession {
     let (mut sprites, satsui) =
         evil_ryu_art::apply_evil_ryu_frames(&assets, Some(&sprites), &art.catalogues, EvilRyuPlaytest::UltraSf2)
             .expect("his Satsui drawings");
-    let eyes = sf_engine::evil_ryu_palette::add_eye_sheet(&assets.gfx3, &mut sprites);
+    let eyes = sf_engine::bonus_palette::add_eye_sheet(&assets.gfx3, &mut sprites);
     assert!(sprites.has_local());
     GameSession::new(assets, MatchConfig::default())
         .with_released_waves(1)

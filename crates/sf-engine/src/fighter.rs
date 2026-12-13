@@ -3838,7 +3838,7 @@ impl Bus<'_> {
         let Some(slot) = self.player_slot_index(ps).filter(|_| dmg != 0 && self.on_evil_ryu_table(ps)) else {
             return dmg;
         };
-        let tenths = &mut self.toggle_state.evil_ryu.tenths[slot];
+        let tenths = &mut self.toggle_state.bonus.tenths[slot];
         let total = u16::from(dmg) * 11 + u16::from(*tenths);
         *tenths = (total % 10) as u8;
         (total / 10).min(u16::from(u8::MAX)) as u8
@@ -6488,9 +6488,10 @@ impl Bus<'_> {
         if !self.roster.full_cast {
             return None;
         }
-        let fighter = crate::roster::TournamentFighter::from_move_table(self.rl(ps + 0x12))?;
+        let fighter = crate::roster::RosterFighter::from_move_table(self.rl(ps + 0x12))?;
         let bank = self.data_bank.as_deref().filter(|_| crate::data_bank::in_bank(self.rl(ps + 0x12)));
-        bank.and_then(|bank| bank.reaction_tables(fighter)).or_else(|| fighter.reaction_tables())
+        bank.and_then(|bank| bank.roster_reaction_tables(fighter))
+            .or_else(|| fighter.tournament().and_then(|fighter| fighter.reaction_tables()))
     }
 
     /// Bind each human side's move table to its selected fighter under the
@@ -9728,12 +9729,12 @@ impl Bus<'_> {
 
     /// The fighter whose move table the entity's player structure holds
     /// (Ryu, Ken, a boss on his bank or ROM table), for his stun rows.
-    /// The 1987 fighter `e` plays: Ryu for Evil Ryu's own table, whose
-    /// moves are Ryu's (BC3b, #339).
+    /// The 1987 fighter `e` plays: a bonus challenger's on his own table
+    /// ([`crate::roster::RosterFighter::fight_host`]): Ryu for Evil Ryu,
+    /// whose moves are Ryu's (BC3b, #339), Sagat for M. Bison (BC4a, #344).
     fn fighter_of_entity(&self, e: u16) -> Option<crate::roster::TournamentFighter> {
         let table = self.rl(self.el(e, 0x38) + 0x12);
-        crate::roster::TournamentFighter::from_move_table(table)
-            .or_else(|| crate::data_bank::hosted_table(table).then_some(crate::roster::TournamentFighter::Ryu))
+        crate::roster::RosterFighter::from_move_table(table).and_then(crate::roster::RosterFighter::fight_host)
     }
 
     /// The roster fighter `e` plays, a bonus challenger on his own table.

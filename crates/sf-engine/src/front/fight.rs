@@ -1451,8 +1451,13 @@ impl Fight {
         });
         // SF KESSEN throws with the fighter's Super Turbo moves.
         let sf2_throw = styles[1].is_some_and(|style| era_rules.enabled && style.moveset().family == EraFamily::Sf2);
+        let roster = config.roster;
+        let fighters = match config.dramatic {
+            Some(rules) => [roster.p1, rules.ally2.into()],
+            None => [roster.p1, roster.p2],
+        };
         let has_tables = self.machine.data_bank().is_some_and(|bank| {
-            [self.player_fighter(0), self.player_fighter(1)].into_iter().all(|fighter| bank.throw_entry(fighter).is_some())
+            fighters.into_iter().all(|fighter| bank.roster_throw_entry(fighter).is_some())
         });
         throws == [true; 2] && has_tables && !(sf2_throw && config.sf1plus.untechable_sf2_throws)
     }

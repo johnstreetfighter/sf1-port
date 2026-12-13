@@ -6745,7 +6745,7 @@ fn round_hud(bus: &mut Bus) -> bool {
         bus.toggle_state.raging_demon = Default::default();
     }
     // Evil Ryu's carried damage tenths start each round at none (BC3b, #339).
-    bus.toggle_state.evil_ryu.tenths = [0; 3];
+    bus.toggle_state.bonus.tenths = [0; 3];
     bus.bind_roster_tables();
     bus.era_begin_round();
     bus.clear_contact_freeze();

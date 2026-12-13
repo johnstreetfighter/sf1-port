@@ -21,7 +21,7 @@ use super::Bus;
 use crate::data_bank::command_normals::CommandNormal;
 use crate::data_bank::roster_fighter_of_table;
 use crate::era::EraFamily;
-use crate::roster::{RosterFighter, TournamentFighter};
+use crate::roster::{BonusChallenger, RosterFighter, TournamentFighter};
 
 /// The 1987 dispatch's down-forward punch at medium and heavy strength.
 const DOWN_FORWARD_PUNCH: u8 = 0x1d;
@@ -33,8 +33,8 @@ const HEAD_PRESS: u8 = 0x19;
 /// Tatsumaki's slots.
 const CRUSHER: u8 = 0x1a;
 const KNEE_PRESS: u8 = 0x1b;
-/// M. Bison's art host, whose slot his `--bison` playtest table takes.
-const BISON_HOST: RosterFighter = RosterFighter::Tournament(crate::data_bank::bison::HOST);
+/// M. Bison, at his own roster slot (BC4a, #344).
+const BISON: RosterFighter = RosterFighter::Bonus(BonusChallenger::Bison);
 /// The strength byte's light value.
 const LIGHT: u8 = 1;
 /// The strength byte's medium and heavy values.
@@ -71,9 +71,8 @@ impl Bus<'_> {
             RosterFighter::Tournament(TournamentFighter::Eagle) if mv == DOWN_FORWARD_PUNCH && self.eb(entity, 0x34) == HEAVY => {
                 CommandNormal::EagleTwoStickThrust
             }
-            // M. Bison in his host's place: forward + HP. His host's own
-            // tables leave the pointer empty, so they never reach it.
-            f if f == BISON_HOST
+            // M. Bison's forward + HP.
+            f if f == BISON
                 && mv == HEAVY_PUNCH
                 && self.eb(entity, 0x34) == HEAVY
                 && self.relative_directions(entity, self.pad_directions(ps)) & (FORWARD | DOWN) == FORWARD =>
@@ -82,11 +81,11 @@ impl Bus<'_> {
             }
             // His Head Press restarted by a punch in its bounce
             // ([`Self::try_skull_diver`]).
-            f if f == BISON_HOST && mv == HEAD_PRESS && self.eb(entity, 0xa) == HEAD_PRESS => {
+            f if f == BISON && mv == HEAD_PRESS && self.eb(entity, 0xa) == HEAD_PRESS => {
                 CommandNormal::BisonSkullDiver
             }
             // His Crusher and Knee Press on a light or medium button.
-            f if f == BISON_HOST && matches!(mv, CRUSHER | KNEE_PRESS) => {
+            f if f == BISON && matches!(mv, CRUSHER | KNEE_PRESS) => {
                 match (mv, self.eb(entity, 0x34)) {
                     (CRUSHER, LIGHT) => CommandNormal::BisonLightCrusher,
                     (CRUSHER, MEDIUM) => CommandNormal::BisonMediumCrusher,
@@ -107,10 +106,10 @@ impl Bus<'_> {
     /// shows upside down, its spin's other half.
     pub(super) fn bison_crusher_flight(&self, entity: u16) -> Option<bool> {
         let ps = self.el(entity, 0x38);
-        if self.bank_fighter(ps) != Some(BISON_HOST) || self.eb(entity, 0xa) != CRUSHER {
+        if self.bank_fighter(ps) != Some(BISON) || self.eb(entity, 0xa) != CRUSHER {
             return None;
         }
-        // His host's own table leaves his command normals out.
+        // A bank without his table leaves his command normals out.
         self.data_bank?.command_normal_header(CommandNormal::BisonPsychoAxe)?;
         let grid = (self.eb(entity, 0xc), self.eb(entity, 0xd));
         (grid == crate::data_bank::bison::TORPEDO_GRID && self.is_big(entity)).then(|| self.ew(entity, 2) & 0x200 != 0)
@@ -128,7 +127,7 @@ impl Bus<'_> {
     pub(super) fn try_skull_diver(&mut self, ps: u32, me: u16) -> bool {
         if self.eb(me, 0xa) != HEAD_PRESS
             || self.eb(me, 9) & 0x80 == 0
-            || self.bank_fighter(ps) != Some(BISON_HOST)
+            || self.bank_fighter(ps) != Some(BISON)
             || !self.command_normal_style(ps)
         {
             return false;

@@ -137,14 +137,14 @@ impl Bus<'_> {
     }
 
     /// The fighter's own dizzy frame, when his bank table has one (M. Bison's
-    /// dizzy pose, BC9 #35): the sway shows it in place of his hit reaction.
+    /// dizzy pose at his roster slot, BC9 #35): the sway shows it in place of his hit reaction.
     fn bank_dizzy_frame(&self, ps: u32) -> Option<u32> {
         let table = self.rl(ps + 0x12);
         if !crate::data_bank::in_bank(table) {
             return None;
         }
-        let fighter = crate::roster::TournamentFighter::from_move_table(table)?;
-        self.data_bank.as_deref()?.dizzy_frame(fighter)
+        let fighter = crate::roster::RosterFighter::from_move_table(table)?;
+        self.data_bank.as_deref()?.roster_dizzy_frame(fighter)
     }
 
     /// The frame the fighter's light standing hit reaction (move

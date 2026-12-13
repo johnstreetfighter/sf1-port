@@ -608,23 +608,28 @@ pub fn table_address(fighter: TournamentFighter) -> u32 {
     DATA_BANK_BASE + index * FIGHTER_SPAN
 }
 
-/// Pens a hosted fighter wears in place of his host's ([`DataBank::recolour`]).
+/// A bonus challenger's own pens ([`DataBank::recolour`]): the fight draws
+/// him in them in a sprite palette row it borrows for him
+/// ([`crate::bonus_palette`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Recolour {
-    /// Whose slot he plays in.
-    pub host: TournamentFighter,
-    /// The host's sprite palette row (0 to 15).
+    /// Whose roster slot they are for.
+    pub fighter: RosterFighter,
+    /// The sprite palette row (0 to 15) his frame records name: the row
+    /// the fight points at his borrowed one.
     pub row: u8,
-    /// Pens 0 to 14; pen 15 stays the row's own (transparent).
+    /// Pens 0 to 14; pen 15 stays the borrowed row's own (transparent).
     pub pens: [u16; 15],
+    /// The second side's pens when he fights himself.
+    pub mirror: [u16; 15],
 }
 
-/// A hosted fighter's thrown cape ([`DataBank::cape`]): the move effect his
-/// intro releases (M. Bison's, BC9 #35).
+/// A bonus challenger's thrown cape ([`DataBank::cape`]): the move effect
+/// his intro releases (M. Bison's, BC9 #35).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Cape {
-    /// Whose slot he plays in.
-    pub host: TournamentFighter,
+    /// Whose roster slot throws it.
+    pub fighter: RosterFighter,
     /// The pose code his intro (move 0) shows once the cape has left his
     /// hand: the frame the cape is thrown.
     pub release: u16,
@@ -656,10 +661,9 @@ pub struct DataBank {
     /// A fighter's own dizzy frame in his slot ([`Self::dizzy_frame`]), by
     /// roster slot.
     dizzy: [Option<u32>; ROSTER_SLOTS],
-    /// The pens a hosted fighter wears in his host's sprite palette row
-    /// ([`Self::recolour`]).
+    /// A bonus challenger's own pens ([`Self::recolour`]).
     recolour: Option<Recolour>,
-    /// A hosted fighter's thrown cape ([`Self::cape`]).
+    /// A bonus challenger's thrown cape ([`Self::cape`]).
     cape: Option<Cape>,
     /// Evil Ryu's drawings, in his playtests only.
     evil_ryu: Option<EvilRyuArt>,
@@ -718,9 +722,9 @@ impl DataBank {
                 }
             }
         }
-        // Only the `--bison` playtest's bank has its own reaction tables;
-        // every other bank encodes as before.
-        if reactions.iter().any(Option::is_some) {
+        // No tournament fighter has his own reaction tables or dizzy frame
+        // today; a bank whose fighters had would encode them here.
+        if reactions.iter().any(Option::is_some) || dizzy.iter().any(Option::is_some) {
             out.tag("data-bank-reactions/v1");
             for entry in reactions {
                 match entry {
@@ -732,16 +736,7 @@ impl DataBank {
                     }
                 }
             }
-            if let Some(Recolour { host, row, pens }) = recolour {
-                1u8.encode(out);
-                (TournamentFighter::ALL.iter().position(|f| f == host).unwrap_or(0) as u8).encode(out);
-                row.encode(out);
-                for pen in pens {
-                    pen.encode(out);
-                }
-            } else {
-                0u8.encode(out);
-            }
+            0u8.encode(out);
             for frame in dizzy {
                 match frame {
                     None => 0u8.encode(out),
@@ -751,16 +746,7 @@ impl DataBank {
                     }
                 }
             }
-            // The cape draws nothing the fight reads, but it is the bank's.
-            if let Some(Cape { host, release, from_centre: (dx, dy) }) = cape {
-                1u8.encode(out);
-                (TournamentFighter::ALL.iter().position(|f| f == host).unwrap_or(0) as u8).encode(out);
-                release.encode(out);
-                (*dx as u16).encode(out);
-                (*dy as u16).encode(out);
-            } else {
-                0u8.encode(out);
-            }
+            0u8.encode(out);
         }
         // Only a bank with a bonus challenger's slot data has these: other
         // banks hash as before (BC3a, #338).
@@ -768,6 +754,8 @@ impl DataBank {
             || bonus_throws.iter().any(Option::is_some)
             || bonus_reactions.iter().any(Option::is_some)
             || bonus_dizzy.iter().any(Option::is_some)
+            || recolour.is_some()
+            || cape.is_some()
         {
             out.tag("data-bank-roster-slots/v1");
             bonus_tables.encode(out);
@@ -779,6 +767,23 @@ impl DataBank {
             }
             bonus_reactions.encode(out);
             bonus_dizzy.encode(out);
+            // A bonus challenger's pens and cape (M. Bison's, BC4a #344):
+            // only the Local and Training bank holds them.
+            if let Some(Recolour { fighter, row, pens, mirror }) = recolour {
+                out.tag("data-bank-roster-recolour/v1");
+                fighter.slot().encode(out);
+                row.encode(out);
+                for pen in pens.iter().chain(mirror) {
+                    pen.encode(out);
+                }
+            }
+            if let Some(Cape { fighter, release, from_centre: (dx, dy) }) = cape {
+                out.tag("data-bank-roster-cape/v1");
+                fighter.slot().encode(out);
+                release.encode(out);
+                (*dx as u16).encode(out);
+                (*dy as u16).encode(out);
+            }
         }
         // Only the Evil Ryu playtests have these: other banks hash as before.
         if let Some(EvilRyuArt { demon_throw, frames }) = evil_ryu {
@@ -909,16 +914,15 @@ impl DataBank {
         if normal.airborne() {
             return None;
         }
-        self.authored_header(table_address(normal.fighter()), normal.offset())
+        self.authored_header(roster_table_address(normal.fighter()), normal.offset())
     }
 
-    /// M. Bison's Skull Diver follow-up (BC9 #35), when his host's slot
-    /// holds it: the stream-pointer values `[from, to)` of his Head Press
+    /// M. Bison's Skull Diver follow-up (BC9 #35), when his slot holds it: the stream-pointer values `[from, to)` of his Head Press
     /// in which a punch follows up with it (its bounce on screen).
     pub fn skull_diver_window(&self) -> Option<(u32, u32)> {
         let normal = command_normals::CommandNormal::BisonSkullDiver;
         self.command_normal_header(normal)?;
-        let at = table_address(normal.fighter()) + normal.window_offset();
+        let at = roster_table_address(normal.fighter()) + normal.window_offset();
         let l = |a: u32| u32::from_be_bytes(std::array::from_fn(|byte| self.rb(a + byte as u32)));
         Some((l(at), l(at + 4)))
     }
@@ -929,7 +933,7 @@ impl DataBank {
         if !normal.airborne() || jump > 2 {
             return None;
         }
-        self.authored_header(table_address(normal.fighter()), normal.jump_offset(jump))
+        self.authored_header(roster_table_address(normal.fighter()), normal.jump_offset(jump))
     }
 
     fn authored_header(&self, table: u32, offset: u32) -> Option<u32> {
@@ -985,7 +989,7 @@ impl DataBank {
     }
 
     /// The first code of Evil Ryu's red-eyed copy of Ryu's sheet
-    /// ([`crate::evil_ryu_palette::add_eye_sheet`]), when there is one.
+    /// ([`crate::bonus_palette::add_eye_sheet`]), when there is one.
     pub fn evil_ryu_eyes(&self) -> Option<u16> {
         self.evil_ryu_eyes
     }
@@ -1089,23 +1093,16 @@ impl DataBank {
     /// his catalogue is loaded with every pose his moves need; the others
     /// are listed in [`Self::notes`].
     pub fn build(rom: &[u8], catalogues: &[Catalogue]) -> DataBank {
-        Self::build_hosting(rom, catalogues, false, false)
+        Self::build_banks(rom, catalogues, false)
     }
 
-    /// As [`Self::build`], with Evil Ryu's own table at his roster slot
-    /// ([`evil_ryu_slot`], BC3b #339): the bank of Local and Training
-    /// fights, as the `--bison` playtest has its own. Online play, replays
-    /// and every other fight keep [`Self::build`]'s bank.
-    pub fn build_with_evil_ryu(rom: &[u8], catalogues: &[Catalogue]) -> DataBank {
-        Self::build_hosting(rom, catalogues, false, true)
-    }
-
-    /// As [`Self::build`], but with M. Bison in his art host's place (the
-    /// `--bison` playtest, BC9 #35): Sagat's slot holds Bison's table, built
-    /// from the catalogue named `"bison"` ([`bison`]). Without that
-    /// catalogue Sagat's slot stays empty and the notes say why.
-    pub fn build_with_bison(rom: &[u8], catalogues: &[Catalogue]) -> DataBank {
-        Self::build_hosting(rom, catalogues, true, false)
+    /// As [`Self::build`], with the bonus challengers' own tables at their
+    /// roster slots: Evil Ryu's at 12 ([`evil_ryu_slot`], BC3b #339) and
+    /// M. Bison's at 13 ([`bison`], BC4a #344), his from the catalogue
+    /// named `"bison"`. The bank of Local and Training fights; online play,
+    /// replays and every other fight keep [`Self::build`]'s bank.
+    pub fn build_local(rom: &[u8], catalogues: &[Catalogue]) -> DataBank {
+        Self::build_banks(rom, catalogues, true)
     }
 
     /// Write `bytes` as `fighter`'s slot, from his roster slot's address
@@ -1121,39 +1118,9 @@ impl DataBank {
         self.bytes[at..end].copy_from_slice(bytes);
     }
 
-    fn build_hosting(rom: &[u8], catalogues: &[Catalogue], bison: bool, evil_ryu: bool) -> DataBank {
+    fn build_banks(rom: &[u8], catalogues: &[Catalogue], local: bool) -> DataBank {
         let mut bank = DataBank::default();
-        for (idx, fighter) in TournamentFighter::ALL.into_iter().enumerate() {
-            if bison && fighter == bison::HOST {
-                match catalogues.iter().find(|c| c.fighter == "bison") {
-                    Some(catalogue) => match bison::build(rom, catalogue, fighter).and_then(|(region, entry)| {
-                        validate_specials(&region)?;
-                        fits(region).map(|region| (region, entry))
-                    }) {
-                        Ok((region, entry)) => {
-                            bank.put_roster_slot(fighter.into(), &region.bytes);
-                            bank.notes.push(format!(
-                                "M. Bison plays a 1987 player table in {}'s place ({} bytes of the extended data bank)",
-                                fighter.name(),
-                                region.bytes.len()
-                            ));
-                            bank.add_table(fighter.into());
-                            bank.set_throw_entry(fighter.into(), Some(entry.throw));
-                            bank.reactions[idx] = Some(entry.reactions);
-                            bank.dizzy[idx] = Some(entry.dizzy);
-                            bank.recolour = Some(Recolour {
-                                host: fighter,
-                                row: bison::host_palette_row(rom, fighter) as u8,
-                                pens: bison::palette_words(),
-                            });
-                            bank.cape = Some(Cape { host: fighter, release: entry.cape.0, from_centre: entry.cape.1 });
-                        }
-                        Err(why) => bank.notes.push(format!("M. Bison has no 1987 player table: {why}")),
-                    },
-                    None => bank.notes.push("M. Bison has no 1987 player table: his poses are not loaded".to_owned()),
-                }
-                continue;
-            }
+        for fighter in TournamentFighter::ALL {
             let slug = fighter.name().to_ascii_lowercase();
             let catalogue = catalogues.iter().find(|c| c.fighter == slug);
             // Evil Ryu's playtests play on Ryu's table, with his drawings.
@@ -1286,7 +1253,10 @@ impl DataBank {
                 Err(why) => bank.notes.push(format!("{} has no 1987 player table: {why}", fighter.name())),
             }
         }
-        bank.build_evil_ryu_slot(rom, catalogues, evil_ryu);
+        bank.build_evil_ryu_slot(rom, catalogues, local);
+        if local {
+            bank.build_bison_slot(rom, catalogues);
+        }
         arcade_text::append(rom, &mut bank.text);
         bank
     }
@@ -1318,6 +1288,44 @@ impl DataBank {
                 }
             }
             Err(why) => self.notes.push(format!("Evil Ryu has no table: {why}")),
+        }
+    }
+
+    /// M. Bison's slot (BC4a, #344): his table at roster slot 13, built from
+    /// his approved catalogue alone, with his throw, reactions, dizzy frame,
+    /// pens and cape kept for that slot. Without his catalogue the slot
+    /// stays empty and the notes say why.
+    fn build_bison_slot(&mut self, rom: &[u8], catalogues: &[Catalogue]) {
+        let fighter = RosterFighter::Bonus(BonusChallenger::Bison);
+        let Some(catalogue) = catalogues.iter().find(|c| c.fighter == "bison") else {
+            self.notes.push("M. Bison has no table: his poses are not loaded".to_owned());
+            return;
+        };
+        let built = bison::build(rom, catalogue).and_then(|(region, entry)| {
+            validate_specials(&region)?;
+            fits(region).map(|region| (region, entry))
+        });
+        match built {
+            Ok((region, entry)) => {
+                self.put_roster_slot(fighter, &region.bytes);
+                self.notes.push(format!(
+                    "M. Bison plays his own table at roster slot 13 ({} bytes of the extended data bank)",
+                    region.bytes.len()
+                ));
+                self.add_table(fighter);
+                self.set_throw_entry(fighter, Some(entry.throw));
+                let slot = usize::from(fighter.slot());
+                self.reactions[slot] = Some(entry.reactions);
+                self.dizzy[slot] = Some(entry.dizzy);
+                self.recolour = Some(Recolour {
+                    fighter,
+                    row: bison::RECORD_ROW,
+                    pens: bison::palette_words(),
+                    mirror: bison::MIRROR_PENS,
+                });
+                self.cape = Some(Cape { fighter, release: entry.cape.0, from_centre: entry.cape.1 });
+            }
+            Err(why) => self.notes.push(format!("M. Bison has no table: {why}")),
         }
     }
 }
@@ -2964,18 +2972,14 @@ fn new_slot(fighter: TournamentFighter) -> Region {
 
 /// A roster fighter's slot at his roster slot's address
 /// ([`roster_table_address`]), with room for his table, the apex pointer,
-/// the special slots' records and the era headers; a tournament fighter's
-/// with his own areas after them, as [`new_slot`] makes it. A bonus
-/// challenger's slot has no areas of its own yet.
+/// the special slots' records and the era headers, then his own areas:
+/// Ryu's and Ken's, or a command-normal area ([`command_normals`]).
 fn new_roster_slot(fighter: RosterFighter) -> Region {
     let mut region = Region::new(roster_table_address(fighter));
     region.put(&[0; ERA_HEADER_END as usize]);
-    let RosterFighter::Tournament(fighter) = fighter else {
-        return region;
-    };
-    if fighter == TournamentFighter::Ryu {
+    if fighter == TournamentFighter::Ryu.into() {
         region.put(&[0; (RYU_JAB_TIMINGS.len() + st_ryu_air::HEADERS + st_ryu_air::JUMP_MP_STREAMS + 2) * 4]);
-    } else if fighter == TournamentFighter::Ken {
+    } else if fighter == TournamentFighter::Ken.into() {
         region.put(&[0; st_ken_throws::POINTER_BYTES + st_ken_air_normals::POINTER_BYTES + st_ken_shoryuken::POINTER_BYTES]);
     } else if command_normals::has_area(fighter) {
         region.put(&vec![0; command_normals::area_bytes(fighter)]);
@@ -7441,9 +7445,9 @@ mod tests {
     }
 
     /// The bank built from the local ROM set and every fighter's approved
-    /// art (the launch's recipes), the default build or the `--bison`
-    /// playtest's; `None` without the local ROMs and art pack.
-    fn full_bank(bison: bool) -> Option<DataBank> {
+    /// art (the launch's recipes), the shared build or the Local and
+    /// Training bank; `None` without the local ROMs and art pack.
+    fn full_bank(local: bool) -> Option<DataBank> {
         use sf_video::art::{load_art_from, ArtSources};
         use sf_video::art_pack::ArtPack;
         use sf_video::romset::load_assets;
@@ -7489,8 +7493,8 @@ mod tests {
         ];
         let sources = ArtSources { recipes: &recipes, reviews: Some(&reviews), pack: Ok(&pack) };
         let art = load_art_from(&assets, &sources).unwrap();
-        Some(if bison {
-            DataBank::build_with_bison(&assets.maincpu, &art.catalogues)
+        Some(if local {
+            DataBank::build_local(&assets.maincpu, &art.catalogues)
         } else {
             DataBank::build(&assets.maincpu, &art.catalogues)
         })
@@ -7521,6 +7525,13 @@ mod tests {
         assert_eq!(bank.rb(0x1b_0010), 0xff, "unwritten bytes read open bus");
         assert_eq!(bank.rb(0x10_0000), 0xff);
         assert_eq!(bank.rb(0x1d_0000), 0xff);
+
+        // M. Bison's slot keeps his command-normal area (BC4a, #344), as
+        // long as the empty one Sagat's keeps.
+        let bison = new_roster_slot(BonusChallenger::Bison.into());
+        assert_eq!(bison.base, 0x1d_0000);
+        assert_eq!(bison.bytes.len(), ERA_HEADER_END as usize + 32);
+        assert_eq!(new_slot(TournamentFighter::Sagat).bytes.len(), ERA_HEADER_END as usize + 32);
     }
 
     /// BC3a (#338): the bank keeps a table, throws, reactions and a dizzy
@@ -7570,6 +7581,13 @@ mod tests {
         assert_eq!(bank.dizzy_frame(TournamentFighter::Ryu), None);
         fresh(&bank, "a bonus dizzy frame");
 
+        // A bonus challenger's pens and cape are named by his roster slot
+        // (BC4a, #344) and are part of the identity of the bank holding them.
+        bank.recolour = Some(Recolour { fighter: bison, row: 12, pens: [1; 15], mirror: [2; 15] });
+        fresh(&bank, "a bonus challenger's pens");
+        bank.cape = Some(Cape { fighter: bison, release: 0x1234, from_centre: (3, -4) });
+        fresh(&bank, "a bonus challenger's cape");
+
         // A tournament fighter's entries are where they always were.
         let mut ryu = DataBank::default();
         ryu.add_table(TournamentFighter::Ryu.into());
@@ -7593,16 +7611,32 @@ mod tests {
 
     /// BC3a (#338): widening the bank to roster slots writes the twelve
     /// tournament fighters' slots byte for byte as before, with the same
-    /// online identity, in the default build and in the `--bison` playtest's
-    /// (M. Bison still in Sagat's slot). The values were taken from the bank
-    /// before the widening (`c63c23f`).
+    /// online identity. The values were taken from the bank before the
+    /// widening (`c63c23f`). BC4a (#344): the Local and Training bank holds
+    /// the same twelve slots, M. Bison's own at roster slot 13 after Evil
+    /// Ryu's, and Sagat's slot is Sagat's in both.
     #[test]
     fn widening_to_roster_slots_leaves_the_twelve_slots_as_they_were() {
         let Some(default) = full_bank(false) else { return };
-        let bison = full_bank(true).unwrap();
-        assert!(bison.notes().iter().any(|n| n.starts_with("M. Bison plays a 1987 player table in Sagat's place")), "{:?}", bison.notes());
         assert_eq!(bank_fingerprint(&default), (756_709, 12_932_986_320_544_680_318, 93_364_249_237_288_518), "default build");
-        assert_eq!(bank_fingerprint(&bison), (741_583, 14_150_123_878_893_086_961, 5_977_214_480_895_140_745), "--bison build");
+        let local = full_bank(true).unwrap();
+        let twelve = (roster_table_address(BonusChallenger::EvilRyu.into()) - DATA_BANK_BASE) as usize;
+        assert!(default.bytes.len() <= twelve);
+        assert_eq!(local.bytes[..default.bytes.len()], default.bytes[..], "the twelve's slots");
+        assert!(local.bytes[default.bytes.len()..twelve].iter().all(|&b| b == 0xff), "open bus up to Evil Ryu's");
+        assert_eq!(local.text, default.text);
+        assert_eq!(local.fighters(), default.fighters());
+        let bison = RosterFighter::from(BonusChallenger::Bison);
+        assert!(local.notes().iter().any(|n| n.starts_with("M. Bison plays his own table at roster slot 13")), "{:?}", local.notes());
+        assert_eq!(local.roster_table(bison), Some(0x1d_0000));
+        assert_eq!((local.recolour().map(|r| r.fighter), local.cape().map(|c| c.fighter)), (Some(bison), Some(bison)));
+        assert!(local.roster_throw_entry(bison).is_some());
+        assert!(local.roster_reaction_tables(bison).is_some() && local.roster_dizzy_frame(bison).is_some());
+        for bank in [&default, &local] {
+            assert_eq!(bank.reaction_tables(TournamentFighter::Sagat), None, "Sagat keeps his 1987 reactions");
+            assert_eq!(bank.dizzy_frame(TournamentFighter::Sagat), None);
+        }
+        assert_eq!((default.roster_table(bison), default.recolour(), default.cape()), (None, None, None));
     }
 
     #[test]

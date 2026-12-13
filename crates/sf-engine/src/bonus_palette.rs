@@ -1,35 +1,43 @@
-//! Evil Ryu's own colours and eyes in a fight from his roster slot (BC3b,
-//! #339).
+//! The bonus challengers' own colours in a fight from their roster slots:
+//! Evil Ryu's and his eyes (BC3b, #339), M. Bison's (BC4a, #344).
 //!
-//! He plays Ryu's 1987 frame records, which draw in Ryu's sprite palette
-//! row, 0, and Ryu's tiles. Ryu's row and tiles are never changed: a Ryu
-//! he fights keeps them. Instead, at the end of every machine frame, after
-//! the mirror pass ([`Bus::evil_ryu_palette_pass`]):
+//! Their frame records name a tournament fighter's sprite palette row:
+//! Evil Ryu plays Ryu's 1987 records, in Ryu's row, 0, and Ryu's tiles;
+//! M. Bison's records name his template's, Sagat's, 12
+//! ([`crate::data_bank::bison::RECORD_ROW`]). Those rows and tiles are
+//! never changed: a Ryu or a Sagat they fight keeps them. Instead, at the
+//! end of every machine frame, after the mirror pass
+//! ([`Bus::bonus_palette_pass`]):
 //!
-//! 1. **Rows.** Each fight borrows the rows he needs from fighters who are
-//!    not in it (the maintainer, 2026-12-13): his body, the Shakunetsu
-//!    flame, and in Evil Ryu against Evil Ryu a second body row for the
-//!    second side. They come in a fixed order ([`BORROW_ORDER`]), skipping
-//!    the rows of the fighters in the fight, so the choice follows from the
-//!    matchup alone ([`rows_for`]). Rows 2 and 4 (Geki's and the shared
-//!    fireballs', which Ryu's and Ken's Hadokens flicker through) and 13
-//!    (every hit spark's) are never borrowed, and 15 is left unused. Row 0
-//!    is Ryu's, which his own records name, so it is never borrowed either.
+//! 1. **Rows.** Each fight borrows the rows they need from fighters who
+//!    are not in it (the maintainer, 2026-12-13): a body row for each side
+//!    a bonus challenger plays, and Evil Ryu's Shakunetsu flame. They come
+//!    in a fixed order ([`BORROW_ORDER`]), skipping the rows of the
+//!    tournament fighters in the fight, Evil Ryu's first (his body, his
+//!    flame, a second Evil Ryu's body), then M. Bison's, so the choice
+//!    follows from the matchup alone ([`bonus_rows`]). Rows 2 and 4
+//!    (Geki's and the shared fireballs', which Ryu's and Ken's Hadokens
+//!    flicker through) and 13 (every hit spark's) are never borrowed, and
+//!    15 is left unused. Row 0 is Ryu's, which Evil Ryu's records name, so
+//!    it is never borrowed either.
 //! 2. **Pens.** From the fight's first frame (the scene's fight bit, 0x80)
-//!    to the end of the match the borrowed rows hold his pens
-//!    ([`BODY_PENS`], the flame's [`SHAKUNETSU_PENS`] over the fireball
-//!    row, [`MIRROR_PENS`]): through the slow motion of a fireball hit or
-//!    a KO, the win and lose poses after it, when the scene byte is 0, and
-//!    between rounds. The rows' own bytes are kept and written back once
-//!    the match is over, so the screens after it see the ROM's rows.
-//! 3. **His sprites.** Every entry of his side's 24-entry object region
-//!    drawn in row 0 is pointed at his row, and every one drawing one of
-//!    Ryu's tiles (codes below [`RYU_TILES`]) at the same tile of his own
-//!    copy of Ryu's sheet in the sprite bank, whose eyes are red
-//!    ([`add_eye_sheet`]), when the bank has one.
+//!    to the end of the match the borrowed rows hold their pens (Evil
+//!    Ryu's [`BODY_PENS`], the flame's [`SHAKUNETSU_PENS`] over the
+//!    fireball row, M. Bison's from the bank's
+//!    [`crate::data_bank::DataBank::recolour`]; the second side's own pens
+//!    when one fights himself): through the slow motion of a fireball hit
+//!    or a KO, the win and lose poses after it, when the scene byte is 0,
+//!    and between rounds. The rows' own bytes are kept and written back
+//!    once the match is over, so the screens after it see the ROM's rows.
+//! 3. **Their sprites.** Every entry of a side's 24-entry object region
+//!    drawn in the row his records name is pointed at his borrowed row;
+//!    for Evil Ryu every one drawing one of Ryu's tiles (codes below
+//!    [`RYU_TILES`]) at the same tile of his own copy of Ryu's sheet in
+//!    the sprite bank, whose eyes are red ([`add_eye_sheet`]), when the
+//!    bank has one.
 //!
 //! Only the object and palette RAM change, and the kept rows are in the
-//! machine's state ([`EvilRyuState`]), so snapshots, rollback and restore
+//! machine's state ([`BonusState`]), so snapshots, rollback and restore
 //! carry all of it.
 
 use sf_video::decode::decode_sprite_tile;
@@ -125,7 +133,48 @@ const EYE_PIXELS: &[(u16, &[(usize, usize)])] = &[
     (0x0662, &[(0, 14)]),
 ];
 
-/// The rows a fight borrows for him.
+/// The bonus challengers whose rows a fight borrows: those with a roster
+/// slot of their own.
+const DRAWN: [BonusChallenger; 2] = [BonusChallenger::EvilRyu, BonusChallenger::Bison];
+
+/// The rows a fight with bonus challengers borrows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct BonusRows {
+    /// Each roster side's body row (P1's, P2's), for a bonus challenger.
+    pub sides: [Option<u8>; 2],
+    /// Evil Ryu's Shakunetsu flame row, when he is in the fight.
+    pub flame: Option<u8>,
+}
+
+/// The rows the fight of `p1` and `p2` borrows, or `None` when neither is
+/// a bonus challenger with his own rows: the first rows of
+/// [`BORROW_ORDER`] that no tournament fighter in it draws his body in,
+/// Evil Ryu's first (his body, his flame, the second Evil Ryu's body),
+/// then M. Bison's in side order.
+pub fn bonus_rows(p1: RosterFighter, p2: RosterFighter) -> Option<BonusRows> {
+    let sides = [p1, p2];
+    let drawn = |fighter: RosterFighter| fighter.bonus().is_some_and(|c| DRAWN.contains(&c));
+    if !sides.into_iter().any(drawn) {
+        return None;
+    }
+    let taken: Vec<u8> = sides.iter().filter_map(|f| f.tournament()).map(|f| f.sprite_palette()).collect();
+    let mut free = BORROW_ORDER.into_iter().filter(|row| !taken.contains(row));
+    let mut rows = BonusRows { sides: [None; 2], flame: None };
+    for challenger in DRAWN {
+        for side in 0..2 {
+            if sides[side] != RosterFighter::Bonus(challenger) {
+                continue;
+            }
+            rows.sides[side] = Some(free.next()?);
+            if challenger == BonusChallenger::EvilRyu && rows.flame.is_none() {
+                rows.flame = Some(free.next()?);
+            }
+        }
+    }
+    Some(rows)
+}
+
+/// The rows a fight borrows for Evil Ryu.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct EvilRyuRows {
     /// His body's row (the first side's, in Evil Ryu against Evil Ryu).
@@ -136,35 +185,28 @@ pub struct EvilRyuRows {
     pub mirror: Option<u8>,
 }
 
-/// The rows the fight of `p1` and `p2` borrows, or `None` when neither is
-/// Evil Ryu: the first rows of [`BORROW_ORDER`] that no fighter in it draws
-/// his body in.
+/// Evil Ryu's rows in the fight of `p1` and `p2` ([`bonus_rows`]), or
+/// `None` when he is not in it.
 pub fn rows_for(p1: RosterFighter, p2: RosterFighter) -> Option<EvilRyuRows> {
+    let rows = bonus_rows(p1, p2)?;
     let evil = RosterFighter::Bonus(BonusChallenger::EvilRyu);
-    if p1 != evil && p2 != evil {
-        return None;
-    }
-    let taken: Vec<u8> = [p1, p2].iter().filter_map(|f| f.tournament()).map(|f| f.sprite_palette()).collect();
-    let mut free = BORROW_ORDER.into_iter().filter(|row| !taken.contains(row));
-    let body = free.next()?;
-    let flame = free.next()?;
-    let mirror = if p1 == p2 { Some(free.next()?) } else { None };
-    Some(EvilRyuRows { body, flame, mirror })
+    let mut his = [p1, p2].into_iter().zip(rows.sides).filter(|&(f, _)| f == evil).filter_map(|(_, row)| row);
+    Some(EvilRyuRows { body: his.next()?, flame: rows.flame?, mirror: his.next() })
 }
 
 /// The rows borrowed in this fight and their own bytes, kept to be written
 /// back, and the tenths of a point of damage each fighter slot carries
 /// under the 48-point life bar ([`Bus::evil_ryu_native_damage`]).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct EvilRyuState {
+pub struct BonusState {
     /// Each borrowed row and its bytes before it was borrowed.
     pub(crate) borrowed: [Option<(u8, [u8; PALETTE_BYTES])>; 3],
-    /// Tenths of a point carried to his next hit taken, by fighter slot;
-    /// a new round starts at none.
+    /// Tenths of a point carried to Evil Ryu's next hit taken, by fighter
+    /// slot; a new round starts at none.
     pub(crate) tenths: [u8; 3],
 }
 
-impl crate::canonical::Canonical for EvilRyuState {
+impl crate::canonical::Canonical for BonusState {
     fn encode(&self, out: &mut crate::canonical::CanonicalHasher) {
         out.tag("evil-ryu-roster/v1");
         self.borrowed.encode(out);
@@ -193,12 +235,18 @@ pub fn add_eye_sheet(gfx3: &[u8], bank: &mut SpriteBank) -> u16 {
 }
 
 impl Bus<'_> {
-    /// The rows this fight borrows for him, when he is in it (never under
-    /// Faithful 1987).
-    pub fn evil_ryu_rows(&self) -> Option<EvilRyuRows> {
+    /// The rows this fight borrows, when a bonus challenger with his own
+    /// rows is in it (never under Faithful 1987).
+    pub fn bonus_rows(&self) -> Option<BonusRows> {
         if self.preset == crate::config::RulesetPreset::Faithful1987 {
             return None;
         }
+        bonus_rows(self.roster.p1, self.roster.p2)
+    }
+
+    /// The rows this fight borrows for Evil Ryu, when he is in it.
+    pub fn evil_ryu_rows(&self) -> Option<EvilRyuRows> {
+        self.bonus_rows()?;
         rows_for(self.roster.p1, self.roster.p2)
     }
 
@@ -208,68 +256,104 @@ impl Bus<'_> {
         self.evil_ryu_rows().filter(|_| self.evil_ryu_in_fight()).map_or(14, |rows| rows.flame)
     }
 
-    /// One machine frame of his colours: see the module docs. `match_over`
-    /// is the scheduler's: the match has ended.
-    pub fn evil_ryu_palette_pass(&mut self, match_over: bool) {
-        let rows = self.evil_ryu_rows();
+    /// The bonus challenger whose own table the side `ps` plays, when his
+    /// rows are borrowed.
+    fn drawn_challenger(&self, ps: u32) -> Option<BonusChallenger> {
+        crate::data_bank::roster_fighter_of_table(self.rl(ps + 0x12))?.bonus().filter(|c| DRAWN.contains(c))
+    }
+
+    /// The row a bonus challenger's records name, and his pens and his
+    /// mirror's: Evil Ryu's constants, the bank's for the others.
+    fn challenger_pens(&self, challenger: BonusChallenger) -> Option<(u8, [u16; 15], [u16; 15])> {
+        if challenger == BonusChallenger::EvilRyu {
+            return Some((RYU_ROW, BODY_PENS, MIRROR_PENS));
+        }
+        let recolour = self.data_bank?.recolour().filter(|r| r.fighter == RosterFighter::Bonus(challenger))?;
+        Some((recolour.row, recolour.pens, recolour.mirror))
+    }
+
+    /// One machine frame of the bonus challengers' colours: see the module
+    /// docs. `match_over` is the scheduler's: the match has ended.
+    pub fn bonus_palette_pass(&mut self, match_over: bool) {
+        let rows = self.bonus_rows();
+        let structs = [P1_STRUCT, P2_STRUCT, CPU_STRUCT];
         // The rows are taken on the fight bit (a bit test: slow motion adds
         // 0x20) and held until the match is over, however the scene byte
         // changes after a KO.
-        let borrowed = self.toggle_state.evil_ryu.borrowed[0].is_some();
+        let borrowed = self.toggle_state.bonus.borrowed[0].is_some();
         let fighting = (borrowed || self.rb(SCENE_MODE) & 0x80 != 0)
             && !match_over
             && self.rb(MODE_DEMO) != 0
-            && self.evil_ryu_in_fight();
+            && structs.iter().any(|&ps| self.drawn_challenger(ps).is_some());
         let Some(rows) = rows.filter(|_| fighting) else {
-            self.restore_evil_ryu_rows();
+            self.restore_bonus_rows();
             return;
         };
-        let flame = self.flame_pens();
-        let mut pens = vec![(rows.body, self.body_pens(&BODY_PENS)), (rows.flame, flame)];
-        if let Some(mirror) = rows.mirror {
-            pens.push((mirror, self.body_pens(&MIRROR_PENS)));
+        // The rows in the order [`bonus_rows`] takes them: each side's
+        // challenger's pens (the second of the same challenger in his
+        // mirror's), Evil Ryu's flame after his first body.
+        let sides = [self.roster.p1, self.roster.p2];
+        let mut pens = Vec::new();
+        for challenger in DRAWN {
+            let Some((_, own, mirror)) = self.challenger_pens(challenger) else { continue };
+            for side in 0..2 {
+                let Some(row) = rows.sides[side].filter(|_| sides[side] == RosterFighter::Bonus(challenger)) else {
+                    continue;
+                };
+                let second = side == 1 && sides[0] == sides[1];
+                pens.push((row, self.body_pens(if second { &mirror } else { &own })));
+                if challenger == BonusChallenger::EvilRyu && !second {
+                    pens.extend(rows.flame.map(|flame| (flame, self.flame_pens())));
+                }
+            }
         }
         for (k, (row, words)) in pens.into_iter().enumerate() {
             let at = SPRITE_PALETTES + usize::from(row) * PALETTE_BYTES;
-            if self.toggle_state.evil_ryu.borrowed[k].is_none() {
+            if self.toggle_state.bonus.borrowed[k].is_none() {
                 let mut own = [0; PALETTE_BYTES];
                 own.copy_from_slice(&self.palette[at..at + PALETTE_BYTES]);
-                self.toggle_state.evil_ryu.borrowed[k] = Some((row, own));
+                self.toggle_state.bonus.borrowed[k] = Some((row, own));
             }
             for (pen, word) in words.iter().enumerate() {
                 self.palette[at + 2 * pen..at + 2 * pen + 2].copy_from_slice(&word.to_be_bytes());
             }
         }
         let eyes = self.data_bank.and_then(|bank| bank.evil_ryu_eyes());
-        let mut seen = 0;
-        for ps in [P1_STRUCT, P2_STRUCT, CPU_STRUCT] {
-            if !self.on_evil_ryu_table(ps) {
-                continue;
-            }
-            let row = if seen == 0 { rows.body } else { rows.mirror.unwrap_or(rows.body) };
-            seen += 1;
+        let mut seen = [0usize; DRAWN.len()];
+        for ps in structs {
+            let Some(challenger) = self.drawn_challenger(ps) else { continue };
+            let Some((record_row, _, _)) = self.challenger_pens(challenger) else { continue };
+            // The k-th side on his table draws in the k-th of his sides' rows.
+            let index = DRAWN.iter().position(|&c| c == challenger).unwrap_or(0);
+            let his: Vec<u8> = (0..2)
+                .filter(|&side| sides[side] == RosterFighter::Bonus(challenger))
+                .filter_map(|side| rows.sides[side])
+                .collect();
+            let Some(&row) = his.get(seen[index]).or(his.first()) else { continue };
+            seen[index] += 1;
             let region = self.rw(ps + 0x10);
             if !FIGHTER_SLOTS.contains(&region) || self.eb(region, 8) == 0 {
                 continue;
             }
+            let evil = challenger == BonusChallenger::EvilRyu;
             for k in 0..REGION_ENTRIES {
                 let s = region.wrapping_add(k * ENTRY);
                 let attr = self.ew(s, 2);
-                if attr & 0xf == u16::from(RYU_ROW) {
+                if attr & 0xf == u16::from(record_row) {
                     self.set_ew(s, 2, attr & !0xf | u16::from(row));
                 }
                 let code = self.ew(s, 0);
-                if let Some(base) = eyes.filter(|_| code < RYU_TILES) {
+                if let Some(base) = eyes.filter(|_| evil && code < RYU_TILES) {
                     self.set_ew(s, 0, base + code);
                 }
             }
         }
     }
 
-    /// Write back every row he borrowed, once the match is over.
-    fn restore_evil_ryu_rows(&mut self) {
+    /// Write back every row borrowed, once the match is over.
+    fn restore_bonus_rows(&mut self) {
         for k in 0..3 {
-            if let Some((row, own)) = self.toggle_state.evil_ryu.borrowed[k].take() {
+            if let Some((row, own)) = self.toggle_state.bonus.borrowed[k].take() {
                 let at = SPRITE_PALETTES + usize::from(row) * PALETTE_BYTES;
                 self.palette[at..at + PALETTE_BYTES].copy_from_slice(&own);
             }
@@ -323,6 +407,37 @@ mod tests {
         assert_eq!(rows, EvilRyuRows { body: 14, flame: 12, mirror: Some(11) });
         assert_eq!(rows_for(evil(), TournamentFighter::Ryu.into()), Some(EvilRyuRows { body: 14, flame: 12, mirror: None }));
         assert_eq!(rows_for(TournamentFighter::Sagat.into(), evil()), Some(EvilRyuRows { body: 14, flame: 11, mirror: None }));
+    }
+
+    fn bison() -> RosterFighter {
+        BonusChallenger::Bison.into()
+    }
+
+    /// BC4a (#344): M. Bison's rows, beside every fighter and Evil Ryu.
+    #[test]
+    fn bisons_rows_are_borrowed_after_evil_ryus_from_fighters_not_in_the_fight() {
+        let forbidden = [0, 2, 4, 13, 15];
+        for fighter in TournamentFighter::ALL {
+            for (p1, p2, side) in [(bison(), fighter.into(), 0), (fighter.into(), bison(), 1)] {
+                let rows = bonus_rows(p1, p2).expect("his fight borrows a row");
+                let row = rows.sides[side].unwrap();
+                assert!(!forbidden.contains(&row) && row != fighter.sprite_palette(), "{fighter:?}: row {row}");
+                assert_eq!((rows.sides[1 - side], rows.flame), (None, None));
+                assert_eq!(rows_for(p1, p2), None, "no Evil Ryu");
+            }
+        }
+        assert_eq!(bonus_rows(TournamentFighter::Sagat.into(), bison()), Some(BonusRows { sides: [None, Some(14)], flame: None }));
+        assert_eq!(bonus_rows(bison(), bison()), Some(BonusRows { sides: [Some(14), Some(12)], flame: None }));
+        // Evil Ryu's rows are his as without Bison; Bison takes the next.
+        for (p1, p2) in [(evil(), bison()), (bison(), evil())] {
+            let rows = bonus_rows(p1, p2).unwrap();
+            assert_eq!(rows_for(p1, p2), Some(EvilRyuRows { body: 14, flame: 12, mirror: None }));
+            let bison_side = usize::from(p2 == bison());
+            assert_eq!((rows.sides[bison_side], rows.sides[1 - bison_side], rows.flame), (Some(11), Some(14), Some(12)));
+        }
+        assert_eq!(bonus_rows(TournamentFighter::Ryu.into(), TournamentFighter::Sagat.into()), None);
+        assert_ne!(crate::data_bank::bison::MIRROR_PENS, crate::data_bank::bison::palette_words());
+        assert_eq!(crate::data_bank::bison::RECORD_ROW, 12, "Sagat's row");
     }
 
     /// His pens are the ones his art file gives.

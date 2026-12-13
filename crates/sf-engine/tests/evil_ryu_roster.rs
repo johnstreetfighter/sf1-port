@@ -1,6 +1,6 @@
 //! BC3b (#339): Evil Ryu from his roster slot, 12, in Versus and Training.
 //!
-//! The Local and Training bank ([`DataBank::build_with_evil_ryu`]) holds his
+//! The Local and Training bank ([`DataBank::build_local`]) holds his
 //! own table at `0x1c_0000`; the shared bank, online play and replays keep
 //! the twelve. Fights here start from that bank with him in the roster, as
 //! the session starts them once the select binds him:
@@ -25,7 +25,7 @@ use std::sync::{Arc, OnceLock};
 use sf_engine::config::{MatchConfig, RulesetPreset};
 use sf_engine::data_bank::{evil_ryu_slot, DataBank};
 use sf_engine::era::{Loadout, Revision, StylePick};
-use sf_engine::evil_ryu_palette::{rows_for, EvilRyuRows, BODY_PENS, MIRROR_PENS, RYU_TILES, SHAKUNETSU_PENS};
+use sf_engine::bonus_palette::{rows_for, EvilRyuRows, BODY_PENS, MIRROR_PENS, RYU_TILES, SHAKUNETSU_PENS};
 use sf_engine::fair_cpu::{perceive_fighters, Percept, FIGHT_LOOP};
 use sf_engine::fighter::{P1_STRUCT, P2_STRUCT};
 use sf_engine::moves::{ButtonClass, Dir, MoveInput, Strength};
@@ -76,7 +76,7 @@ fn data() -> Option<&'static Data> {
             .expect("the art loads");
         let shared = Arc::new(DataBank::build(&assets.maincpu, &art.catalogues));
         let roster =
-            Arc::new(DataBank::build_with_evil_ryu(&assets.maincpu, &art.catalogues).with_evil_ryu_eyes(Some(EYES)));
+            Arc::new(DataBank::build_local(&assets.maincpu, &art.catalogues).with_evil_ryu_eyes(Some(EYES)));
         Some(Data { assets, shared, roster })
     })
     .as_ref()
