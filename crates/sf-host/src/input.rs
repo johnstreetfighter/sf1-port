@@ -25,10 +25,12 @@ pub enum Source {
     Idle,
 }
 
-/// Which pad each side has claimed under `AUTO`. A pad claims a side when it
-/// first sends input (a button, the d-pad, or the stick past its deadzone),
-/// not when it connects, so a pad that never sends input (a virtual pad, a
-/// wheel) takes nothing. The first pad pressed is P1's, the next different
+/// Which pad each side has claimed under `AUTO`. A pad claims a side when its
+/// input changes (a button goes down, the d-pad or the stick moves past its
+/// deadzone), not when it connects. The first frame a pad is seen, and the
+/// first after it reconnects, is its baseline: what is already held then (a
+/// virtual pad's axis at an extreme, a held button) never claims, until it is
+/// released and pressed again. The first pad pressed is P1's, the next different
 /// one P2's. A claimed pad that is lost idles its side until a pad is pressed
 /// again; the keyboard never takes over on its own.
 ///
@@ -41,6 +43,8 @@ pub struct PadClaims {
     sides: [Claim; 2],
     /// The sides whose claimed pad was lost on this frame.
     lost_now: [bool; 2],
+    /// Each pad's input on the last frame, or `None` before its baseline.
+    last: [Option<PadState>; 2],
     /// The claims made since the last [`Self::take_new`]: (side, pad number).
     fresh: Vec<(usize, usize)>,
 }
@@ -72,6 +76,13 @@ impl PadClaims {
     /// forgets its claim.
     pub fn update(&mut self, devices: [Device; 2], pads: &PadFrame, listening: bool) {
         self.lost_now = [false; 2];
+        let rose: [bool; 2] = std::array::from_fn(|n| {
+            if pads.lost[n] {
+                self.last[n] = None;
+            }
+            let before = std::mem::replace(&mut self.last[n], pads.pads[n]);
+            matches!((pads.pads[n], before), (Some(now), Some(before)) if now.rose_from(&before))
+        });
         for side in 0..2 {
             match self.sides[side] {
                 _ if devices[side] != Device::Auto => self.sides[side] = Claim::Unclaimed,
@@ -86,7 +97,7 @@ impl PadClaims {
             return;
         }
         for n in 0..2 {
-            if !pads.pads[n].is_some_and(|pad| pad.active()) {
+            if !rose[n] {
                 continue;
             }
             let in_use = (0..2).any(|side| self.sides[side] == Claim::Pad(n) || fixed_pad(devices[side]) == Some(n));

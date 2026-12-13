@@ -131,10 +131,13 @@ impl PadState {
         self.held & button.bit() != 0
     }
 
-    /// Whether the pad is sending input: a button held, or the stick past
-    /// its deadzone. This is what claims a side under `AUTO`.
-    pub fn active(&self) -> bool {
-        self.held != 0 || self.stick.iter().any(|&s| s)
+    /// Whether something is down now that was not in `before`: a button
+    /// gone from up to down, or the stick or d-pad gone from rest into a
+    /// direction past the deadzone. What was already held in `before` does
+    /// not count until it has been let go and pressed again. This is what
+    /// claims a side under `AUTO`.
+    pub fn rose_from(&self, before: &PadState) -> bool {
+        self.held & !before.held != 0 || (0..4).any(|i| self.stick[i] && !before.stick[i])
     }
 
     /// The state with `buttons` held and the stick at rest (for tests).
