@@ -44,9 +44,9 @@ Levels 1-4 mean Easy, Normal, Difficult and Very Difficult. First/second means n
 Equivalent grid commands reconstructed from manifests, not an invented invocation history:
 
 ```text
-rtk proxy python target/sc19/measure_sc19.py final --frozen "D:\sf1-port-storage\build\original-target\sc19\bin\measurement-9c7424433c03-current.json" --out "C:\Users\George\Projects\sf1-port\target\sc19\final-9c74244-t2" --threads 2
-rtk proxy python target/sc19/measure_sc19.py controls --frozen "D:\sf1-port-storage\build\original-target\sc19\bin\measurement-f6281d3da7fc-baseline.json" --out "C:\Users\George\Projects\sf1-port\target\sc19\baseline-controls" --threads 8
-rtk proxy python target/sc19/measure_sc19.py controls --frozen "D:\sf1-port-storage\build\original-target\sc19\bin\measurement-9c7424433c03-current.json" --out "C:\Users\George\Projects\sf1-port\target\sc19\controls-9c74244" --threads 8
+rtk proxy python target/sc19/measure_sc19.py final --frozen "D:\sf1-port-storage\build\original-target\sc19\bin\measurement-9c7424433c03-current.json" --out "%USERPROFILE%\Projects\sf1-port\target\sc19\final-9c74244-t2" --threads 2
+rtk proxy python target/sc19/measure_sc19.py controls --frozen "D:\sf1-port-storage\build\original-target\sc19\bin\measurement-f6281d3da7fc-baseline.json" --out "%USERPROFILE%\Projects\sf1-port\target\sc19\baseline-controls" --threads 8
+rtk proxy python target/sc19/measure_sc19.py controls --frozen "D:\sf1-port-storage\build\original-target\sc19\bin\measurement-9c7424433c03-current.json" --out "%USERPROFILE%\Projects\sf1-port\target\sc19\controls-9c74244" --threads 8
 ```
 
 ## Switch-off and established-era compatibility
@@ -395,9 +395,9 @@ The SF5 switch-off subset is reported separately so failures outside the new rol
 
 Each raw fingerprint hashes sorted UTF-8 filenames, NUL, complete raw bytes and NUL. Frozen executables, provenance, owned build records, build logs, per-cell execution records and stdout logs were present and rehashed. The owned command and zero exit status were verified; the before/after committed source/tree/version and resulting executable hashes agree. This generator does not alter those artifacts or the measurement manifests.
 
-- Final: raw folder `C:\Users\George\Projects\sf1-port\target\sc19\final-9c74244-t2`; executable `D:\sf1-port-storage\build\original-target\sc19\bin\cpu_measure-sc19-9c7424433c03.exe`; provenance `C:\Users\George\Projects\sf1-port\target\sc19\bin\measurement-9c7424433c03-current.json`; owned build `D:\sf1-port-storage\build\original-target\sc19\candidate-9c74244-build.build.json`; build log `D:\sf1-port-storage\build\original-target\sc19\candidate-9c74244-build.log`.
-- Baseline controls: raw folder `C:\Users\George\Projects\sf1-port\target\sc19\baseline-controls`; executable `D:\sf1-port-storage\build\original-target\sc19\bin\cpu_measure-sc19-f6281d3da7fc.exe`; provenance `C:\Users\George\Projects\sf1-port\target\sc19\bin\measurement-f6281d3da7fc-baseline.json`; owned build `D:\sf1-port-storage\build\original-target\sc19\baseline-build.build.json`; build log `D:\sf1-port-storage\build\original-target\sc19\baseline-build.log`.
-- Current controls: raw folder `C:\Users\George\Projects\sf1-port\target\sc19\controls-9c74244`; executable `D:\sf1-port-storage\build\original-target\sc19\bin\cpu_measure-sc19-9c7424433c03.exe`; provenance `C:\Users\George\Projects\sf1-port\target\sc19\bin\measurement-9c7424433c03-current.json`; owned build `D:\sf1-port-storage\build\original-target\sc19\candidate-9c74244-build.build.json`; build log `D:\sf1-port-storage\build\original-target\sc19\candidate-9c74244-build.log`.
+- Final: raw folder `%USERPROFILE%\Projects\sf1-port\target\sc19\final-9c74244-t2`; executable `D:\sf1-port-storage\build\original-target\sc19\bin\cpu_measure-sc19-9c7424433c03.exe`; provenance `%USERPROFILE%\Projects\sf1-port\target\sc19\bin\measurement-9c7424433c03-current.json`; owned build `D:\sf1-port-storage\build\original-target\sc19\candidate-9c74244-build.build.json`; build log `D:\sf1-port-storage\build\original-target\sc19\candidate-9c74244-build.log`.
+- Baseline controls: raw folder `%USERPROFILE%\Projects\sf1-port\target\sc19\baseline-controls`; executable `D:\sf1-port-storage\build\original-target\sc19\bin\cpu_measure-sc19-f6281d3da7fc.exe`; provenance `%USERPROFILE%\Projects\sf1-port\target\sc19\bin\measurement-f6281d3da7fc-baseline.json`; owned build `D:\sf1-port-storage\build\original-target\sc19\baseline-build.build.json`; build log `D:\sf1-port-storage\build\original-target\sc19\baseline-build.log`.
+- Current controls: raw folder `%USERPROFILE%\Projects\sf1-port\target\sc19\controls-9c74244`; executable `D:\sf1-port-storage\build\original-target\sc19\bin\cpu_measure-sc19-9c7424433c03.exe`; provenance `%USERPROFILE%\Projects\sf1-port\target\sc19\bin\measurement-9c7424433c03-current.json`; owned build `D:\sf1-port-storage\build\original-target\sc19\candidate-9c74244-build.build.json`; build log `D:\sf1-port-storage\build\original-target\sc19\candidate-9c74244-build.log`.
 
 ## Validation and review
 
@@ -411,7 +411,7 @@ Workspace metadata and all 11 local lockfile packages were checked against repor
 rtk proxy cargo test --profile suite -p sf-engine --lib --test stronger_cpu_sf5 --test sf5_native --test sf5_era --test stronger_cpu_sf4 --test stronger_cpu_sf3 --test dramatic_world_tour_stronger_cpu --test adon_victory_settle --locked -j1 --no-fail-fast -- --nocapture --test-threads=2
 ```
 
-Evidence: `C:\Users\George\Projects\sf1-port\target\sc19\final-focused.log`, SHA-256 `24c952410a05cd6462b648a7985209fe190f2525547525c14a839dd3cada24aa`.
+Evidence: `%USERPROFILE%\Projects\sf1-port\target\sc19\final-focused.log`, SHA-256 `24c952410a05cd6462b648a7985209fe190f2525547525c14a839dd3cada24aa`.
 
 Source qualification: Ran on the final working-tree contents subsequently committed unchanged as this code revision.
 
@@ -421,7 +421,7 @@ Source qualification: Ran on the final working-tree contents subsequently commit
 rtk proxy target/suite/sf-game.exe --version
 ```
 
-Evidence: `C:\Users\George\Projects\sf1-port\target\sc19\game-version.log`, SHA-256 `2001da9ce704cd88389f4d2cf20b06a420f974e7b16cbc817a6dfd04812dbb38`.
+Evidence: `%USERPROFILE%\Projects\sf1-port\target\sc19\game-version.log`, SHA-256 `2001da9ce704cd88389f4d2cf20b06a420f974e7b16cbc817a6dfd04812dbb38`.
 
 - **not-run**, full-suite-parallel, source `9c7424433c03ba298ab13857ba53a59f6e34bd1b`, observed command exit `None`: Not run under the maintainer's explicit instruction to continue SC work without the full suite.
 
@@ -445,7 +445,7 @@ Evidence: Standing user instruction: "continue with SC without running the full 
 rtk proxy cargo fmt --all -- --check
 ```
 
-Evidence: `C:\Users\George\Projects\sf1-port\target\sc19\fmt-check.log`, SHA-256 `fd1f6cdc62e7c09753d6c99e2d12259d991461d153533c6197075e06597bf7ee`.
+Evidence: `%USERPROFILE%\Projects\sf1-port\target\sc19\fmt-check.log`, SHA-256 `fd1f6cdc62e7c09753d6c99e2d12259d991461d153533c6197075e06597bf7ee`.
 
 - **Standards review**, `f6281d3da7fc15e20edbcd84a6d10b44fdf9c42a..9c7424433c03ba298ab13857ba53a59f6e34bd1b`; remaining actionable findings: 0. No documented-standard breaches or actionable baseline smells in the final source, native predicates, resource guard and test delta. Evidence: Independent /root/sc19_standards review of the working diff against the fixed base, followed by final delta reviews. The reviewed content was committed unchanged as the named code revision.
 
@@ -453,11 +453,11 @@ Evidence: `C:\Users\George\Projects\sf1-port\target\sc19\fmt-check.log`, SHA-256
 
 - **Report review**, `f6281d3da7fc15e20edbcd84a6d10b44fdf9c42a..9c7424433c03ba298ab13857ba53a59f6e34bd1b`; remaining actionable findings: 0. Independent /root/sc19_spec audit reconstructed all885cells and313controls without importing measuring helpers. Verified every seed, exact idle sum, stop/unfinished identity, execution log, frozen build and all analysis/stop-map entries; zero discrepancies. Evidence: Independent /root/sc19_spec audit reconstructed all885cells and313controls without importing measuring helpers. Verified every seed, exact idle sum, stop/unfinished identity, execution log, frozen build and all analysis/stop-map entries; zero discrepancies.
 
-Preserved review file: `C:\Users\George\Projects\sf1-port\target\sc19\spec-raw-audit-note.md`, SHA-256 `1802a200c218a121053cb3eba3910833fbd632223f432a09dc8ed659d98fb2d7`.
+Preserved review file: `%USERPROFILE%\Projects\sf1-port\target\sc19\spec-raw-audit-note.md`, SHA-256 `1802a200c218a121053cb3eba3910833fbd632223f432a09dc8ed659d98fb2d7`.
 
 - **Report review**, `f6281d3da7fc15e20edbcd84a6d10b44fdf9c42a..9c7424433c03ba298ab13857ba53a59f6e34bd1b`; remaining actionable findings: 0. Independent /root/sc19_standards report audit verified all885 final rows,59pair summaries,313controls and all miss/outcome tables with zero actionable findings. Audited preview SHA256 ea3ead97ced443a4cc5f02a623359fc38718bb214087766d251d897ab1791d02; subsequent report generation adds these audit records and explicit overall pessimistic counts. Evidence: Independent /root/sc19_standards report audit verified all885 final rows,59pair summaries,313controls and all miss/outcome tables with zero actionable findings. Audited preview SHA256 ea3ead97ced443a4cc5f02a623359fc38718bb214087766d251d897ab1791d02; subsequent report generation adds these audit records and explicit overall pessimistic counts. The final regeneration also adds the observed GitHub #276 follow-up reference; measurement tables and outcome lists are unchanged.
 
-Preserved review file: `C:\Users\George\Projects\sf1-port\target\sc19\report-final-standards-audit.md`, SHA-256 `6874cd5666e724f148000241ea112ba8a119de1482df41671ba7a57ffde15924`.
+Preserved review file: `%USERPROFILE%\Projects\sf1-port\target\sc19\report-final-standards-audit.md`, SHA-256 `6874cd5666e724f148000241ea112ba8a119de1482df41671ba7a57ffde15924`.
 
 Human playtest status supplied for this report: SC19 maintainer play-through was not performed in this run. Enablement remains SC24 work and requires the maintainer's approval.
 

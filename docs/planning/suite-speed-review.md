@@ -218,11 +218,11 @@ Smaller leads the skeptics raised. None has been reviewed or measured:
 ## 3. Recommended order
 
 1. **Now, no code.** Don't run suites alongside MAME regeneration or another heavy job. Treat the 0xc000012d, 0xc0000409 and 0xc0000142 exit codes as environment failures.
-2. **Item 3, artifact cleanup**, after George approves and while no cargo process is running. It frees a lot of disk immediately.
+2. **Item 3, artifact cleanup**, after the maintainer approves and while no cargo process is running. It frees a lot of disk immediately.
 3. **Item 4, `incremental = false`**, with the one-edit timing check.
 4. **Item 2, thread::scope in fair_cpu, held_jump and era_cross.** A small code change, worth about 5-8 minutes on every serial run.
 5. **Once captures are fully restored, take one clean `cargo suite` baseline** on an idle machine. This replaces the estimates above with measured capture costs and gives the per-binary times for longest-first ordering.
-6. **Item 1, the parallel runner.** Use nextest if George approves the install, otherwise the runner script. Put the timing-sensitive network tests in their own serial phase, fix the renders-folder race first, and validate test by test over 2-3 runs. This is the largest win, about 55-75 minutes per run after the restore.
+6. **Item 1, the parallel runner.** Use nextest if the maintainer approves the install, otherwise the runner script. Put the timing-sensitive network tests in their own serial phase, fix the renders-folder race first, and validate test by test over 2-3 runs. This is the largest win, about 55-75 minutes per run after the restore.
 7. **Item 5, LZX**, trialled on one capture if C: stays tight.
 8. **Item 6, merging test files**, only if build time or disk still matters after item 1.
 
@@ -235,7 +235,7 @@ Smaller leads the skeptics raised. None has been reviewed or measured:
 - **Coverage-reducing options.** None of the recommended items reduces coverage. Every proposal that would (a fast tier, moving fixture audits out, skipping drawing, thinning run-b, dropping PNGs) was rejected by both skeptics. If you still want one, the least risky is dropping the PNG previews: about 4 GB on C:. It removes the byte-compare of the PNG at full_1p.rs:138, which the rgba compare on the next line already covers, and the file counts at full_1p.rs:108 and full_2p.rs:87 change from ×6 to ×5. That is your call.
 - **The 32 GB fixed pagefile** has been hit. Raising it is a system setting you would change yourself.
 
-Scratch models and parsers cited above are in `C:\Users\George\AppData\Local\Temp\claude\371ab938eff6b48f\bd097673-ce38-40a4-8a33-e5cf3778fa75\scratchpad`.
+Scratch models and parsers cited above are in `%USERPROFILE%\AppData\Local\Temp\claude\371ab938eff6b48f\bd097673-ce38-40a4-8a33-e5cf3778fa75\scratchpad`.
 
 ---
 

@@ -1,6 +1,6 @@
 # MUGEN collection survey: which art gaps it can fill
 
-Surveyed 2026-11-20 for the maintainer, who has been told we may use sprites from `C:\Users\George\Downloads\sf1-mugen collection` with credit. Nothing has been imported or committed. This report is for choosing pieces, if any.
+Surveyed 2026-11-20 for the maintainer, who has been told we may use sprites from `%USERPROFILE%\Downloads\sf1-mugen collection` with credit. Nothing has been imported or committed. This report is for choosing pieces, if any.
 
 **Short answer:** the collection fills **none of our largest gaps** (throws, being thrown, get-ups, dizzy). It has no such art. Most of its fighter sprites are the same 1987 ROM poses we already use. The new poses it does have are crouches and jumping attacks pieced from ROM parts, the method our pack already uses, and our approved versions are at least as good. What it adds that we lack: one complete demade fighter (Cody, for bonus roster wave 3), and per-fighter ending scenes with some poses drawn for them. Both mix in sprites from other Capcom games.
 

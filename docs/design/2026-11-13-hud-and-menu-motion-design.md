@@ -13,7 +13,7 @@ The project covers the approved fight HUD and front-end surfaces from Main Menu 
 1. **Extend existing fight and screen renderers (selected).** `Fight` owns the fight-frame history needed to draw its HUD. Menu screens own the short effects attached to their accepted inputs. `GameSession` clocks front-end presentation and passes arrival cues to the destination screens. This reuses existing event sources and geometry. It requires a small amount of state at each owner and uses shared draw helpers where the drawing is already shared.
 2. **Introduce a shared presentation timeline.** Typed events feed one place to inspect and tune effects and their priorities. That would help if the game needed broader choreography. Here it would add event routing, lifetime rules, and reset plumbing for two distinct clocks and duplicate some responsibilities of `GaugeEffects` and `CalloutBoard`.
 
-George selected the first approach and the lifebar trail plus menu cursor as the first playable slice.
+The maintainer selected the first approach and the lifebar trail plus menu cursor as the first playable slice.
 
 ## State and rendering
 

@@ -39,9 +39,9 @@ Levels 1-4 mean Easy, Normal, Difficult and Very Difficult. First/second means n
 Equivalent grid commands reconstructed from manifests, not an invented invocation history:
 
 ```text
-rtk proxy python target/sc20/measure_sc20.py final --frozen "D:\sf1-port-storage\build\original-target\sc20\bin\measurement-1018d722f308-current.json" --out "C:\Users\George\Projects\sf1-port\target\sc20\final-1018d72" --threads 2
-rtk proxy python target/sc20/measure_sc20.py controls --frozen "D:\sf1-port-storage\build\original-target\sc20\bin\measurement-095562d76985-baseline.json" --out "C:\Users\George\Projects\sf1-port\target\sc20\baseline-controls" --threads 2
-rtk proxy python target/sc20/measure_sc20.py controls --frozen "D:\sf1-port-storage\build\original-target\sc20\bin\measurement-1018d722f308-current.json" --out "C:\Users\George\Projects\sf1-port\target\sc20\current-controls-1018d72" --threads 2
+rtk proxy python target/sc20/measure_sc20.py final --frozen "D:\sf1-port-storage\build\original-target\sc20\bin\measurement-1018d722f308-current.json" --out "%USERPROFILE%\Projects\sf1-port\target\sc20\final-1018d72" --threads 2
+rtk proxy python target/sc20/measure_sc20.py controls --frozen "D:\sf1-port-storage\build\original-target\sc20\bin\measurement-095562d76985-baseline.json" --out "%USERPROFILE%\Projects\sf1-port\target\sc20\baseline-controls" --threads 2
+rtk proxy python target/sc20/measure_sc20.py controls --frozen "D:\sf1-port-storage\build\original-target\sc20\bin\measurement-1018d722f308-current.json" --out "%USERPROFILE%\Projects\sf1-port\target\sc20\current-controls-1018d72" --threads 2
 ```
 
 ## Switch-off and established-era compatibility
@@ -465,9 +465,9 @@ The SF6 switch-off subset is reported separately so failures outside the new rol
 
 Each raw fingerprint hashes sorted UTF-8 filenames, NUL, complete raw bytes and NUL. Frozen executables, provenance, owned build records, build logs, per-cell execution records and stdout logs were present and rehashed. The owned command and zero exit status were verified; the before/after committed source/tree/version and resulting executable hashes agree. This generator does not alter those artifacts or the measurement manifests.
 
-- Final: raw folder `C:\Users\George\Projects\sf1-port\target\sc20\final-1018d72`; executable `D:\sf1-port-storage\build\original-target\sc20\bin\cpu_measure-sc20-1018d722f308.exe`; provenance `C:\Users\George\Projects\sf1-port\target\sc20\bin\measurement-1018d722f308-current.json`; owned build `D:\sf1-port-storage\build\original-target\sc20\candidate-build.build.json`; build log `D:\sf1-port-storage\build\original-target\sc20\candidate-build.log`.
-- Baseline controls: raw folder `C:\Users\George\Projects\sf1-port\target\sc20\baseline-controls`; executable `D:\sf1-port-storage\build\original-target\sc20\bin\cpu_measure-sc20-095562d76985.exe`; provenance `C:\Users\George\Projects\sf1-port\target\sc20\bin\measurement-095562d76985-baseline.json`; owned build `D:\sf1-port-storage\build\original-target\sc20\baseline-build.build.json`; build log `D:\sf1-port-storage\build\original-target\sc20\baseline-build.log`.
-- Current controls: raw folder `C:\Users\George\Projects\sf1-port\target\sc20\current-controls-1018d72`; executable `D:\sf1-port-storage\build\original-target\sc20\bin\cpu_measure-sc20-1018d722f308.exe`; provenance `C:\Users\George\Projects\sf1-port\target\sc20\bin\measurement-1018d722f308-current.json`; owned build `D:\sf1-port-storage\build\original-target\sc20\candidate-build.build.json`; build log `D:\sf1-port-storage\build\original-target\sc20\candidate-build.log`.
+- Final: raw folder `%USERPROFILE%\Projects\sf1-port\target\sc20\final-1018d72`; executable `D:\sf1-port-storage\build\original-target\sc20\bin\cpu_measure-sc20-1018d722f308.exe`; provenance `%USERPROFILE%\Projects\sf1-port\target\sc20\bin\measurement-1018d722f308-current.json`; owned build `D:\sf1-port-storage\build\original-target\sc20\candidate-build.build.json`; build log `D:\sf1-port-storage\build\original-target\sc20\candidate-build.log`.
+- Baseline controls: raw folder `%USERPROFILE%\Projects\sf1-port\target\sc20\baseline-controls`; executable `D:\sf1-port-storage\build\original-target\sc20\bin\cpu_measure-sc20-095562d76985.exe`; provenance `%USERPROFILE%\Projects\sf1-port\target\sc20\bin\measurement-095562d76985-baseline.json`; owned build `D:\sf1-port-storage\build\original-target\sc20\baseline-build.build.json`; build log `D:\sf1-port-storage\build\original-target\sc20\baseline-build.log`.
+- Current controls: raw folder `%USERPROFILE%\Projects\sf1-port\target\sc20\current-controls-1018d72`; executable `D:\sf1-port-storage\build\original-target\sc20\bin\cpu_measure-sc20-1018d722f308.exe`; provenance `%USERPROFILE%\Projects\sf1-port\target\sc20\bin\measurement-1018d722f308-current.json`; owned build `D:\sf1-port-storage\build\original-target\sc20\candidate-build.build.json`; build log `D:\sf1-port-storage\build\original-target\sc20\candidate-build.log`.
 
 ## Validation and review
 
@@ -481,7 +481,7 @@ Workspace metadata and all 11 local lockfile packages were checked against repor
 rtk proxy cargo test --profile suite -p sf-engine --lib --test stronger_cpu_sf6 --test stronger_cpu --test sf6_native --test sf6_era --test stronger_cpu_sf5 --test dramatic_world_tour_stronger_cpu --test adon_victory_settle --locked -j 1 --no-fail-fast -- --nocapture --test-threads=2
 ```
 
-Evidence: `C:\Users\George\Projects\sf1-port\target\sc20\focused-delivery.log`, SHA-256 `7661deddf9ff44911f3c972116dcb13bb00b05898be1fcf157764f276aa3eaba`.
+Evidence: `%USERPROFILE%\Projects\sf1-port\target\sc20\focused-delivery.log`, SHA-256 `7661deddf9ff44911f3c972116dcb13bb00b05898be1fcf157764f276aa3eaba`.
 
 Source qualification: All eight targets executed after committing 1018d72; no subsequent production or test source changes.
 
@@ -491,7 +491,7 @@ Source qualification: All eight targets executed after committing 1018d72; no su
 rtk proxy target/suite/sf-game.exe --version
 ```
 
-Evidence: `C:\Users\George\Projects\sf1-port\target\sc20\game-version.log`, SHA-256 `8430e4d65887ea5d0fb803ef52bbaf814c49e6d60707c86e426cf0aa312ce089`.
+Evidence: `%USERPROFILE%\Projects\sf1-port\target\sc20\game-version.log`, SHA-256 `8430e4d65887ea5d0fb803ef52bbaf814c49e6d60707c86e426cf0aa312ce089`.
 
 - **passed**, full-suite-parallel, source `1018d722f308930758e12f092df29e0675dfd822`, observed command exit `0`: 2,389 passed, 0 failed and 3 declared ignored tests; 22 slow notices; 2,440.103 seconds in nextest and 2,912.2 seconds including the rebuild.
 
@@ -499,7 +499,7 @@ Evidence: `C:\Users\George\Projects\sf1-port\target\sc20\game-version.log`, SHA-
 rtk proxy cargo suite-parallel
 ```
 
-Evidence: `C:\Users\George\Projects\sf1-port\target\sc20\suite-parallel.log`, SHA-256 `86c2253cc66588a9488e173555d79c2e701fbb862988834ecd0ea977402e8522`.
+Evidence: `%USERPROFILE%\Projects\sf1-port\target\sc20\suite-parallel.log`, SHA-256 `86c2253cc66588a9488e173555d79c2e701fbb862988834ecd0ea977402e8522`.
 
 - **passed**, full-suite-serial, source `1018d722f308930758e12f092df29e0675dfd822`, observed command exit `0`: 166 passed, 0 failed and 1 declared ignored test; 345.447 seconds in nextest and 349.2 seconds total.
 
@@ -507,19 +507,19 @@ Evidence: `C:\Users\George\Projects\sf1-port\target\sc20\suite-parallel.log`, SH
 rtk proxy cargo suite-serial
 ```
 
-Evidence: `C:\Users\George\Projects\sf1-port\target\sc20\suite-serial.log`, SHA-256 `030e8b0c5db8d2a0672bc1fd8354268ff1132290a9af236a37b3271330906d0c`.
+Evidence: `%USERPROFILE%\Projects\sf1-port\target\sc20\suite-serial.log`, SHA-256 `030e8b0c5db8d2a0672bc1fd8354268ff1132290a9af236a37b3271330906d0c`.
 
 - **Standards review**, `095562d769850796f5fd74cf80c515f311559d3a..1018d722f308930758e12f092df29e0675dfd822`; remaining actionable findings: 0. Independent Standards review and final test-only delta recheck found zero actionable findings. Evidence: Independent agent sc20_final_standards reviewed the complete fixed-base delta and final1018d72 fixture correction; static review, no tests run by reviewer.
 
-Preserved review file: `C:\Users\George\Projects\sf1-port\target\sc20\final-standards-review.md`, SHA-256 `6166c2fc36634593d4f260e14f51dc7eadf1fd22c0477860dbc156248a1d6d7d`.
+Preserved review file: `%USERPROFILE%\Projects\sf1-port\target\sc20\final-standards-review.md`, SHA-256 `6166c2fc36634593d4f260e14f51dc7eadf1fd22c0477860dbc156248a1d6d7d`.
 
 - **Spec review**, `095562d769850796f5fd74cf80c515f311559d3a..1018d722f308930758e12f092df29e0675dfd822`; remaining actionable findings: 0. Independent Spec source review found zero confirmed source defects; readiness depends on the measured gates and maintainer playtest. Evidence: Independent agent sc20_final_spec read ticket212, ADR0026 and approved design, checked committed source and final test-only correction; no default-enable approval.
 
-Preserved review file: `C:\Users\George\Projects\sf1-port\target\sc20\final-spec-review.md`, SHA-256 `252e5aad17ddd5605276f2601981520ab6d07399f4cdcaa5bbc5d4ce865786dd`.
+Preserved review file: `%USERPROFILE%\Projects\sf1-port\target\sc20\final-spec-review.md`, SHA-256 `252e5aad17ddd5605276f2601981520ab6d07399f4cdcaa5bbc5d4ce865786dd`.
 
 - **Report review**, `095562d769850796f5fd74cf80c515f311559d3a..1018d722f308930758e12f092df29e0675dfd822`; remaining actionable findings: 0. Independent raw-data and expanded report audit found zero actionable findings. All 180 standard cells, 388 paired controls, 44 Dramatic cells, 1080 added means and 720 round/opening totals were independently checked. Evidence: Agent sc20_delivery_audit reviewed standard preview33588e0b0a6253245d9477ce1c2ef995f6298408d54e0b8fbbb5c30f4dfdba4d and Dramatic previewd9e323349b5282b363184c0dc89e3d9c3d41b36b90d823b425fee2f2f63084c8; final publication adds this observed review record with unchanged measured data.
 
-Preserved review file: `C:\Users\George\Projects\sf1-port\target\sc20\delivery-independent-audit.md`, SHA-256 `f7cb6e8de953249295c5d78d663862f3832d63e2caf17cf98a8670df50edf330`.
+Preserved review file: `%USERPROFILE%\Projects\sf1-port\target\sc20\delivery-independent-audit.md`, SHA-256 `f7cb6e8de953249295c5d78d663862f3832d63e2caf17cf98a8670df50edf330`.
 
 Human playtest status supplied for this report: No human SF6 cast playtest was performed in this SC20 work. Earlier Ryu SC12 approval does not approve the new cast or whole-cast enablement.
 

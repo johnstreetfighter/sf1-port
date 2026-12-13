@@ -43,9 +43,9 @@ Levels 1-4 mean Easy, Normal, Difficult and Very Difficult. First/second means n
 Equivalent grid commands reconstructed from manifests, not an invented invocation history:
 
 ```text
-rtk proxy python target/sc21/measure_sc21.py final --frozen "D:\sf1-port-storage\build\original-target\sc21\bin\measurement-13a3e219b131-current.json" --out "C:\Users\George\Projects\sf1-port\target\sc21\final-13a3e219b131" --threads 2
-rtk proxy python target/sc21/measure_sc21.py controls --frozen "D:\sf1-port-storage\build\original-target\sc21\bin\measurement-ea4da73cb5db-baseline.json" --out "C:\Users\George\Projects\sf1-port\target\sc21\baseline-controls" --threads 2
-rtk proxy python target/sc21/measure_sc21.py controls --frozen "D:\sf1-port-storage\build\original-target\sc21\bin\measurement-13a3e219b131-current.json" --out "C:\Users\George\Projects\sf1-port\target\sc21\controls-13a3e219b131" --threads 2
+rtk proxy python target/sc21/measure_sc21.py final --frozen "D:\sf1-port-storage\build\original-target\sc21\bin\measurement-13a3e219b131-current.json" --out "%USERPROFILE%\Projects\sf1-port\target\sc21\final-13a3e219b131" --threads 2
+rtk proxy python target/sc21/measure_sc21.py controls --frozen "D:\sf1-port-storage\build\original-target\sc21\bin\measurement-ea4da73cb5db-baseline.json" --out "%USERPROFILE%\Projects\sf1-port\target\sc21\baseline-controls" --threads 2
+rtk proxy python target/sc21/measure_sc21.py controls --frozen "D:\sf1-port-storage\build\original-target\sc21\bin\measurement-13a3e219b131-current.json" --out "%USERPROFILE%\Projects\sf1-port\target\sc21\controls-13a3e219b131" --threads 2
 ```
 
 ## Switch-off and established-era compatibility
@@ -515,9 +515,9 @@ The SF1/SF1+ switch-off subset is reported separately so failures outside the ne
 
 Each raw fingerprint hashes sorted UTF-8 filenames, NUL, complete raw bytes and NUL. Frozen executables, provenance, owned build records, build logs, per-cell execution records and stdout logs were present and rehashed. The owned command and zero exit status were verified; the before/after committed source/tree/version and resulting executable hashes agree. This generator does not alter those artifacts or the measurement manifests.
 
-- Final: raw folder `C:\Users\George\Projects\sf1-port\target\sc21\final-13a3e219b131`; executable `D:\sf1-port-storage\build\original-target\sc21\bin\cpu_measure-sc21-13a3e219b131.exe`; provenance `C:\Users\George\Projects\sf1-port\target\sc21\bin\measurement-13a3e219b131-current.json`; owned build `D:\sf1-port-storage\build\original-target\sc21\owned-final-13a3e219b131.build.json`; build log `D:\sf1-port-storage\build\original-target\sc21\owned-final-13a3e219b131.log`.
-- Baseline controls: raw folder `C:\Users\George\Projects\sf1-port\target\sc21\baseline-controls`; executable `D:\sf1-port-storage\build\original-target\sc21\bin\cpu_measure-sc21-ea4da73cb5db.exe`; provenance `D:\sf1-port-storage\build\original-target\sc21\bin\measurement-ea4da73cb5db-baseline.json`; owned build `D:\sf1-port-storage\build\original-target\sc21\baseline-build.build.json`; build log `D:\sf1-port-storage\build\original-target\sc21\baseline-build.log`.
-- Current controls: raw folder `C:\Users\George\Projects\sf1-port\target\sc21\controls-13a3e219b131`; executable `D:\sf1-port-storage\build\original-target\sc21\bin\cpu_measure-sc21-13a3e219b131.exe`; provenance `C:\Users\George\Projects\sf1-port\target\sc21\bin\measurement-13a3e219b131-current.json`; owned build `D:\sf1-port-storage\build\original-target\sc21\owned-final-13a3e219b131.build.json`; build log `D:\sf1-port-storage\build\original-target\sc21\owned-final-13a3e219b131.log`.
+- Final: raw folder `%USERPROFILE%\Projects\sf1-port\target\sc21\final-13a3e219b131`; executable `D:\sf1-port-storage\build\original-target\sc21\bin\cpu_measure-sc21-13a3e219b131.exe`; provenance `%USERPROFILE%\Projects\sf1-port\target\sc21\bin\measurement-13a3e219b131-current.json`; owned build `D:\sf1-port-storage\build\original-target\sc21\owned-final-13a3e219b131.build.json`; build log `D:\sf1-port-storage\build\original-target\sc21\owned-final-13a3e219b131.log`.
+- Baseline controls: raw folder `%USERPROFILE%\Projects\sf1-port\target\sc21\baseline-controls`; executable `D:\sf1-port-storage\build\original-target\sc21\bin\cpu_measure-sc21-ea4da73cb5db.exe`; provenance `D:\sf1-port-storage\build\original-target\sc21\bin\measurement-ea4da73cb5db-baseline.json`; owned build `D:\sf1-port-storage\build\original-target\sc21\baseline-build.build.json`; build log `D:\sf1-port-storage\build\original-target\sc21\baseline-build.log`.
+- Current controls: raw folder `%USERPROFILE%\Projects\sf1-port\target\sc21\controls-13a3e219b131`; executable `D:\sf1-port-storage\build\original-target\sc21\bin\cpu_measure-sc21-13a3e219b131.exe`; provenance `%USERPROFILE%\Projects\sf1-port\target\sc21\bin\measurement-13a3e219b131-current.json`; owned build `D:\sf1-port-storage\build\original-target\sc21\owned-final-13a3e219b131.build.json`; build log `D:\sf1-port-storage\build\original-target\sc21\owned-final-13a3e219b131.log`.
 
 ## Validation and review
 
@@ -531,7 +531,7 @@ Workspace metadata and all 11 local lockfile packages were checked against repor
 rtk proxy python target/sc19/run_test_logged.py target/sc21/diagnostics/focused-joe-ordinary-meaty-fallback-v1.log rtk proxy cargo test --locked -p sf-engine --lib --test stronger_cpu_sf1 -j1 -- --show-output --test-threads=1
 ```
 
-Evidence: `C:\Users\George\Projects\sf1-port\target\sc21\prepared-joe-sf1plus-normal-meaty-fallback-v1-20261126\root-focused-execution-v1.json`, SHA-256 `a10344d51240d8b5770066709c0d6cdc8359a47676523afbbebebd56623871c4`.
+Evidence: `%USERPROFILE%\Projects\sf1-port\target\sc21\prepared-joe-sf1plus-normal-meaty-fallback-v1-20261126\root-focused-execution-v1.json`, SHA-256 `a10344d51240d8b5770066709c0d6cdc8359a47676523afbbebebd56623871c4`.
 
 Source qualification: Actual authoringHEAD0e774 plus ordinary Core3ed WIP, original measureE528. All seven production files are byte-identical to committed finalM13a; Git revision metadata differs. This check is not restamped as an execution at13a.
 
@@ -541,7 +541,7 @@ Source qualification: Actual authoringHEAD0e774 plus ordinary Core3ed WIP, origi
 rtk proxy python -X utf8 target/sc21/strict_check_run.py check target/sc21/final-13a3e219b131 final --frozen target/sc21/bin/measurement-13a3e219b131-current.json --expect-role current --output target/sc21/strict-final-13a3e219b131.json
 ```
 
-Evidence: `C:\Users\George\Projects\sf1-port\target\sc21\closure-13a3e219b131\final-proof-v1.json`, SHA-256 `80b41941198056769974397521d47c22f17cedd23407bf8dc14f5c6cfe5c866e`.
+Evidence: `%USERPROFILE%\Projects\sf1-port\target\sc21\closure-13a3e219b131\final-proof-v1.json`, SHA-256 `80b41941198056769974397521d47c22f17cedd23407bf8dc14f5c6cfe5c866e`.
 
 - **passed**, compatibility, source `13a3e219b131e924e469d8d6f29d6369c8ee177e`, observed command exit `0`: All 434 raw files match exact EA4/v1.5.32 byte for byte, including 198 legacy branch stops. Each binary has 17,360 attempts: 17,162 complete, 198 stopped and none unfinished. No raw difference was introduced.
 
@@ -549,15 +549,15 @@ Evidence: `C:\Users\George\Projects\sf1-port\target\sc21\closure-13a3e219b131\fi
 rtk proxy python -X utf8 target/sc21/compare_controls.py target/sc21/baseline-controls target/sc21/controls-13a3e219b131
 ```
 
-Evidence: `C:\Users\George\Projects\sf1-port\target\sc21\closure-13a3e219b131\controls-proof-v1.json`, SHA-256 `69f3adba6dff41132dae2da17c6e83e4315d978e55b078983b18a00bcf0dce31`.
+Evidence: `%USERPROFILE%\Projects\sf1-port\target\sc21\closure-13a3e219b131\controls-proof-v1.json`, SHA-256 `69f3adba6dff41132dae2da17c6e83e4315d978e55b078983b18a00bcf0dce31`.
 
 - **passed**, native-arcade-capcom-versus-stronger-activity, source `13a3e219b131e924e469d8d6f29d6369c8ee177e`, observed command exit `0`: The exact native test passed, with 16 other tests filtered out. All 40 trials naturally completed across 20 paired fixtures. Attack rate rises in 12 pairs, idle falls in 2, and both improve in 2. Pooled attacks/minute rise from 40.396557 to 47.708766; idle rises from 23.579184% to 43.735696%. This is mixed descriptive evidence.
 
 ```text
-rtk proxy python -X utf8 target/sc21/analyze_arcade_activity_v5.py target/sc21/closure-13a3e219b131/arcade-activity.log --repo C:/Users/George/Projects/sf1-port --source-sha 13a3e219b131e924e469d8d6f29d6369c8ee177e --out target/sc21/arcade-activity-13a3e219b131-v5
+rtk proxy python -X utf8 target/sc21/analyze_arcade_activity_v5.py target/sc21/closure-13a3e219b131/arcade-activity.log --repo %USERPROFILE%/Projects/sf1-port --source-sha 13a3e219b131e924e469d8d6f29d6369c8ee177e --out target/sc21/arcade-activity-13a3e219b131-v5
 ```
 
-Evidence: `C:\Users\George\Projects\sf1-port\target\sc21\closure-13a3e219b131\arcade-activity-v5-proof-v1.json`, SHA-256 `528687a29e292a21dd0ce5133d18f249e124f6c96aceeb55ce85d6ecadf9ecd0`.
+Evidence: `%USERPROFILE%\Projects\sf1-port\target\sc21\closure-13a3e219b131\arcade-activity-v5-proof-v1.json`, SHA-256 `528687a29e292a21dd0ce5133d18f249e124f6c96aceeb55ce85d6ecadf9ecd0`.
 
 - **passed**, supported-dramatic-sf1plus, source `13a3e219b131e924e469d8d6f29d6369c8ee177e`, observed command exit `0`: All 48 SF1+ cells and 1,920 fights completed, with no stops or unfinished fights: 341 boss wins, 1,577 allies wins and 2 draws. No never-lost-round flags were raised. Three distinct stronger controllers use independent lifebars and no friendly fire. No numerical boss-win bar was added.
 
@@ -565,7 +565,7 @@ Evidence: `C:\Users\George\Projects\sf1-port\target\sc21\closure-13a3e219b131\ar
 rtk proxy python -X utf8 target/sc21/measure_dramatic_sc21_v2.py analyze --out target/sc21/dramatic-sf1plus-v2-13a3e219b131
 ```
 
-Evidence: `C:\Users\George\Projects\sf1-port\target\sc21\closure-13a3e219b131\dramatic-v2-proof-v1.json`, SHA-256 `d985b3c9efd41d090ed63b9dae569383d63ec5185f1a29a8e76293b76d2f8a5d`.
+Evidence: `%USERPROFILE%\Projects\sf1-port\target\sc21\closure-13a3e219b131\dramatic-v2-proof-v1.json`, SHA-256 `d985b3c9efd41d090ed63b9dae569383d63ec5185f1a29a8e76293b76d2f8a5d`.
 
 - **passed**, other-preset-native-rule-gates, source `0e774d7870acc0ac0407c6c4fe9cbbecb01476ad`, observed command exit `0`: The 17 native tests include passing rules, parity, routing and replay fixtures. Classic, Pure and Custom rule exclusions are functional coverage, separate from the Definitive-only Local measuring grid.
 
@@ -573,17 +573,17 @@ Evidence: `C:\Users\George\Projects\sf1-port\target\sc21\closure-13a3e219b131\dr
 rtk proxy python target/sc19/run_test_logged.py target/sc21/diagnostics/focused-joe-ordinary-meaty-fallback-v1.log rtk proxy cargo test --locked -p sf-engine --lib --test stronger_cpu_sf1 -j1 -- --show-output --test-threads=1
 ```
 
-Evidence: `C:\Users\George\Projects\sf1-port\target\sc21\prepared-joe-sf1plus-normal-meaty-fallback-v1-20261126\root-focused-execution-v1.json`, SHA-256 `a10344d51240d8b5770066709c0d6cdc8359a47676523afbbebebd56623871c4`.
+Evidence: `%USERPROFILE%\Projects\sf1-port\target\sc21\prepared-joe-sf1plus-normal-meaty-fallback-v1-20261126\root-focused-execution-v1.json`, SHA-256 `a10344d51240d8b5770066709c0d6cdc8359a47676523afbbebebd56623871c4`.
 
 Source qualification: Same production files as finalM; actual test authoringHEAD plus Core3ed overlay as recorded.
 
 - **passed**, game-runtime-version, source `fd9f70596ddf58cf2bb0da015c7d7b43daa93abd`, observed command exit `0`: Street Fighter': The World Tournament v1.5.33 (fd9f7059). Final-code build and banner both exited 0; all eleven local lockfile versions are 1.5.33.
 
 ```text
-rtk proxy python target/sc19/run_test_logged.py target/sc21/closure-fd9f70596ddf/game-version.log rtk proxy C:/Users/George/Projects/sf1-port/target/suite/sf-game.exe --version
+rtk proxy python target/sc19/run_test_logged.py target/sc21/closure-fd9f70596ddf/game-version.log rtk proxy %USERPROFILE%/Projects/sf1-port/target/suite/sf-game.exe --version
 ```
 
-Evidence: `C:\Users\George\Projects\sf1-port\target\sc21\closure-fd9f70596ddf\game-proof-v1.json`, SHA-256 `3b1f700b871837f7f4dc8147ca05832fceb64d995d6f5e30ad25a359029223cc`.
+Evidence: `%USERPROFILE%\Projects\sf1-port\target\sc21\closure-fd9f70596ddf\game-proof-v1.json`, SHA-256 `3b1f700b871837f7f4dc8147ca05832fceb64d995d6f5e30ad25a359029223cc`.
 
 - **failed**, formatting-probe, source `0e774d7870acc0ac0407c6c4fe9cbbecb01476ad`, observed command exit `1`: The whole-file check returned exit 1. Independent archived baseline and final checks also returned 1, with 9,123 and 9,131 diff lines. The new Joe hunk differs from rustfmt output too. Manual Standards review found no documented breach; no whole-file reformat was applied.
 
@@ -591,7 +591,7 @@ Evidence: `C:\Users\George\Projects\sf1-port\target\sc21\closure-fd9f70596ddf\ga
 rtk proxy rustfmt --edition 2021 --config skip_children=true --check crates/sf-engine/src/fair_cpu.rs
 ```
 
-Evidence: `C:\Users\George\Projects\sf1-port\target\sc21\standards-final-13a3-v1\review.md`, SHA-256 `605d063b0a9fc531f80bfddf737836c7952291c40d368071935a6915cfe759f8`.
+Evidence: `%USERPROFILE%\Projects\sf1-port\target\sc21\standards-final-13a3-v1\review.md`, SHA-256 `605d063b0a9fc531f80bfddf737836c7952291c40d368071935a6915cfe759f8`.
 
 Source qualification: Initial check ran against0e+Core3ed, the same raw file later committed atM.
 
@@ -601,7 +601,7 @@ Source qualification: Initial check ran against0e+Core3ed, the same raw file lat
 rtk proxy python target/sc19/run_test_logged.py target/sc21/closure-13a3e219b131/suite-parallel.log rtk proxy cargo suite-parallel
 ```
 
-Evidence: `C:\Users\George\Projects\sf1-port\target\sc21\closure-13a3e219b131\suite-parallel-execution-v1.json`, SHA-256 `f758b04e1cd55bbc40ce649e6ba3a2fc0d8700cf21a649ca10181fdf5e614dd6`.
+Evidence: `%USERPROFILE%\Projects\sf1-port\target\sc21\closure-13a3e219b131\suite-parallel-execution-v1.json`, SHA-256 `f758b04e1cd55bbc40ce649e6ba3a2fc0d8700cf21a649ca10181fdf5e614dd6`.
 
 - **passed**, full-suite-serial, source `fd9f70596ddf58cf2bb0da015c7d7b43daa93abd`, observed command exit `0`: All 166 selected serial tests passed, with one skipped test reported by nextest. Archived JUnit contains 166 selected passing cases, no failures, errors or flaky results. The run completed after the corrected focused case, alone.
 
@@ -609,7 +609,7 @@ Evidence: `C:\Users\George\Projects\sf1-port\target\sc21\closure-13a3e219b131\su
 rtk proxy python target/sc19/run_test_logged.py target/sc21/closure-fd9f70596ddf/suite-serial.log rtk proxy cargo suite-serial
 ```
 
-Evidence: `C:\Users\George\Projects\sf1-port\target\sc21\closure-fd9f70596ddf\suite-serial-execution-v1.json`, SHA-256 `e722319a4414cc3b6670f3d9af53ef99be825d198d7d03355a1226c4d4139513`.
+Evidence: `%USERPROFILE%\Projects\sf1-port\target\sc21\closure-fd9f70596ddf\suite-serial-execution-v1.json`, SHA-256 `e722319a4414cc3b6670f3d9af53ef99be825d198d7d03355a1226c4d4139513`.
 
 - **passed**, corrected-world-tour-mission-test, source `fd9f70596ddf58cf2bb0da015c7d7b43daa93abd`, observed command exit `0`: The corrected test passed at committed fd9: one passed, ten filtered, no ignored tests or resource skips. Both SF6 and SF1+ exercise unrestricted special choices and prohibit special-bearing routes under the mission, while retaining legal normal links, native-stop checks and continued attacks. The initial full-pass failure remains recorded separately.
 
@@ -617,23 +617,23 @@ Evidence: `C:\Users\George\Projects\sf1-port\target\sc21\closure-fd9f70596ddf\su
 rtk proxy python target/sc19/run_test_logged.py target/sc21/diagnostics/world-tour-pure-footsies-expectation-green-v1.log rtk proxy cargo test --locked --profile suite -p sf-engine --test dramatic_world_tour_stronger_cpu -j1 a_world_tour_mission_of_normals_and_throws_is_kept_to_by_the_stronger_play -- --exact --show-output --test-threads=1
 ```
 
-Evidence: `C:\Users\George\Projects\sf1-port\target\sc21\closure-fd9f70596ddf\focused-world-tour-correction-execution-v1.json`, SHA-256 `8f6aa7e657df77536e0d3a590acfd8d0a1093260b864898bc0cf8785f194800d`.
+Evidence: `%USERPROFILE%\Projects\sf1-port\target\sc21\closure-fd9f70596ddf\focused-world-tour-correction-execution-v1.json`, SHA-256 `8f6aa7e657df77536e0d3a590acfd8d0a1093260b864898bc0cf8785f194800d`.
 
 - **Standards review**, `ea4da73cb5db6d2c351d0bf8c05846ec5ba58441..fd9f70596ddf58cf2bb0da015c7d7b43daa93abd`; remaining actionable findings: 0. No documented breaches or actionable smells. The original complete source review plus the exact test-only correction bind to final code. The formatting probe remains separately reported as nonzero. Evidence: Exact committed scope and independent review evidence; no performance or human approval inferred.
 
-Preserved review file: `C:\Users\George\Projects\sf1-port\target\sc21\standards-final-fd9-v1\review.md`, SHA-256 `d5354869025b5195b2d48a80c96c9a565aaa3963f6822ee89c77f9a1f075f614`.
+Preserved review file: `%USERPROFILE%\Projects\sf1-port\target\sc21\standards-final-fd9-v1\review.md`, SHA-256 `d5354869025b5195b2d48a80c96c9a565aaa3963f6822ee89c77f9a1f075f614`.
 
 - **Spec review**, `ea4da73cb5db6d2c351d0bf8c05846ec5ba58441..fd9f70596ddf58cf2bb0da015c7d7b43daa93abd`; remaining actionable findings: 0. No actionable implementation or scope defects: the complete EA4-to-M review, exact test candidate review and independent committed M-to-N tree binding cover final code. All 4,246 other tracked entries are identical; M measurements remain labeled M. Evidence: Exact committed scope and independent review evidence; no performance or human approval inferred.
 
-Preserved review file: `C:\Users\George\Projects\sf1-port\target\sc21\spec-final-fd9f705-runtime-binding-v1-20261126\review.md`, SHA-256 `6af555e30d0f1ab8437f3c32a32343062178da595ab4557aaea9643325052fd7`.
+Preserved review file: `%USERPROFILE%\Projects\sf1-port\target\sc21\spec-final-fd9f705-runtime-binding-v1-20261126\review.md`, SHA-256 `6af555e30d0f1ab8437f3c32a32343062178da595ab4557aaea9643325052fd7`.
 
 - **Report review**, `ea4da73cb5db6d2c351d0bf8c05846ec5ba58441..13a3e219b131e924e469d8d6f29d6369c8ee177e`; remaining actionable findings: 0. Independent numerical/provenance review of the measured-source draft verified all 360 metric rows, 2,160 descriptive means, 1,440 integer totals, 15 failed cells and all 434 compatibility records. Editorial spacing and the explicit all-192-idle/15-win distinction were corrected; final publication delta is recorded separately. Evidence: The measured draft review remains scoped to its exact hash; later code/test-result/link/prose changes receive a separate final-delta review.
 
-Preserved review file: `C:\Users\George\Projects\sf1-port\target\sc21\review-sc21-report-draft-13a3-v1-20261126\review.md`, SHA-256 `837636394eba9d069f9b8f9226a9a3d128a13bd3fb0a980be55d132433bcfc62`.
+Preserved review file: `%USERPROFILE%\Projects\sf1-port\target\sc21\review-sc21-report-draft-13a3-v1-20261126\review.md`, SHA-256 `837636394eba9d069f9b8f9226a9a3d128a13bd3fb0a980be55d132433bcfc62`.
 
 - **Report review**, `13a3e219b131e924e469d8d6f29d6369c8ee177e..fd9f70596ddf58cf2bb0da015c7d7b43daa93abd`; remaining actionable findings: 0. Independent final test-evidence audit verified all 2,660 selected identities have passing evidence: 2,493 initial M parallel passes, the exact corrected N focused case, and 166 N serial passes. The original parallel failure and four not-selected skips remain explicit; filters are complementary and every other source entry is unchanged. Evidence: This is completed evidence coverage, not a claim that both literal full-suite passes were all green.
 
-Preserved review file: `C:\Users\George\Projects\sf1-port\target\sc21\final-coverage-m13-fd9-independent-v1-20261126\review.md`, SHA-256 `6bcb9be4ccf1e6b846d9d823bab02b683dd08808ba5774b72159d24d128af243`.
+Preserved review file: `%USERPROFILE%\Projects\sf1-port\target\sc21\final-coverage-m13-fd9-independent-v1-20261126\review.md`, SHA-256 `6bcb9be4ccf1e6b846d9d823bab02b683dd08808ba5774b72159d24d128af243`.
 
 Runtime/delivery source qualification: Every tracked entry except the reviewed World Tour integration test is identical. Production logic, plans, rules, assets, Cargo metadata/lockfile, measuring CLI/factory/observer and all other tests are unchanged. The fix checks special-bearing routes and strengthens its positive/native-stop guards. Compiled Git revision metadata may differ; every measured row and frozen executable remains historical source13a3e219.
 
@@ -641,7 +641,7 @@ Runtime/delivery source qualification: Every tracked entry except the reviewed W
 rtk proxy python -I -X utf8 target/sc21/verify-runtime-equivalence-13a-fd9-v1.py
 ```
 
-Observed exit `0`; evidence `C:\Users\George\Projects\sf1-port\target\sc21\runtime-equivalence-13a-fd9-v1.json`, SHA-256 `f7719fc6febbccfc8681a5d1e2eadb0c35bdda028bbbf99724da84da558b0495`.
+Observed exit `0`; evidence `%USERPROFILE%\Projects\sf1-port\target\sc21\runtime-equivalence-13a-fd9-v1.json`, SHA-256 `f7719fc6febbccfc8681a5d1e2eadb0c35bdda028bbbf99724da84da558b0495`.
 
 Human playtest status supplied for this report: No maintainer playtest or SC24 activation approval for source13a3e219 is recorded. Human review remains required.
 

@@ -22,7 +22,7 @@ Prior era-family reports and their unresolved follow-ups remain separate evidenc
 From the repository root:
 
 ```powershell
-rtk proxy C:/Users/George/Projects/sf1-port/target/suite/sf-game.exe --stronger-cpu
+rtk proxy %USERPROFILE%/Projects/sf1-port/target/suite/sf-game.exe --stronger-cpu
 ```
 
 The same executable without the flag uses the existing play. There is no stronger-CPU menu switch; online sessions force it off. `--roms <folder-or-archive>` can supply a ROM location. Keep the build and its resources together.
