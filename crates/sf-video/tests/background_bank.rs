@@ -282,3 +282,35 @@ fn the_test_stage_rebuilds_from_the_rom_and_keeps_every_rom_tile() {
     assert_eq!(bg[13 * 32..14 * 32], a.maincpu[0x1b068 + 8 * 32..0x1b068 + 9 * 32]);
     assert_eq!(fg[..5 * 32], a.maincpu[0x1a668..0x1a668 + 5 * 32]);
 }
+
+/// Ticket #339: after `begin_local` the bank's stages and their listing are
+/// fixed, as its pages and views are: a stage added or listed then would
+/// change the shared part that online play and replays hash.
+#[test]
+fn after_begin_local_no_stage_is_added_or_listed() {
+    use sf_video::background_bank::{LayerView, StageView};
+    fn local() -> BackgroundBank {
+        let mut bank = BackgroundBank::new();
+        let page = bank.add_page();
+        let layer = LayerView { page, scroll: 0, palette: 0 };
+        let index = bank.add_stage("shared", StageView { fg: layer, bg: layer, theme: 0 });
+        bank.list_stage(index, "Ryu", "Japan");
+        bank.begin_local();
+        bank
+    }
+    let refused = |f: fn(&mut BackgroundBank)| {
+        let mut bank = local();
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| f(&mut bank))).is_err()
+    };
+    assert!(refused(|bank| {
+        let layer = LayerView { page: 1, scroll: 0, palette: 0 };
+        bank.add_stage("local", StageView { fg: layer, bg: layer, theme: 0 });
+    }), "add_stage");
+    assert!(refused(|bank| bank.list_stage(0, "Ken", "USA")), "list_stage");
+    assert!(refused(|bank| bank.list_wave_stage(0, "Evil Ryu", "Japan", 1)), "list_wave_stage");
+    // The local part itself still takes pages and views.
+    let mut bank = local();
+    let page = bank.add_page();
+    bank.set_view("local", LayerView { page, scroll: 0, palette: 0 });
+    assert!(bank.has_local());
+}

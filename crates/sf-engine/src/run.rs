@@ -2547,7 +2547,7 @@ impl PowerOnMachine {
             // the full cast.
             bus.mirror_palette_pass();
             bus.bank_recolour_pass();
-            bus.evil_ryu_palette_pass();
+            bus.evil_ryu_palette_pass(scheduler.match_over());
             Some(held)
         } else {
             let cycles = crate::tasks::vblank_prefix(&mut bus, &io);
@@ -2564,7 +2564,7 @@ impl PowerOnMachine {
             // Mirror palettes (SP16) and a hosted fighter's pens, as above.
             bus.mirror_palette_pass();
             bus.bank_recolour_pass();
-            bus.evil_ryu_palette_pass();
+            bus.evil_ryu_palette_pass(scheduler.match_over());
             Some(suffix.latch)
         };
         if let Some(latch) = latch {

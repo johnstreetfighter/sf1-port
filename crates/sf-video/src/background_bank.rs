@@ -293,6 +293,12 @@ impl BackgroundBank {
         }
     }
 
+    /// Stages and their listing are the shared part's alone (#339): after
+    /// [`Self::begin_local`] none is added or listed.
+    fn assert_shared(&self, what: &str) {
+        assert!(self.local.is_none(), "{what} after begin_local: the stages are the shared part's");
+    }
+
     /// Whether anything was added after [`Self::begin_local`].
     pub fn has_local(&self) -> bool {
         self.local.as_ref().is_some_and(|mark| {
@@ -390,6 +396,7 @@ impl BackgroundBank {
     /// Name a stage's views and return its place in the bank's list (what
     /// the roster's stage pick holds).
     pub fn add_stage(&mut self, name: &str, view: StageView) -> u8 {
+        self.assert_shared("add_stage");
         assert!(self.stage_index(name).is_none(), "a second stage named {name}");
         self.stages.push((name.to_owned(), view));
         u8::try_from(self.stages.len() - 1).expect("at most 256 stages")
@@ -463,6 +470,7 @@ impl BackgroundBank {
     /// List the stage at `index` on the stage select under its owner's name
     /// and place. Panics when the bank holds no such stage.
     pub fn list_stage(&mut self, index: u8, owner: &str, place: &str) {
+        self.assert_shared("list_stage");
         assert!(self.stage(index).is_some(), "no stage at {index} to list");
         self.listed.push(StageListing { index, owner: owner.to_owned(), place: place.to_owned(), wave: 0 });
     }
@@ -470,6 +478,7 @@ impl BackgroundBank {
     /// [`Self::list_stage`] for a challenger's stage, which ships with
     /// bonus-roster `wave` (1 to 3).
     pub fn list_wave_stage(&mut self, index: u8, owner: &str, place: &str, wave: u8) {
+        self.assert_shared("list_wave_stage");
         assert!((1..=3).contains(&wave), "bonus waves are 1 to 3");
         self.list_stage(index, owner, place);
         if let Some(listing) = self.listed.last_mut() {

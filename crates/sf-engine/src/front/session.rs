@@ -3335,3 +3335,93 @@ mod filter_tests {
         assert_eq!(filter_names(&bind(UNBOUND, UNBOUND)), None);
     }
 }
+
+/// BC3b (#339): Evil Ryu fights only in Local Versus and Training, and his
+/// fights are not recorded. Local ROMs and the art pack only; each test
+/// skips without them.
+#[cfg(test)]
+mod bonus_fight_tests {
+    use super::*;
+    use crate::roster::BonusChallenger;
+    use sf_video::art::{load_art_from, ArtSources};
+    use sf_video::art_pack::ArtPack;
+    use std::path::Path;
+
+    fn session() -> Option<GameSession> {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let (roms, pack) = (root.join("tools/reference/local/roms/sf"), root.join("assets/sf1-port-art"));
+        if !roms.is_dir() || !pack.is_dir() {
+            eprintln!("skipping: local ROM set or art pack not present");
+            return None;
+        }
+        let assets = sf_video::romset::load_assets(&roms, root.join("tools/reference/rom-manifest.json")).unwrap();
+        let recipes = [std::fs::read_to_string(root.join("art/recipes/ryu.json")).unwrap()];
+        let reviews = [std::fs::read_to_string(root.join("art/review/ryu.json")).unwrap()];
+        let pack = ArtPack::open(&pack).unwrap();
+        let art = load_art_from(
+            &assets,
+            &ArtSources {
+                recipes: &recipes.iter().map(String::as_str).collect::<Vec<_>>(),
+                reviews: Some(&reviews.iter().map(String::as_str).collect::<Vec<_>>()),
+                pack: Ok(&pack),
+            },
+        )
+        .unwrap();
+        let s = GameSession::new(assets, MatchConfig::default()).with_player_tables(&art.catalogues);
+        assert!(s.roster_bank.is_some(), "the Local and Training bank holds his table");
+        Some(s)
+    }
+
+    fn evil() -> RosterFighter {
+        BonusChallenger::EvilRyu.into()
+    }
+
+    #[test]
+    fn start_fight_refuses_him_in_arcade_dramatic_and_world_tour() {
+        let Some(mut s) = session() else { return };
+        let ken = RosterFighter::from(TournamentFighter::Ken);
+        for kind in [FightKind::Arcade, FightKind::Dramatic { co_op: false }, FightKind::Dramatic { co_op: true }, FightKind::WorldTour] {
+            for (p1, p2) in [(evil(), ken), (ken, evil()), (evil(), evil())] {
+                s.start_fight(kind, p1, p2, None);
+                assert!(s.play.is_none(), "{kind:?}: {p1:?} v {p2:?} is refused");
+            }
+        }
+        // The same session starts the twelve's Arcade fight, and his Local
+        // and Training ones.
+        s.start_fight(FightKind::Arcade, TournamentFighter::Ryu, TournamentFighter::Ken, None);
+        assert!(s.play.take().is_some(), "Arcade with the twelve");
+        for kind in [FightKind::Local, FightKind::TrainingCpu, FightKind::TrainingDummy] {
+            s.start_fight(kind, evil(), ken, None);
+            assert!(s.play.take().is_some(), "{kind:?} with him");
+        }
+    }
+
+    #[test]
+    fn a_local_fight_with_him_records_no_replay() {
+        let Some(mut s) = session() else { return };
+        s.start_fight(FightKind::Local, TournamentFighter::Ryu, TournamentFighter::Ken, None);
+        assert!(s.play.take().unwrap().recording.is_some(), "the twelve's Local fight records");
+        s.start_fight(FightKind::Local, evil(), TournamentFighter::Ken, None);
+        assert!(s.play.as_ref().unwrap().recording.is_none(), "his Local fight starts no recording");
+        // Played to the end: P1 sweeps a Ken who stands still.
+        let mut over = false;
+        for f in 0..20_000u32 {
+            let mut i = FrameInputs::default();
+            match f % 40 {
+                0..=11 => i.p1.directions[0] = true,
+                12 => {
+                    i.p1.directions[2] = true;
+                    i.p1.buttons[4] = true;
+                }
+                _ => {}
+            }
+            if s.step(i).transition == Some(Transition::MatchOver) {
+                over = true;
+                break;
+            }
+        }
+        assert!(over, "the match ends");
+        assert!(s.take_saved_replay().is_none(), "no replay is saved");
+        assert!(s.replays.is_empty(), "nor listed");
+    }
+}

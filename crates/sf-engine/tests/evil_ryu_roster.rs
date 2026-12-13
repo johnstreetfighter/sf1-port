@@ -657,3 +657,121 @@ fn every_borrowed_row_is_the_roms_again_once_the_match_is_over() {
         assert_eq!(&ram[at..at + 32], &rom[at..at + 32], "row {row} is given back");
     }
 }
+
+// ---- his colours in slow motion ---------------------------------------------------
+
+/// The game's slow motion: set on a fireball hit (when the preset keeps the
+/// slowdown) and on every KO, held from the KO to the result.
+fn slow_motion(m: &PowerOnMachine) -> bool {
+    m.work_ram()[(sf_engine::fighter::SCENE_MODE - WORK) as usize] & 0x20 != 0
+}
+
+/// His body row holds his pens, his flame row his red, and every sprite
+/// of his drawn is in neither Ryu's row nor Ryu's tiles.
+fn his_colours(m: &PowerOnMachine, ps: u32, rows: EvilRyuRows) {
+    let frame = m.state.frame;
+    let ram = &m.state.paletteram[0x400..0x600];
+    let body = &ram[usize::from(rows.body) * 32..][..32];
+    for (pen, w) in BODY_PENS.iter().enumerate() {
+        assert_eq!(word(body, 2 * pen), *w, "frame {frame}: body row {} pen {pen}", rows.body);
+    }
+    let flame = &ram[usize::from(rows.flame) * 32..][..32];
+    for (pen, w) in SHAKUNETSU_PENS.iter().enumerate() {
+        assert_eq!(word(flame, 2 + 2 * pen), *w, "frame {frame}: flame row {} pen {}", rows.flame, pen + 1);
+    }
+    let o = &m.state.objectram;
+    if let Some(r) = region(m, ps) {
+        for at in (0..24).map(|k| r + k * 0x40).filter(|&at| drawn(o, at)) {
+            let (code, row) = (word(o, at), word(o, at + 2) & 0xf);
+            assert!(row != 0, "frame {frame}: his sprite at {at:#x} is in Ryu's row");
+            if row == u16::from(rows.body) {
+                assert!(code >= RYU_TILES, "frame {frame}: his sprite at {at:#x} draws Ryu's tile {code:#x}");
+            }
+        }
+    }
+}
+
+/// P1 throws `strength` fireballs at Ken, who stands still, until the
+/// match is over, checking his colours on every frame; then the rows are
+/// the ROM's again. Returns the frames of slow motion seen, and the frames
+/// after a KO (the scene byte 0) with him still drawn: his win poses.
+fn fireballs_to_the_end(mut run: Run, strength: Strength) -> (u32, u32) {
+    let rows = rows_for(evil(), ken()).unwrap();
+    let (mut slow, mut posing) = (0, 0);
+    let mut f = 0;
+    while !run.m().match_over() {
+        his_colours(run.m(), P1_STRUCT, rows);
+        if f % 90 == 0 && !slow_motion(run.m()) {
+            run.motion(QCF, ButtonClass::Punch, strength);
+        } else {
+            run.idle(1);
+        }
+        slow += u32::from(slow_motion(run.m()));
+        let scene = run.m().work_ram()[(sf_engine::fighter::SCENE_MODE - WORK) as usize];
+        posing += u32::from(scene == 0 && region(run.m(), P1_STRUCT).is_some());
+        f += 1;
+        assert!(f < 30_000, "the match never ended");
+    }
+    for _ in 0..2 {
+        let ram = &run.m().state.paletteram[0x400..0x600];
+        for row in [rows.body, rows.flame] {
+            let at = usize::from(row) * 32;
+            assert_eq!(&ram[at..at + 32], rom_row(row), "row {row} is given back after the match");
+        }
+        run.idle(60);
+    }
+    (slow, posing)
+}
+
+#[test]
+fn his_colours_hold_from_a_hadoken_ko_through_the_win_pose() {
+    let Some(_) = data() else { return };
+    let (slow, posing) = fireballs_to_the_end(sf1(evil(), ken()), Strength::Light);
+    assert!(slow > 60, "the KO's slow motion ({slow} frames)");
+    assert!(posing > 60, "his win poses ({posing} frames)");
+}
+
+#[test]
+fn his_colours_hold_from_a_shakunetsu_ko_through_the_win_pose() {
+    let Some(_) = data() else { return };
+    let (slow, posing) = fireballs_to_the_end(sf1(evil(), ken()), Strength::Heavy);
+    assert!(slow > 60, "the KO's slow motion ({slow} frames)");
+    assert!(posing > 60, "his win poses ({posing} frames)");
+}
+
+#[test]
+fn his_colours_hold_through_the_fireball_hit_slowdown() {
+    let Some(_) = data() else { return };
+    let preset = MatchConfig::from_preset(RulesetPreset::DefinitiveOverhaul).with_disable_fireball_slowdown(false).preset;
+    assert_eq!(preset, RulesetPreset::Custom);
+    let d = data().unwrap();
+    let mut config = MatchConfig::from_preset(RulesetPreset::DefinitiveOverhaul).with_disable_fireball_slowdown(false);
+    config.roster.mode = PlayMode::Versus;
+    config.roster.p1 = evil();
+    config.roster.p2 = ken();
+    let setup = FightSetup {
+        kind: FightKind::Local,
+        players: Players::Two,
+        config,
+        dsw1: FightDips::DSW1,
+        dsw2: FightDips { difficulty: config.difficulty, round_time: 100 }.dsw2(),
+    };
+    let fight = Fight::start_banked(&d.assets.maincpu, setup, Some(0), None, Some(d.roster.clone())).expect("the fight starts");
+    let mut run = Run { fight };
+    while flow_position(run.m()) != FIGHT_LOOP {
+        run.idle(1);
+    }
+    run.idle(90);
+    let rows = rows_for(evil(), ken()).unwrap();
+    let mut slow = 0;
+    for f in 0..600 {
+        if f % 90 == 0 && !slow_motion(run.m()) {
+            run.motion(QCF, ButtonClass::Punch, Strength::Light);
+        } else {
+            run.idle(1);
+        }
+        slow += u32::from(slow_motion(run.m()));
+        his_colours(run.m(), P1_STRUCT, rows);
+    }
+    assert!(slow > 0, "a fireball hit slows the game");
+}

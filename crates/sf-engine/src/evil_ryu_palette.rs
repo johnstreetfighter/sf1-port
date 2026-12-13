@@ -15,10 +15,13 @@
 //!    fireballs', which Ryu's and Ken's Hadokens flicker through) and 13
 //!    (every hit spark's) are never borrowed, and 15 is left unused. Row 0
 //!    is Ryu's, which his own records name, so it is never borrowed either.
-//! 2. **Pens.** While he is in the fight the borrowed rows hold his pens
+//! 2. **Pens.** From the fight's first frame (the scene's fight bit, 0x80)
+//!    to the end of the match the borrowed rows hold his pens
 //!    ([`BODY_PENS`], the flame's [`SHAKUNETSU_PENS`] over the fireball
-//!    row, [`MIRROR_PENS`]); the rows' own bytes are kept and written back
-//!    once the fight is over, so the screens after it see the ROM's rows.
+//!    row, [`MIRROR_PENS`]): through the slow motion of a fireball hit or
+//!    a KO, the win and lose poses after it, when the scene byte is 0, and
+//!    between rounds. The rows' own bytes are kept and written back once
+//!    the match is over, so the screens after it see the ROM's rows.
 //! 3. **His sprites.** Every entry of his side's 24-entry object region
 //!    drawn in row 0 is pointed at his row, and every one drawing one of
 //!    Ryu's tiles (codes below [`RYU_TILES`]) at the same tile of his own
@@ -205,10 +208,18 @@ impl Bus<'_> {
         self.evil_ryu_rows().filter(|_| self.evil_ryu_in_fight()).map_or(14, |rows| rows.flame)
     }
 
-    /// One machine frame of his colours: see the module docs.
-    pub fn evil_ryu_palette_pass(&mut self) {
+    /// One machine frame of his colours: see the module docs. `match_over`
+    /// is the scheduler's: the match has ended.
+    pub fn evil_ryu_palette_pass(&mut self, match_over: bool) {
         let rows = self.evil_ryu_rows();
-        let fighting = self.rb(SCENE_MODE) == 0x80 && self.rb(MODE_DEMO) != 0 && self.evil_ryu_in_fight();
+        // The rows are taken on the fight bit (a bit test: slow motion adds
+        // 0x20) and held until the match is over, however the scene byte
+        // changes after a KO.
+        let borrowed = self.toggle_state.evil_ryu.borrowed[0].is_some();
+        let fighting = (borrowed || self.rb(SCENE_MODE) & 0x80 != 0)
+            && !match_over
+            && self.rb(MODE_DEMO) != 0
+            && self.evil_ryu_in_fight();
         let Some(rows) = rows.filter(|_| fighting) else {
             self.restore_evil_ryu_rows();
             return;
@@ -255,7 +266,7 @@ impl Bus<'_> {
         }
     }
 
-    /// Write back every row he borrowed, once he is out of the fight.
+    /// Write back every row he borrowed, once the match is over.
     fn restore_evil_ryu_rows(&mut self) {
         for k in 0..3 {
             if let Some((row, own)) = self.toggle_state.evil_ryu.borrowed[k].take() {

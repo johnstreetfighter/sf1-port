@@ -159,7 +159,7 @@ pub(crate) fn apply(assets: &mut Assets, profile: EvilRyuPlaytest) {
 /// copy of `bank` (the art pack's poses, when it loaded), with the
 /// playtest's program ROM pointing at them. Evil Ryu's profiles change
 /// nothing and keep `bank`.
-/// Evil Ryu's Satsui drawings (`art/pending-evil-ryu/evil-ryu.json`), in
+/// Evil Ryu's Satsui drawings (`art/recipes/evil-ryu.json`), in
 /// his pens: each one's name, its top-left from his centre on the ground
 /// line (facing right), and the drawing.
 pub(crate) const SATSUI_FRAMES: [(&str, [i16; 2], &[u8]); 7] = [
