@@ -907,3 +907,48 @@ fn gauge_layout_sits_under_gauge_art_cycles_classic_and_compact_and_is_saved() {
     assert!(Settings::from_toml("gauge_layout = \"sideways\"\n").is_err());
     assert!(!MatchConfig::default().to_toml().contains("gauge_layout"));
 }
+
+#[test]
+fn the_device_rows_show_the_name_of_the_pad_driving_each_side() {
+    let named = |a: &str, b: &str| [Some(a.to_owned()), Some(b.to_owned())];
+    let mut s = screen();
+    assert_eq!(s.value(Row::Device(0)), "AUTO", "no pad drives the side: just the setting");
+    s.set_pad_names(named("Wireless Controller", "vJoy Device"), [Some(0), None]);
+    assert_eq!(s.value(Row::Device(0)), "AUTO: WIRELESS CONTROLLER");
+    assert_eq!(s.value(Row::Device(1)), "AUTO", "P2 has claimed nothing: the pad numbered 2 is not shown");
+    // Under a fixed pad the setting reads as the log does: PAD n, then the name.
+    let mut settings = Settings::default();
+    settings.devices = [Device::Pad2, Device::Pad1];
+    let mut s = SettingsScreen::open(MatchConfig::default(), settings);
+    s.set_pad_names(named("Xbox Controller", "vJoy Device"), [None, None]);
+    assert_eq!(s.value(Row::Device(0)), "PAD 2: VJOY DEVICE");
+    assert_eq!(s.value(Row::Device(1)), "PAD 1: XBOX CONTROLLER");
+    s.set_pad_names([None, Some("vJoy Device".to_owned())], [None, None]);
+    assert_eq!(s.value(Row::Device(1)), "PAD 1", "a pad number nothing holds has no name");
+    // KEYBOARD never shows a name.
+    let mut keyboard = Settings::default();
+    keyboard.devices = [Device::Keyboard, Device::Auto];
+    let mut k = SettingsScreen::open(MatchConfig::default(), keyboard);
+    k.set_pad_names(named("Xbox Controller", "vJoy Device"), [Some(0), Some(1)]);
+    assert_eq!(k.value(Row::Device(0)), "KEYBOARD");
+    assert_eq!(k.value(Row::Device(1)), "AUTO: VJOY DEVICE");
+}
+
+#[test]
+fn a_pad_name_is_cut_to_the_roms_characters_and_trimmed_to_fit() {
+    let mut s = screen();
+    let one = |name: &str| [Some(name.to_owned()), None];
+    // Characters the ROM font has not (accents, symbols, runs of spaces) go.
+    s.set_pad_names(one("  Contr\u{f4}ller \u{2122}   (Black)\t#1 "), [Some(0), None]);
+    let value = s.value(Row::Device(0));
+    assert!(value.starts_with("AUTO: CONTR"), "{value}");
+    assert!(!value.contains("  ") && !value.contains('\u{f4}') && !value.contains('\u{2122}'), "{value:?}");
+    // A long name is cut with `..` to the cells the value has.
+    s.set_pad_names(one("Generic USB Joystick With A Very Long Name Indeed"), [Some(0), None]);
+    let value = s.value(Row::Device(0));
+    assert_eq!(value.chars().count(), s.value_cells(Row::Device(0)), "{value}");
+    assert!(value.starts_with("AUTO: GENERIC USB JOY") && value.ends_with(".."), "{value}");
+    // A name with nothing drawable is left off.
+    s.set_pad_names(one("\u{2122}\u{2122}"), [Some(0), None]);
+    assert_eq!(s.value(Row::Device(0)), "AUTO");
+}

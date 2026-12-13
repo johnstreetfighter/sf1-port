@@ -1031,6 +1031,11 @@ pub struct SettingsScreen {
     /// The chosen look, when it failed to load this run: the screen shows
     /// and uses `OFF`, while the settings keep the look ([`look_in_use`]).
     failed_look: Option<String>,
+    /// The name of the pad each number holds, as the host reads it, in the
+    /// ROM font's characters, and the pad number `AUTO` has given each side
+    /// (the `DEVICE` rows show them).
+    pad_names: [Option<String>; 2],
+    auto_pads: [Option<usize>; 2],
     entry: Option<NetplayEntry>,
     value_motion: Vec<(Row, ValueMotion)>,
 }
@@ -1055,6 +1060,8 @@ impl SettingsScreen {
             notice: None,
             display: DisplayInfo::default(),
             failed_look: None,
+            pad_names: [None, None],
+            auto_pads: [None, None],
             entry: None,
             value_motion: Vec::new(),
         }
@@ -1081,6 +1088,15 @@ impl SettingsScreen {
     /// The frame delay in use, clamped to the cap for the look drawn.
     fn frame_delay(&self) -> u8 {
         self.settings.frame_delay_ms.min(frame_delay_cap(self.look()))
+    }
+
+    /// The pads as the host reads them (each frame, through the session):
+    /// the name of the pad each number holds, and the pad number each side
+    /// has claimed under `AUTO`. The names are cut to the ROM font's
+    /// characters; a name with none left is left off.
+    pub fn set_pad_names(&mut self, names: [Option<String>; 2], auto: [Option<usize>; 2]) {
+        self.pad_names = names.map(|name| name.map(|n| super::tune::sanitise(&n, 40)).filter(|n| !n.is_empty()));
+        self.auto_pads = auto;
     }
 
     /// The display as the host reports it (each frame, through the session).
@@ -1284,7 +1300,19 @@ impl SettingsScreen {
             Row::AnnouncerVoice => self.settings.announcer_voice.slug().to_ascii_uppercase(),
             Row::Fm => self.settings.fm.to_string(),
             Row::Samples => self.settings.samples.to_string(),
-            Row::Device(side) => self.settings.devices[side].label().to_string(),
+            Row::Device(side) => {
+                let device = self.settings.devices[side];
+                let pad = match device {
+                    Device::Keyboard => None,
+                    Device::Auto => self.auto_pads[side],
+                    Device::Pad1 => Some(0),
+                    Device::Pad2 => Some(1),
+                };
+                match pad.and_then(|n| self.pad_names[n].as_ref()) {
+                    Some(name) => format!("{}: {name}", device.label()),
+                    None => device.label().to_string(),
+                }
+            }
             Row::MoveInputs => self.settings.move_inputs.label().to_string(),
             Row::Scheme(side) => self.config.control_schemes()[side].label().to_string(),
             Row::PlayerTag => self.settings.player_tag.clone(),
