@@ -328,6 +328,7 @@ mod evil_ryu_alpha2;
 mod evil_ryu_alpha3;
 mod sf3;
 mod evil_ryu_art;
+pub mod evil_ryu_slot;
 mod sf4;
 mod sf5;
 pub use evil_ryu_art::{EVIL_RYU_ART, EVIL_RYU_CATALOGUE};
@@ -580,6 +581,20 @@ pub fn roster_fighter_of_table(table: u32) -> Option<RosterFighter> {
     RosterFighter::from_slot(slot as u8)
 }
 
+/// Whether `table` is a move table that plays a tournament fighter's 1987
+/// identity from another roster slot: Evil Ryu's at slot 12, which copies
+/// Ryu's ROM moves (BC3b, #339). The engine treats it as it treats Ryu's
+/// ROM table, not as a boss's bank table.
+pub const fn hosted_table(table: u32) -> bool {
+    table & 0xff_ffff == evil_ryu_slot::TABLE
+}
+
+/// Whether `table` is a boss's 1987 player table in the bank (ADR-0014):
+/// a bank table other than a [hosted](hosted_table) one.
+pub const fn boss_table(table: u32) -> bool {
+    in_bank(table) && !hosted_table(table)
+}
+
 /// Where a roster fighter's slot starts: his move table. Bonus
 /// challengers' slots follow the twelve tournament fighters', in roster
 /// order, though none is built yet.
@@ -648,6 +663,10 @@ pub struct DataBank {
     cape: Option<Cape>,
     /// Evil Ryu's drawings, in his playtests only.
     evil_ryu: Option<EvilRyuArt>,
+    /// The first code of Evil Ryu's red-eyed copy of Ryu's sheet in the
+    /// sprite bank, when the Local and Training bank's session added one
+    /// (BC3b, #339). Drawing only: not part of the bank's identity.
+    evil_ryu_eyes: Option<u16>,
     /// Lines for the game's log: what was built, and what was not and why.
     notes: Vec<String>,
 }
@@ -665,6 +684,7 @@ impl Default for DataBank {
             recolour: None,
             cape: None,
             evil_ryu: None,
+            evil_ryu_eyes: None,
             notes: Vec::new(),
         }
     }
@@ -675,7 +695,7 @@ impl DataBank {
     /// Build notes are local diagnostics and do not identify the bank.
     pub(crate) fn encode_compatibility(&self, out: &mut crate::canonical::CanonicalHasher) {
         use crate::canonical::Canonical;
-        let Self { bytes, text, tables, bonus_tables, throws, reactions, dizzy, recolour, cape, evil_ryu, notes: _ } = self;
+        let Self { bytes, text, tables, bonus_tables, throws, reactions, dizzy, recolour, cape, evil_ryu, notes: _, evil_ryu_eyes: _ } = self;
         // The twelve tournament fighters' entries encode as they did before
         // the bank was keyed by roster slot; the bonus challengers' follow
         // only when the bank has any.
@@ -964,6 +984,19 @@ impl DataBank {
         frames.iter().find(|&&(at, _)| at == rom).map_or(rom, |&(_, bank)| bank)
     }
 
+    /// The first code of Evil Ryu's red-eyed copy of Ryu's sheet
+    /// ([`crate::evil_ryu_palette::add_eye_sheet`]), when there is one.
+    pub fn evil_ryu_eyes(&self) -> Option<u16> {
+        self.evil_ryu_eyes
+    }
+
+    /// This bank, drawing Evil Ryu's eyes from the copy of Ryu's sheet at
+    /// `base` in the sprite bank.
+    pub fn with_evil_ryu_eyes(mut self, base: Option<u16>) -> Self {
+        self.evil_ryu_eyes = base;
+        self
+    }
+
     /// The Alpha Tomoe Nage headers for Evil Ryu and the Sagat victim.
     pub fn evil_ryu_kick_throw(&self) -> Option<(u32, u32)> {
         use crate::combo::throw::{THROWN_MOVE, THROW_MOVE};
@@ -1056,7 +1089,15 @@ impl DataBank {
     /// his catalogue is loaded with every pose his moves need; the others
     /// are listed in [`Self::notes`].
     pub fn build(rom: &[u8], catalogues: &[Catalogue]) -> DataBank {
-        Self::build_hosting(rom, catalogues, false)
+        Self::build_hosting(rom, catalogues, false, false)
+    }
+
+    /// As [`Self::build`], with Evil Ryu's own table at his roster slot
+    /// ([`evil_ryu_slot`], BC3b #339): the bank of Local and Training
+    /// fights, as the `--bison` playtest has its own. Online play, replays
+    /// and every other fight keep [`Self::build`]'s bank.
+    pub fn build_with_evil_ryu(rom: &[u8], catalogues: &[Catalogue]) -> DataBank {
+        Self::build_hosting(rom, catalogues, false, true)
     }
 
     /// As [`Self::build`], but with M. Bison in his art host's place (the
@@ -1064,7 +1105,7 @@ impl DataBank {
     /// from the catalogue named `"bison"` ([`bison`]). Without that
     /// catalogue Sagat's slot stays empty and the notes say why.
     pub fn build_with_bison(rom: &[u8], catalogues: &[Catalogue]) -> DataBank {
-        Self::build_hosting(rom, catalogues, true)
+        Self::build_hosting(rom, catalogues, true, false)
     }
 
     /// Write `bytes` as `fighter`'s slot, from his roster slot's address
@@ -1080,7 +1121,7 @@ impl DataBank {
         self.bytes[at..end].copy_from_slice(bytes);
     }
 
-    fn build_hosting(rom: &[u8], catalogues: &[Catalogue], bison: bool) -> DataBank {
+    fn build_hosting(rom: &[u8], catalogues: &[Catalogue], bison: bool, evil_ryu: bool) -> DataBank {
         let mut bank = DataBank::default();
         for (idx, fighter) in TournamentFighter::ALL.into_iter().enumerate() {
             if bison && fighter == bison::HOST {
@@ -1175,14 +1216,13 @@ impl DataBank {
                     st_ken_shoryuken::build(rom, &mut region);
                     st_ken_throws::build(rom, &mut region);
                 }
-                // His demon's own grab and the frames the engine loads itself,
-                // in Evil Ryu's playtests or Kage's (Kage II's demon).
-                let satsui = evil.or_else(|| {
-                    catalogues
-                        .iter()
-                        .find(|c| c.fighter == KAGE_CATALOGUE)
-                        .filter(|_| fighter == TournamentFighter::Ryu)
-                });
+                // Kage II's demon's own grab and the frames the engine loads
+                // itself, in Kage's playtests. Evil Ryu's are in his own slot
+                // (BC3b, #339).
+                let satsui = catalogues
+                    .iter()
+                    .find(|c| c.fighter == KAGE_CATALOGUE)
+                    .filter(|_| fighter == TournamentFighter::Ryu);
                 let evil_ryu = satsui
                     .filter(|_| rom.len() >= 0x40000)
                     .map(|art| evil_ryu_art::write(rom, &mut region, art, catalogue));
@@ -1246,8 +1286,39 @@ impl DataBank {
                 Err(why) => bank.notes.push(format!("{} has no 1987 player table: {why}", fighter.name())),
             }
         }
+        bank.build_evil_ryu_slot(rom, catalogues, evil_ryu);
         arcade_text::append(rom, &mut bank.text);
         bank
+    }
+
+    /// Evil Ryu's slot (BC3b, #339): written when his table is asked for
+    /// (`table`, the Local and Training bank) or his Satsui drawings are
+    /// loaded (his playtests, whose Satsui frames and demon throw live
+    /// there); his table is held only when asked for.
+    fn build_evil_ryu_slot(&mut self, rom: &[u8], catalogues: &[Catalogue], table: bool) {
+        let art = catalogues.iter().find(|c| c.fighter == EVIL_RYU_CATALOGUE);
+        if !table && art.is_none() {
+            return;
+        }
+        let ryu = catalogues.iter().find(|c| c.fighter == "ryu");
+        let evil = RosterFighter::from(crate::roster::BonusChallenger::EvilRyu);
+        match evil_ryu_slot::build(rom, art, ryu) {
+            Ok(built) => {
+                self.put_roster_slot(evil, &built.region.bytes);
+                if built.art.is_some() {
+                    self.evil_ryu = built.art;
+                }
+                if table {
+                    self.notes.push(format!(
+                        "Evil Ryu plays his own table at roster slot 12 ({} bytes of the extended data bank)",
+                        built.region.bytes.len()
+                    ));
+                    self.add_table(evil);
+                    self.set_throw_entry(evil, Some(built.throw));
+                }
+            }
+            Err(why) => self.notes.push(format!("Evil Ryu has no table: {why}")),
+        }
     }
 }
 

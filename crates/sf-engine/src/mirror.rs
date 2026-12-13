@@ -73,7 +73,9 @@ impl Bus<'_> {
             }
             return None;
         }
-        if self.preset == RulesetPreset::Faithful1987 || !r.full_cast || r.p1_tournament() != r.p2_tournament() {
+        // Only the twelve have mirror palettes: Evil Ryu's own rows are
+        // his palette pass's (BC3b, #339), whoever he fights.
+        if self.preset == RulesetPreset::Faithful1987 || !r.full_cast || r.p1 != r.p2 || r.p2.tournament().is_none() {
             return None;
         }
         let side = match (r.mode, self.rb(GAME_MODE)) {

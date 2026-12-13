@@ -1710,9 +1710,9 @@ impl PowerOnMachine {
             if !matches!(table, 0x1605c | 0x1662c) && !crate::data_bank::in_bank(table) {
                 return false;
             }
-            crate::roster::TournamentFighter::from_move_table(table).unwrap_or(cfg.roster.p2_tournament())
+            crate::roster::TournamentFighter::from_move_table(table).unwrap_or(cfg.roster.p2_host())
         } else {
-            cfg.roster.p2_tournament()
+            cfg.roster.p2_host()
         };
         let (me, foe) = match mode {
             2 => (CPU_STRUCT, P1_STRUCT),
@@ -1784,7 +1784,7 @@ impl PowerOnMachine {
         if self.p1_fair_cpu.is_none() || matches!(self.program.work[0x4002], 2 | 4) {
             return false;
         }
-        let fighter = self.program.match_config.roster.p1_tournament();
+        let fighter = self.program.match_config.roster.p1_host();
         let family = self.program.toggle_state.era.fighters[0].style.family;
         let forced = self.p1_fair_cpu.as_deref().and_then(crate::fair_cpu::FairCpu::forced_level);
         let mut ctx = self.fair_cpu_context(fighter, 0, P1_STRUCT, forced);
@@ -2115,9 +2115,9 @@ impl PowerOnMachine {
         let fighter = era.fighter.unwrap_or_else(|| {
             let config = self.program.match_config;
             match slot {
-                0 => config.roster.p1_tournament(),
-                2 => config.dramatic.map_or(config.roster.p2_tournament(), |rules| rules.ally2),
-                _ => config.roster.p2_tournament(),
+                0 => config.roster.p1_host(),
+                2 => config.dramatic.map_or(config.roster.p2_host(), |rules| rules.ally2),
+                _ => config.roster.p2_host(),
             }
         });
         Some((slot, me, foe, fighter))
@@ -2547,6 +2547,7 @@ impl PowerOnMachine {
             // the full cast.
             bus.mirror_palette_pass();
             bus.bank_recolour_pass();
+            bus.evil_ryu_palette_pass();
             Some(held)
         } else {
             let cycles = crate::tasks::vblank_prefix(&mut bus, &io);
@@ -2563,6 +2564,7 @@ impl PowerOnMachine {
             // Mirror palettes (SP16) and a hosted fighter's pens, as above.
             bus.mirror_palette_pass();
             bus.bank_recolour_pass();
+            bus.evil_ryu_palette_pass();
             Some(suffix.latch)
         };
         if let Some(latch) = latch {

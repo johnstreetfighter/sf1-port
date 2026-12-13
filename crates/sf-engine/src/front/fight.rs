@@ -999,9 +999,9 @@ impl Fight {
     pub fn player_fighter(&self, side: usize) -> TournamentFighter {
         let roster = self.setup.config.roster;
         if side == 0 {
-            roster.p1_tournament()
+            roster.p1_host()
         } else {
-            self.setup.config.dramatic.map_or(roster.p2_tournament(), |rules| rules.ally2)
+            self.setup.config.dramatic.map_or(roster.p2_host(), |rules| rules.ally2)
         }
     }
 

@@ -670,16 +670,20 @@ fn a_released_wave_shows_fourteen_stance_tiles_with_evil_ryu_in_his_pens_and_bis
 }
 
 #[test]
-fn a_released_wave_offers_no_bonus_challenger_whose_slot_is_not_built() {
+fn a_released_wave_offers_evil_ryu_whose_slot_is_built_and_his_pick_plays_his_table() {
     let Some(a) = assets() else { return };
-    // The seam releases wave 1, but no bank slot holds Evil Ryu or Bison
-    // yet (BC3b, BC4a): Local is the twelve, in today's frame.
-    let loaded_art = art(&a);
-    let mut s = GameSession::new(a, MatchConfig::default()).with_released_waves(1);
-    if let Some(art) = &loaded_art {
-        s = s.with_sprite_bank(&art.bank).with_player_tables(&art.catalogues);
-    }
-    assert!(s.data_bank().is_none_or(|bank| bank.roster_fighters().all(|f: RosterFighter| f.tournament().is_some())));
+    // BC3b (#339): the Local and Training bank holds Evil Ryu's table at
+    // roster slot 12, so a released wave offers him; Bison's slot is not
+    // built yet (BC4a). The shared bank stays the twelve's.
+    let Some(loaded_art) = art(&a) else {
+        eprintln!("skipping: no art pack, so no player tables");
+        return;
+    };
+    let mut s = GameSession::new(a, MatchConfig::default())
+        .with_released_waves(1)
+        .with_sprite_bank(&loaded_art.bank)
+        .with_player_tables(&loaded_art.catalogues);
+    assert!(s.data_bank().is_some_and(|bank| bank.roster_fighters().all(|f: RosterFighter| f.tournament().is_some())));
     for _ in 0..200 {
         s.step(idle());
     }
@@ -688,7 +692,48 @@ fn a_released_wave_offers_no_bonus_challenger_whose_slot_is_not_built() {
     tap(&mut s, with(|i| i.menu.confirm = true));
     let out = tap(&mut s, with(|i| i.menu.confirm = true));
     assert_eq!(out.screen, "select");
-    assert!(!wide_frame(&out.frame));
+    assert!(wide_frame(&out.frame), "the released roster's frame");
+    // P1 from Ryu's tile: down a row and five right is Evil Ryu's.
+    tap(&mut s, p1(DOWN));
+    for _ in 0..5 {
+        tap(&mut s, p1(RIGHT));
+    }
+    assert_eq!(tap(&mut s, with(|i| i.menu.confirm = true)).transition, Some(Transition::StyleOpened));
+    // His card opens on SF1+; Right turns it to SF1.
+    tap(&mut s, p1(RIGHT));
+    let evil = RosterFighter::from(BonusChallenger::EvilRyu);
+    assert_eq!(tap(&mut s, with(|i| i.menu.confirm = true)).transition, Some(Transition::Picked(evil)));
+    let mut out = s.step(p2_lp());
+    if out.transition == Some(Transition::StyleOpened) {
+        s.step(idle());
+        out = s.step(p2_lp());
+    }
+    assert_eq!(out.transition, Some(Transition::Fighters(evil, TournamentFighter::Ken.into())));
+    let mut f = 0;
+    while s.screen() != "country select" {
+        s.step(idle());
+        f += 1;
+        assert!(f < 60, "the country select");
+    }
+    tap(&mut s, p1_lp());
+    while s.fight_machine().map(flow_position) != Some(0x3eafa) {
+        s.step(idle());
+        f += 1;
+        assert!(f < 3_000, "the fight loop");
+    }
+    let fight = s.fight().unwrap();
+    assert_eq!(fight.setup().config.roster.p1, evil);
+    let m = s.fight_machine().unwrap();
+    let table = |ps: u32| {
+        let a = (ps + 0x12 - 0xff8000) as usize;
+        u32::from_be_bytes(m.work_ram()[a..a + 4].try_into().unwrap())
+    };
+    assert_eq!(table(P1_STRUCT), sf_engine::data_bank::evil_ryu_slot::TABLE, "his own table");
+    assert_eq!(table(P2_STRUCT), TournamentFighter::Ken.move_table());
+    let style = fight.fighter_style(0).expect("his chosen style");
+    assert_eq!(style.family, sf_engine::era::EraFamily::Sf1987);
+    assert_eq!(m.toggle_state().era.fighters[0].max_sub_hp, 960);
+    assert!(m.unrecovered().is_empty());
 }
 
 /// A pack VS bust, transparent pixels on the VS backdrop.

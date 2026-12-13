@@ -1467,6 +1467,9 @@ impl EraProjectileState {
 pub(crate) fn era_max_sub_hp(family: EraFamily, fighter: Option<RosterFighter>) -> u16 {
     use TournamentFighter::{Adon, Birdie, Geki, Gen, Mike, Sagat};
     match (family, fighter) {
+        // Evil Ryu (BC3b, #339): the full 960 in the SF1 style, where he
+        // takes 1.10 times the damage instead; 864 in every other.
+        (EraFamily::Sf1987, Some(RosterFighter::Bonus(BonusChallenger::EvilRyu))) => FULL_SUB_HP,
         (_, Some(RosterFighter::Bonus(BonusChallenger::EvilRyu))) => 864,
         (EraFamily::Sf3 | EraFamily::Sf4 | EraFamily::Sf5 | EraFamily::Sf6, Some(RosterFighter::Tournament(fighter))) => {
             match fighter {
@@ -2456,6 +2459,10 @@ impl Bus<'_> {
             }
             return true;
         }
+        // Evil Ryu takes 1.10 times the damage in the SF1 style (BC3b, #339).
+        let glass_cannon = self.on_evil_ryu_table(ps)
+            && self.toggle_state.era.fighters[index].style.family == EraFamily::Sf1987;
+        let damage = if glass_cannon { ((u32::from(damage) * 11 + 5) / 10).min(u32::from(u16::MAX)) as u16 } else { damage };
         let fighter = &mut self.toggle_state.era.fighters[index];
         if fighter.sub_hp != 0 {
             fighter.sub_hp = fighter
@@ -2670,7 +2677,8 @@ mod tests {
                 assert_eq!(era_max_sub_hp(family, Some(fighter.into())), expected, "{fighter:?} in {family:?}");
             }
             assert_eq!(era_max_sub_hp(family, None), FULL_SUB_HP);
-            assert_eq!(era_max_sub_hp(family, Some(BonusChallenger::EvilRyu.into())), 864, "{family:?}");
+            let evil = if family == EraFamily::Sf1987 { FULL_SUB_HP } else { 864 };
+            assert_eq!(era_max_sub_hp(family, Some(BonusChallenger::EvilRyu.into())), evil, "{family:?}");
             for challenger in BonusChallenger::ALL.into_iter().filter(|&c| c != BonusChallenger::EvilRyu) {
                 assert_eq!(era_max_sub_hp(family, Some(RosterFighter::Bonus(challenger))), FULL_SUB_HP, "{challenger:?}");
             }

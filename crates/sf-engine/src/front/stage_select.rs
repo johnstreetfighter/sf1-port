@@ -73,8 +73,8 @@ pub struct StageScreen {
     /// The listed stage under the cursor, or one past the last: `RANDOM`.
     cursor: usize,
     kind: FightKind,
-    p1: TournamentFighter,
-    p2: TournamentFighter,
+    p1: RosterFighter,
+    p2: RosterFighter,
     /// The side (0 Player 1, 1 Player 2) at the controls.
     picker: usize,
     /// Each stage's backdrop, by bank index; without them the tiles are
@@ -116,11 +116,12 @@ impl StageScreen {
     pub fn open(
         stages: &[StageListing],
         kind: FightKind,
-        p1: TournamentFighter,
-        p2: TournamentFighter,
+        p1: impl Into<RosterFighter>,
+        p2: impl Into<RosterFighter>,
         picker: usize,
         played: Option<StagePick>,
     ) -> Option<Self> {
+        let (p1, p2) = (p1.into(), p2.into());
         let home = || {
             let owner = home_owner(p2)?;
             stages.iter().position(|s| s.owner.eq_ignore_ascii_case(owner))
@@ -199,6 +200,13 @@ impl StageScreen {
 
     /// The fight the pick leads to: its kind and the fighters.
     pub fn fight(&self) -> (FightKind, TournamentFighter, TournamentFighter) {
+        let host = |fighter: RosterFighter| fighter.tournament().expect("online fights are the twelve's");
+        (self.kind, host(self.p1), host(self.p2))
+    }
+
+    /// The fight the pick leads to, with a bonus challenger as picked
+    /// (BC3b, #339: Local and Training offer Evil Ryu).
+    pub fn roster_fight(&self) -> (FightKind, RosterFighter, RosterFighter) {
         (self.kind, self.p1, self.p2)
     }
 

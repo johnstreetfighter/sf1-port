@@ -542,6 +542,17 @@ impl RosterFighter {
             RosterFighter::Bonus(challenger) => challenger.name(),
         }
     }
+
+    /// The tournament fighter whose 1987 identity he fights with: himself
+    /// for the twelve; for Evil Ryu, Ryu, whose ROM moves his own table
+    /// copies (BC3b, #339). Other bonus challengers have no fight yet.
+    pub const fn fight_host(self) -> Option<TournamentFighter> {
+        match self {
+            RosterFighter::Tournament(fighter) => Some(fighter),
+            RosterFighter::Bonus(BonusChallenger::EvilRyu) => Some(TournamentFighter::Ryu),
+            RosterFighter::Bonus(_) => None,
+        }
+    }
 }
 
 /// Where the roster select is being played.
@@ -821,6 +832,27 @@ impl RosterSettings {
     /// Player 2's tournament fighter; see [`Self::p1_tournament`].
     pub fn p2_tournament(&self) -> TournamentFighter {
         self.p2.tournament().expect("bonus challengers are not playable yet")
+    }
+
+    /// Player 1's fighter's 1987 identity ([`RosterFighter::fight_host`]):
+    /// his own for the twelve, Ryu's for Evil Ryu (BC3b, #339).
+    ///
+    /// # Panics
+    ///
+    /// If player 1 is a bonus challenger with no fight yet.
+    pub fn p1_host(&self) -> TournamentFighter {
+        self.p1.fight_host().expect("this bonus challenger is not playable yet")
+    }
+
+    /// Player 2's; see [`Self::p1_host`].
+    pub fn p2_host(&self) -> TournamentFighter {
+        self.p2.fight_host().expect("this bonus challenger is not playable yet")
+    }
+
+    /// Whether either side picked a bonus challenger: the fights only
+    /// Local and Training offer, which netplay, replays and Arcade refuse.
+    pub fn has_bonus(&self) -> bool {
+        self.p1.bonus().is_some() || self.p2.bonus().is_some()
     }
 }
 

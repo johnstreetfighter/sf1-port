@@ -302,6 +302,14 @@ pub struct GameSession {
     /// given to the machine of every fight under an overhaul preset (never
     /// the attract's, the cabinet's or a Faithful 1987 fight's).
     data_bank: Option<Arc<DataBank>>,
+    /// The Local and Training bank (BC3b, #339): the shared bank's tables
+    /// with Evil Ryu's own at his roster slot. Fights with a bonus
+    /// challenger use it; every other fight, online play and replays keep
+    /// `data_bank`.
+    roster_bank: Option<Arc<DataBank>>,
+    /// Evil Ryu's Satsui drawings and the first code of his red-eyed copy
+    /// of Ryu's sheet, for the Local and Training bank only.
+    evil_ryu_art: Option<(Option<sf_video::art::Catalogue>, u16)>,
     /// The listed stages' backdrops at preview size, drawn the first time a
     /// stage screen opens (spec #192, ticket #197).
     previews: OnceLock<Arc<StagePreviews>>,
@@ -429,6 +437,8 @@ impl GameSession {
             stronger_cpu: false,
             backgrounds: None,
             data_bank: None,
+            roster_bank: None,
+            evil_ryu_art: None,
             previews: OnceLock::new(),
             stage: None,
             chosen: None,
@@ -804,6 +814,28 @@ impl GameSession {
             self.log.push(format!("fighters: {note}"));
         }
         self.data_bank = (!bank.is_empty()).then(|| Arc::new(bank));
+        // The playtests keep their own banks; the session's other fights
+        // get Evil Ryu's table beside the shared bank's.
+        self.roster_bank = (!self.bison_playtest && self.config.evil_ryu_playtest.is_none())
+            .then(|| {
+                let mut catalogues = catalogues.to_vec();
+                catalogues.extend(self.evil_ryu_art.as_ref().and_then(|(satsui, _)| satsui.clone()));
+                let eyes = self.evil_ryu_art.as_ref().map(|&(_, eyes)| eyes);
+                DataBank::build_with_evil_ryu(&self.assets.maincpu, &catalogues).with_evil_ryu_eyes(eyes)
+            })
+            .filter(|bank| bank.roster_table(BonusChallenger::EvilRyu.into()).is_some())
+            .map(Arc::new);
+        self
+    }
+
+    /// Builder: Evil Ryu's own drawings for his roster slot (BC3b, #339):
+    /// `satsui`, his Satsui poses already placed in the sprite bank, and
+    /// `eyes`, the first code of his red-eyed copy of Ryu's sheet there
+    /// ([`crate::evil_ryu_palette::add_eye_sheet`]). Only the Local and
+    /// Training bank reads them; give them before
+    /// [`Self::with_player_tables`].
+    pub fn with_evil_ryu_art(mut self, satsui: Option<sf_video::art::Catalogue>, eyes: u16) -> Self {
+        self.evil_ryu_art = Some((satsui, eyes));
         self
     }
 
@@ -842,7 +874,7 @@ impl GameSession {
     /// is released and whose roster slot the extended data bank has built
     /// (the select itself checks the configuration).
     fn released_bonus(&self) -> Vec<BonusChallenger> {
-        let Some(bank) = self.data_bank.as_deref() else { return Vec::new() };
+        let Some(bank) = self.roster_bank.as_deref().or(self.data_bank.as_deref()) else { return Vec::new() };
         bank.roster_fighters()
             .filter(|fighter| fighter.wave() <= self.released_waves)
             .filter_map(RosterFighter::bonus)
@@ -1046,7 +1078,7 @@ impl GameSession {
 
     /// The active configuration with the play mode and the chosen fighters
     /// stamped on, as every drive starts from it.
-    fn stamped(&self, mode: PlayMode, p1: TournamentFighter, p2: TournamentFighter) -> MatchConfig {
+    fn stamped(&self, mode: PlayMode, p1: impl Into<RosterFighter>, p2: impl Into<RosterFighter>) -> MatchConfig {
         let mut config = self.config;
         config.dramatic = None;
         config.world_tour = None;
@@ -1070,7 +1102,14 @@ impl GameSession {
     /// him; under an overhaul preset it is a two-player fight whose Player 2
     /// pad the fair CPU plays (SP21), on the rematch's flag or Japan's,
     /// picked hidden as before. The others show the real country select.
-    fn start_fight(&mut self, kind: FightKind, p1: TournamentFighter, p2: TournamentFighter, rematch: Option<u8>) {
+    fn start_fight(&mut self, kind: FightKind, p1: impl Into<RosterFighter>, p2: impl Into<RosterFighter>, rematch: Option<u8>) {
+        let (p1, p2) = (p1.into(), p2.into());
+        // A bonus challenger fights only in Local and Training (BC3b, #339).
+        if (p1.bonus().is_some() || p2.bonus().is_some())
+            && !matches!(kind, FightKind::Local | FightKind::TrainingCpu | FightKind::TrainingDummy)
+        {
+            return;
+        }
         let fair_cpu = matches!(kind, FightKind::TrainingCpu | FightKind::Arcade) && self.config.preset != RulesetPreset::Faithful1987;
         let (players, mode) = match kind {
             FightKind::Local => (Players::Two, PlayMode::Versus),
@@ -1082,7 +1121,7 @@ impl GameSession {
         };
         let flag = match kind {
             FightKind::TrainingCpu if fair_cpu => Some(rematch.unwrap_or(HIDDEN_FLAG)),
-            FightKind::TrainingCpu => first_opponent_flag(p2),
+            FightKind::TrainingCpu => first_opponent_flag(p2.fight_host().unwrap_or(TournamentFighter::Ryu)),
             _ => rematch,
         };
         let mut config = self.stamped(mode, p1, p2);
@@ -1183,7 +1222,7 @@ impl GameSession {
 
     fn launch_fight(&mut self, setup: FightSetup, flag: Option<u8>, styles: [Option<StylePick>; 2]) {
         let roster = setup.config.roster;
-        let participants = [roster.p1_tournament(), roster.p2_tournament()].map(ThemeId::from);
+        let participants = [roster.p1_host(), roster.p2_host()].map(ThemeId::from);
         self.launch_fight_with_themes(setup, flag, styles, participants);
     }
 
@@ -1199,9 +1238,10 @@ impl GameSession {
         setup.config.stronger_cpu = self.stronger_cpu && self.net_setup.is_none();
         let overhaul = setup.config.preset != RulesetPreset::Faithful1987;
         let backgrounds = self.backgrounds.clone().filter(|_| overhaul);
+        let bonus = setup.config.roster.has_bonus();
         let data = overhaul.then(|| {
-            self.data_bank
-                .clone()
+            let bank = if bonus { self.roster_bank.clone() } else { None };
+            bank.or_else(|| self.data_bank.clone())
                 .unwrap_or_else(|| Arc::new(DataBank::build(&self.assets.maincpu, &[])))
         });
         match Fight::start_banked(&self.assets.maincpu, setup, flag, backgrounds, data) {
@@ -1226,10 +1266,12 @@ impl GameSession {
                 fight.set_gauge_layout(self.settings.gauge_layout);
                 fight.set_screen_shake(self.settings.screen_shake);
                 fight.set_hold_combo(self.settings.hold_combo);
-                let recording = self.begin_replay_recording(&fight, flag, seed);
+                // Replays keep the shared bank's fights: a bonus
+                // challenger's fight is not recorded (BC3b, #339).
+                let recording = (!bonus).then(|| self.begin_replay_recording(&fight, flag, seed));
                 self.play = Some(Play {
                     fight,
-                    recording: Some(recording),
+                    recording,
                     world_tour: None,
                     netplay: self.net_setup.as_ref().and_then(|setup| setup.local_side
                         .map(|side| crate::netplay::RollbackEngine::new(side, setup.delay, setup.max_rollback))),
@@ -1565,8 +1607,8 @@ impl GameSession {
     fn stage_screen(
         &self,
         kind: FightKind,
-        p1: TournamentFighter,
-        p2: TournamentFighter,
+        p1: impl Into<RosterFighter>,
+        p2: impl Into<RosterFighter>,
         played: Option<StagePick>,
     ) -> Option<StageScreen> {
         if kind == FightKind::Arcade || self.config.preset == RulesetPreset::Faithful1987
@@ -1712,7 +1754,7 @@ impl GameSession {
             is_theme.then_some(())?;
         }
         let stage = stage_info.as_ref().map(|(name, _)| name.as_str());
-        let (p1, p2) = (setup.config.roster.p1_tournament().name(), setup.config.roster.p2_tournament().name());
+        let (p1, p2) = (setup.config.roster.p1.name(), setup.config.roster.p2.name());
         let (picker, other) = match setup.kind {
             FightKind::Arcade => (p1, arcade_ryu.then_some("Ryu")),
             FightKind::Local if self.picker == 1 => (p2, Some(p1)),
@@ -2124,7 +2166,7 @@ impl GameSession {
                             // The stage screen opens with the loser in
                             // control and the cursor on the stage just
                             // played, so one press keeps it.
-                            let (p1, p2) = (setup.config.roster.p1_tournament(), setup.config.roster.p2_tournament());
+                            let (p1, p2) = (setup.config.roster.p1, setup.config.roster.p2);
                             match self.stage_screen(setup.kind, p1, p2, self.chosen) {
                                 Some(screen) => self.stack.push(Screen::Stage(screen)),
                                 None => self.start_fight(setup.kind, p1, p2, Some(country.unwrap_or(0))),
@@ -2282,10 +2324,12 @@ impl GameSession {
                 Transition::Unpicked => {}
                 Transition::Fighters(p1, p2) => {
                     self.sounds.push_back(sound::CONFIRM);
-                    // Bonus challengers have no fight machinery yet (BC1):
-                    // Local and Training offer them once a wave is released
-                    // (#349), and a pick with one starts nothing.
-                    let (Some(p1), Some(p2)) = (p1.tournament(), p2.tournament()) else { break };
+                    // Local and Training offer the released bonus
+                    // challengers (#349); of them only Evil Ryu has a fight
+                    // yet (BC3b, #339), and a pick of another starts nothing.
+                    if p1.fight_host().is_none() || p2.fight_host().is_none() {
+                        break;
+                    }
                     if let Some(Screen::Select(select)) = self.stack.last_mut() {
                         select.clear_motion();
                     }
@@ -2298,13 +2342,14 @@ impl GameSession {
                 Transition::Stage(_) | Transition::RandomStage => {
                     self.sounds.push_back(sound::CONFIRM);
                     if let Some(Screen::Stage(screen)) = self.stack.pop() {
-                        let (kind, p1, p2) = screen.fight();
+                        let (kind, p1, p2) = screen.roster_fight();
                         let stage = match t {
                             Transition::Stage(pick) => pick,
                             _ => self.random_stage(&screen),
                         };
                         if matches!(kind, FightKind::Dramatic { .. }) {
-                            let owner = screen.owner(stage).unwrap_or(p2);
+                            let owner = screen.owner(stage)
+                                .unwrap_or_else(|| p2.tournament().expect("Dramatic Battle is the twelve's"));
                             if let Some(Screen::DramaticPick(picks)) = self.stack.last() {
                                 if let Some(matchup) = picks.match_on(owner) {
                                     let config = self.stamp_dramatic(matchup.ally1, matchup.boss, matchup.rules, Some(stage));

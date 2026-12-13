@@ -6517,9 +6517,10 @@ fn picked_vs(bus: &Bus) -> Option<LayerView> {
         return None;
     }
     let opponent = match bus.roster.mode {
-        PlayMode::Versus | PlayMode::Training => bus.roster.p2_tournament(),
+        // A bonus challenger has his own VS screens (BC3b, #339).
+        PlayMode::Versus | PlayMode::Training => bus.roster.p2,
         PlayMode::Arcade if bus.rb(MODE_DEMO) != 0 && matches!(bus.rb(GAME_MODE), 2 | 4) => {
-            bus.arcade_opponent()?
+            bus.arcade_opponent()?.into()
         }
         _ => return None,
     };
@@ -6529,7 +6530,7 @@ fn picked_vs(bus: &Bus) -> Option<LayerView> {
             return Some(view);
         }
     }
-    bank.view(&vs_key(bus.roster.p1_tournament().name(), opponent.name()))
+    bank.view(&vs_key(bus.roster.p1.name(), opponent.name()))
 }
 
 /// Whether the country intro (events 2 and 3) is skipped: in every fight
@@ -6739,10 +6740,12 @@ fn round_hud(bus: &mut Bus) -> bool {
     if dramatic {
         bus.toggle_state.dramatic.reset_round();
     }
-    if bus.evil_ryu_playtest.is_some() || bus.toggle_state.satsui_awakening.is_some() {
+    if bus.evil_ryu_playtest.is_some() || bus.toggle_state.satsui_awakening.is_some() || bus.roster.has_bonus() {
         bus.toggle_state.ashura_motion = [[0; 2]; 2];
         bus.toggle_state.raging_demon = Default::default();
     }
+    // Evil Ryu's carried damage tenths start each round at none (BC3b, #339).
+    bus.toggle_state.evil_ryu.tenths = [0; 3];
     bus.bind_roster_tables();
     bus.era_begin_round();
     bus.clear_contact_freeze();

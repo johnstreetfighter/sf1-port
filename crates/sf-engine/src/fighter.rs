@@ -898,6 +898,7 @@ impl Bus<'_> {
         let move_origin = d3;
         let paced_jab = self.ryu_jab_header(ps, e, mv);
         let command_normal = self.command_normal_header(ps, e, mv);
+        let evil_metsu = self.evil_ryu_metsu_header(ps, e, mv);
         let st_crouching = self.st_ryu_crouching_header(ps, e, mv);
         let ken_crouching = self.st_ken_crouching_kick(ps, e, mv).and_then(|(loadout, strength)| {
             let slot = crate::data_bank::st_ken_normals::crouching_kick_slot(loadout, strength);
@@ -926,7 +927,7 @@ impl Bus<'_> {
         let crane_native = family_move.is_none();
         let src = if let Some(state) = family_move {
             self.family_move_header(state, e, mv)
-        } else if let Some(header) = command_normal.or(paced_jab).or(st_crouching).or(ken_crouching).or(shinku).or(shoryureppa).or(sagat_special).or(sagat_normal).or(ken_kick).or(ken_jump).or(ken_tatsu).or(ken_dp)
+        } else if let Some(header) = evil_metsu.or(command_normal).or(paced_jab).or(st_crouching).or(ken_crouching).or(shinku).or(shoryureppa).or(sagat_special).or(sagat_normal).or(ken_kick).or(ken_jump).or(ken_tatsu).or(ken_dp)
             .or_else(|| self.st_ryu_standing_header(ps, e, mv))
         {
             Some(header)
@@ -984,7 +985,7 @@ impl Bus<'_> {
         if self.toggles.interruptible_walk_cycle
             && mv == 3
             && self.is_player_driven(ps)
-            && matches!(table, 0x1605c | 0x1662c)
+            && (matches!(table, 0x1605c | 0x1662c) || crate::data_bank::hosted_table(table))
         {
             // (Not a boss's bank table: Retsu's 1987 walk back moves only
             // by its header's step, so dropping it would stop him walking.)
@@ -1097,8 +1098,8 @@ impl Bus<'_> {
         if !self.toggles.throws || self.eb(e, 0xa) != crate::combo::throw::THROW_MOVE {
             return false;
         }
-        let Some(entry) = self.fighter_of_entity(e)
-            .and_then(|fighter| self.data_bank?.throw_entry(fighter))
+        let Some(entry) = self.roster_fighter_of_entity(e)
+            .and_then(|fighter| self.data_bank?.roster_throw_entry(fighter))
         else {
             return false;
         };
@@ -2167,13 +2168,13 @@ impl Bus<'_> {
     /// Whether the fighter on `ps` is a player on a boss's 1987 player
     /// table in the extended data bank (an overhaul fight only).
     fn on_bank_table(&self, ps: u32) -> bool {
-        matches!(ps, P1_STRUCT | P2_STRUCT) && crate::data_bank::in_bank(self.rl(ps + 0x12))
+        matches!(ps, P1_STRUCT | P2_STRUCT) && crate::data_bank::boss_table(self.rl(ps + 0x12))
     }
 
     /// A bank fighter driven by player input, including the overhaul's
     /// Arcade opponent. Scoring still uses the human-only predicate above.
     fn on_bank_player_table(&self, ps: u32) -> bool {
-        self.is_player_driven(ps) && crate::data_bank::in_bank(self.rl(ps + 0x12))
+        self.is_player_driven(ps) && crate::data_bank::boss_table(self.rl(ps + 0x12))
     }
 
     /// The damage entry whose score byte a boss's own 1987 attack scores
@@ -2981,12 +2982,16 @@ impl Bus<'_> {
                 era.move_hit_limit(move_id)
             }
         });
+        // His multi-hit moves count their hits in every style (BC3b, #339);
+        // their last hit knocks down, so they juggle no more than before.
+        let juggle_base = hit_limit;
+        let hit_limit = self.evil_ryu_hit_limit(owner, me, move_id).unwrap_or(hit_limit);
         // Misogi can catch an airborne opponent from a confirmed Shoryuken.
         // Its dive and landing still count as one hit.
         let juggle_limit = if move_id == KAGE_MISOGI && alpha_move && alpha.is_some_and(|state| state.is_kage()) {
             4
         } else {
-            hit_limit
+            juggle_base
         };
         if ken_dp.is_some() && spent_phases != 0 && self.airborne_reaction(other) {
             // Super Turbo's Shoryuken cannot hit an opponent it has knocked down.
@@ -3004,7 +3009,15 @@ impl Bus<'_> {
             && self.eb(other, 9) & 1 == 0;
         let custom = self.alpha_state(owner).is_some_and(|era| era.custom_combo_active());
         let close_hk_rehit = self.st_ryu_close_hk_can_rehit(me, other);
-        let can_rehit = juggle || alpha_rehit || close_hk_rehit
+        // His multi-hit moves (BC3b, #339) hit again a grounded opponent
+        // still reeling from their earlier hit: each of their active
+        // records hits once, and the last knocks down.
+        let evil_ryu_rehit = self.evil_ryu_hit_limit(owner, me, move_id).is_some()
+            && self.eb(other, 8) == 2
+            && (0x30..=0x3f).contains(&self.eb(other, 0xa))
+            && self.eb(other, 0xa) != crate::combo::throw::THROWN_MOVE
+            && self.eb(other, 9) & 1 == 0;
+        let can_rehit = juggle || alpha_rehit || close_hk_rehit || evil_ryu_rehit
             || (custom && self.era_can_juggle(other, 8));
         if self.eb(me, 0xf) & 0x80 == 0
             || ((self.eb(other, 0xf) & 0x08 != 0 || (era.is_some() && self.airborne_reaction(other)))
@@ -3060,6 +3073,7 @@ impl Bus<'_> {
         let air_move = alpha.is_some_and(|era| era.alpha_move_airborne(move_id) || era.sf4_airborne_move(move_id) || era.what_if_airborne(move_id));
         let overhead = (ken_kick && phase_entry && self.rb(self.el(me, 0x28) + 10) != 0)
             || self.st_ryu_collarbone_breaker(owner, move_id)
+            || self.evil_ryu_zugaihasatsu(owner, move_id)
             || alpha.is_some_and(|era| era.alpha_move_overhead(move_id) || era.sf3_overhead(move_id)
             || era.sf4_ex_axe_kick(move_id) || era.sf6_jinrai_overhead(move_id)
             || era.sf6_evil_ryu_od_axe_kick(move_id) || era.what_if_overhead(move_id)
@@ -3190,7 +3204,8 @@ impl Bus<'_> {
                 blocked,
             }) => self.hit_redirect(me, other, depth, template, table, blocked),
             None if (move_id == crate::data_bank::ALPHA_COUNTER_SLOT || alpha_move || st_jump_mp.is_some() || ken_air || kage_tenma
-                || phase_entry || sagat_normal || self.st_ryu_banked_standing_hit(owner, move_id))
+                || phase_entry || sagat_normal || self.st_ryu_banked_standing_hit(owner, move_id)
+                || self.on_evil_ryu_table(owner))
                 && crate::data_bank::in_bank(f) =>
             {
                 let airborne = self.eb(me, 9) & 1 != 0
@@ -3771,6 +3786,7 @@ impl Bus<'_> {
         ) {
             return;
         }
+        dmg = self.evil_ryu_native_damage(ps, dmg);
         if self.toggles.balanced_roster && is_chip && !self.toggles.chip_death {
             let cur_hp = (self.rb(ps + 7) as u16) * 4 + (self.rb(ps + 6) as u16);
             if cur_hp >= 1 {
@@ -3811,6 +3827,21 @@ impl Bus<'_> {
             Self::half_extent(self.eb(entity, 0xd), big).min(18),
             Self::half_extent(self.eb(entity, 0xc), big).min(26),
         ))
+    }
+
+    /// Evil Ryu's glass-cannon rule under the 48-point life bar (BC3b,
+    /// #339; the maintainer, 2026-12-13): each hit he takes costs 1.10
+    /// times its points, the tenths carried from hit to hit, so a round
+    /// totals exactly 1.10 times (less a last fraction under a point). A
+    /// new round carries none.
+    pub(crate) fn evil_ryu_native_damage(&mut self, ps: u32, dmg: u8) -> u8 {
+        let Some(slot) = self.player_slot_index(ps).filter(|_| dmg != 0 && self.on_evil_ryu_table(ps)) else {
+            return dmg;
+        };
+        let tenths = &mut self.toggle_state.evil_ryu.tenths[slot];
+        let total = u16::from(dmg) * 11 + u16::from(*tenths);
+        *tenths = (total % 10) as u8;
+        (total / 10).min(u16::from(u8::MAX)) as u8
     }
 
     pub(crate) fn drain_native_health(&mut self, ps: u32, dmg: u8) {
@@ -4383,16 +4414,16 @@ impl Bus<'_> {
 
     // ---- effect objects --------------------------------------------------
 
-    const SHAKUNETSU_PALETTE: u8 = 14;
-
     fn has_evil_ryu_fire_palette(&self, effect: u16) -> bool {
         let owner = self.el(effect, 0x20);
-        self.eb(effect, 3) & 0x0f == Self::SHAKUNETSU_PALETTE
+        self.eb(effect, 3) & 0x0f == self.shakunetsu_row()
             && self.evil_ryu_profile(owner).is_some_and(|profile| profile != EvilRyuPlaytest::Alpha2)
     }
 
-    fn shakunetsu_attr(attr: u8) -> u8 {
-        (attr & 0xf0) | Self::SHAKUNETSU_PALETTE
+    /// The Shakunetsu flame's row: his own in a fight from his slot (BC3b,
+    /// #339), 14 in his playtests.
+    fn shakunetsu_attr(&self, attr: u8) -> u8 {
+        (attr & 0xf0) | self.shakunetsu_row()
     }
 
     /// 0x42e1e: spawn an effect object from a 0x20-byte template into the
@@ -4494,7 +4525,7 @@ impl Bus<'_> {
             self.set_eb(s, i, b);
         }
         let owner = self.el(me, 0x38);
-        if self.evil_ryu_playtest.is_some() || self.toggle_state.satsui_awakening.is_some() {
+        if self.evil_ryu_playtest.is_some() || self.toggle_state.satsui_awakening.is_some() || self.evil_ryu_in_fight() {
             self.set_eb(s, DEMON_SPARK_MARKER as u32, u8::from(demon_spark));
             if template == 0x186dc {
                 let red = match self.evil_ryu_profile(owner) {
@@ -4510,7 +4541,7 @@ impl Bus<'_> {
                     _ => false,
                 };
                 if red {
-                    self.set_eb(s, 3, Self::shakunetsu_attr(self.eb(s, 3)));
+                    self.set_eb(s, 3, self.shakunetsu_attr(self.eb(s, 3)));
                 }
             }
         }
@@ -4568,7 +4599,7 @@ impl Bus<'_> {
             let b = self.rb(template + i);
             self.set_eb(s, i, b);
         }
-        if self.evil_ryu_playtest.is_some() || self.toggle_state.satsui_awakening.is_some() {
+        if self.evil_ryu_playtest.is_some() || self.toggle_state.satsui_awakening.is_some() || self.evil_ryu_in_fight() {
             self.set_eb(s, DEMON_SPARK_MARKER as u32, 0);
         }
         self.set_ew(s, 4, self.ew(s, 4).wrapping_sub(bias));
@@ -4669,7 +4700,7 @@ impl Bus<'_> {
         self.set_eb(s, 0xd, self.rb(a0 + 5));
         let attr = self.rb(a0 + 1);
         // Keep the private heavy fireball's palette when the ROM advances its frame.
-        let attr = if self.has_evil_ryu_fire_palette(s) { Self::shakunetsu_attr(attr) } else { attr };
+        let attr = if self.has_evil_ryu_fire_palette(s) { self.shakunetsu_attr(attr) } else { attr };
         self.set_eb(s, 3, attr);
         self.set_ew(s, 0, self.rw(a0 + 6));
         self.set_el(s, 0x10, a0 + 8);
@@ -5437,7 +5468,7 @@ impl Bus<'_> {
             self.set_eb(s, i, b);
         }
         if red_impact {
-            self.set_eb(s, 3, Self::shakunetsu_attr(self.eb(s, 3)));
+            self.set_eb(s, 3, self.shakunetsu_attr(self.eb(s, 3)));
         }
         if attr & 0x100 != 0 {
             self.set_ew(s, 2, self.ew(s, 2) | 0x100);
@@ -5896,7 +5927,7 @@ pub fn latch_cycles(path: LatchPath, lsr: u32) -> u32 {
 /// A bank jump stays busy through its CPU falling phase (0x82), which
 /// the ROM player gate would otherwise treat as an interruptible walk.
 pub(crate) const fn busy_banked_jump(state: u8, move_id: u8, table: u32) -> bool {
-    state & 0x80 != 0 && matches!(move_id, 9..=0x0b) && crate::data_bank::in_bank(table)
+    state & 0x80 != 0 && matches!(move_id, 9..=0x0b) && crate::data_bank::boss_table(table)
 }
 
 impl Bus<'_> {
@@ -6421,9 +6452,9 @@ impl Bus<'_> {
             return false;
         }
         let fighter = if ps == P1_STRUCT {
-            self.roster.p1_tournament()
+            self.roster.p1_host()
         } else if ps == P2_STRUCT {
-            self.roster.p2_tournament()
+            self.roster.p2_host()
         } else if ps == CPU_STRUCT {
             let Some(opp) = self.arcade_player_opponent() else {
                 return false;
@@ -6445,7 +6476,8 @@ impl Bus<'_> {
         let roster_bound = self.roster.full_cast || self.dramatic_rules().is_some();
         match self.rl(ps + 0x12) {
             t if roster_bound && t == ken => true,
-            t if roster_bound && t == ryu => false,
+            // Evil Ryu's table plays Ryu's 1987 moves, with Ryu's tables.
+            t if roster_bound && (t == ryu || crate::data_bank::hosted_table(t)) => false,
             _ => ps == P2_STRUCT,
         }
     }
@@ -6475,38 +6507,46 @@ impl Bus<'_> {
     /// The move table a human side plays `fighter` on: his 1987 player
     /// table in the extended data bank when this machine has one for him
     /// (ADR-0014), else his ROM table.
-    fn player_table(&self, fighter: crate::roster::TournamentFighter) -> u32 {
+    /// A bonus challenger plays his own table at his roster slot (BC3b,
+    /// #339), or without one his host's.
+    fn player_table(&self, fighter: impl Into<crate::roster::RosterFighter>) -> u32 {
+        let fighter = fighter.into();
+        let host = fighter.fight_host().expect("a playable roster fighter");
         self.data_bank
-            .and_then(|b| b.table(fighter))
-            .unwrap_or(fighter.move_table())
+            .and_then(|b| b.roster_table(fighter).or_else(|| b.table(host)))
+            .unwrap_or(host.move_table())
     }
 
     /// The human sides the full cast binds, with their fighters (none
     /// without it), plus `CPU_STRUCT` when the Arcade opponent plays on a
     /// 1987 player table (SP14, `#266`).
-    fn roster_sides(&self) -> Vec<(u32, crate::roster::TournamentFighter)> {
+    fn roster_sides(&self) -> Vec<(u32, crate::roster::RosterFighter)> {
         if let Some(rules) = self.dramatic_rules() {
-            return vec![(P1_STRUCT, self.roster.p1_tournament()), (CPU_STRUCT, self.roster.p2_tournament()), (P2_STRUCT, rules.ally2)];
+            return vec![
+                (P1_STRUCT, self.roster.p1_tournament().into()),
+                (CPU_STRUCT, self.roster.p2_tournament().into()),
+                (P2_STRUCT, rules.ally2.into()),
+            ];
         }
         if !self.roster.full_cast {
             return Vec::new();
         }
         match self.rb(GAME_MODE) {
             2 => {
-                let mut sides = vec![(P1_STRUCT, self.roster.p1_tournament())];
+                let mut sides = vec![(P1_STRUCT, self.roster.p1)];
                 if let Some(opp) = self.arcade_player_opponent_at_round_start() {
-                    sides.push((CPU_STRUCT, opp));
+                    sides.push((CPU_STRUCT, opp.into()));
                 }
                 sides
             }
             4 => {
-                let mut sides = vec![(P2_STRUCT, self.roster.p1_tournament())];
+                let mut sides = vec![(P2_STRUCT, self.roster.p1)];
                 if let Some(opp) = self.arcade_player_opponent_at_round_start() {
-                    sides.push((CPU_STRUCT, opp));
+                    sides.push((CPU_STRUCT, opp.into()));
                 }
                 sides
             }
-            _ => vec![(P1_STRUCT, self.roster.p1_tournament()), (P2_STRUCT, self.roster.p2_tournament())],
+            _ => vec![(P1_STRUCT, self.roster.p1), (P2_STRUCT, self.roster.p2)],
         }
     }
 
@@ -6525,6 +6565,8 @@ impl Bus<'_> {
             .roster_sides()
             .into_iter()
             .find(|&(side, _)| side == ps)?;
+        // Evil Ryu's table copies Ryu's walk-in (BC3b, #339).
+        let fighter = fighter.fight_host()?;
         let left = ps == P1_STRUCT;
         if fighter == [T::Ken, T::Ryu][usize::from(left)] {
             return None;
@@ -6604,7 +6646,7 @@ impl Bus<'_> {
         }
         match self.rb(GAME_MODE) {
             2 => {
-                self.drive_roster_side(P1_STRUCT, self.roster.p1_tournament());
+                self.drive_roster_side(P1_STRUCT, self.roster.p1);
                 if let Some(opp) = self.arcade_player_opponent() {
                     self.wl(CPU_STRUCT + 2, 0xff868e);
                     self.drive_roster_side(CPU_STRUCT, opp);
@@ -6615,7 +6657,7 @@ impl Bus<'_> {
             4 => {
                 // Mode 4 is the original single-human side (Ken's struct).
                 // The selected arcade fighter is bound there without a versus join.
-                self.drive_roster_side(P2_STRUCT, self.roster.p1_tournament());
+                self.drive_roster_side(P2_STRUCT, self.roster.p1);
                 if let Some(opp) = self.arcade_player_opponent() {
                     self.wl(CPU_STRUCT + 2, self.arcade_cpu_input_copy());
                     self.drive_roster_side(CPU_STRUCT, opp);
@@ -6625,17 +6667,17 @@ impl Bus<'_> {
             }
             _ => {
                 if self.st_throw_p2_input_first() {
-                    self.drive_roster_side(P2_STRUCT, self.roster.p2_tournament());
-                    self.drive_roster_side(P1_STRUCT, self.roster.p1_tournament());
+                    self.drive_roster_side(P2_STRUCT, self.roster.p2);
+                    self.drive_roster_side(P1_STRUCT, self.roster.p1);
                 } else {
-                    self.drive_roster_side(P1_STRUCT, self.roster.p1_tournament());
-                    self.drive_roster_side(P2_STRUCT, self.roster.p2_tournament());
+                    self.drive_roster_side(P1_STRUCT, self.roster.p1);
+                    self.drive_roster_side(P2_STRUCT, self.roster.p2);
                 }
             }
         }
     }
 
-    fn drive_roster_side(&mut self, ps: u32, fighter: crate::roster::TournamentFighter) {
+    fn drive_roster_side(&mut self, ps: u32, fighter: impl Into<crate::roster::RosterFighter>) {
         let table = self.player_table(fighter);
         if self.rl(ps + 0x12) != table {
             self.wl(ps + 0x12, table);
@@ -6953,7 +6995,8 @@ impl Bus<'_> {
         }
         if (era_throws && self.try_throw(ps, me, other, dispatch_d0))
             || (!scripted_turn && (self.try_st_ryu_close_kick(ps, me, other, dispatch_d0)
-                || (!pure_footsies && self.try_st_ryu_command_normal(ps, me, dispatch_d0))))
+                || (!pure_footsies && self.try_st_ryu_command_normal(ps, me, dispatch_d0))
+                || (!pure_footsies && self.try_evil_ryu_command_normal(ps, me, dispatch_d0))))
         {
             self.clear_neg_edge_latches_for_player(ps);
             self.input_tail(me, ps);
@@ -8002,13 +8045,94 @@ impl Bus<'_> {
                 return Some(awakening.profile);
             }
         }
+        // His own table (BC3b, #339): his kit for the side's style, the
+        // native SF1 and SF1+ kit outside the era engine.
+        if self.on_evil_ryu_table(ps) {
+            return Some(self.era_state(ps).map_or(EvilRyuPlaytest::UltraSf2, |state| {
+                EvilRyuPlaytest::for_awakening(state.style)
+            }));
+        }
         self.evil_ryu_playtest.filter(|_| ps == P1_STRUCT)
     }
 
+    /// Whether the side plays Evil Ryu's own table (BC3b, #339).
+    pub(crate) fn on_evil_ryu_table(&self, ps: u32) -> bool {
+        crate::data_bank::hosted_table(self.rl(ps + 0x12))
+    }
+
+    /// His heavy Metsu Shoryuken's header, in place of the two-hit one his
+    /// table starts for `0x19` (BC3b, #339).
+    fn evil_ryu_metsu_header(&self, ps: u32, e: u16, mv: u8) -> Option<u32> {
+        if mv != 0x19 || !self.on_evil_ryu_table(ps) || self.eb(e, 0x34) != 3 {
+            return None;
+        }
+        crate::data_bank::move_header(|a| self.rl(a), self.rl(ps + 0x12), crate::data_bank::evil_ryu_slot::METSU_HEAVY)
+    }
+
+    /// How many hits his multi-hit moves land (BC3b, #339): the Metsu
+    /// Shoryuken two, three on the heavy punch, and the Zugaihasatsu two.
+    fn evil_ryu_hit_limit(&self, ps: u32, me: u16, move_id: u8) -> Option<u8> {
+        if !self.on_evil_ryu_table(ps) {
+            return None;
+        }
+        match move_id {
+            0x19 => Some(if self.eb(me, 0x34) == 3 { 3 } else { 2 }),
+            crate::data_bank::evil_ryu_slot::ZUGAIHASATSU if self.evil_ryu_sf1_plus(ps) => Some(2),
+            _ => None,
+        }
+    }
+
+    /// His SF1+ Zugaihasatsu, an overhead (BC3b, #339).
+    fn evil_ryu_zugaihasatsu(&self, ps: u32, move_id: u8) -> bool {
+        move_id == crate::data_bank::evil_ryu_slot::ZUGAIHASATSU && self.evil_ryu_sf1_plus(ps)
+    }
+
+    /// Whether the side plays his own table in the SF1+ style.
+    fn evil_ryu_sf1_plus(&self, ps: u32) -> bool {
+        self.on_evil_ryu_table(ps) && self.chosen_era(ps) == Some(crate::era::EraFamily::Sf1Plus)
+    }
+
+    /// His SF1+ command normals (BC3b, #339): forward + MP the
+    /// Zugaihasatsu, forward + MK the Senpukyaku, unless the press
+    /// finishes a special.
+    fn try_evil_ryu_command_normal(&mut self, ps: u32, me: u16, dir: u8) -> bool {
+        use crate::data_bank::evil_ryu_slot::{SENPUKYAKU, ZUGAIHASATSU};
+        if !self.evil_ryu_sf1_plus(ps) || self.relative_directions(me, dir) != 1 || self.is_neg_edge_latch(ps) {
+            return false;
+        }
+        let (mv, latch) = if self.rb(ps) & 0xfe == 0xe0 {
+            if self.punch_special_ready_for_dir(ps, me, dir) {
+                return false;
+            }
+            (ZUGAIHASATSU, ps)
+        } else if self.rb(ps + 1) & 0xfe == 0xe0 {
+            if self.kick_special_ready_for_dir(ps, me, dir) {
+                return false;
+            }
+            (SENPUKYAKU, ps + 1)
+        } else {
+            return false;
+        };
+        if crate::data_bank::move_header(|a| self.rl(a), self.rl(ps + 0x12), mv).is_none() {
+            return false;
+        }
+        self.wb(latch, 0);
+        self.set_eb(me, 0x34, 2);
+        self.start_move(me, ps, mv);
+        self.set_eb(me, 0x34, 2);
+        true
+    }
+
+    /// Whether any fighter plays Evil Ryu's own table.
+    pub(crate) fn evil_ryu_in_fight(&self) -> bool {
+        [P1_STRUCT, P2_STRUCT, CPU_STRUCT].into_iter().any(|ps| self.on_evil_ryu_table(ps))
+    }
+
     fn is_active_ryu(&self, ps: u32) -> bool {
+        let table = self.rl(ps + 0x12);
         self.rb(SCENE_MODE) == 0x80
             && self.rb(MODE_DEMO) != 0
-            && self.rl(ps + 0x12) == crate::roster::TournamentFighter::Ryu.move_table()
+            && (table == crate::roster::TournamentFighter::Ryu.move_table() || crate::data_bank::hosted_table(table))
     }
 
     fn legacy_evil_ryu(&self, ps: u32) -> bool {
@@ -9438,7 +9562,7 @@ impl Bus<'_> {
         let rising = (self.eb(me, 0x14) as i8) < 0;
         // The landing's centre: Ryu's and Ken's 0xb0, a bank table's from
         // its apex record (ADR-0014).
-        let (attack, landing_cy) = if crate::data_bank::in_bank(table) {
+        let (attack, landing_cy) = if crate::data_bank::boss_table(table) {
             let rec = self.rl(table + crate::data_bank::APEX_POINTER);
             (self.jump_attack_bank(me, rec), self.rw(rec + 2) as i16)
         } else if self.kens_side(ps) {
@@ -9448,7 +9572,7 @@ impl Bus<'_> {
         };
         // Bank attacks use their authored arc and actual rising state.
         // Keep the original shoto early-rise rule on the ROM tables.
-        let was_ascending = rising && (crate::data_bank::in_bank(table) || cy_start > 0x90);
+        let was_ascending = rising && (crate::data_bank::boss_table(table) || cy_start > 0x90);
         if let Resume::LoadAt(stream) = attack {
             if let Some(slot) = self.player_slot_index(ps) {
                 let (total_frames, stream_dy) = self.stream_air_frames_and_dy(stream);
@@ -9604,9 +9728,19 @@ impl Bus<'_> {
 
     /// The fighter whose move table the entity's player structure holds
     /// (Ryu, Ken, a boss on his bank or ROM table), for his stun rows.
+    /// The 1987 fighter `e` plays: Ryu for Evil Ryu's own table, whose
+    /// moves are Ryu's (BC3b, #339).
     fn fighter_of_entity(&self, e: u16) -> Option<crate::roster::TournamentFighter> {
-        let ps = self.el(e, 0x38);
-        crate::roster::TournamentFighter::from_move_table(self.rl(ps + 0x12))
+        let table = self.rl(self.el(e, 0x38) + 0x12);
+        crate::roster::TournamentFighter::from_move_table(table)
+            .or_else(|| crate::data_bank::hosted_table(table).then_some(crate::roster::TournamentFighter::Ryu))
+    }
+
+    /// The roster fighter `e` plays, a bonus challenger on his own table.
+    fn roster_fighter_of_entity(&self, e: u16) -> Option<crate::roster::RosterFighter> {
+        let table = self.rl(self.el(e, 0x38) + 0x12);
+        crate::data_bank::roster_fighter_of_table(table)
+            .or_else(|| crate::roster::TournamentFighter::from_move_table(table).map(Into::into))
     }
 
     /// The stun of the move `me` is in.
@@ -10327,8 +10461,8 @@ impl Bus<'_> {
     fn throw_entries(&self, me: u16, other: u16) -> Option<(crate::data_bank::ThrowEntry, crate::data_bank::ThrowEntry)> {
         let bank = self.data_bank?;
         Some((
-            bank.throw_entry(self.fighter_of_entity(me)?)?,
-            bank.throw_entry(self.fighter_of_entity(other)?)?,
+            bank.roster_throw_entry(self.roster_fighter_of_entity(me)?)?,
+            bank.roster_throw_entry(self.roster_fighter_of_entity(other)?)?,
         ))
     }
 
@@ -10387,8 +10521,8 @@ impl Bus<'_> {
         let ps = self.el(me, 0x38);
         let Some(side) = self.era_side(ps) else { return false };
         let entries = self.data_bank.and_then(|bank| {
-            let attacker = bank.throw_entry(self.fighter_of_entity(me)?)?;
-            let defender = bank.throw_entry(self.fighter_of_entity(other)?)?;
+            let attacker = bank.roster_throw_entry(self.roster_fighter_of_entity(me)?)?;
+            let defender = bank.roster_throw_entry(self.roster_fighter_of_entity(other)?)?;
             Some((attacker, defender))
         });
         let Some((attacker, defender)) = entries else { return false };

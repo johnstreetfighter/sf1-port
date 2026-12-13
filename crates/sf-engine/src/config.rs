@@ -307,7 +307,7 @@ impl crate::canonical::Canonical for CoreToggleState {
             utility, scripted_cpu_pad, cpu_drive_reserve: _, schemes,
             ashura_motion, raging_demon, satsui_awakening, missing_ryu_theme: _,
             selected_theme: _, queued_themes: _, latched_theme: _, next_theme_event: _,
-            impact_contacts: _, charge,
+            impact_contacts: _, charge, evil_ryu,
         } = self;
         out.tag("CoreToggleState.v4");
         neg_edge_latch.encode(out);
@@ -340,6 +340,9 @@ impl crate::canonical::Canonical for CoreToggleState {
         if *charge != [ChargeState::default(); 3] {
             out.tag("charge-specials/v1");
             charge.encode(out);
+        }
+        if *evil_ryu != crate::evil_ryu_palette::EvilRyuState::default() {
+            evil_ryu.encode(out);
         }
         // A pending music-pack fallback log note is local diagnostic state.
     }
@@ -1384,8 +1387,8 @@ impl MatchConfig {
             self.roster.secret_intrusions,
             self.roster.ban.slug(),
             self.roster.mode.slug(),
-            self.roster.p1_tournament().name(),
-            self.roster.p2_tournament().name(),
+            self.roster.p1.name(),
+            self.roster.p2.name(),
             self.roster.country.name(),
             self.p1_scheme.slug(),
             self.p2_scheme.slug(),
@@ -1809,6 +1812,9 @@ pub struct CoreToggleState {
     /// Each player's charges, counted only for a fighter whose table has a
     /// charge special (BC9 #35), so every other fight hashes as before.
     pub(crate) charge: [ChargeState; 3],
+    /// Evil Ryu's borrowed palette rows and his carried damage tenths
+    /// (BC3b, #339), default in every fight without him.
+    pub(crate) evil_ryu: crate::evil_ryu_palette::EvilRyuState,
 }
 
 #[cfg(test)]
