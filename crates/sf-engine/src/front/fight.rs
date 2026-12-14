@@ -1719,12 +1719,16 @@ impl Fight {
     /// no rounds (ADR-0013, ticket #240): its TIME is hidden and not drawn
     /// again, and both sides' round-win markers are hidden too; under the
     /// Faithful 1987 preset only those three are, the rest of the 1987
-    /// screen kept. `None` for Faithful 1987 outside Training, off the
-    /// fight screen and for a flipped screen. The machine's RAM and text
+    /// screen kept. Outside Arcade the score row is hidden under every
+    /// preset (#358). `None` for Faithful 1987 Arcade, off the fight screen
+    /// and for a flipped screen. The machine's RAM and text
     /// layer are only read.
     fn layout(&self, scene: &SceneState) -> Option<TextEdits> {
         let faithful = self.setup.config.preset == RulesetPreset::Faithful1987;
-        if (faithful && !self.training()) || scene.flip_screen || self.name() != "fight" {
+        // Faithful 1987 outside Training keeps its whole 1987 screen except
+        // the score row, which only a one-player Arcade run shows (#358).
+        let faithful_plain = faithful && !self.training();
+        if (faithful_plain && self.setup.kind == FightKind::Arcade) || scene.flip_screen || self.name() != "fight" {
             return None;
         }
         let cell = |col: usize, row: usize| {
@@ -1746,7 +1750,7 @@ impl Fight {
         // Only where the ROM drew TIME: Arcade's other screens (the bonus
         // stages, the ending, name entry) keep whatever they put there.
         let time = cell(TIME_COLS.0, TIME_ROW) & 0x3ff == TIME_FIRST_CODE;
-        if time {
+        if time && !faithful_plain {
             hide(TIME_ROW, TIME_COLS);
         }
         if self.setup.kind != FightKind::Arcade {
@@ -1773,7 +1777,7 @@ impl Fight {
                 }
             }
         }
-        // Faithful 1987 Training keeps the 1987 labels and lettering.
+        // Faithful 1987 keeps the 1987 labels and lettering.
         if faithful {
             return Some(edits);
         }

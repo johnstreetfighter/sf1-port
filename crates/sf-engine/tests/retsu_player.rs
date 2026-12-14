@@ -1012,7 +1012,7 @@ fn his_1987_attacks_score_as_ryus_do() {
         s.step(input);
     }
     assert!(p2(&s).health < health, "the jab landed");
-    assert_eq!(p1_score(&s) - score, 100, "scored as Ryu's light punch");
+    assert_eq!(p1_score(&s), score, "scored as Ryu's light punch: a Versus hit keeps no score (#358)");
     // His high kick (0x16) as Ryu's heavy kick (0x46240: 1,500).
     for _ in 0..60 {
         s.step(hold(&[RIGHT]));
@@ -1022,7 +1022,7 @@ fn his_1987_attacks_score_as_ryus_do() {
         s.step(input);
     }
     assert!(p2(&s).health < health, "the high kick landed");
-    assert_eq!(p1_score(&s) - score, 1500, "scored as Ryu's heavy kick");
+    assert_eq!(p1_score(&s), score, "scored as Ryu's heavy kick: a Versus hit keeps no score (#358)");
 }
 
 #[test]

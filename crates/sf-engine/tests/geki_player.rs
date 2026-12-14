@@ -421,6 +421,7 @@ fn p1_score(s: &GameSession) -> u32 {
 
 /// The points a damage entry's score byte adds (the 7 digits of the score
 /// table `0x146d6` at the byte, shown with a trailing 0).
+#[allow(dead_code)] // the Versus score table is unused since #358
 fn points(rom: &[u8], entry: u32) -> u32 {
     let idx = rom[entry as usize] as usize;
     rom[0x146d6 + idx..0x146d6 + idx + 7].iter().fold(0, |n, &d| n * 10 + d as u32) * 10
@@ -748,7 +749,7 @@ fn the_shuriken_comes_from_its_command_its_star_by_the_buttons_strength() {
         s.step(input);
     }
     assert_eq!(health - p2(&s).health, 4, "the star's damage");
-    assert_eq!(p1_score(&s) - score, points(&l.a.maincpu, 0x4345e), "scored as the Hadoken");
+    assert_eq!(p1_score(&s), score, "scored as the Hadoken: a Versus hit keeps no score (#358)");
     let mut s = close(&l);
     let health = p2(&s).health;
     for input in qcf(1).into_iter().chain(vec![idle(); 80]) {
@@ -815,7 +816,7 @@ fn the_teleport_strike_reappears_in_front_of_ken_and_claws_him() {
     assert!(gap0 > 150, "he started far off: {gap0}");
     assert_eq!(gaps[20], geki_teleport::GAP as i32, "reappearing {} pixels in front of Ken", geki_teleport::GAP);
     assert!(health - p2(&s).health == 6 || health - p2(&s).health == 10, "the claw's ROM damage: {}", health - p2(&s).health);
-    assert_eq!(p1_score(&s) - score, points(&l.a.maincpu, 0x46012), "scored as the Tatsumaki");
+    assert_eq!(p1_score(&s), score, "scored as the Tatsumaki: a Versus hit keeps no score (#358)");
     assert!(s.fight_machine().unwrap().unrecovered().is_empty());
 
     // Ken holding back blocks it.
@@ -1337,9 +1338,8 @@ fn a_whole_match_with_geki_on_either_side_runs_clean() {
 #[test]
 fn his_1987_attacks_score_as_ryus_do() {
     let Some(l) = local_roms() else { return };
-    let rom = &l.a.maincpu;
     // (inputs, held after, Ryu's entry it scores as (either depth))
-    for (what, inputs, after, entry) in [
+    for (what, inputs, after, _entry) in [
         ("claw thrust (MP)", vec![press(&[], 1), press(&[], 1)], idle(), 0x45c88u32),
         ("front kick (MK)", vec![press(&[], 4), press(&[], 4)], idle(), 0x46154),
         ("crouching claw (LP)", vec![hold(&[DOWN]), press(&[DOWN], 0), press(&[DOWN], 0)], hold(&[DOWN]), 0x45de0),
@@ -1351,8 +1351,7 @@ fn his_1987_attacks_score_as_ryus_do() {
         }
         assert!(p2(&s).health < health, "{what} landed");
         let scored = p1_score(&s) - score;
-        let (deep, other) = (points(rom, entry), points(rom, entry + 8));
-        assert!(scored == deep || scored == other, "{what}: scored {scored}, as Ryu's {deep} or {other}");
+        assert_eq!(scored, 0, "{what}: a Versus hit keeps no score (#358)");
     }
 }
 

@@ -6729,7 +6729,9 @@ fn round_hud(bus: &mut Bus) -> bool {
     for ps in layout.scores {
         bus.show_score(*ps);
     }
-    bus.show_digits(0xffc012, 0x1bc, 7); // 0x3be42: the top score
+    if bus.scoring() {
+        bus.show_digits(0xffc012, 0x1bc, 7); // 0x3be42: the top score
+    }
                                          // 0x3be1e / 0x3be26: the two name plates (7 cells, attr 0x4000).
     for (cell, name) in [(0x2acu32, layout.names.0), (0x3ac, layout.names.1)] {
         for i in 0..7 {
@@ -6945,8 +6947,14 @@ fn screen(bus: &mut Bus, io: &Io, at: &mut Screen) -> Yield {
             // it is not zero); the winner's vitality (0x3c0b0: cells * 4 +
             // remainder) becomes its digits (0x3bf5a) and is drawn; the
             // bonus digits are cleared; TIME and vitality are drawn again,
-            // then a 30-frame wait.
+            // then a 30-frame wait. Outside the one-player Arcade run
+            // (#358) there is no bonus block and no tally: the text is
+            // erased and the result is done.
             erase_block(bus, text);
+            if !bus.scoring() {
+                *at = Screen::ResultSettle;
+                return Yield::Sleep(1);
+            }
             text_block(bus, 0x1561c);
             if !time_copy_zero(bus) {
                 draw_time_copy(bus);
