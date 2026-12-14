@@ -178,7 +178,7 @@ fn custom_coop_picks_three_roles_and_the_stage_and_moves_follows_the_pausing_pad
     );
     assert_eq!(
         session.move_list().expect("the move list").fighter(),
-        TournamentFighter::Ken
+        TournamentFighter::Ken.into()
     );
     tap(&mut session, |input| input.menu.tab_right = true);
     assert_eq!(
@@ -186,7 +186,7 @@ fn custom_coop_picks_three_roles_and_the_stage_and_moves_follows_the_pausing_pad
             .move_list()
             .expect("the other ally's move list")
             .fighter(),
-        TournamentFighter::Ryu
+        TournamentFighter::Ryu.into()
     );
 }
 

@@ -539,6 +539,9 @@ impl Coach {
         // move id can be another button's too (Eagle's `0x1d` is also
         // down-forward + MP), so the button decides.
         let command_normal = self.entry.recognizer == Recognizer::CommandNormal;
+        // A challenger's own command keeps no progress the coach can read
+        // (#355): his move coming out is the word that it was done.
+        let own_command = self.entry.recognizer == Recognizer::OwnCommand;
         let recognized = if direction_only {
             stage >= attempt_stage
         } else if command_normal {
@@ -554,11 +557,12 @@ impl Coach {
                 || (release_command && self.history.iter().rev().nth(1).is_some_and(|frame| frame.command_held))
         } else {
             self.entry.recognizer == Recognizer::AlphaMove
+                || own_command
                 || self.attempting()
                 || self.last_stage >= attempt_stage
         };
         if came_out && recognized && matches_variant {
-            if (button_only || direction_only || command_normal) && !self.attempting() {
+            if (button_only || direction_only || command_normal || own_command) && !self.attempting() {
                 self.attempts += 1;
             }
             self.attempt = None;

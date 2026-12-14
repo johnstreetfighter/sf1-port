@@ -1009,10 +1009,20 @@ impl Fight {
     }
 
     /// Whether `side`'s fighter has a move list, with Show and the combo
-    /// trials: the twelve. A bonus challenger's would be his host's
-    /// (Sagat's for M. Bison, Ryu's for Evil Ryu; #344), so he has none yet.
+    /// trials: the twelve, and a bonus challenger with his own kit in the
+    /// style he plays (#355), never his host's.
     pub fn has_move_list(&self, side: usize) -> bool {
-        self.player_roster_fighter(side).tournament().is_some()
+        match self.player_roster_fighter(side) {
+            RosterFighter::Tournament(_) => true,
+            RosterFighter::Bonus(_) => !self.trial_move_entries(side).is_empty(),
+        }
+    }
+
+    /// `side`'s bonus challenger's own kit in the style he plays (#355),
+    /// if he is one and has a kit there.
+    pub fn challenger_kit(&self, side: usize) -> Option<&'static crate::moves::ChallengerKit> {
+        let challenger = self.player_roster_fighter(side).bonus()?;
+        crate::moves::challenger_kit(challenger, self.pad_era_state(side).style.family)
     }
 
     /// Fighters assigned to the two local or network pads, a bonus
@@ -1496,7 +1506,12 @@ impl Fight {
         }
     }
 
-    fn trial_move_entries(&self, side: usize) -> Vec<MoveEntry> {
+    /// `side`'s moves as the fight plays them: a bonus challenger's own
+    /// (#355), never his host's.
+    pub(crate) fn trial_move_entries(&self, side: usize) -> Vec<MoveEntry> {
+        if let RosterFighter::Bonus(challenger) = self.player_roster_fighter(side) {
+            return crate::moves::live_move_list(challenger, self.setup.config.preset, true, self.pad_era_state(side));
+        }
         let era = &self.machine.era_fighters()[side];
         let fighter = era.fighter.unwrap_or_else(|| self.player_fighter(side));
         let banked = self.machine.data_bank().is_some_and(|bank| bank.table(fighter).is_some());

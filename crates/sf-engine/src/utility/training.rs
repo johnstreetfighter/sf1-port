@@ -187,7 +187,7 @@ impl DrillController {
                 self.defense_frames = 0;
             }
         } else if let Some(special) = special {
-            let script = special.input.frames(toward == 0, Strength::Light);
+            let script = special.frames(toward == 0, Strength::Light);
             if let Some(frame) = script.get(usize::from(age - 1)) {
                 return *frame;
             }

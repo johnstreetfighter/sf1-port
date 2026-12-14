@@ -150,7 +150,7 @@ impl Show {
     /// A show of `entry`, waiting for the fighter to be free.
     pub fn new(entry: MoveEntry) -> Self {
         let pads = |facing_right| {
-            let mut frames = entry.input.frames(facing_right, Strength::Medium);
+            let mut frames = entry.frames(facing_right, Strength::Medium);
             if entry.recognizer == Recognizer::FamilyMove
                 && entry.produces == crate::era_fight::sf5::SHIFT_BREAK
                 && entry.input.button == ButtonClass::ShiftPair
@@ -202,7 +202,7 @@ impl Show {
         let steps = input.strip_steps();
         match self.phase {
             Phase::Waiting { .. } => Strip::Wait,
-            Phase::Feeding { fed } => Strip::Input { lit: input.lit_at(fed.saturating_sub(1)), steps },
+            Phase::Feeding { fed } => Strip::Input { lit: input.lit_at_charged(fed.saturating_sub(1), self.entry.charge_frames()), steps },
             Phase::Finishing { .. } => Strip::Input { lit: steps.len(), steps },
         }
     }

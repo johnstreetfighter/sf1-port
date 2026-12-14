@@ -22,7 +22,10 @@
 use crate::config::{CoreToggles, RulesetPreset};
 use crate::fighter::{busy_banked_jump, CPU_STRUCT, P1_STRUCT, P2_STRUCT, WORK_BASE};
 use crate::front::PlayerInputs;
-use crate::roster::TournamentFighter;
+use crate::roster::{RosterFighter, TournamentFighter};
+
+mod challengers;
+pub use challengers::{challenger_kit, ChallengerKit, FollowUp, KitShortcuts, KITS};
 
 /// What sort of move an entry is: the move list's sections, in order, with
 /// the normals last.
@@ -148,6 +151,9 @@ pub enum ButtonClass {
     HeavyPunch,
     /// Heavy kick alone.
     HeavyKick,
+    /// A light or medium punch, not the heavy one: Evil Ryu's Hadoken,
+    /// whose heavy punch is his Shakunetsu (#355).
+    LightOrMediumPunch,
     DirectionOnly,
 }
 
@@ -181,6 +187,7 @@ impl ButtonClass {
             Self::MediumKick => "MK",
             Self::HeavyPunch => "HP",
             Self::HeavyKick => "HK",
+            Self::LightOrMediumPunch => "LP/MP",
             Self::DirectionOnly => "",
         }
     }
@@ -207,6 +214,7 @@ impl ButtonClass {
         let kicks = buttons >> 3 & 0b000111;
         match self {
             Self::Punch | Self::MashPunch => punches != 0,
+            Self::LightOrMediumPunch => punches & 0b011 != 0,
             Self::Kick | Self::KickOnLastDirection => kicks != 0,
             Self::Either => punches | kicks != 0,
             Self::TriplePunch => punches == 7,
@@ -247,6 +255,7 @@ impl ButtonClass {
             Self::SameStrength => strength | (strength << 3),
             Self::Kick | Self::KickOnLastDirection => strength << 3,
             Self::Punch | Self::Either => strength,
+            Self::LightOrMediumPunch => 1 << level.min(1),
             chord => chord.fixed_mask(),
         }
     }
@@ -419,9 +428,15 @@ impl MoveInput {
     /// [`Self::frames`] is: a motion step from its first frame, the button
     /// from the frame it is pressed.
     pub fn lit_at(&self, frame: usize) -> usize {
+        self.lit_at_charged(frame, CHARGE_FRAMES)
+    }
+
+    /// [`Self::lit_at`] for a charge held `charge` frames
+    /// ([`Self::frames_charged`]).
+    pub fn lit_at_charged(&self, frame: usize, charge: usize) -> usize {
         let mut until = 0;
         for (index, direction) in self.motion.iter().take(self.motion.len().saturating_sub(1)).enumerate() {
-            until += direction.frames();
+            until += if direction.is_charge() { charge } else { direction.frames() };
             if frame < until {
                 return index + 1;
             }
@@ -476,6 +491,13 @@ impl MoveInput {
     /// The button is pressed on the last direction. This is what a pad gives
     /// the machine, and what Show feeds ([`crate::front::show`]).
     pub fn frames(&self, facing_right: bool, strength: Strength) -> Vec<PlayerInputs> {
+        self.frames_charged(facing_right, strength, CHARGE_FRAMES)
+    }
+
+    /// [`Self::frames`] with each charge held `charge` frames: a fighter
+    /// whose charge is longer than the era styles' (M. Bison's on his
+    /// table, [`MoveEntry::charge_frames`]).
+    pub fn frames_charged(&self, facing_right: bool, strength: Strength, charge: usize) -> Vec<PlayerInputs> {
         let level = match strength {
             Strength::Light => 0,
             Strength::Medium => 1,
@@ -486,7 +508,7 @@ impl MoveInput {
             frames.extend(std::iter::repeat_n(PlayerInputs {
                 directions: direction.pressed(facing_right),
                 ..PlayerInputs::default()
-            }, direction.frames()));
+            }, if direction.is_charge() { charge } else { direction.frames() }));
         }
         let directions = self.motion.last().map_or([false; 4], |d| d.pressed(facing_right));
         if self.button == ButtonClass::DirectionOnly {
@@ -772,6 +794,12 @@ pub enum Recognizer {
     /// A command normal: the stick held with its button as it is pressed,
     /// read by the 1987 dispatch, with no tracker (spec #259).
     CommandNormal,
+    /// A bonus challenger's own command, which his fighter code tracks
+    /// outside the 1987 trackers and the era engine (#355): M. Bison's
+    /// charges on his table and his SF1+ extras' motions, Evil Ryu's Ashura
+    /// Senku. No view of its progress is kept; the move coming out is the
+    /// engine's word that it was done.
+    OwnCommand,
 }
 
 impl Recognizer {
@@ -791,7 +819,8 @@ impl Recognizer {
             | Recognizer::AlphaCounter
             | Recognizer::AlphaMove
             | Recognizer::FamilyMove
-            | Recognizer::CommandNormal => RecognizerState::default(),
+            | Recognizer::CommandNormal
+            | Recognizer::OwnCommand => RecognizerState::default(),
         }
     }
 
@@ -982,6 +1011,24 @@ pub struct MoveEntry {
 }
 
 impl MoveEntry {
+    /// Frames a charge in its input is held when Show feeds it: the era
+    /// styles' [`CHARGE_FRAMES`], or for a challenger's own charge (M.
+    /// Bison's table, [`Recognizer::OwnCommand`]) his table's full charge
+    /// ([`crate::data_bank::CHARGE_FRAMES`]) and a few frames to spare.
+    pub fn charge_frames(&self) -> usize {
+        if self.recognizer == Recognizer::OwnCommand {
+            usize::from(crate::data_bank::CHARGE_FRAMES) + 4
+        } else {
+            CHARGE_FRAMES
+        }
+    }
+
+    /// The pad's frames that perform the entry, its charge held as long as
+    /// [`Self::charge_frames`] says.
+    pub fn frames(&self, facing_right: bool, strength: Strength) -> Vec<PlayerInputs> {
+        self.input.frames_charged(facing_right, strength, self.charge_frames())
+    }
+
     pub(crate) fn live_recognizer(
         &self,
         machine: MachineRead<'_>,
@@ -1008,7 +1055,7 @@ impl MoveEntry {
             Recognizer::AlphaCounter => era.alpha_counter_progress(),
             Recognizer::AlphaMove => era.alpha_move_progress(self.produces),
             Recognizer::FamilyMove => era.family_move_progress(self.produces),
-            Recognizer::Tracker(_) | Recognizer::CommandNormal => {
+            Recognizer::Tracker(_) | Recognizer::CommandNormal | Recognizer::OwnCommand => {
                 return self.recognizer.view(machine, player_struct, toggles)
             }
         };
@@ -1453,7 +1500,29 @@ const ALPHA_FIGHTERS: &[TournamentFighter] = &[
     TournamentFighter::Eagle,
 ];
 
+/// The kit `fighter` plays in a fight under `preset`, his side's era state
+/// `era` (its style; the default, SF1+, outside the era engine): the moves
+/// a roster fighter has, keyed by roster fighter (#355). The twelve's come
+/// from the registry as the fight changes it; a bonus challenger's are his
+/// own kit for the style ([`challenger_kit`]), never his host's.
+/// `player_table` says whether one of the twelve plays his 1987 player
+/// table from the extended data bank (a challenger always plays his own).
 pub(crate) fn live_move_list(
+    fighter: impl Into<RosterFighter>,
+    preset: RulesetPreset,
+    player_table: bool,
+    era: &crate::era_fight::EraFighterState,
+) -> Vec<MoveEntry> {
+    match fighter.into() {
+        RosterFighter::Tournament(fighter) => tournament_move_list(fighter, preset, player_table, era),
+        RosterFighter::Bonus(challenger) => challenger_kit(challenger, era.style.family)
+            .map_or_else(Vec::new, |kit| {
+                kit.entries.iter().filter(|entry| entry.available.presets.contains(&preset)).copied().collect()
+            }),
+    }
+}
+
+fn tournament_move_list(
     fighter: TournamentFighter,
     preset: RulesetPreset,
     player_table: bool,
@@ -2055,6 +2124,48 @@ mod tests {
             assert_eq!(entry.call_out, format!("{}!", entry.name));
             assert!(entry.call_out.chars().all(|c| sf_video::compositor::small_glyph(c).is_some()), "{}", entry.call_out);
         }
+    }
+
+    /// #355: keying the lists by roster fighter leaves the twelve's as they
+    /// were, in every preset and style, what-if and not, on and off their
+    /// player tables: a digest of every list, pinned.
+    #[test]
+    fn the_twelves_lists_are_unchanged_by_the_roster_keying() {
+        use crate::era::{loadouts, Revision, StylePick};
+        use crate::era_fight::EraFighterState;
+        const REVISIONS: [Revision; 23] = [
+            Revision::Arcade1987, Revision::Sf1Plus, Revision::Ww, Revision::Ce, Revision::Hf, Revision::Super,
+            Revision::St, Revision::Sfz1, Revision::Sfz2, Revision::Sfz2A, Revision::Sfz3, Revision::Sf3Ng,
+            Revision::Sf3TwoI, Revision::Sf3ThreeS, Revision::Sf4, Revision::Ssf4, Revision::Ae2012, Revision::Usf4,
+            Revision::Sf5, Revision::Sf5Ae, Revision::Sf5Ce, Revision::Sf6, Revision::Kessen,
+        ];
+        // FNV-1a over each list's Debug text, list by list.
+        let mut digest: u64 = 0xcbf2_9ce4_8422_2325;
+        let mut lists = 0;
+        for fighter in TournamentFighter::ALL {
+            for preset in RulesetPreset::ALL {
+                for revision in REVISIONS {
+                    for loadout in loadouts(revision) {
+                        for (in_era, what_if, table) in
+                            (0..8).map(|bits| (bits & 1 != 0, bits & 2 != 0, bits & 4 != 0))
+                        {
+                            let mut state = EraFighterState::default();
+                            state.fighter = in_era.then_some(fighter);
+                            state.style = StylePick::for_revision(revision, loadout);
+                            state.set_what_if(what_if);
+                            let list = live_move_list(fighter, preset, table, &state);
+                            assert_eq!(list, tournament_move_list(fighter, preset, table, &state));
+                            for byte in format!("{fighter:?}{preset:?}{revision:?}{loadout:?}{in_era}{what_if}{table}{list:?}").bytes() {
+                                digest = (digest ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3);
+                            }
+                            lists += 1;
+                        }
+                    }
+                }
+            }
+        }
+        assert!(lists > 10_000, "{lists}");
+        assert_eq!(digest, 12_674_637_989_380_619_011, "the twelve's lists' digest");
     }
 
     #[test]

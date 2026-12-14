@@ -32,8 +32,8 @@ use super::tune::{Panel, PanelSide};
 use super::menu::MenuItem;
 use super::Transition;
 use crate::config::{EvilRyuPlaytest, RulesetPreset};
-use crate::moves::{input_cells, input_text, move_list, ButtonClass, Dir, InputNotation, InputPiece, MoveEntry, MoveInput, MoveKind, Recognizer, NORMALS_LINE};
-use crate::roster::{MenuInput, TournamentFighter};
+use crate::moves::{input_cells, input_text, move_list, ButtonClass, ChallengerKit, Dir, FollowUp, InputNotation, InputPiece, MoveEntry, MoveInput, MoveKind, Recognizer, NORMALS_LINE};
+use crate::roster::{MenuInput, RosterFighter, TournamentFighter};
 
 /// The panel in cells: 40 across (the normals line is 37), as tall as the
 /// game frame.
@@ -88,6 +88,9 @@ enum Line {
     /// The private super uses a sequence of individual button presses.
     RagingDemon(&'static str),
     CloseThrow(&'static str, &'static str),
+    /// A move that follows another (a bonus challenger's, #355): named
+    /// with its button and when, never shown or tried.
+    FollowUp(FollowUp),
     /// The normals line.
     Normals,
 }
@@ -95,7 +98,7 @@ enum Line {
 /// The move list panel.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MovesPanel {
-    fighter: TournamentFighter,
+    fighter: RosterFighter,
     display_name: &'static str,
     playtest: Option<EvilRyuPlaytest>,
     entries: Vec<MoveEntry>,
@@ -141,12 +144,26 @@ impl MovesPanel {
 
     /// The list of `entries`, sorted into sections.
     pub fn from_entries(fighter: TournamentFighter, entries: Vec<MoveEntry>) -> Self {
+        Self::of_roster_fighter(fighter.into(), entries, &[])
+    }
+
+    /// The list of a bonus challenger's own kit in one style (#355): his
+    /// entries in sections, as the twelve's are, and his follow-ups after
+    /// the specials, under his own name.
+    pub fn for_challenger(kit: &ChallengerKit, entries: Vec<MoveEntry>) -> Self {
+        Self::of_roster_fighter(kit.challenger.into(), entries, kit.follow_ups)
+    }
+
+    fn of_roster_fighter(fighter: RosterFighter, entries: Vec<MoveEntry>, follow_ups: &[FollowUp]) -> Self {
         let mut lines = Vec::new();
         for kind in MoveKind::SECTIONS {
             let mut section = entries.iter().enumerate().filter(|(_, e)| e.kind == kind).peekable();
             if section.peek().is_some() {
                 lines.push(Line::Heading(kind.heading()));
                 lines.extend(section.map(|(i, _)| Line::Move(i)));
+                if kind == MoveKind::Special {
+                    lines.extend(follow_ups.iter().map(|&follow_up| Line::FollowUp(follow_up)));
+                }
             }
         }
         // Command normals get named rows once a fighter has them (spec #259).
@@ -249,7 +266,7 @@ impl MovesPanel {
                 red_focus.name = "RED FOCUS (2 STOCKS)";
             }
         }
-        let mut panel = Self::from_entries(self.fighter, self.entries);
+        let mut panel = Self::of_roster_fighter(self.fighter, self.entries, &[]);
         panel.display_name = "Evil Ryu";
         panel.playtest = Some(playtest);
         let (ashura_button, ashura_label) = match playtest {
@@ -452,6 +469,17 @@ impl MovesPanel {
         ]
     }
 
+    /// A follow-up's input: its button, as the notation writes one, then
+    /// when it is pressed.
+    fn follow_up_input(&self, follow_up: FollowUp) -> Vec<InputPiece> {
+        let button = follow_up.button.label();
+        if self.notation == InputNotation::Arrows {
+            vec![InputPiece::Button(button.to_owned()), InputPiece::Text(format!(" {}", follow_up.when))]
+        } else {
+            vec![InputPiece::Text(format!("{button} {}", follow_up.when))]
+        }
+    }
+
     fn raging_demon_input(&self) -> Vec<InputPiece> {
         let forward = crate::moves::Dir::Forward.written(self.notation, self.facing_right);
         vec![
@@ -469,8 +497,9 @@ impl MovesPanel {
         "moves"
     }
 
-    /// The fighter whose list this is.
-    pub fn fighter(&self) -> TournamentFighter {
+    /// The roster fighter whose list this is: a bonus challenger as
+    /// himself (#355).
+    pub fn fighter(&self) -> RosterFighter {
         self.fighter
     }
 
@@ -486,6 +515,7 @@ impl MovesPanel {
                 Line::Command(name, input, button) => format!("{} {}", name, input_text(&self.write_input(input, button))),
                 Line::RagingDemon(name) => format!("{} {}", name, input_text(&self.raging_demon_input())),
                 Line::CloseThrow(name, buttons) => format!("{} {}", name, input_text(&self.close_throw_input(buttons))),
+                Line::FollowUp(follow_up) => format!("{} {}", follow_up.name, input_text(&self.follow_up_input(follow_up))),
                 Line::Normals => NORMALS_LINE.to_owned(),
             })
             .collect()
@@ -622,6 +652,7 @@ impl MovesPanel {
                 Line::Command(name, input, button) => (name, self.write_input(input, button)),
                 Line::RagingDemon(name) => (name, self.raging_demon_input()),
                 Line::CloseThrow(name, buttons) => (name, self.close_throw_input(buttons)),
+                Line::FollowUp(follow_up) => (follow_up.name, self.follow_up_input(follow_up)),
             };
             let color = if self.cursor == Some(n) {
                 font.text(&mut argb, LABEL_COL - 1, row, ">", ink::YELLOW);

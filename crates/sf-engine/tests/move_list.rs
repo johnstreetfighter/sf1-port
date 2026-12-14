@@ -375,7 +375,7 @@ fn moves_opens_in_local_arcade_and_training_under_every_preset_and_back_returns(
             let label = format!("{mode:?} under {preset:?}");
             assert_eq!(out.transition, Some(Transition::Choose(MenuItem::Moves)), "{label}");
             let list = s.move_list().unwrap_or_else(|| panic!("the list is up ({label})"));
-            assert_eq!(list.fighter(), TournamentFighter::Ryu, "{label}");
+            assert_eq!(list.fighter(), TournamentFighter::Ryu.into(), "{label}");
             assert_eq!(list.text(), expected_text(TournamentFighter::Ryu), "{label}");
             // Drawn: the heading, the rows with the cursor row yellow, the line.
             let panel = s.step(idle()).panel.unwrap_or_else(|| panic!("the panel layer ({label})"));
@@ -430,7 +430,7 @@ fn ken_has_the_same_specials_and_a_boss_the_normals_line_only() {
         let mut s = fight(Mode::Local, preset, TournamentFighter::Ken);
         open_moves(&mut s, false);
         let list = s.move_list().expect("the list");
-        assert_eq!(list.fighter(), TournamentFighter::Ken, "{preset:?}");
+        assert_eq!(list.fighter(), TournamentFighter::Ken.into(), "{preset:?}");
         assert_eq!(list.text(), expected_text(TournamentFighter::Ken), "{preset:?}");
         let panel = s.step(idle()).panel.expect("the panel");
         assert!(panel_text(&panel, &a, 2, 4, "HADOKEN", ink::YELLOW), "{preset:?}");
@@ -449,7 +449,7 @@ fn ken_has_the_same_specials_and_a_boss_the_normals_line_only() {
             let mut s = fight(mode, *preset, TournamentFighter::Adon);
             open_moves(&mut s, mode == Mode::Training);
             let list = s.move_list().expect("the list");
-            assert_eq!(list.fighter(), TournamentFighter::Adon, "{mode:?} {preset:?}");
+            assert_eq!(list.fighter(), TournamentFighter::Adon.into(), "{mode:?} {preset:?}");
             assert_eq!(list.text(), expected_text(TournamentFighter::Adon), "{mode:?} {preset:?}");
             let without_bank = MovesPanel::open_in_fight(TournamentFighter::Adon, *preset, false);
             assert_eq!(without_bank.text(), ["NORMALS", NORMALS_LINE], "{mode:?} {preset:?}");
@@ -660,7 +660,7 @@ fn opened_by(s: &mut GameSession, opener: FrameInputs) -> TournamentFighter {
     }
     s.step(confirm());
     s.step(idle());
-    s.move_list().expect("the list is up").fighter()
+    s.move_list().expect("the list is up").fighter().tournament().expect("one of the twelve")
 }
 
 /// The panel's header (the frame's top edge) is the one drawn for
@@ -705,7 +705,7 @@ fn the_side_whose_pad_paused_gets_its_fighter_and_a_key_or_a_lost_pad_gets_p1s()
             }
             s.step(confirm());
             s.step(idle());
-            assert_eq!(s.move_list().expect("the list").fighter(), ryu, "a lost pad is P1's");
+            assert_eq!(s.move_list().expect("the list").fighter(), ryu.into(), "a lost pad is P1's");
         } else {
             assert_eq!(opened_by(&mut s, opener), ryu);
             assert!(header_names(&mut s, &a, ryu));
@@ -728,7 +728,7 @@ fn the_tab_pair_switches_the_list_in_local_and_does_nothing_against_the_cpu() {
     for want in [ken, ryu, ken] {
         let out = tap(&mut s, pad_tab());
         assert_eq!(out.transition, Some(Transition::CursorMoved));
-        assert_eq!(s.move_list().unwrap().fighter(), want);
+        assert_eq!(s.move_list().unwrap().fighter(), want.into());
         assert!(header_names(&mut s, &a, want));
     }
     // Back returns to the pause box, and the next opening is the opener's again.
@@ -739,9 +739,9 @@ fn the_tab_pair_switches_the_list_in_local_and_does_nothing_against_the_cpu() {
     // The tab-left key switches too.
     let mut s = fight_vs(Mode::Local, preset, ryu, &[]);
     opened_by(&mut s, with(|i| i.pads[1] = Some(pad_start())));
-    assert_eq!(s.move_list().unwrap().fighter(), ken);
+    assert_eq!(s.move_list().unwrap().fighter(), ken.into());
     tap(&mut s, with(|i| i.menu.tab_left = true));
-    assert_eq!(s.move_list().unwrap().fighter(), ryu);
+    assert_eq!(s.move_list().unwrap().fighter(), ryu.into());
 
     // Against the CPU (Arcade one player, Training): the player's list only,
     // whichever pad paused, and the tab pair changes nothing.
@@ -757,7 +757,7 @@ fn the_tab_pair_switches_the_list_in_local_and_does_nothing_against_the_cpu() {
         s.step(confirm());
         s.step(idle());
         let before = s.move_list().expect("the list").clone();
-        assert_eq!(before.fighter(), ryu, "{mode:?}: the player's fighter");
+        assert_eq!(before.fighter(), ryu.into(), "{mode:?}: the player's fighter");
         for tab in [pad_tab(), with(|i| i.menu.tab_left = true)] {
             let out = tap(&mut s, tab);
             assert_eq!(out.transition, None, "{mode:?}");

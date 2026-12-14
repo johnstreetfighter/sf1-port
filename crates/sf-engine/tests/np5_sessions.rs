@@ -760,7 +760,7 @@ fn client_controller_loss_uses_physical_p1_but_opens_the_assigned_fighters_live_
     assert_live_neutral_step(&mut paused, &mut control, key(MenuInput::Confirm));
     assert_eq!(
         paused.peers[1].move_list().unwrap().fighter(),
-        TournamentFighter::Ken,
+        TournamentFighter::Ken.into(),
         "physical P1 controls the client's logical P2 fighter and move list"
     );
 }

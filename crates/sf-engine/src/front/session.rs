@@ -3032,8 +3032,12 @@ pub(crate) fn side_moves(fight: &Fight, side: usize, notation: InputNotation) ->
     let fighter = fight.player_fighter(side);
     let player_table = machine.data_bank().is_some_and(|b| b.table(fighter).is_some());
     let state = fight.pad_era_state(side);
-    let entries = crate::moves::live_move_list(fighter, setup.config.preset, player_table, state);
-    let panel = MovesPanel::from_entries(fighter, entries);
+    let panel = if let Some(kit) = fight.challenger_kit(side) {
+        // A bonus challenger's own kit, never his host's (#355).
+        MovesPanel::for_challenger(kit, fight.trial_move_entries(side))
+    } else {
+        MovesPanel::from_entries(fighter, crate::moves::live_move_list(fighter, setup.config.preset, player_table, state))
+    };
     let panel = if let Some(form) = machine.satsui_awakening().filter(|form| form.side.fighter_struct() == player) {
         use crate::era::{EraFamily, Loadout, Revision};
 
@@ -3358,6 +3362,9 @@ mod filter_tests {
 /// fights are not recorded. Local ROMs and the art pack only; each test
 /// skips without them.
 #[cfg(test)]
+mod challenger_moves_tests;
+
+#[cfg(test)]
 mod bonus_fight_tests {
     use super::*;
     use crate::roster::BonusChallenger;
@@ -3414,15 +3421,14 @@ mod bonus_fight_tests {
         }
     }
 
-    /// #344: a bonus challenger's Training offers no move list, Show or
-    /// combo trials, which would be his host's (Sagat's for Bison, Ryu's
-    /// for Evil Ryu); the twelve's still do.
+    /// #344, #355: a bonus challenger's Training offers his own move list,
+    /// Show and combo trials (never his host's), as the twelve's does.
     #[test]
-    fn his_training_offers_no_host_move_list_or_trials() {
+    fn his_training_offers_his_own_move_list_and_trials() {
         let Some(mut s) = session() else { return };
         let bison = RosterFighter::from(BonusChallenger::Bison);
         let ryu = RosterFighter::from(TournamentFighter::Ryu);
-        for (p1, offered) in [(ryu, true), (evil(), false), (bison, false)] {
+        for (p1, offered) in [(ryu, true), (evil(), true), (bison, true)] {
             s.start_fight(FightKind::TrainingDummy, p1, TournamentFighter::Ken, None);
             assert!(s.play.is_some(), "{p1:?}: Training starts");
             let mut start = FrameInputs::default();
@@ -3436,8 +3442,21 @@ mod bonus_fight_tests {
             let pause = play.pause.as_ref().expect("the pause box");
             assert!(pause.items().contains(&MenuItem::Moves));
             assert_eq!(pause.enabled(MenuItem::Moves), offered, "{p1:?}: MOVES");
+            let at = pause.items().iter().position(|&item| item == MenuItem::Moves).unwrap();
             play.fight.set_combo_trial(Some(1));
             assert_eq!(play.fight.active_trial().is_some(), offered, "{p1:?}: TRIAL");
+            if offered {
+                play.fight.set_combo_trial(None);
+                let mut down = FrameInputs::default();
+                down.p1.directions[2] = true;
+                let mut confirm = FrameInputs::default();
+                confirm.menu.confirm = true;
+                for input in std::iter::repeat_n(down, at).chain([confirm]) {
+                    s.step(input);
+                    s.step(FrameInputs::default());
+                }
+                assert_eq!(s.move_list().map(MovesPanel::fighter), Some(p1), "{p1:?}: his own list opens");
+            }
             s.play = None;
         }
     }
