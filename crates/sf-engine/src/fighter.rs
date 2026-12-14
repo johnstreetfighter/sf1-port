@@ -72,6 +72,9 @@ pub(crate) const DRAMATIC_PLAYERS: [u32; 3] = [P1_STRUCT, CPU_STRUCT, P2_STRUCT]
 // boss cannot borrow P2's work RAM while both fighters are active.
 const BOSS_LATCHES: u32 = 0x600000;
 const BOSS_TRACKERS: u32 = BOSS_LATCHES + 16;
+/// The moves in each boss's ROM CPU table (`0x16bfc..0x1845c`): thirteen
+/// 0x30-byte headers, each table 0x270 bytes from the next (#354).
+pub const BOSS_ROM_MOVES: u8 = 13;
 /// The fighters' entity regions at the fixtures' starts (P1 in 0x400, P2 or
 /// the CPU in 0xa00); after a slot swap they are exchanged.
 pub const RYU: u16 = 0x400;
@@ -944,6 +947,7 @@ impl Bus<'_> {
                 .and_then(|era| era.fighter);
             match fighter {
                 Some(fighter) => self.data_bank.and_then(|bank| bank.move_header(fighter, mv)),
+                None if self.past_boss_rom_table(ps, table, mv) => None,
                 None => crate::data_bank::move_header(|addr| self.rl(addr), table, mv),
             }
         };
@@ -2081,15 +2085,35 @@ impl Bus<'_> {
         matches!(table, 0x1605c | 0x1662c) || crate::data_bank::in_bank(table)
     }
 
-    /// Whether the move table bound to `ps` has move `mv`. A ROM table has
-    /// every move the handler starts; a bank table may leave a special out
-    /// (its header's first-frame byte is 0), and the handler then does not
-    /// start it (an overhaul-only gate: no 1987 table is in the bank).
+    /// Whether the move table bound to `ps` has move `mv`. Ryu's and Ken's
+    /// ROM tables have every move the handler starts; a boss's ROM CPU table
+    /// has only [`BOSS_ROM_MOVES`], and a human on it does not start one past
+    /// its end ([`Self::past_boss_rom_table`], #354); a bank table may leave
+    /// a special out (its header's first-frame byte is 0), and the handler
+    /// then does not start it (an overhaul-only gate: no 1987 table is in
+    /// the bank).
     fn move_in_table(&self, ps: u32, mv: u8) -> bool {
         let table = self.rl(ps + 0x12);
+        if !crate::data_bank::in_bank(table) {
+            return !self.past_boss_rom_table(ps, table, mv);
+        }
+        crate::data_bank::move_header(|addr| self.rl(addr), table, mv)
+            .is_some_and(|header| self.rb(header + 8) != 0)
+    }
+
+    /// Whether a human-driven `ps` asks for move `mv` past the end of a
+    /// boss's ROM CPU table (`table`, not Ryu's or Ken's and not in the
+    /// bank). In 1987 no human plays those tables; their headers past
+    /// [`BOSS_ROM_MOVES`] are the next table's or other data (past Sagat's
+    /// `0x181ec`, move `0x0f` reads a 9x9 grid that overruns his 24-entry
+    /// sprite region into the untranslated `0x44506`), so the move is not
+    /// started and the fighter stays as he was (#354). The CPU's own use of
+    /// the tables is unchanged.
+    fn past_boss_rom_table(&self, ps: u32, table: u32, mv: u8) -> bool {
         !crate::data_bank::in_bank(table)
-            || crate::data_bank::move_header(|addr| self.rl(addr), table, mv)
-                .is_some_and(|header| self.rb(header + 8) != 0)
+            && !Self::is_player_table(table)
+            && self.is_player_driven(ps)
+            && mv >= BOSS_ROM_MOVES
     }
 
     /// Special slot `slot` of the table bound to `ps`: a boss's bank record,
@@ -11837,5 +11861,48 @@ mod tests {
             0xfa,
             "byte 2 matches the reference write at 2452"
         );
+    }
+
+    /// #354: a human on a boss's ROM CPU table does not start a move past
+    /// its thirteen; the fighter stays as he was. The CPU's own starts from
+    /// the same table, and a human's from within it, copy the header.
+    #[test]
+    fn a_human_does_not_start_a_move_past_a_boss_rom_table() {
+        const SAGAT: u32 = 0x181ec;
+        let mut ram = Ram::new();
+        for mv in 0..0x20u32 {
+            let at = (SAGAT + mv * 0x30) as usize;
+            ram.rom[at..at + 0x30].fill(0x40 + mv as u8);
+            ram.rom[at + 0xc] = 0;
+            ram.rom[at + 0xd] = 0;
+        }
+        let mut bus = ram.bus();
+        let e = KEN;
+        for ps in [P1_STRUCT, P2_STRUCT, CPU_STRUCT] {
+            bus.wl(ps + 0x12, SAGAT);
+        }
+        assert!(bus.is_player_driven(P2_STRUCT) && !bus.is_player_driven(CPU_STRUCT));
+        for mv in [BOSS_ROM_MOVES, 0x0f, 0x17, 0x1b] {
+            for i in 0..0x30 {
+                bus.set_eb(e, i, 0x99);
+            }
+            assert!(!bus.move_in_table(P2_STRUCT, mv), "move {mv:#x}");
+            bus.start_move(e, P2_STRUCT, mv);
+            assert!((0..0x30).all(|i| bus.eb(e, i) == 0x99), "a human's move {mv:#x} is not started");
+            assert!(bus.unrecovered.is_empty());
+        }
+        let started = |bus: &mut Bus<'_>, ps: u32, mv: u8| {
+            for i in 0..0x30 {
+                bus.set_eb(e, i, 0x99);
+            }
+            bus.start_move(e, ps, mv);
+            bus.eb(e, 0x10) == 0x40 + mv
+        };
+        assert!(bus.move_in_table(P2_STRUCT, BOSS_ROM_MOVES - 1));
+        assert!(started(&mut bus, P2_STRUCT, BOSS_ROM_MOVES - 1), "a human's last move in the table");
+        assert!(started(&mut bus, CPU_STRUCT, 0x0f), "the CPU's starts are unchanged");
+        // Ryu's ROM table is a player table: no bound.
+        bus.wl(P2_STRUCT + 0x12, crate::roster::TournamentFighter::Ryu.move_table());
+        assert!(bus.move_in_table(P2_STRUCT, 0x1b));
     }
 }
