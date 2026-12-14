@@ -162,14 +162,15 @@ impl Level {
 
     /// Frames from a frame being shown to the CPU's inputs answering it:
     /// inside the research's proposed bands (section 5.4: Easy 24 to 30,
-    /// Normal 18 to 20, Hard 15 to 16, Very Hard 12 to 13), never below the
-    /// corrected human simple reaction time of about 12 to 13 frames.
+    /// Normal 18 to 20, Hard 15 to 16), with Very Hard at the best humans'
+    /// 15 (#368), never below the corrected human simple reaction time of
+    /// about 12 to 13 frames.
     pub const fn reaction(self) -> u32 {
         match self {
             Level::Easy => 27,
             Level::Normal => 19,
             Level::Hard => 15,
-            Level::VeryHard => 12,
+            Level::VeryHard => 15,
         }
     }
 
@@ -181,7 +182,7 @@ impl Level {
             Level::Easy => 32,
             Level::Normal => 24,
             Level::Hard => 20,
-            Level::VeryHard => 17,
+            Level::VeryHard => 24,
         }
     }
 
@@ -4293,7 +4294,7 @@ mod tests {
                     }
                     let boundary = 100 + u32::from(motion.len);
                     let delayed = cpu.seen(boundary - context.level.reaction()).unwrap();
-                    assert_eq!(delayed.frame, 108);
+                    assert_eq!(delayed.frame, boundary - context.level.reaction());
                     assert!(!delayed.me.attacking());
                     assert!(cpu.seen(boundary - 1).unwrap().me.attacking(), "the native move is already running while its delayed start is unseen");
                     let pending = cpu.follow_game_plan(boundary, delayed, &context).expect("pending special outcome");
@@ -4599,7 +4600,7 @@ mod tests {
             let mut view = Percept {
                 frame,
                 fighting: true,
-                me: body(if frame > 88 { latest_own_x } else { 200 }),
+                me: body(if frame > 85 { latest_own_x } else { 200 }),
                 foe: body(foe_x),
                 ..Percept::default()
             };
@@ -4632,7 +4633,7 @@ mod tests {
             cpu.judged = cpu.judge.judge(view, before, reach);
             before = Some(view);
         }
-        let view = cpu.seen(88).unwrap();
+        let view = cpu.seen(85).unwrap();
         (cpu, view)
     }
 
@@ -4678,8 +4679,8 @@ mod tests {
             let mut view = Percept {
                 frame,
                 fighting: true,
-                me: body(if frame <= 88 { old_own } else { latest_own }),
-                foe: body(if frame <= 88 { 320 } else { latest_foe }),
+                me: body(if frame <= 85 { old_own } else { latest_own }),
+                foe: body(if frame <= 85 { 320 } else { latest_foe }),
                 ..Percept::default()
             };
             if meaty && frame >= 80 {
@@ -4687,7 +4688,7 @@ mod tests {
                 view.foe.state = 0x31;
             }
             cpu.observe(view);
-            if frame <= 88 {
+            if frame <= 85 {
                 let reach = cpu.longest_reach();
                 cpu.judged = cpu.judge.judge(view, before, reach);
                 before = Some(view);
@@ -4708,7 +4709,7 @@ mod tests {
                 let mut cpu = sc21_crossed_own_walk_history(&context, mirrored, false);
                 assert_eq!(cpu.press(100, true, &context), expected,
                     "{revision:?}/{mirrored}: after its own crossing, Reach must walk toward the same delayed foe");
-                assert_eq!(cpu.last_view().frame, 88);
+                assert_eq!(cpu.last_view().frame, 85);
                 assert_eq!(cpu.last_view().foe.x, 320, "a newer opponent position must not steer this decision");
                 assert!(cpu.following_game_plan());
             }
@@ -4723,7 +4724,7 @@ mod tests {
                 let mut cpu = sc21_crossed_own_walk_history(&context, mirrored, true);
                 assert_eq!(cpu.press(100, true, &context), expected,
                     "{revision:?}/{mirrored}: an early meaty approach must close from its latest own position");
-                assert_eq!(cpu.last_view().frame, 88);
+                assert_eq!(cpu.last_view().frame, 85);
                 assert_eq!(cpu.last_view().foe.x, 320, "the downed opponent remains delayed");
                 assert!(cpu.following_game_plan());
             }
@@ -4753,7 +4754,7 @@ mod tests {
             let context = sc21_approach_context(revision, true).for_stronger();
             for (mirrored, queued_forward, seen_foe_x) in [(false, LEFT, 390), (true, RIGHT, 250)] {
                 let mut cpu = sc21_crossed_own_walk_history(&context, mirrored, false);
-                let mut seen = cpu.seen(88).unwrap();
+                let mut seen = cpu.seen(85).unwrap();
                 seen.foe = Body { move_id: 0x10, state: 0xc2, ..body(seen_foe_x) };
                 cpu.observe(seen);
                 cpu.focus = Focus::Attack;
@@ -4769,7 +4770,7 @@ mod tests {
                 run.pressed = 99;
                 assert_eq!(cpu.press(100, true, &context), 0,
                     "{revision:?}/{mirrored}: a known nearby attack cancels a queued walk toward the delayed foe from the latest own position");
-                assert_eq!(cpu.last_view().frame, 88);
+                assert_eq!(cpu.last_view().frame, 85);
                 assert_eq!(cpu.last_view().foe.x, seen_foe_x);
                 assert!(cpu.last_view().foe.attacking(), "the new attack was actually shown, not hidden by focus delay");
                 // History99 still places the actual foe520/120, opposite the
@@ -5496,10 +5497,13 @@ mod tests {
 
     #[test]
     fn the_levels_delays_sit_in_the_researchs_bands() {
-        assert_eq!(Level::from_difficulty(1).reaction(), 27);
-        assert_eq!(Level::from_difficulty(2).reaction(), 19);
-        assert_eq!(Level::from_difficulty(3).reaction(), 15);
-        assert_eq!(Level::from_difficulty(4).reaction(), 12);
+        // (difficulty, level, watching for it, anything else): pinned (#368).
+        let table = [(1, Level::Easy, 27, 32), (2, Level::Normal, 19, 24), (3, Level::Hard, 15, 20), (4, Level::VeryHard, 15, 24)];
+        for (d, level, focused, unfocused) in table {
+            assert_eq!(Level::from_difficulty(d), level);
+            assert_eq!(level.reaction(), focused, "{level:?} focused");
+            assert_eq!(level.unfocused_reaction(), unfocused, "{level:?} unfocused");
+        }
         for d in 0..=5 {
             assert!(Level::from_difficulty(d).reaction() >= 12);
         }
@@ -6310,9 +6314,12 @@ mod tests {
             for (configured, forced) in [(true, false), (false, true)] {
                 let context = sc21_guard_context(revision, configured, true, false);
                 let mut cpu = sc21_guard_cpu(Sc21GuardScene::ClearingAttack, false, forced);
-                for step in 41..=60 {
+                // Frame 46 clears; it shows after the delay, and the third
+                // clear frame to show is two later.
+                let release = 48 + context.level.reaction();
+                for step in 41..=release {
                     let pad = sc21_guard_tick(&mut cpu, step, Sc21GuardScene::ClearingAttack, false, &context);
-                    if step < 60 {
+                    if step < release {
                         assert_eq!(pad & LEFT, LEFT, "{revision:?} step{step}: live frame46 clearing is not visible until delayed frame46; two clear views still keep guard");
                         assert!(!cpu.plan.done());
                     } else {
@@ -7238,7 +7245,11 @@ mod tests {
         for pair in LEVELS.windows(2) {
             let (low, high) = (pair[0], pair[1]);
             assert!(low.rank() < high.rank());
-            assert!(low.reaction() > high.reaction() && low.unfocused_reaction() > high.unfocused_reaction(), "{low:?} reacts slower");
+            // #368: Very Hard watches as fast as Hard (15) and answers anything
+            // else slower (24 against 20), so only the lower levels are strictly
+            // slower; the delays themselves are pinned in the table test.
+            assert!(low.reaction() >= high.reaction(), "{low:?} reacts slower");
+            assert!(high == Level::VeryHard || low.unfocused_reaction() > high.unfocused_reaction(), "{low:?} reacts slower");
             assert!(low.quality() < high.quality(), "{low:?} chooses worse");
             assert!(low.execution() < high.execution() && low.clean(true) < high.clean(true), "{low:?} slips more");
             assert!(low.guard() < high.guard(), "{low:?} guards less");

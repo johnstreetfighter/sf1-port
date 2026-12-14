@@ -679,7 +679,8 @@ fn the_cpu_never_answers_sooner_than_its_difficultys_reaction_delay() {
     // ordered from Easy to Very Hard. The median first change is not a
     // reaction measure (it includes changes that come only when a plan the
     // CPU was in ends, or from later choices), so only its ends are compared.
-    assert!(fastest.windows(2).all(|w| w[0] > w[1]), "the fastest answers: {fastest:?}");
+    // Very Hard watches as fast as Hard (15, #368): strictly slower below it.
+    assert!(fastest[..3].windows(2).all(|w| w[0] > w[1]) && fastest[2] >= fastest[3], "the fastest answers: {fastest:?}");
     assert!(medians[0] > medians[3], "Easy answers later than Very Hard: {medians:?}");
     // Under the modern rules (`DefinitiveOverhaul`, SP22), the reaction-delay
     // floor holds just the same.
