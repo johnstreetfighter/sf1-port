@@ -13,10 +13,13 @@
 //! A correction is pixel work on the drawing as stored (facing right):
 //! - **copies**, each a rectangle of the stored drawing put somewhere else,
 //!   mirrored or not (an eye box moved to where the patch was);
+//! - then a **composite**: a new head drawn for that facing (NB3, approved
+//!   in review), given as its pens in a box of the stored drawing;
 //! - then single **pens**, placed by hand (the strap, a pen to tidy).
 //!
 //! Every copy reads the drawing as stored, never another copy's result.
-//! The file holds no ROM pixels: only places and the hand-placed pens.
+//! The file holds no ROM pixels: only places, the new heads' own pens and
+//! the hand-placed pens.
 //!
 //! A drawing that shows no eye, or none that could be corrected, is a
 //! **skip**, with the reason.
@@ -53,6 +56,43 @@ pub struct CopyBox {
     pub mirror: bool,
 }
 
+/// A new head's pens over a box of the stored drawing, which faces right:
+/// one string per row from `at`, one character per pixel. `.` keeps the
+/// stored pen; `0`-`9` and `a`-`f` put that pen (`f` is transparent).
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Composite {
+    /// x, y of the box's top left corner.
+    pub at: [usize; 2],
+    pub rows: Vec<String>,
+}
+
+impl Composite {
+    /// Each pen it puts: x, y, pen.
+    pub fn pens(&self) -> Result<Vec<[usize; 3]>, String> {
+        let [ax, ay] = self.at;
+        let width = self.rows.first().map_or(0, |r| r.len());
+        let mut out = Vec::new();
+        for (y, row) in self.rows.iter().enumerate() {
+            if row.len() != width {
+                return Err(format!("a composite's row {y} is {} wide, not {width}", row.len()));
+            }
+            for (x, c) in row.chars().enumerate() {
+                match c {
+                    '.' => {}
+                    _ => {
+                        let pen = c.to_digit(16).filter(|_| !c.is_ascii_uppercase()).ok_or_else(|| {
+                            format!("a composite's row {y} has {c:?}: give . or a pen 0-9, a-f")
+                        })?;
+                        out.push([ax + x, ay + y, pen as usize]);
+                    }
+                }
+            }
+        }
+        Ok(out)
+    }
+}
+
 /// One of the fighter's drawings: a ROM grid, a pose of his catalogue by
 /// name (a generated or built pose), or his VS bust.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
@@ -80,6 +120,9 @@ pub struct Head {
     pub fix: Facing,
     #[serde(default)]
     pub copies: Vec<CopyBox>,
+    /// A new head for this facing, over the copies.
+    #[serde(default)]
+    pub composite: Option<Composite>,
     /// x, y, pen (15 is transparent).
     #[serde(default)]
     pub pens: Vec<[usize; 3]>,
@@ -157,7 +200,11 @@ impl Head {
                 }
             }
         }
-        for &[x, y, pen] in &self.pens {
+        let composite = match &self.composite {
+            Some(c) => c.pens()?,
+            None => Vec::new(),
+        };
+        for &[x, y, pen] in composite.iter().chain(&self.pens) {
             if !inside(x, y) || pen > usize::from(TRANSPARENT) {
                 return Err(format!("a pen {:?} falls outside a {}x{} drawing", [x, y, pen], pens.width, pens.height));
             }

@@ -2,9 +2,10 @@
 //! drawings that shows a one-sided detail (Sagat's eyepatch) in the facing
 //! where it is on the wrong side. The art build puts each corrected
 //! drawing's changed tiles in the bank and swaps them in for that facing
-//! only. Today Sagat's bust is the one drawing fixed: his fight frames
-//! are the ROM's facing right and its plain mirror facing left until
-//! their new left-facing heads land (#353).
+//! only. Sagat's fight frames are the ROM's facing right; facing left each
+//! draws its new NB3 head, approved by the owner (2026-12-14), but 0x2e84
+//! (the plain mirror, the owner's choice) and 0x2e88 (no patch). His bust
+//! keeps its fix wherever it is turned to face right.
 //!
 //! The ROM checks need the local ROMs and skip without them.
 
@@ -18,7 +19,7 @@ use sf_video::ending_screens::ending_key;
 use sf_video::render::{VISAREA_X, VISAREA_Y};
 use sf_video::vs_screens::vs_key;
 use sf_video::decode::decode_sprite_tile;
-use sf_video::facing::{bust_head, CopyBox, Drawing, Facing, FacingFile, Head, FACING_FILES};
+use sf_video::facing::{bust_head, Composite, CopyBox, Drawing, Facing, FacingFile, Head, FACING_FILES};
 use sf_video::romset::{load_assets, Assets};
 use sf_video::sprite_bank::sprite_slot;
 
@@ -41,7 +42,47 @@ fn pens(width: usize, height: usize, f: impl Fn(usize, usize) -> u8) -> Pens {
 }
 
 fn head(copies: Vec<CopyBox>, pens: Vec<[usize; 3]>) -> Head {
-    Head { drawing: Drawing { pose: Some("x".into()), ..Drawing::default() }, fix: Facing::Right, copies, pens, note: String::new() }
+    Head {
+        drawing: Drawing { pose: Some("x".into()), ..Drawing::default() },
+        fix: Facing::Right,
+        copies,
+        composite: None,
+        pens,
+        note: String::new(),
+    }
+}
+
+fn composite(at: [usize; 2], rows: &[&str]) -> Option<Composite> {
+    Some(Composite { at, rows: rows.iter().map(|r| r.to_string()).collect() })
+}
+
+#[test]
+fn a_composite_puts_its_pens_over_the_copies_and_dots_keep_the_stored_pen() {
+    // Each pixel's pen is its x. The copy puts x 0-1 at 6-7; the composite
+    // then puts pens in a 3x2 box at (5, 0), a dot keeping what is there;
+    // the hand-placed pens go last.
+    let stored = pens(8, 2, |x, _| x as u8);
+    let mut h = head(vec![CopyBox { from: [0, 0, 2, 1], to: [6, 0], mirror: false }], vec![[7, 1, 9]]);
+    h.composite = composite([5, 0], &["a.f", ".3."]);
+    let fixed = h.corrected(&stored).unwrap();
+    assert_eq!(&fixed.pens[..8], &[0, 1, 2, 3, 4, 10, 0, TRANSPARENT]);
+    assert_eq!(&fixed.pens[8..], &[0, 1, 2, 3, 4, 5, 3, 9]);
+}
+
+#[test]
+fn a_bad_composite_is_an_error_not_a_panic() {
+    let stored = pens(8, 2, |_, _| 1);
+    let with = |at, rows: &[&str]| {
+        let mut h = head(vec![], vec![]);
+        h.composite = composite(at, rows);
+        h.corrected(&stored)
+    };
+    assert!(with([0, 0], &["12", "1"]).is_err(), "rows of two widths");
+    assert!(with([0, 0], &["1g"]).is_err(), "not a pen");
+    assert!(with([0, 0], &["1A"]).is_err(), "pens are lower case");
+    assert!(with([7, 0], &["12"]).is_err(), "past the right edge");
+    assert!(with([0, 1], &["1", "1"]).is_err(), "past the bottom");
+    assert!(with([7, 1], &["."]).is_ok(), "a dot puts nothing");
 }
 
 #[test]
@@ -109,58 +150,94 @@ fn name(d: &Drawing) -> String {
 
 // The maintainer's second review (#353, 2026-12-14): facing right the ROM
 // draws the patch on his right eye on every fight frame, so it stands.
-// Facing left every fight frame needs a new head (NB3, #353); tile swaps
-// did not read well enough. Until the new heads land, facing left is the
-// plain mirror. His bust keeps its fix (below).
+// Facing left every fight frame takes a new NB3 head, composited over the
+// plain mirror; the owner approved each in review (2026-12-14) and kept
+// 0x2e84 as the plain mirror. 0x2e88 shows no patch. His bust keeps its
+// fix (below).
+
+/// The fight drawings left as the plain mirror, and why.
+const PLAIN: [(&str, &str); 2] = [("0x2e84", "owner's choice"), ("0x2e88", "no change in either facing")];
 
 #[test]
-fn no_fight_drawing_of_his_is_fixed_in_either_facing() {
+fn every_fight_drawing_of_his_but_two_draws_a_new_head_facing_left() {
     let file = FacingFile::parse(FACING_FILES[0]).unwrap();
-    let fixed: Vec<String> = file.heads.iter().filter(|h| !h.drawing.bust).map(|h| name(&h.drawing)).collect();
-    assert!(fixed.is_empty(), "fight drawings fixed: {fixed:?}");
-    assert_eq!(file.heads.len(), 1, "his bust's fix-up alone");
-}
-
-#[test]
-fn each_fight_drawing_waits_for_its_new_left_head_but_0x2e88() {
-    let file = FacingFile::parse(FACING_FILES[0]).unwrap();
-    assert!(file.skips.len() >= 38, "{} skips", file.skips.len());
-    for s in &file.skips {
-        let n = name(&s.drawing);
-        if n == "0x2e88" {
-            assert!(s.why.contains("no change in either facing"), "{}", s.why);
-        } else {
-            assert!(s.why.contains("plain mirror") && s.why.contains("NB3"), "{n}: {}", s.why);
-        }
+    let fights: Vec<&Head> = file.heads.iter().filter(|h| !h.drawing.bust).collect();
+    assert_eq!(fights.len(), 37, "his new left-facing heads");
+    for h in &fights {
+        let n = name(&h.drawing);
+        assert_eq!(h.fix, Facing::Left, "{n}: facing right the ROM drawing stands");
+        assert!(h.copies.is_empty() && h.pens.is_empty(), "{n}: the head is its composite alone");
+        let c = h.composite.as_ref().unwrap_or_else(|| panic!("{n}: no composite"));
+        assert!(c.pens().unwrap().len() >= 20, "{n}: a head, not a pen or two");
+        assert!(h.note.contains("approved by the owner"), "{n}: {}", h.note);
+    }
+    let skipped: Vec<String> = file.skips.iter().map(|s| name(&s.drawing)).collect();
+    assert_eq!(skipped, PLAIN.map(|(n, _)| n.to_owned()), "the plain-mirror drawings");
+    for (s, (_, why)) in file.skips.iter().zip(PLAIN) {
+        assert!(s.why.contains(why), "{}", s.why);
     }
 }
 
+/// A drawing's 16x16 tile at (`ox`, `oy`), transparent past its edges.
+fn tile_of(p: &Pens, ox: usize, oy: usize) -> [[u8; 16]; 16] {
+    std::array::from_fn(|y| {
+        std::array::from_fn(|x| if ox + x < p.width && oy + y < p.height { p.at(ox + x, oy + y) } else { TRANSPARENT })
+    })
+}
+
 #[test]
-fn facing_right_is_the_rom_and_facing_left_the_plain_mirror() {
-    // No swap in either facing: the renderer reads the stored tile and
-    // mirrors it for facing left.
+fn facing_right_is_the_rom_and_facing_left_draws_each_new_head() {
+    // Facing right the renderer reads the stored tile. Facing left it reads
+    // the corrected tile where the head changes it, and mirrors it; every
+    // other tile, and every tile of a plain-mirror drawing, is the stored one.
     let Some(a) = rom() else { return };
     let art = load_art(&a, &[&rom_only(SAGAT).unwrap()]).unwrap();
-    assert!(art.bank.swaps().is_empty(), "a swap on his ROM frames");
+    assert!(art.bank.swaps().iter().all(|((_, flipped), _)| flipped), "every swap is for facing left");
     let banked = a.with_sprite_bank(&art.bank);
     let file = FacingFile::parse(FACING_FILES[0]).unwrap();
-    let mut checked = 0;
+    let (mut drawings, mut changed) = (0, 0);
+    for h in file.heads.iter().filter(|h| h.drawing.rom.is_some()) {
+        let grid = h.drawing.rom.unwrap();
+        let stored = Pens::from_grid(&a.gfx3, &grid);
+        let fixed = h.corrected(&stored).unwrap();
+        assert_ne!(fixed, stored, "{:#06x}: its head changes it", grid.code);
+        for (code, ox, oy) in grid.tiles() {
+            let rom_tile = decode_sprite_tile(&a.gfx3, sprite_slot(code));
+            assert_eq!(drawn(&banked, code, false), rom_tile, "{:#06x} tile {code:#06x} facing right", grid.code);
+            assert_eq!(drawn(&banked, code, true), tile_of(&fixed, ox, oy), "{:#06x} tile {code:#06x} facing left", grid.code);
+            changed += usize::from(tile_of(&fixed, ox, oy) != rom_tile);
+        }
+        drawings += 1;
+    }
+    assert!(drawings == 18 && changed >= drawings, "{drawings} ROM drawings, {changed} tiles changed");
     for grid in file.skips.iter().filter_map(|s| s.drawing.rom) {
         for (code, _, _) in grid.tiles() {
             let stored = decode_sprite_tile(&a.gfx3, sprite_slot(code));
             assert_eq!(drawn(&banked, code, false), stored, "{:#06x} facing right", grid.code);
-            assert_eq!(drawn(&banked, code, true), stored, "{:#06x} facing left", grid.code);
+            assert_eq!(drawn(&banked, code, true), stored, "{:#06x} facing left: the plain mirror", grid.code);
         }
-        checked += 1;
     }
-    assert!(checked >= 18, "{checked} ROM drawings");
     let Ok(pack) = ArtPack::open(Path::new(PACK)) else {
         eprintln!("skipping the pack's poses: the art pack is not present");
         return;
     };
     let art = load_art_from(&a, &ArtSources { recipes: &[SAGAT], reviews: Some(&[SAGAT_REVIEW]), pack: Ok(&pack) }).unwrap();
     assert!(art.kept.is_empty(), "{:?}", art.kept);
-    assert!(art.bank.swaps().is_empty(), "a swap on his pack poses");
+    let banked = a.with_sprite_bank(&art.bank);
+    let catalogue = art.catalogue("sagat").expect("his catalogue loads");
+    let mut poses = 0;
+    for h in file.heads.iter().filter(|h| h.drawing.pose.is_some()) {
+        let name = h.drawing.pose.as_deref().unwrap();
+        let pose = catalogue.pose(name).unwrap_or_else(|| panic!("no pose {name}"));
+        let (_, _, built) = art.built.iter().find(|(f, p, _)| f == "sagat" && p == name).expect("in the bank");
+        let fixed = h.corrected(built).unwrap();
+        for (code, ox, oy) in pose.grid.tiles() {
+            assert_eq!(drawn(&banked, code, false), tile_of(built, ox, oy), "{name} tile {code:#06x} facing right");
+            assert_eq!(drawn(&banked, code, true), tile_of(&fixed, ox, oy), "{name} tile {code:#06x} facing left");
+        }
+        poses += 1;
+    }
+    assert!(poses >= 15, "{poses} poses");
 }
 
 /// The tile the renderer reads for `code` with the x-flip bit `flipped`.

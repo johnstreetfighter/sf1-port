@@ -1,6 +1,6 @@
 {
   "fighter": "sagat",
-  "note": "His eyepatch belongs on his right eye (the maintainer, #353). Facing right the ROM draws it there on every fight frame, so it is drawn as the ROM does. Facing left every fight frame needs a new head: tile swaps did not read well enough (the maintainer's second review, 2026-12-14). Until the new NB3 left-facing heads are composited in (#353), facing left is the plain mirror. 0x2e88 shows no patch and stays as it is. His VS bust keeps its fix wherever it is turned to face right, until its NB3 redraw (#280).",
+  "note": "His eyepatch belongs on his right eye (the maintainer, #353). Facing right the ROM draws it there on every fight frame, so it is drawn as the ROM does. Facing left each fight frame carries a new NB3 head, approved by the owner in review (2026-12-14): its composite, in his ROM pens, holds the head's pixels in the stored, right-facing drawing ('.' keeps the stored pen, f is transparent), swapped in for facing left alone. 0x2e84 stays the plain mirror by the owner's choice; 0x2e88 shows no patch and stays as it is. His VS bust keeps its fix wherever it is turned to face right, until its NB3 redraw (#280).",
   "heads": [
     {
       "bust": true,
@@ -49,47 +49,1017 @@
         [23, 47, 6], [24, 47, 5], [25, 47, 4], [26, 47, 2], [27, 47, 4], [28, 47, 3], [29, 47, 2]
       ],
       "note": "VS bust, three-quarter facing left with the patch on his far eye, his right: turned to face right it is on his left, so the patch moves to the near eye with its strap over the brow and back to the ear, and the far eye is drawn where it was"
+    },
+    {
+      "rom": {"code": "0x2c00", "large": true, "rows": 3, "cols": 1},
+      "fix": "left",
+      "composite": {
+        "at": [29, 10],
+        "rows": [
+          "..a9..........",
+          "4.59a34.......",
+          ".....a9..2....",
+          "......a942....",
+          ".......a94....",
+          ".....4..a94...",
+          ".....3445a931.",
+          "....1.1233a91.",
+          "....225012a0..",
+          ".3..43221420f.",
+          "....454334.2ff",
+          "....34.31242f.",
+          ".232.....11...",
+          "...3..........",
+          "..............",
+          "..............",
+          "..............",
+          "...3....4....."
+        ]
+      },
+      "note": "facing left: his new NB3 head (A candidate 2), approved by the owner 2026-12-14 (#353)"
+    },
+    {
+      "pose": "crouch",
+      "fix": "left",
+      "composite": {
+        "at": [30, 1],
+        "rows": [
+          "....aa7........",
+          ".....5aa.......",
+          "....5..a94..2..",
+          "...5.3..a9..2.f",
+          "..5..44.4aa.42.",
+          "..5.44.455a93.2",
+          ".4.532.3454a9.2",
+          ".1234.1...42a..",
+          "143253226.12...",
+          ".33...32222....",
+          "..32.35444.....",
+          "...2234.41.....",
+          "...32244.3.....",
+          "..13.2.3112....",
+          "..1232...33....",
+          "...12.33.222...",
+          "....1..33.3....",
+          ".......2332....",
+          "..........1...."
+        ]
+      },
+      "note": "facing left: his new NB3 head (B candidate 1), approved by the owner 2026-12-14 (#353)"
+    },
+    {
+      "pose": "crouching_hit",
+      "fix": "left",
+      "composite": {
+        "at": [36, 6],
+        "rows": [
+          "..2a9.........",
+          "....aa........",
+          "......a9...1..",
+          ".......a9.31f.",
+          "........aa53.f",
+          ".........a9..f",
+          ".......445a93.",
+          "...3.111233aa.",
+          ".3..2225.12a0.",
+          ".....33221320.",
+          "....4453......",
+          "..32..........",
+          "113...........",
+          "..............",
+          "..............",
+          "..............",
+          "..............",
+          "..............",
+          "..............",
+          ".........3...."
+        ]
+      },
+      "note": "facing left: his new NB3 head (C candidate 1), approved by the owner 2026-12-14 (#353)"
+    },
+    {
+      "pose": "crouching_punch",
+      "fix": "left",
+      "composite": {
+        "at": [39, 1],
+        "rows": [
+          "...a9.....1.....",
+          "...59a.4..21....",
+          ".54...a9.3221...",
+          "54.....aa9421...",
+          "4...444.9aa421..",
+          "...44.4455a941..",
+          "4..4..34445a931.",
+          "..2...112244a91.",
+          ".33.42250112a0..",
+          ".33.5442221..0..",
+          ".13.445433.4.2f.",
+          "..1.23.5431.42..",
+          "..232.35.4.1....",
+          ".....2342.22...4",
+          "......42.24.....",
+          "......1..3......",
+          ".........44.....",
+          ".........232....",
+          ".........a......"
+        ]
+      },
+      "note": "facing left: his new NB3 head (B2 candidate 2), approved by the owner 2026-12-14 (#353)"
+    },
+    {
+      "pose": "crouching_kick_chamber",
+      "fix": "left",
+      "composite": {
+        "at": [30, 1],
+        "rows": [
+          "....aa7........",
+          ".....5aa.......",
+          "....5..a94..2..",
+          "...5.3..a9..2.f",
+          "..5..44.4aa.42.",
+          "..5.44.455a93.2",
+          ".4.532.3454a9.2",
+          ".1234.1...42a..",
+          "143253226.12...",
+          ".33...32222....",
+          "..32.35444.....",
+          "...2234.41.....",
+          "...32244.3.....",
+          "..13.2.3112....",
+          "..1232...33....",
+          "...12.33.222...",
+          "....1..33.3....",
+          ".......2332....",
+          "..........1...."
+        ]
+      },
+      "note": "facing left: his new NB3 head (B candidate 1), approved by the owner 2026-12-14 (#353)"
+    },
+    {
+      "pose": "crouching_kick_2",
+      "fix": "left",
+      "composite": {
+        "at": [30, 1],
+        "rows": [
+          "....aa7........",
+          ".....5aa.......",
+          "....5..a94..2..",
+          "...5.3..a9..2.f",
+          "..5..44.4aa.42.",
+          "..5.44.455a93.2",
+          ".4.532.3454a9.2",
+          ".1234.1...42a..",
+          "143253226.12...",
+          ".33...32222....",
+          "..32.35444.....",
+          "...2234.41.....",
+          "...32244.3.....",
+          "..13.2.3112....",
+          "..1232...33....",
+          "...12.33.222...",
+          "....1..33.3....",
+          ".......2332....",
+          "..........1...."
+        ]
+      },
+      "note": "facing left: his new NB3 head (B candidate 1), approved by the owner 2026-12-14 (#353)"
+    },
+    {
+      "pose": "sweep_1",
+      "fix": "left",
+      "composite": {
+        "at": [49, 1],
+        "rows": [
+          "....a9........",
+          ".....aa.444...",
+          ".......a9.....",
+          "........a9.4..",
+          ".........a9.3.",
+          ".........3a74.",
+          ".11....44.8a3.",
+          "1552.....45aa4",
+          "..134.111234a9",
+          ".4.424225012a0",
+          ".3..4.33221320",
+          "..32243.3334.2",
+          "...322335.124.",
+          ".....22454.1..",
+          "......24.222..",
+          "......242245..",
+          ".....223......",
+          "......22.44..."
+        ]
+      },
+      "note": "facing left: his new NB3 head (D1 candidate 1), approved by the owner 2026-12-14 (#353)"
+    },
+    {
+      "pose": "sweep_2",
+      "fix": "left",
+      "composite": {
+        "at": [45, 1],
+        "rows": [
+          "....a99..........",
+          "......a9....2....",
+          ".......aa...42...",
+          "........3a7.441..",
+          "..........a7431..",
+          ".......444.aa3...",
+          "......443445a9...",
+          "......4..3445a931",
+          "....4...11123.a91",
+          "4....34.225012a0.",
+          "........43221320.",
+          "....2.244.433.42.",
+          ".....222.4.3..42.",
+          ".....2.2...4.....",
+          ".....2...44..2...",
+          "......2......32..",
+          ".......2......1..",
+          "........2...431..",
+          "............32..."
+        ]
+      },
+      "note": "facing left: his new NB3 head (D2 candidate 1), approved by the owner 2026-12-14 (#353)"
+    },
+    {
+      "pose": "sweep_3",
+      "fix": "left",
+      "composite": {
+        "at": [48, 1],
+        "rows": [
+          "....a9........",
+          ".....aa.444...",
+          ".......a9.....",
+          "........a9.4..",
+          ".........a9.3.",
+          ".........3a.4.",
+          ".11....44.8a3.",
+          "15.2.....45aa4",
+          "..134..11234.9",
+          "...424.25012a0",
+          "....4.33221320",
+          "..32..3.3334.2",
+          "...32233..124.",
+          ".....22454....",
+          "......24.222..",
+          "......242..5..",
+          ".....223......",
+          "......22..4..."
+        ]
+      },
+      "note": "facing left: his new NB3 head (D1 candidate 1), approved by the owner 2026-12-14 (#353)"
+    },
+    {
+      "rom": {"code": "0x2f06", "large": true, "rows": 3, "cols": 3},
+      "fix": "left",
+      "composite": {
+        "at": [61, 18],
+        "rows": [
+          "..a9..........",
+          "4.59a34.......",
+          ".....a9..2....",
+          "......a942....",
+          ".......a94....",
+          ".....4..a94...",
+          ".....3445a931.",
+          "....1.1233a91.",
+          "....225012a0..",
+          ".3..43221420f.",
+          "....454334.2ff",
+          "....34.31242f.",
+          ".232.....11..."
+        ]
+      },
+      "note": "facing left: his new NB3 head (A candidate 2), approved by the owner 2026-12-14 (#353)"
+    },
+    {
+      "rom": {"code": "0x2d0a", "large": true, "rows": 3, "cols": 2},
+      "fix": "left",
+      "composite": {
+        "at": [45, 2],
+        "rows": [
+          "..a9..........",
+          "4.59a34.......",
+          ".....a9..2....",
+          "......a942....",
+          ".......a94....",
+          ".....4..a94...",
+          ".....3445a931.",
+          "....1.1233a91.",
+          "....225012a0..",
+          ".3..43221420f.",
+          "....454334.2ff",
+          "....34.31242f.",
+          ".232.....11...",
+          "...3..........",
+          "..............",
+          "..............",
+          "..............",
+          "...3....4....."
+        ]
+      },
+      "note": "facing left: his new NB3 head (A candidate 2), approved by the owner 2026-12-14 (#353)"
+    },
+    {
+      "rom": {"code": "0x2d00", "large": true, "rows": 3, "cols": 2},
+      "fix": "left",
+      "composite": {
+        "at": [41, 14],
+        "rows": [
+          "......1......11.f.....",
+          "......234444.3311f....",
+          "....1234.......3a1f...",
+          "......44..5....3a.....",
+          "...1234455...543a21f..",
+          "...123445......9321f..",
+          "...123445...543a.21f..",
+          "...1234.45.543a4421...",
+          "...123.3.44.3a.4.14...",
+          "...123..3.4.a..414....",
+          "......3339aa4442231...",
+          "....aaa0a93..4422.1...",
+          "..111.3.2324.43.21.ff.",
+          "..2244344.44221421ff..",
+          "..3344445544.21221f...",
+          "43533.445544.211.1f...",
+          ".5...355444554...1.1..",
+          "...23.4.22344554332..1",
+          ".2.34.33332.4555433..2",
+          ".....333.4..43.554....",
+          "........554.224......."
+        ]
+      },
+      "note": "facing left: his new NB3 head (E1 candidate 2), approved by the owner 2026-12-14 (#353)"
+    },
+    {
+      "rom": {"code": "0x2e00", "large": true, "rows": 3, "cols": 2},
+      "fix": "left",
+      "composite": {
+        "at": [35, 9],
+        "rows": [
+          ".aa93333321...",
+          ".23a95554421..",
+          "2345a95554421.",
+          "..3..99544421.",
+          ".23...9a.4331.",
+          ".3.....aa.4431",
+          ".3433.44aa3.31",
+          "...122312aa971",
+          "...31..23a0aa7",
+          ".4.34332420aaa",
+          ".3555323542a0a",
+          ".334422.34.3.a",
+          ".233.........1",
+          ".23..........1",
+          "..24.........1",
+          "..23..........",
+          "..2..........1",
+          "..............",
+          ".3...........1",
+          "33............",
+          ".3.1.....2213.",
+          "...2.......23."
+        ]
+      },
+      "note": "facing left: his new NB3 head (F2 candidate 1), approved by the owner 2026-12-14 (#353); mouth kept from the plain left mirror (box x48-56, y21-28), the owner 2026-12-14"
+    },
+    {
+      "pose": "thrown_1",
+      "fix": "left",
+      "composite": {
+        "at": [96, 24],
+        "rows": [
+          ".4..................",
+          "....................",
+          "....................",
+          "..4..3.4............",
+          "....................",
+          "...................0",
+          ".......3..3.......9a",
+          "...223443223......a.",
+          "..3.5544212......02.",
+          "..224543113.....094.",
+          "4.232443.2.....09...",
+          ".332.2411343..a9....",
+          ".24..332133.aaa.....",
+          ".241...3.2.0a944....",
+          "..3.23..1aa9.4......",
+          ".......009.4........",
+          "......000a.........."
+        ]
+      },
+      "note": "facing left: his new NB3 head (H candidate 2), approved by the owner 2026-12-14 (#353)"
+    },
+    {
+      "pose": "thrown_2",
+      "fix": "left",
+      "composite": {
+        "at": [23, 96],
+        "rows": [
+          "......4..........",
+          "...223..........4",
+          "..3443223....4...",
+          "...1.232.2.......",
+          "..2...2452.......",
+          "..3.324553...3...",
+          "0...344444.......",
+          "00.32133443..4...",
+          "001.11.123.......",
+          "a9a2332112.......",
+          "..a.34.3223......",
+          ".490.3...3.......",
+          "...aa............",
+          "..49a............",
+          "...4aa...........",
+          "...4.90..........",
+          "......90.........",
+          ".......90........",
+          ".......42a9......",
+          "..........a0....."
+        ]
+      },
+      "note": "facing left: his new NB3 head (H candidate 2), approved by the owner 2026-12-14 (#353)"
+    },
+    {
+      "pose": "lying",
+      "fix": "left",
+      "composite": {
+        "at": [2, 11],
+        "rows": [
+          ".....a00......",
+          "....7.2114....",
+          "....a4302.....",
+          "...a35252.....",
+          "..a...222.....",
+          ".a.....12.....",
+          ".a...........4",
+          "a............."
+        ]
+      },
+      "note": "facing left: his new NB3 head (J candidate 2), approved by the owner 2026-12-14 (#353); mouth kept from the plain left mirror (box x112-119, y19-23), the owner 2026-12-14"
+    },
+    {
+      "rom": {"code": "0x2d80", "large": true, "rows": 3, "cols": 1},
+      "fix": "left",
+      "composite": {
+        "at": [29, 18],
+        "rows": [
+          "..a9..........",
+          "4.59a34.......",
+          ".....a9..2....",
+          "......a942....",
+          ".......a94....",
+          ".....4..a94...",
+          ".....3445a931.",
+          "....1.1233a91.",
+          "....225012a0..",
+          ".3..43221420f.",
+          "....454334.2ff",
+          "....34.31242f.",
+          ".232.....11...",
+          "...3..........",
+          "..............",
+          "..............",
+          "..............",
+          "...3....4....."
+        ]
+      },
+      "note": "facing left: his new NB3 head (A candidate 2), approved by the owner 2026-12-14 (#353)"
+    },
+    {
+      "rom": {"code": "0x2c8c", "large": true, "rows": 3, "cols": 1},
+      "fix": "left",
+      "composite": {
+        "at": [29, 2],
+        "rows": [
+          "..a9..........",
+          "4.59a34.......",
+          ".....a9..2....",
+          "......a942....",
+          ".......a94....",
+          ".....4..a94...",
+          ".....3445a931.",
+          "....1.1233a91.",
+          "....225012a0..",
+          ".3..43221420f.",
+          "....454334.2ff",
+          "....34.3...2f.",
+          ".232..........",
+          "...3.........."
+        ]
+      },
+      "note": "facing left: his new NB3 head (A candidate 2), approved by the owner 2026-12-14 (#353)"
+    },
+    {
+      "pose": "jump_punch",
+      "fix": "left",
+      "composite": {
+        "at": [21, 1],
+        "rows": [
+          "..a9..........",
+          "4.59a34.......",
+          ".....a9..2....",
+          "......a942....",
+          ".......a94....",
+          ".....4..a94...",
+          ".....3445a931.",
+          "....1.1233a91.",
+          "....225012a0..",
+          ".3..43221420f.",
+          "....454334.2ff",
+          "....34.31242f.",
+          ".232.....11...",
+          "...3..........",
+          "..............",
+          "..............",
+          "..............",
+          "...3....4....."
+        ]
+      },
+      "note": "facing left: his new NB3 head (A candidate 2), approved by the owner 2026-12-14 (#353)"
+    },
+    {
+      "pose": "jump_punch_down",
+      "fix": "left",
+      "composite": {
+        "at": [44, 0],
+        "rows": [
+          "....ff........",
+          "..aa..........",
+          "....9a........",
+          "......a5......",
+          "..445..a5.....",
+          "........95....",
+          ".........944..",
+          "......4.49943.",
+          "....332444a.2.",
+          ".4..3.355.a93.",
+          "...3..2354.a..",
+          "...3.311243aa2",
+          "..345325012aa.",
+          "...35532213.0.",
+          "12223.5433420.",
+          "13323..3135...",
+          "1332..33.133..",
+          "...24.11111.f.",
+          ".....23443....",
+          ".....4.2......",
+          ".......3......"
+        ]
+      },
+      "note": "facing left: his new NB3 head (D5 candidate 1), approved by the owner 2026-12-14 (#353)"
+    },
+    {
+      "pose": "jump_kick",
+      "fix": "left",
+      "composite": {
+        "at": [21, 1],
+        "rows": [
+          "..a9..........",
+          "4.59a34.......",
+          ".....a9..2....",
+          "......a942....",
+          ".......a94....",
+          ".....4..a94...",
+          ".....3445a931.",
+          "....1.1233a91.",
+          "....225012a0..",
+          ".3..43221420f.",
+          "....454334.2ff",
+          "....34.31242f.",
+          ".232.....11...",
+          "...3..........",
+          "..............",
+          "..............",
+          "..............",
+          "...3....4....."
+        ]
+      },
+      "note": "facing left: his new NB3 head (A candidate 2), approved by the owner 2026-12-14 (#353)"
+    },
+    {
+      "pose": "jump_kick_high",
+      "fix": "left",
+      "composite": {
+        "at": [19, 3],
+        "rows": [
+          ".......00.",
+          ".....00..2",
+          "...00....2",
+          ".00......2",
+          "0......332",
+          "......2332",
+          ".....23332",
+          ".........2"
+        ]
+      },
+      "note": "facing left: his new NB3 head (E2 hand edit A), approved by the owner 2026-12-14 (#353); hand pixel edit of the plain left mirror: near-side strap and patch edge painted out, strap over the crown to above the ear (edit.py high_kick a)"
+    },
+    {
+      "pose": "jump_kick_down",
+      "fix": "left",
+      "composite": {
+        "at": [19, 1],
+        "rows": [
+          "...a9..........",
+          "...599.4.2.....",
+          "......a9..2....",
+          ".......9942....",
+          "....44.5aa4....",
+          "...44.445a94...",
+          "4444.23445a941.",
+          "...4.111234991.",
+          "...2.225012a0..",
+          "...4544221420f.",
+          "...24.5433442ff",
+          "...22345.12..f.",
+          "...322454.11...",
+          ".....2..2..1f.."
+        ]
+      },
+      "note": "facing left: his new NB3 head (K2 candidate 1), approved by the owner 2026-12-14 (#353)"
+    },
+    {
+      "pose": "low_tiger_shot_1",
+      "fix": "left",
+      "composite": {
+        "at": [47, 0],
+        "rows": [
+          "..1......1......",
+          "1.2.a93..2.1....",
+          "2.4359a844.21...",
+          "235.5..7924.21..",
+          ".4....5.992..1..",
+          ".54....54994.1..",
+          "..5..444..a942..",
+          "..5544.444.a94..",
+          ".5454.2.444.a931",
+          "3312442111233a91",
+          "3..32.3.45.12a0.",
+          "2..34..42221420.",
+          "13..2..44333442.",
+          "..12224443334.2.",
+          "..1122..4.3.2.2.",
+          "...2.2...4443...",
+          "......23.211.1..",
+          "....2.2312443...",
+          "......23331....."
+        ]
+      },
+      "note": "facing left: his new NB3 head (D3 candidate 2), approved by the owner 2026-12-14 (#353)"
+    },
+    {
+      "pose": "low_tiger_shot_2",
+      "fix": "left",
+      "composite": {
+        "at": [63, 1],
+        "rows": [
+          "....a94........",
+          "..4.599.4......",
+          "..54...994.2...",
+          ".54.....a9.2...",
+          ".4...444.aa421.",
+          ".4..44.4.5994..",
+          ".545.3.3445aa31",
+          ".3.2.4111233a91",
+          "31.324.25012a0.",
+          "21434533221420.",
+          "14132.4543344.f",
+          "....22345412.27",
+          "..223224...1...",
+          "...33.23322....",
+          ".....32.2.132..",
+          "......2.33.....",
+          ".........3....."
+        ]
+      },
+      "note": "facing left: his new NB3 head (D4 candidate 2), approved by the owner 2026-12-14 (#353)"
+    },
+    {
+      "pose": "tiger_knee_high_kick",
+      "fix": "left",
+      "composite": {
+        "at": [53, 10],
+        "rows": [
+          "..a9..........",
+          "4.59a34.......",
+          ".....a9..2....",
+          "......a942....",
+          ".......a94....",
+          ".....4..a94...",
+          ".....3445a931.",
+          "....1.1233a91.",
+          "....225012a0..",
+          ".......21420f.",
+          "...........2ff",
+          ".....4.....2f.",
+          "..............",
+          "..............",
+          "..............",
+          "..............",
+          "..............",
+          "...3.........."
+        ]
+      },
+      "note": "facing left: his new NB3 head (A candidate 2), approved by the owner 2026-12-14 (#353)"
+    },
+    {
+      "rom": {"code": "0x2c04", "large": true, "rows": 3, "cols": 2},
+      "fix": "left",
+      "composite": {
+        "at": [29, 10],
+        "rows": [
+          "..a9..........",
+          "4.59a34.......",
+          ".....a9..2....",
+          "......a942....",
+          ".......a94....",
+          ".....4..a94...",
+          ".....3445a931.",
+          "....1.1233a91.",
+          "....225012a0..",
+          ".3..43221420f.",
+          "....454334.2ff",
+          "....34.31242f.",
+          ".232.....11...",
+          "...3..........",
+          "..............",
+          "..............",
+          "..............",
+          "...3....4....."
+        ]
+      },
+      "note": "facing left: his new NB3 head (A candidate 2), approved by the owner 2026-12-14 (#353)"
+    },
+    {
+      "rom": {"code": "0x2c0a", "large": true, "rows": 3, "cols": 2},
+      "fix": "left",
+      "composite": {
+        "at": [61, 10],
+        "rows": [
+          "..a9..........",
+          "4.59a34.......",
+          ".....a9..2....",
+          "......a942....",
+          ".......a94....",
+          ".....4..a94...",
+          ".....3445a931.",
+          "....1.1233a91.",
+          "....225012a0..",
+          ".3..43221420f.",
+          "....454334.2ff",
+          "....34.3...2f.",
+          ".232..........",
+          "...3.........."
+        ]
+      },
+      "note": "facing left: his new NB3 head (A candidate 2), approved by the owner 2026-12-14 (#353)"
+    },
+    {
+      "rom": {"code": "0x2c80", "large": true, "rows": 3, "cols": 2},
+      "fix": "left",
+      "composite": {
+        "at": [21, 10],
+        "rows": [
+          "..a9..........",
+          "4.59a34.......",
+          ".....a9..2....",
+          "......a942....",
+          ".......a94....",
+          ".....4..a94...",
+          ".....3445a931.",
+          "....1.1233a91.",
+          "....225012a0..",
+          ".3..43221420f.",
+          "....454334.2ff",
+          "....34.31242f.",
+          ".232.....11...",
+          "...3..........",
+          "..............",
+          "..............",
+          "..............",
+          "...3....4....."
+        ]
+      },
+      "note": "facing left: his new NB3 head (A candidate 2), approved by the owner 2026-12-14 (#353)"
+    },
+    {
+      "rom": {"code": "0x2d8c", "large": true, "rows": 3, "cols": 1},
+      "fix": "left",
+      "composite": {
+        "at": [29, 2],
+        "rows": [
+          "..a9..........",
+          "4.59a34.......",
+          ".....a9..2....",
+          "......a942....",
+          ".......a94....",
+          ".....4..a94...",
+          ".....3445a931.",
+          "....1.1233a91.",
+          "....225012a0..",
+          ".3..43221420f.",
+          "....454334.2ff",
+          "....34.31242f.",
+          ".232.....11...",
+          "...3..........",
+          "..............",
+          "..............",
+          "..............",
+          "...3....4....."
+        ]
+      },
+      "note": "facing left: his new NB3 head (A candidate 2), approved by the owner 2026-12-14 (#353)"
+    },
+    {
+      "rom": {"code": "0x2e80", "large": true, "rows": 3, "cols": 1},
+      "fix": "left",
+      "composite": {
+        "at": [17, 3],
+        "rows": [
+          "....aa......1..",
+          "....3.a.....2..",
+          ".......a...43..",
+          "........0...4..",
+          "........40343..",
+          ".....4554402...",
+          "...4.4354320900",
+          "3...411121.00a0",
+          ".....155.1..000",
+          "....23222...00.",
+          "...233.........",
+          "...............",
+          "...............",
+          ".......4...4...",
+          ".....4.........",
+          "...............",
+          "...4..........."
+        ]
+      },
+      "note": "facing left: his new NB3 head (F candidate 3), approved by the owner 2026-12-14 (#353); purple pixel at (42,3) on the crown set to pen 10, the strap grey it continues; patch on the picture-left eye (his right), the mirror side; the owner picked it, 2026-12-14"
+    },
+    {
+      "rom": {"code": "0x2c86", "large": true, "rows": 3, "cols": 2},
+      "fix": "left",
+      "composite": {
+        "at": [21, 10],
+        "rows": [
+          "..a9..........",
+          "4.59a34.......",
+          ".....a9..2....",
+          "......a942....",
+          ".......a94....",
+          ".....4..a94...",
+          ".....3445a931.",
+          "....1.1233a91.",
+          "....225012a0..",
+          ".3..43221420f.",
+          "....454334.2ff",
+          "....34.3...2f.",
+          ".232..........",
+          "...3.........."
+        ]
+      },
+      "note": "facing left: his new NB3 head (A candidate 2), approved by the owner 2026-12-14 (#353)"
+    },
+    {
+      "rom": {"code": "0x2d06", "large": true, "rows": 3, "cols": 1},
+      "fix": "left",
+      "composite": {
+        "at": [21, 2],
+        "rows": [
+          "..a9..........",
+          "4.59a34.......",
+          ".....a9..2....",
+          "......a942....",
+          ".......a94....",
+          ".....4..a94...",
+          ".....3445a931.",
+          "....1.1233a91.",
+          "....225012a0..",
+          ".3..43221420f.",
+          "....454334.2ff",
+          "....34.3...2f.",
+          ".232..........",
+          "...3.........."
+        ]
+      },
+      "note": "facing left: his new NB3 head (A candidate 2), approved by the owner 2026-12-14 (#353)"
+    },
+    {
+      "rom": {"code": "0x2d84", "large": true, "rows": 3, "cols": 2},
+      "fix": "left",
+      "composite": {
+        "at": [21, 10],
+        "rows": [
+          "..a9..........",
+          "4.59a34.......",
+          ".....a9..2....",
+          "......a942....",
+          ".......a94....",
+          ".....4..a94...",
+          ".....3445a931.",
+          "....1.1233a91.",
+          "....225012a0..",
+          ".......21420f.",
+          "...........2ff",
+          ".....4.....2f.",
+          "..............",
+          "..............",
+          "..............",
+          "..............",
+          "..............",
+          "...3.........."
+        ]
+      },
+      "note": "facing left: his new NB3 head (A candidate 2), approved by the owner 2026-12-14 (#353)"
+    },
+    {
+      "rom": {"code": "0x2f00", "large": true, "rows": 3, "cols": 2},
+      "fix": "left",
+      "composite": {
+        "at": [45, 10],
+        "rows": [
+          "..a9..........",
+          "4.59a34.......",
+          ".....a9..2....",
+          "......a942....",
+          ".......a94....",
+          ".....4..a94...",
+          ".....3445a931.",
+          "....1.1233a91.",
+          "....225012a0..",
+          ".3..43221420f.",
+          "....454334.2ff",
+          "....34.3...2f.",
+          ".232..........",
+          "...3.........."
+        ]
+      },
+      "note": "facing left: his new NB3 head (A candidate 2), approved by the owner 2026-12-14 (#353)"
+    },
+    {
+      "rom": {"code": "0x2e0c", "large": true, "rows": 3, "cols": 1},
+      "fix": "left",
+      "composite": {
+        "at": [24, 12],
+        "rows": [
+          ".....0a..........",
+          "......9a24.......",
+          "........09.......",
+          ".........09......",
+          "..........09.4...",
+          "...........aa4...",
+          "............a94..",
+          "............aa...",
+          ".......3...3.094.",
+          "......3223.43.a..",
+          ".......2112332a9a",
+          ".......321.11.100",
+          "...4..34433123.00",
+          ".......444443...0",
+          "...3...355423.3..",
+          ".......2542...2..",
+          ".......2.232.1...",
+          "...4....3223443..",
+          "4..........322...",
+          "..........4......"
+        ]
+      },
+      "note": "facing left: his new NB3 head (H candidate 2), approved by the owner 2026-12-14 (#353)"
+    },
+    {
+      "rom": {"code": "0x2e06", "large": true, "rows": 3, "cols": 1},
+      "fix": "left",
+      "composite": {
+        "at": [27, 11],
+        "rows": [
+          "..9a...........",
+          "....a7..3......",
+          ".44..a9........",
+          "......99.......",
+          ".......a9......",
+          ".......5aa5..2.",
+          "....3.4..aa442.",
+          "....33.455a943.",
+          "21133234454aa..",
+          ".3.2.1..3442a9a",
+          ".332.211.211a00",
+          "..345421.02200.",
+          "...445433233a0.",
+          "....335.3334...",
+          "....24542134...",
+          "...............",
+          ".........4.....",
+          "...............",
+          ".4....4........"
+        ]
+      },
+      "note": "facing left: his new NB3 head (I candidate 2), approved by the owner 2026-12-14 (#353)"
     }
   ],
   "skips": [
-    {"rom": {"code": "0x2c00", "large": true, "rows": 3, "cols": 1}, "why": "facing left: the plain mirror until his new NB3 left-facing head is composited in (#353); facing right the ROM drawing is correct"},
-    {"rom": {"code": "0x2c04", "large": true, "rows": 3, "cols": 2}, "why": "facing left: the plain mirror until his new NB3 left-facing head is composited in (#353); facing right the ROM drawing is correct"},
-    {"rom": {"code": "0x2c0a", "large": true, "rows": 3, "cols": 2}, "why": "facing left: the plain mirror until his new NB3 left-facing head is composited in (#353); facing right the ROM drawing is correct"},
-    {"rom": {"code": "0x2c80", "large": true, "rows": 3, "cols": 2}, "why": "facing left: the plain mirror until his new NB3 left-facing head is composited in (#353); facing right the ROM drawing is correct"},
-    {"rom": {"code": "0x2c86", "large": true, "rows": 3, "cols": 2}, "why": "facing left: the plain mirror until his new NB3 left-facing head is composited in (#353); facing right the ROM drawing is correct"},
-    {"rom": {"code": "0x2c8c", "large": true, "rows": 3, "cols": 1}, "why": "facing left: the plain mirror until his new NB3 left-facing head is composited in (#353); facing right the ROM drawing is correct"},
-    {"rom": {"code": "0x2d06", "large": true, "rows": 3, "cols": 1}, "why": "facing left: the plain mirror until his new NB3 left-facing head is composited in (#353); facing right the ROM drawing is correct"},
-    {"rom": {"code": "0x2d0a", "large": true, "rows": 3, "cols": 2}, "why": "facing left: the plain mirror until his new NB3 left-facing head is composited in (#353); facing right the ROM drawing is correct"},
-    {"rom": {"code": "0x2d80", "large": true, "rows": 3, "cols": 1}, "why": "facing left: the plain mirror until his new NB3 left-facing head is composited in (#353); facing right the ROM drawing is correct"},
-    {"rom": {"code": "0x2d8c", "large": true, "rows": 3, "cols": 1}, "why": "facing left: the plain mirror until his new NB3 left-facing head is composited in (#353); facing right the ROM drawing is correct"},
-    {"rom": {"code": "0x2f00", "large": true, "rows": 3, "cols": 2}, "why": "facing left: the plain mirror until his new NB3 left-facing head is composited in (#353); facing right the ROM drawing is correct"},
-    {"rom": {"code": "0x2f06", "large": true, "rows": 3, "cols": 3}, "why": "facing left: the plain mirror until his new NB3 left-facing head is composited in (#353); facing right the ROM drawing is correct"},
-    {"pose": "jump_kick", "why": "facing left: the plain mirror until his new NB3 left-facing head is composited in (#353); facing right the ROM drawing is correct"},
-    {"pose": "jump_punch", "why": "facing left: the plain mirror until his new NB3 left-facing head is composited in (#353); facing right the ROM drawing is correct"},
-    {"rom": {"code": "0x2d84", "large": true, "rows": 3, "cols": 2}, "why": "facing left: the plain mirror until his new NB3 left-facing head is composited in (#353); facing right the ROM drawing is correct"},
-    {"pose": "tiger_knee_high_kick", "why": "facing left: the plain mirror until his new NB3 left-facing head is composited in (#353); facing right the ROM drawing is correct"},
-    {"rom": {"code": "0x2e80", "large": true, "rows": 3, "cols": 1}, "why": "facing left: the plain mirror until his new NB3 left-facing head is composited in (#353); facing right the ROM drawing is correct"},
-    {"rom": {"code": "0x2e00", "large": true, "rows": 3, "cols": 2}, "why": "facing left: the plain mirror until his new NB3 left-facing head is composited in (#353); facing right the ROM drawing is correct"},
-    {"pose": "crouch", "why": "facing left: the plain mirror until his new NB3 left-facing head is composited in (#353); facing right the ROM drawing is correct"},
-    {"pose": "crouching_kick_2", "why": "facing left: the plain mirror until his new NB3 left-facing head is composited in (#353); facing right the ROM drawing is correct"},
-    {"pose": "crouching_kick_chamber", "why": "facing left: the plain mirror until his new NB3 left-facing head is composited in (#353); facing right the ROM drawing is correct"},
-    {"pose": "crouching_hit", "why": "facing left: the plain mirror until his new NB3 left-facing head is composited in (#353); facing right the ROM drawing is correct"},
-    {"pose": "crouching_punch", "why": "facing left: the plain mirror until his new NB3 left-facing head is composited in (#353); facing right the ROM drawing is correct"},
-    {"rom": {"code": "0x2e84", "large": true, "rows": 3, "cols": 1}, "why": "facing left: the plain mirror until his new NB3 left-facing head is composited in (#353); facing right the ROM drawing is correct"},
-    {"rom": {"code": "0x2e0c", "large": true, "rows": 3, "cols": 1}, "why": "facing left: the plain mirror until his new NB3 left-facing head is composited in (#353); facing right the ROM drawing is correct"},
-    {"pose": "thrown_1", "why": "facing left: the plain mirror until his new NB3 left-facing head is composited in (#353); facing right the ROM drawing is correct"},
-    {"pose": "thrown_2", "why": "facing left: the plain mirror until his new NB3 left-facing head is composited in (#353); facing right the ROM drawing is correct"},
-    {"rom": {"code": "0x2e06", "large": true, "rows": 3, "cols": 1}, "why": "facing left: the plain mirror until his new NB3 left-facing head is composited in (#353); facing right the ROM drawing is correct"},
-    {"rom": {"code": "0x2d00", "large": true, "rows": 3, "cols": 2}, "why": "facing left: the plain mirror until his new NB3 left-facing head is composited in (#353); facing right the ROM drawing is correct"},
-    {"rom": {"code": "0x2e88", "large": true, "rows": 0, "cols": 3}, "why": "lying face up, the patch off: no change in either facing (the maintainer, #353)"},
-    {"pose": "lying", "why": "facing left: the plain mirror until his new NB3 left-facing head is composited in (#353); facing right the ROM drawing is correct"},
-    {"pose": "jump_kick_down", "why": "facing left: the plain mirror until his new NB3 left-facing head is composited in (#353); facing right the ROM drawing is correct"},
-    {"pose": "jump_kick_high", "why": "facing left: the plain mirror until his new NB3 left-facing head is composited in (#353); facing right the ROM drawing is correct"},
-    {"pose": "jump_punch_down", "why": "facing left: the plain mirror until his new NB3 left-facing head is composited in (#353); facing right the ROM drawing is correct"},
-    {"pose": "low_tiger_shot_1", "why": "facing left: the plain mirror until his new NB3 left-facing head is composited in (#353); facing right the ROM drawing is correct"},
-    {"pose": "low_tiger_shot_2", "why": "facing left: the plain mirror until his new NB3 left-facing head is composited in (#353); facing right the ROM drawing is correct"},
-    {"pose": "sweep_1", "why": "facing left: the plain mirror until his new NB3 left-facing head is composited in (#353); facing right the ROM drawing is correct"},
-    {"pose": "sweep_2", "why": "facing left: the plain mirror until his new NB3 left-facing head is composited in (#353); facing right the ROM drawing is correct"},
-    {"pose": "sweep_3", "why": "facing left: the plain mirror until his new NB3 left-facing head is composited in (#353); facing right the ROM drawing is correct"}
+    {"rom": {"code": "0x2e84", "large": true, "rows": 3, "cols": 1}, "why": "facing left: the plain mirror, by the owner's choice in review (2026-12-14, #353); facing right the ROM drawing is correct"},
+    {"rom": {"code": "0x2e88", "large": true, "rows": 0, "cols": 3}, "why": "lying face up, the patch off: no change in either facing (the maintainer, #353)"}
   ]
 }
