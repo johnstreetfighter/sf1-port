@@ -458,10 +458,10 @@ impl ApplicationHandler for App<'_> {
 }
 
 /// The picture shader: a triangle over the whole surface; each pixel
-/// inside the picture shows the game pixel under it, the rest black. Rows
-/// are always whole-number scaled. Across, a whole-number pixel width is
-/// sharp; true 4:3's is the even average of the game pixels the surface
-/// pixel covers (`blend`), so no game column is wider than another by more
+/// inside the picture shows the game pixel under it, the rest black. A
+/// whole-number pixel width or height is sharp; otherwise (true 4:3 across,
+/// FILL down) each surface pixel is the even average of the game pixels it
+/// covers (`blend`), so no game column or row is wider than another by more
 /// than the smoothing.
 const SHADER: &str = r#"
 // rect is the picture's origin and size in surface pixels; blend.x is 1.0
@@ -1077,7 +1077,7 @@ mod tests {
         // multiple a copy to a buffer needs. 832x500 is 2x tall in every
         // aspect; 1280x720 is 3x; 576x500 is too narrow for
         // 2x tall in every aspect, so each gives a scale back or narrows.
-        for (w, h) in [(832u32, 500u32), (1280, 720), (576, 500), (1280, 800)] {
+        for (w, h) in [(832u32, 500u32), (1280, 720), (576, 500), (1280, 800), (1920, 1080)] {
             for aspect in Aspect::ALL {
                 let rect = picture_rect((w, h), aspect);
                 for format in [wgpu::TextureFormat::Bgra8Unorm, wgpu::TextureFormat::Rgba8Unorm, wgpu::TextureFormat::Bgra8UnormSrgb] {
