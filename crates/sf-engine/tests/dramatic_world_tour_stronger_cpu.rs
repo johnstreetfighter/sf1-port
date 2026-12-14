@@ -594,6 +594,63 @@ fn specials(assets: &Assets, fight: &mut Fight, frames: u32) -> Specials {
     found
 }
 
+/// [`specials`] counted over the first `fighting` frames of live fighting
+/// rather than a number of raw frames: when a fight ends first, another of
+/// the same setup (and so the same seed scheme) is started, the pad script
+/// carrying on. Gives up after a generous cap of raw frames.
+fn specials_fighting(assets: &Assets, make: &dyn Fn() -> Fight, fighting: u32) -> Specials {
+    let mut found = Specials::default();
+    let mut fight = make();
+    let (mut live_frames, mut fight_live, mut idle_run, mut raw) = (0u32, 0u32, 0u32, 0u32);
+    let mut recent: VecDeque<u16> = VecDeque::new();
+    while live_frames < fighting && raw < 40_000 {
+        fight.step(assets, p1_script(raw), PlayerInputs::default(), false);
+        raw += 1;
+        if found.unrecovered.is_empty() {
+            found.unrecovered = fight.machine().unrecovered();
+        }
+        let Some(cpu) = fight.machine().fair_cpu() else { continue };
+        if !cpu.last_view().fighting {
+            idle_run += 1;
+            // The match is over: the next fight of the same setup.
+            if idle_run >= 120 && fight_live > 0 {
+                fight = make();
+                fight_live = 0;
+                idle_run = 0;
+                recent.clear();
+            }
+            continue;
+        }
+        idle_run = 0;
+        live_frames += 1;
+        fight_live += 1;
+        let pad = cpu.pad();
+        let forward = if cpu.last_view().me.facing_left { LEFT } else { RIGHT };
+        if pad & BUTTONS != 0 {
+            found.buttons += 1;
+            if recent.iter().any(|&p| p & 0xf == DOWN | forward) {
+                found.motions += 1;
+            }
+        }
+        if pad & (MP | MK) == MP | MK || pad & (HP | HK) == HP | HK {
+            found.chords += 1;
+        }
+        if let Some(index) = cpu.route_index() {
+            found.routes += 1;
+            let state = &fight.machine().toggle_state().era.fighters[1];
+            let book = sf_engine::route_book::book(state.fighter.expect("the CPU fighter"), state.style.revision, state.style.loadout).expect("the CPU's route book");
+            let route = book.routes.get(index).expect("the current route belongs to that book");
+            found.special_routes += u32::from(!route.normals_only());
+        }
+        recent.push_back(pad);
+        if recent.len() > 6 {
+            recent.pop_front();
+        }
+    }
+    eprintln!("fighting frames counted {live_frames} of {fighting} in {raw} raw frames: {found:?}");
+    found
+}
+
 #[test]
 fn a_world_tour_mission_of_normals_and_throws_is_kept_to_by_the_stronger_play() {
     // The Pure Footsies trial (normals and throws only). The engine refuses
@@ -607,8 +664,11 @@ fn a_world_tour_mission_of_normals_and_throws_is_kept_to_by_the_stronger_play() 
     deep(move || {
         let footsies = MissionKind::RuleModifierTrial(RuleModifier::PureFootsies);
         for style in [Revision::Sf6, Revision::Sf1Plus] {
-            let open = specials(&assets, &mut tour_fight(&assets, None, style), 4_800);
-            let kept = specials(&assets, &mut tour_fight(&assets, Some(footsies), style), 4_800);
+            // 2026-12-14: counted over 2,400 fighting frames (was 4,800 raw
+            // frames, about 2,417 fighting on the old timing) after #358
+            // shortened the fight; threshold unchanged.
+            let open = specials_fighting(&assets, &|| tour_fight(&assets, None, style), 2_400);
+            let kept = specials_fighting(&assets, &|| tour_fight(&assets, Some(footsies), style), 2_400);
             assert!(open.unrecovered.is_empty() && kept.unrecovered.is_empty(), "{style:?}: native World Tour branches: open {:x?}, mission {:x?}", open.unrecovered, kept.unrecovered);
             assert!(open.motions + open.chords + open.special_routes > 0, "{style:?}: without the mission it presses for specials: {open:?}");
             assert_eq!((kept.motions, kept.chords, kept.special_routes), (0, 0, 0), "{style:?}: under the mission: {kept:?}");
