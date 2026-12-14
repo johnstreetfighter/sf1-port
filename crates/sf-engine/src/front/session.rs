@@ -200,6 +200,16 @@ enum Screen {
 enum FrontMusic {
     Title,
     CountrySelect,
+    /// The main menu's bonus-stage tune: its sound latch command (#359).
+    Menu(u8),
+}
+
+/// Where the main menu's alternating music is (#359): which of the menu
+/// track's tunes plays, and the frame the tune now playing started on.
+#[derive(Clone, Copy, Debug, Default)]
+struct MenuAlternation {
+    index: usize,
+    started: Option<(u8, u32)>,
 }
 
 impl Screen {
@@ -374,6 +384,11 @@ pub struct GameSession {
     title_theme_available: bool,
     /// The last front-end tune started on the latch.
     front_music: Option<FrontMusic>,
+    menu_alternation: MenuAlternation,
+    /// A fight ran and no stop has been sent since: its music may still
+    /// own the driver's music slot when the main menu asks for its own
+    /// (#359), even after screens with no music of their own.
+    stale_music: bool,
     /// The bindings by name, and their defaults, when the host gave them
     /// (the rebind walk needs them).
     binds: Option<(Binds, Binds)>,
@@ -480,6 +495,8 @@ impl GameSession {
             sounds: VecDeque::new(),
             title_theme_available: false,
             front_music: None,
+            menu_alternation: MenuAlternation::default(),
+            stale_music: false,
             notice: None,
             looks: default_looks(),
             tracks: Vec::new(),
@@ -2651,12 +2668,50 @@ impl GameSession {
             .then_some(FrontMusic::Title)
     }
 
+    /// The sound command of the menu tune now due (#359): the tune the
+    /// Jukebox's MENU row chose, or the alternation's turn.
+    fn menu_tune(&self) -> u8 {
+        let tunes = self.settings.jukebox.menu_track().tunes;
+        tunes[self.menu_alternation.index % tunes.len()].command
+    }
+
+    /// Keep the menu's alternation: note the frame a menu tune started on,
+    /// and when its first pass is done move to the track's next tune. It
+    /// starts over from the first tune whenever the menu is left.
+    fn step_menu_alternation(&mut self) {
+        if self.play.is_some() || !matches!(self.stack.last(), Some(Screen::Menu(_) | Screen::Online(_))) {
+            self.menu_alternation = MenuAlternation::default();
+            return;
+        }
+        let Some(FrontMusic::Menu(command)) = self.front_music else { return };
+        let alternation = &mut self.menu_alternation;
+        let started = match alternation.started {
+            Some((started_command, frame)) if started_command == command => frame,
+            _ => {
+                alternation.started = Some((command, self.frames));
+                self.frames
+            }
+        };
+        let tunes = self.settings.jukebox.menu_track().tunes;
+        if let Some(tune) = tunes.iter().find(|tune| tune.command == command).filter(|_| tunes.len() > 1) {
+            if self.frames.saturating_sub(started) >= tune.first_pass_frames {
+                alternation.index = (alternation.index + 1) % tunes.len();
+            }
+        }
+    }
+
     fn menu_music(&self, screen: &Screen) -> Option<FrontMusic> {
+        // The main menu plays the bonus-stage music under every preset: it
+        // is the front end's, not a fight's rule (#359).
+        // The Online lobby, in every state (browsing, hosting, joining, between
+        // and after matches), plays the same tune.
+        if matches!(screen, Screen::Menu(_) | Screen::Online(_)) {
+            return Some(FrontMusic::Menu(self.menu_tune()));
+        }
         if self.config.preset == RulesetPreset::Faithful1987 {
             return None;
         }
         match screen {
-            Screen::Menu(_) => self.title_music(),
             Screen::Select(_) | Screen::DramaticPick(_) | Screen::DramaticGuest(_) => {
                 Some(FrontMusic::CountrySelect)
             }
@@ -2681,6 +2736,7 @@ impl GameSession {
         match requested {
             Some(FrontMusic::Title) => sound::TITLE_THEME,
             Some(FrontMusic::CountrySelect) => sound::COUNTRY_SELECT,
+            Some(FrontMusic::Menu(command)) => command,
             None => sound::IDLE,
         }
     }
@@ -2877,7 +2933,9 @@ impl GameSession {
         if self.play.is_some() || self.cabinet.is_some() {
             self.front_music = None;
         }
+        self.stale_music |= self.play.is_some();
 
+        self.step_menu_alternation();
         // While a box holds the fight, the latch carries the boxes' own
         // sounds.
         let box_sound = (self.play.is_some() && fight_frame.is_none())
@@ -2948,10 +3006,12 @@ impl GameSession {
                 let screen = self.stack.last().expect("a screen");
                 let title_offset = super::draw::stamp_offset(self.title_started_at, self.frames);
                 let music = self.menu_music(screen);
-                if was_playing && music.is_some() && !self.sounds.contains(&sound::STOP_ALL) {
+                let menu_cue = matches!(music, Some(FrontMusic::Menu(_)));
+                if (was_playing || (self.stale_music && menu_cue)) && music.is_some() && !self.sounds.contains(&sound::STOP_ALL) {
                     // A higher-priority fight jingle could still own the
                     // music slot. Stop it before asking for a front-end cue.
                     self.sounds.push_back(sound::STOP_MUSIC);
+                    self.stale_music = false;
                 }
                 let frame = match screen {
                     Screen::Menu(m) => m.render_at(&font, self.title_logo.as_ref(), self.notice.as_deref(), self.frames, title_offset, self.title_art.as_ref()),

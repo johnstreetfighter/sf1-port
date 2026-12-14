@@ -211,10 +211,12 @@ fn start_opens_the_main_menu_in_every_attract_phase_and_esc_resumes_the_attract(
         assert_eq!(out.sound_latch, sound::STOP_ALL, "the attract's sound stops");
         let out = s.step(idle());
         assert_eq!(out.sound_latch, sound::STOP_SAMPLES, "then the samples stop");
-        for _ in 0..40 {
+        for i in 0..40 {
             let out = s.step(idle());
             assert_eq!(out.screen, "main menu");
-            assert_eq!(out.sound_latch, sound::IDLE, "nothing sounds on an idle menu");
+            // The menu's own tune starts once (#359), then nothing sounds.
+            let want = if i == 0 { 0x3a } else { sound::IDLE };
+            assert_eq!(out.sound_latch, want, "the menu tune starts once, then nothing sounds, frame {i}");
         }
         assert_eq!(s.attract_machine().save_snapshot(), snapshot, "the attract is paused");
         let out = s.step(back());
@@ -223,11 +225,15 @@ fn start_opens_the_main_menu_in_every_attract_phase_and_esc_resumes_the_attract(
         for _ in 0..200 {
             s.step(idle());
         }
+        // The menu's tune is stopped on a held frame before the attract
+        // resumes (#359), outside the title, so it can be one frame behind.
+        let m = s.attract_machine();
+        let behind = (paused_at + 201).checked_sub(m.state.frame).expect("not ahead");
+        assert!(behind <= 1, "at most the stop's one held frame: {behind}");
         let mut reference = PowerOnMachine::new(a.maincpu.clone());
-        for _ in 0..paused_at + 201 {
+        for _ in 0..m.state.frame {
             reference.step();
         }
-        let m = s.attract_machine();
         assert_eq!(m.state.frame, reference.state.frame);
         assert_eq!(m.work_ram(), reference.work_ram(), "resumed from frame {paused_at}");
         assert_eq!(m.task_positions(), reference.task_positions());
@@ -250,17 +256,27 @@ fn title_theme_plays_for_the_logo_and_hands_back_to_the_attract() {
     assert!(!title.overhaul_fight, "the title tune table does not enable ROM announcer replacement");
     let menu = s.step(start());
     assert_eq!(menu.screen, "main menu");
-    assert_eq!((menu.sound_latch, menu.tune_table), (sound::IDLE, true));
+    // The title theme never plays on the menu (#359): it stops, then the bonus-stage tune starts.
+    assert_eq!(menu.sound_latch, sound::STOP_MUSIC);
     assert!(!menu.overhaul_fight, "the menu tune table does not enable ROM announcer replacement");
+    let tune = s.step(idle());
+    assert_eq!((tune.screen, tune.sound_latch, tune.tune_table), ("main menu", 0x3a, false));
     let title = s.step(back());
     assert_eq!(title.screen, "attract");
-    assert_eq!((title.sound_latch, title.tune_table), (sound::IDLE, true));
+    // The menu's tune stops, and the title theme starts over (#359).
+    assert_eq!((title.sound_latch, title.tune_table), (sound::STOP_MUSIC, false));
+    let again = s.step(idle());
+    assert_eq!((again.sound_latch, again.tune_table), (sound::TITLE_THEME, true));
 
-    for _ in 1290..=1647 {
-        let out = s.step(idle());
-        assert_eq!((out.sound_latch, out.tune_table), (sound::IDLE, true));
+    // The held frame of the stop above puts the attract a frame behind (#359).
+    let mut stop = s.step(idle());
+    for _ in 0..400 {
+        if stop.sound_latch != sound::IDLE {
+            break;
+        }
+        assert_eq!((stop.sound_latch, stop.tune_table), (sound::IDLE, true));
+        stop = s.step(idle());
     }
-    let stop = s.step(idle());
     assert_eq!((stop.sound_latch, stop.tune_table), (sound::STOP_MUSIC, false));
     let ranking = s.step(idle());
     assert_eq!((ranking.sound_latch, ranking.tune_table), (0x39, false));
@@ -275,10 +291,15 @@ fn country_select_music_works_without_the_local_title_score() {
     tap(&mut s, confirm());
     let select = s.step(confirm());
     assert_eq!((select.screen, select.sound_latch), ("select", sound::CONFIRM));
+    // The menu's bonus-stage tune stops first (#359), then the country tune plays.
+    let stop = s.step(idle());
+    assert_eq!((stop.sound_latch, stop.tune_table), (sound::STOP_MUSIC, false));
     let music = s.step(idle());
     assert_eq!((music.sound_latch, music.tune_table), (sound::COUNTRY_SELECT, false));
     let back = s.step(back());
     assert_eq!((back.screen, back.sound_latch), ("single player", sound::STOP_MUSIC));
+    // Single Player is a menu too: the bonus-stage tune plays again (#359).
+    assert_eq!(s.step(idle()).sound_latch, 0x3a);
     assert_eq!(s.step(idle()).sound_latch, sound::IDLE);
 }
 

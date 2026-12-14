@@ -99,6 +99,45 @@ impl TrackFormats {
     }
 }
 
+/// One 1987 tune the main menu can play, and how long it plays before the
+/// driver loops it: both bonus-stage tunes loop for ever, so the menu
+/// alternates at the first loop point (measured on the translated music
+/// program).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct MenuTune {
+    /// The sound latch command.
+    pub command: u8,
+    /// Presented frames (60 a second) from the command to the driver's
+    /// first jump back to its loop point.
+    pub first_pass_frames: u32,
+}
+
+/// The power and timing bonus stage's tune (after Japan and England): a
+/// 3.5 s lead-in, then a 14.49 s loop, so its first loop point is at 17.99 s.
+pub const BONUS_POWER_TUNE: MenuTune = MenuTune { command: 0x3a, first_pass_frames: 1080 };
+/// The break-the-objects bonus stage's tune (after China and Thailand): no
+/// lead-in, a 22.83 s loop.
+pub const BONUS_BREAK_TUNE: MenuTune = MenuTune { command: 0x3b, first_pass_frames: 1370 };
+
+/// A choice for the main menu's music: the tunes it plays, one after the
+/// other when there are several (the last is followed by the first).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct MenuTrack {
+    /// The settings file's name for it (`menu = "..."` in `[jukebox]`).
+    pub key: &'static str,
+    /// What the Jukebox screen's MENU row shows.
+    pub label: &'static str,
+    pub tunes: &'static [MenuTune],
+}
+
+/// The menu tracks, in the order the MENU row steps through them; the first
+/// is the default. A later edition's track is one more entry here.
+pub const MENU_TRACKS: &[MenuTrack] = &[
+    MenuTrack { key: "power-timing", label: "POWER AND TIMING", tunes: &[BONUS_POWER_TUNE] },
+    MenuTrack { key: "break-objects", label: "BREAK THE OBJECTS", tunes: &[BONUS_BREAK_TUNE] },
+    MenuTrack { key: "alternate", label: "BOTH, ALTERNATING", tunes: &[BONUS_POWER_TUNE, BONUS_BREAK_TUNE] },
+];
+
 /// What a stage or a fighter is set to.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Pick {
@@ -266,11 +305,28 @@ pub struct Jukebox {
     global: Option<String>,
     stages: BTreeMap<String, Pick>,
     fighters: BTreeMap<String, Pick>,
+    /// The main menu's track: an index into [`MENU_TRACKS`].
+    menu: usize,
 }
 
 impl Jukebox {
+    /// The main menu's track (the default is the first of [`MENU_TRACKS`]).
+    pub fn menu_track(&self) -> &'static MenuTrack {
+        &MENU_TRACKS[self.menu.min(MENU_TRACKS.len() - 1)]
+    }
+
+    /// The place of the menu's track in [`MENU_TRACKS`].
+    pub fn menu_index(&self) -> usize {
+        self.menu.min(MENU_TRACKS.len() - 1)
+    }
+
+    /// Choose the menu's track by its place in [`MENU_TRACKS`], wrapping.
+    pub fn set_menu_index(&mut self, index: usize) {
+        self.menu = index % MENU_TRACKS.len();
+    }
+
     pub fn is_empty(&self) -> bool {
-        self.global.is_none() && self.stages.is_empty() && self.fighters.is_empty()
+        self.global.is_none() && self.stages.is_empty() && self.fighters.is_empty() && self.menu == 0
     }
 
     pub fn global(&self) -> Option<&str> {
@@ -366,8 +422,15 @@ impl Jukebox {
     /// who never sets a track has a file with none).
     pub fn to_toml(&self) -> String {
         let mut out = String::new();
+        let mut head = String::new();
         if let Some(file) = &self.global {
-            out.push_str(&format!("\n[{GLOBAL_TABLE}]\nglobal = {}\n", quoted(file)));
+            head.push_str(&format!("global = {}\n", quoted(file)));
+        }
+        if self.menu_index() != 0 {
+            head.push_str(&format!("menu = {}\n", quoted(self.menu_track().key)));
+        }
+        if !head.is_empty() {
+            out.push_str(&format!("\n[{GLOBAL_TABLE}]\n{head}"));
         }
         for (table, tracks) in [(STAGE_TABLE, &self.stages), (FIGHTER_TABLE, &self.fighters)] {
             if tracks.is_empty() {
@@ -387,6 +450,13 @@ impl Jukebox {
     pub fn read_line(&mut self, section: Section, name: &str, file: &str) -> Result<Option<String>, String> {
         if file.trim().is_empty() {
             return Err(format!("the track for '{name}' names no file"));
+        }
+        if section == Section::Global && name == "menu" {
+            let wanted = file.trim();
+            let at = MENU_TRACKS.iter().position(|t| t.key.eq_ignore_ascii_case(wanted));
+            let keys: Vec<&str> = MENU_TRACKS.iter().map(|t| t.key).collect();
+            self.menu = at.ok_or_else(|| format!("unknown menu track '{wanted}' (one of {})", keys.join(", ")))?;
+            return Ok(None);
         }
         let pick = Pick::parse(file);
         let (what, before) = match section {
