@@ -2468,7 +2468,7 @@ impl GameSession {
     /// and when its first pass is done move to the track's next tune. It
     /// starts over from the first tune whenever the menu is left.
     fn step_menu_alternation(&mut self) {
-        if self.play.is_some() || !matches!(self.stack.last(), Some(Screen::Menu(_))) {
+        if self.play.is_some() || !matches!(self.stack.last(), Some(Screen::Menu(_) | Screen::Online(_))) {
             self.menu_alternation = MenuAlternation::default();
             return;
         }
@@ -2492,7 +2492,9 @@ impl GameSession {
     fn menu_music(&self, screen: &Screen) -> Option<FrontMusic> {
         // The main menu plays the bonus-stage music under every preset: it
         // is the front end's, not a fight's rule (#359).
-        if matches!(screen, Screen::Menu(_)) {
+        // The Online lobby, in every state (browsing, hosting, joining, between
+        // and after matches), plays the same tune.
+        if matches!(screen, Screen::Menu(_) | Screen::Online(_)) {
             return Some(FrontMusic::Menu(self.menu_tune()));
         }
         if self.config.preset == RulesetPreset::Faithful1987 {
