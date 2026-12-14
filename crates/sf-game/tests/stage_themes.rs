@@ -677,11 +677,19 @@ fn a_theme_does_not_outlive_its_fight_into_the_menus_or_the_faithful_cabinet() {
     let end = f.pushed.last().unwrap().0 as f64 / 60.0 - 0.1;
     assert!(f.sound.wait_ready(end));
     assert!(!f.sound.has_tune_table(), "the music CPU gave the table back");
-    // And the music CPU, run on the same writes with the table, has no tune
-    // current or saved a little after the stop, before the cabinet is up.
+    // And the music CPU, run on the same writes with the table, has only
+    // the main menu's tune current (#359: the bonus stage tune 0x3a, which
+    // a plain run of that tune alone leaves in the same state) and nothing
+    // saved a little after the stop, before the cabinet is up: the stage
+    // theme is not current or saved.
     let frame = f.pushed[left + 30].0;
     let (rams, unrecovered) = sf_audio::check::music_ram_at_frame_ends(themes.program(&r.audiocpu), f.timeline(), &[frame, frame + 1, frame + 2, frame + 3]);
     assert!(unrecovered.is_empty());
     let (_, _, ram) = rams.iter().find(|(_, idle, _)| *idle).expect("an idle frame end");
-    assert_eq!((ram[0x11], ram[0x12]), (0, 0), "no tune is current or saved");
+    let mut menu_only = LatchTimeline::default();
+    menu_only.push_frame(10, 0x3a, 0, IRQ_LATENCY_MID);
+    let (plain, _) = sf_audio::check::music_ram_at_frame_ends(themes.program(&r.audiocpu), menu_only, &[100, 101, 102, 103]);
+    let (_, _, plain_ram) = plain.iter().find(|(_, idle, _)| *idle).expect("an idle frame end");
+    assert_eq!((ram[0x11], ram[0x12]), (plain_ram[0x11], plain_ram[0x12]), "only the menu tune is current, and no tune is saved");
+    assert_eq!((ram[0x11], ram[0x12]), (8, 0), "the menu tune's state, not the stage theme's");
 }
