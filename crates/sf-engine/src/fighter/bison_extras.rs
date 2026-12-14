@@ -146,6 +146,11 @@ impl Bus<'_> {
             (_, Some(s), _) if ready(QUARTER_BACK) => (INFERNO, s),
             _ => return false,
         };
+        // A full back charge fires his Crusher or Knee Press on the
+        // forward, though a `236` rolled into it (`1 2 3 6`) completes too.
+        if matches!(mv, SHOT | BLAST) && self.bison_back_charged(ps) {
+            return false;
+        }
         // One Psycho Shot of his on the screen at a time: the press is the
         // normal it would be without the motion.
         if mv == SHOT && self.bison_shot_out(ps) {
@@ -223,6 +228,60 @@ impl Bus<'_> {
             INFERNO_TILE => Some(ProjectileKind::BisonInferno),
             _ => None,
         }
+    }
+
+    /// Whether his Inferno strike `s` may hit `t` though `t` still reels
+    /// from the strike before (BC4b, #345): under the era styles' combo
+    /// rules each pillar strike juggles an opponent it knocked into the
+    /// air, one hit a strike; under the 1987 rules (no era side) a reeling
+    /// fighter stays untouchable.
+    pub(super) fn bison_inferno_juggles(&self, s: u16, t: u16) -> bool {
+        use sf_video::move_effects::signature::ProjectileKind;
+        self.bison_strike_kind(s) == Some(ProjectileKind::BisonInferno)
+            && self.era_side(self.el(t, 0x38)).is_some()
+            && self.airborne_reaction(t)
+    }
+
+    /// His Inferno strike hit `other` (`hit`): under the era styles' combo
+    /// rules the pillar holds him where it caught him, as SFV's does, his
+    /// reaction's push back stopped, so the strikes after it reach him.
+    pub(super) fn bison_strike_landed(&mut self, other: u16, kind: sf_video::move_effects::signature::ProjectileKind, hit: bool) {
+        use sf_video::move_effects::signature::ProjectileKind;
+        if hit && kind == ProjectileKind::BisonInferno && self.era_side(self.el(other, 0x38)).is_some() {
+            self.set_eb(other, 0x15, 0);
+        }
+    }
+
+    /// His Blast or Inferno strike `s` met the opponent (BC4b, #345): under
+    /// the move effects its burst or pillar burns its `left` active frames
+    /// on, hit or guarded, and a hit (`hit`, with whether the strike turned
+    /// into its spark) sparks as his other heavy hits do, the overhaul's
+    /// heavy spark in place of the ROM's.
+    pub(super) fn record_bison_strike_contact(
+        &mut self,
+        s: u16,
+        kind: sf_video::move_effects::signature::ProjectileKind,
+        left: u8,
+        centre: (u16, u16),
+        hit: Option<bool>,
+    ) {
+        if !self.move_effects_for(self.el(s, 0x20)) {
+            return;
+        }
+        self.keep_bison_burst(s, kind, left, centre);
+        if let Some(transformed) = hit {
+            self.record_projectile_hit_spark(s, Some(sf_video::move_effects::signature::ImpactKind::HeavyHit), transformed);
+        }
+    }
+
+    /// Whether `ps` holds a full back charge (or one let go of within its
+    /// window): forward and a button then fire his Psycho Crusher or Double
+    /// Knee Press, which win over a `236` rolled into the forward.
+    fn bison_back_charged(&self, ps: u32) -> bool {
+        self.player_slot_index(ps).is_some_and(|i| {
+            let c = self.toggle_state.charge[i];
+            c.back >= crate::data_bank::CHARGE_FRAMES || c.back_left > 0
+        })
     }
 
     /// Whether `move_id` of `ps` is his Psycho Shot.

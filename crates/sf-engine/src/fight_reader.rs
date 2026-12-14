@@ -218,6 +218,10 @@ pub(crate) struct MoveEffectCues {
     /// Birdie's Break Time leftovers on the floor (#279), by floor slot.
     pub floor: [Option<FighterAccent>; crate::fighter::floor::FLOOR_SLOTS],
     pub signature_flights: [Option<SignatureFlight>; 12],
+    /// M. Bison's Blast and Inferno strikes by effect slot (BC4b, #345): the
+    /// burst or pillar, its x plus the camera, and the active frames it has
+    /// left, so one that hits burns on over its spark.
+    pub bison_bursts: [Option<(SignatureFlight, u8)>; 12],
     pub signature_impacts: [Option<SignatureImpact>; 12],
     pub zanei_rush: [bool; 2],
     pub zanei_hits: [Option<SignatureImpact>; 2],

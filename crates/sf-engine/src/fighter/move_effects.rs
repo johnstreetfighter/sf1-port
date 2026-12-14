@@ -58,11 +58,13 @@ impl Bus<'_> {
 
     pub(crate) fn begin_move_effects(&mut self, in_fight: bool) -> [Option<bool>; 2] {
         let native_sparks = self.toggle_state.era.move_effects.native_sparks;
+        let bison_bursts = self.toggle_state.era.move_effects.bison_bursts;
         self.toggle_state.era.move_effects = MoveEffectCues::default();
         if !self.move_effects_enabled() {
             return [None; 2];
         }
         self.toggle_state.era.move_effects.native_sparks = native_sparks;
+        self.toggle_state.era.move_effects.bison_bursts = bison_bursts;
         if !in_fight {
             return [None; 2];
         }
@@ -141,6 +143,7 @@ impl Bus<'_> {
         for (index, spark) in cues.native_sparks.iter_mut().enumerate() {
             *spark &= self.eb(0x100 + 0x40 * index as u16, 8) != 0;
         }
+        let bison_bursts = std::mem::take(&mut cues.bison_bursts);
         for (index, kind) in self
             .toggle_state
             .era
@@ -166,6 +169,18 @@ impl Bus<'_> {
             let (x, y) = self.effect_screen_point(i32::from(x as i16), i32::from(y as i16));
             let flip = (self.ew(slot, 2) & 0x100 != 0) ^ flipped;
             cues.signature_flights[index] = Some(SignatureFlight { kind, x, y, flip });
+        }
+        // His Blast or Inferno strike that hit turned into its spark: the
+        // burst or pillar burns on, under the spark, for the active frames
+        // it had left ([`Self::keep_bison_burst`]).
+        for (index, burst) in bison_bursts.into_iter().enumerate() {
+            let Some((flight, left)) = burst.filter(|&(_, left)| left > 0) else { continue };
+            if cues.signature_flights[index].is_some() {
+                continue;
+            }
+            let x = flight.x - cues.camera_x;
+            cues.signature_flights[index] = Some(SignatureFlight { x, ..flight });
+            cues.bison_bursts[index] = Some((flight, left - 1));
         }
         // Contacts are captured before a projectile can transform or the camera can move.
         for impact in cues
@@ -429,6 +444,21 @@ impl Bus<'_> {
             i32::from(x as i16) + i32::from(self.rw(CAMERA)),
             i32::from(y as i16),
         )
+    }
+
+    /// Keep drawing M. Bison's Blast or Inferno strike in effect slot `s`
+    /// (centred at `centre`) for the `left` frames of it to come, the one
+    /// that hit included, once the hit has turned it into its spark (BC4b,
+    /// #345).
+    pub(super) fn keep_bison_burst(&mut self, s: u16, kind: ProjectileKind, left: u8, centre: (u16, u16)) {
+        let Some(index) = crate::era_fight::projectile_index(s) else { return };
+        let camera = i32::from(self.rw(CAMERA));
+        let flipped = *self.flip_screen;
+        let camera_x = if flipped { -camera } else { camera };
+        let (x, y) = self.effect_screen_point(i32::from(centre.0 as i16), i32::from(centre.1 as i16));
+        let flip = (self.ew(s, 2) & 0x100 != 0) ^ flipped;
+        let flight = SignatureFlight { kind, x: x + camera_x, y, flip };
+        self.toggle_state.era.move_effects.bison_bursts[index] = Some((flight, left));
     }
 
     pub(super) fn hide_move_effect_spark(&mut self, slot: Option<u16>) {

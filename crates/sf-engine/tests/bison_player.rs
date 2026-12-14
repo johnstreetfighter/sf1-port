@@ -2329,3 +2329,153 @@ fn under_definitive_overhaul_his_psycho_strikes_burn_purple() {
         assert!(purple > 300, "{name}: {purple} purple pixels at the most");
     }
 }
+
+/// A full back charge then forward and a punch is his Psycho Crusher, even
+/// when the forward ends a rolled `236` (`1`, `2`, `3`, `6`); `236` and a
+/// punch is his Psycho Shot only without a full charge. The same for the
+/// kicks: the Double Knee Press over the Psycho Blast.
+#[test]
+fn a_full_back_charge_rolled_through_236_is_still_his_charge_special() {
+    let Some(l) = local_roms() else { return };
+    let start = apart(&l);
+    const DOWN_BACK: &[usize] = &[DOWN, LEFT];
+    for (b, charged_id, motion_id) in [(0, 0x1a, extras::SHOT), (2, 0x1a, extras::SHOT), (3, 0x1b, extras::BLAST), (5, 0x1b, extras::BLAST)] {
+        for (name, held, roll) in [
+            ("[4] 1 2 3 6", &[LEFT][..], vec![hold(DOWN_BACK), hold(&[DOWN]), hold(&[DOWN, RIGHT]), press(&[RIGHT], b), press(&[RIGHT], b)]),
+            ("[1] 2 3 6", DOWN_BACK, vec![hold(&[DOWN]), hold(&[DOWN, RIGHT]), press(&[RIGHT], b), press(&[RIGHT], b)]),
+        ] {
+            for (frames, want) in [(64, charged_id), (30, motion_id)] {
+                let mut s = start.clone();
+                charge(&mut s, held, frames);
+                let mut ids = BTreeSet::new();
+                for i in roll.iter().copied().chain(std::iter::repeat_n(idle(), 6)) {
+                    s.step(i);
+                    ids.insert(p1(&s).move_id);
+                }
+                let other = if want == charged_id { motion_id } else { charged_id };
+                assert!(ids.contains(&want) && !ids.contains(&other), "{name} button {b}, charged {frames}: want {want:#04x}, {ids:x?}");
+            }
+        }
+    }
+}
+
+/// Under the overhaul presets (combos on) every strike of his Inferno
+/// lands, where Classic Competitive's 1987 rule lands only the first on a
+/// reeling opponent.
+#[test]
+fn under_the_overhaul_every_inferno_strike_lands() {
+    let Some(l) = local_roms() else { return };
+    let definitive_near = {
+        let mut s = local_at_loop(definitive(&l), 240);
+        for _ in 0..90 {
+            s.step(hold(&[RIGHT]));
+        }
+        for _ in 0..4 {
+            s.step(idle());
+        }
+        s
+    };
+    for (name, start) in [("Classic", point_blank(&l)), ("Definitive", definitive_near)] {
+        for (b, strikes) in [(0, 3), (1, 4), (2, 5)] {
+            let mut s = start.clone();
+            let inputs = motion(QCB, &[b]);
+            let (mut drops, mut last) = (0, s.fight().unwrap().fight_read().fighters[1].health);
+            for n in 0..90 {
+                s.step(inputs.get(n).copied().unwrap_or(idle()));
+                let h = s.fight().unwrap().fight_read().fighters[1].health;
+                drops += usize::from(h < last);
+                last = h;
+            }
+            let want = if name == "Classic" { 1 } else { strikes };
+            assert_eq!(drops, want, "{name} button {b}: strikes that land");
+        }
+    }
+}
+
+/// His Blast's and Inferno's hits spark as his other hits do: under
+/// Classic the ROM's heavy spark (his standing fierce's tiles and row);
+/// under the Definitive Overhaul the overhaul's heavy hit spark drawn over
+/// the burst or pillar, which plays its active frames as on a whiff, and
+/// no ROM spark.
+#[test]
+fn his_blast_and_inferno_hits_spark_as_his_other_hits() {
+    let Some(l) = local_roms() else { return };
+    // Classic: the effect a hit leaves, by tile and palette row.
+    let spark_of = |s: &GameSession| -> Option<(u16, u16)> {
+        let o = &s.fight_machine().unwrap().state.objectram;
+        (0..12).map(|k| 0x100 + 0x40 * k).find(|&e| o[e + 8] != 0 && o[e + 0xe] == 0).map(|e| (u16::from_be_bytes([o[e], o[e + 1]]), u16::from_be_bytes([o[e + 2], o[e + 3]]) & 0xf))
+    };
+    let near = point_blank(&l);
+    let first_spark = |inputs: Vec<FrameInputs>| {
+        let mut s = near.clone();
+        (0..40).find_map(|n| {
+            s.step(inputs.get(n).copied().unwrap_or(idle()));
+            spark_of(&s)
+        })
+    };
+    let fierce = first_spark(vec![press(&[], 2), press(&[], 2)]).expect("his fierce sparks");
+    for (name, inputs) in [("Blast", motion(QCF, &[5])), ("Inferno", motion(QCB, &[2]))] {
+        assert_eq!(first_spark(inputs), Some(fierce), "Classic {name}: his fierce's spark");
+    }
+
+    // Definitive.
+    const PURPLE: [u32; 6] = [0xffcc77ee, 0xff552299, 0xffaa33dd, 0xffeeccee, 0xff8833dd, 0xffddaaff];
+    const HEAVY: [u32; 4] = [0xffee8941, 0xffffd387, 0xfffff5cf, 0xff883a2a];
+    const ROM_SPARK_GREEN: u32 = 0xffaaee00;
+    let s = to_fight_screen(definitive(&l));
+    let assets = s.fight_assets().unwrap();
+    let pad = |dirs: &[usize], buttons: &[usize]| {
+        let mut p = sf_engine::front::PlayerInputs::default();
+        dirs.iter().for_each(|&d| p.directions[d] = true);
+        buttons.iter().for_each(|&b| p.buttons[b] = true);
+        p
+    };
+    let idle_pad = sf_engine::front::PlayerInputs::default();
+    let mut far = s.fight().unwrap().clone();
+    let mut standing = 0;
+    for _ in 0..1200 {
+        far.step(assets, idle_pad, idle_pad, false);
+        standing = if far.fight_read().fighters[0].move_id == 0x01 { standing + 1 } else { 0 };
+        if standing == 30 {
+            break;
+        }
+    }
+    let mut near = far.clone();
+    for _ in 0..90 {
+        near.step(assets, pad(&[RIGHT], &[]), idle_pad, false);
+    }
+    for _ in 0..4 {
+        near.step(assets, idle_pad, idle_pad, false);
+    }
+    // (frames the purple shows, the most heavy-spark pixels, ROM-spark green pixels, Ken hit)
+    let play = |start: &sf_engine::front::fight::Fight, dirs: [&[usize]; 3], b: usize| {
+        let mut preview = start.clone();
+        let mut stock = preview.clone();
+        stock.set_stock_move_effects(true);
+        let health = preview.fight_read().fighters[1].health;
+        let inputs = [pad(dirs[0], &[]), pad(dirs[1], &[]), pad(dirs[2], &[b]), pad(dirs[2], &[b])];
+        let (mut purple, mut heavy, mut green) = (0, 0, 0);
+        for n in 0..60 {
+            let p1 = inputs.get(n).copied().unwrap_or(idle_pad);
+            let with = preview.step(assets, p1, idle_pad, false);
+            let without = stock.step(assets, p1, idle_pad, false);
+            let diff = || with.frame.argb.iter().zip(&without.frame.argb).filter(|(x, y)| x != y).map(|(x, _)| *x);
+            purple += usize::from(diff().filter(|c| PURPLE.contains(c)).count() > 100);
+            heavy = heavy.max(diff().filter(|c| HEAVY.contains(c)).count());
+            green += with.frame.argb.iter().filter(|&&c| c == ROM_SPARK_GREEN).count();
+        }
+        (purple, heavy, green, preview.fight_read().fighters[1].health < health)
+    };
+    let (_, fierce_heavy, fierce_green, hit) = play(&near, [&[], &[], &[]], 2);
+    assert!(hit && fierce_heavy > 20 && fierce_green == 0, "his fierce: {fierce_heavy} heavy, {fierce_green} green");
+    let (whiff, ..) = play(&far, QCF, 5);
+    assert_eq!(whiff, 10, "a whiffed Blast burns its 10 active frames");
+    for (name, dirs, b) in [("Blast", QCF, 5), ("Inferno", QCB, 2)] {
+        let (purple, heavy, green, hit) = play(&near, dirs, b);
+        assert!(hit, "{name} hits");
+        assert!(heavy > 20, "{name}: the heavy spark, {heavy} pixels");
+        assert_eq!(green, 0, "{name}: no ROM spark");
+        let want = if name == "Blast" { 10 } else { 15 };
+        assert_eq!(purple, want, "{name}: its active frames burn on a hit");
+    }
+}

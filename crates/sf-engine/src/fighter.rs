@@ -2253,7 +2253,11 @@ impl Bus<'_> {
     fn bank_effect_hit(&mut self, s: u16, rec: u32) {
         let attack_x = self.effect_centre(s).0;
         let era = self.era_projectile(s);
-        if self.era_projectile_hit(s) {
+        // M. Bison's Blast or Inferno strike: what it is, the frames it has
+        // left (this one too) and where it burns, before the hit turns it.
+        let bison_strike = self.bison_strike_kind(s).map(|kind| (kind, self.eb(s, 9).saturating_add(1), self.effect_centre(s)));
+        let transformed = self.era_projectile_hit(s);
+        if transformed {
             self.transform_effect(s, self.rl(rec + 0xc));
         }
         let owner_ps = self.el(s, 0x20);
@@ -2275,7 +2279,11 @@ impl Bus<'_> {
         };
         self.damage_with_source(me, dmg, is_blocked, Some(era));
         // The bank specifies its own impact, such as the Kiai Shot breakup.
-        self.react_projectile(me, other, entry, HitSource::projectile(is_blocked), air_block);
+        let reacted = self.react_projectile(me, other, entry, HitSource::projectile(is_blocked), air_block);
+        if let Some((kind, left, centre)) = bison_strike {
+            self.bison_strike_landed(other, kind, reacted);
+            self.record_bison_strike_contact(s, kind, left, centre, reacted.then_some(transformed));
+        }
     }
 
     /// 0x45630: the CPU opponent's follow-up decision, called at the end of
@@ -5067,7 +5075,7 @@ impl Bus<'_> {
         let juggle = if era.st_ryu_shinku_age.is_some() && self.st_new_ken(t) {
             self.st_ryu_air_juggle_allowed(t, 5)
         } else {
-            self.era_can_juggle(t, limit)
+            self.era_can_juggle(t, limit) || self.bison_inferno_juggles(s, t)
         };
         if (self.eb(t, 0xf) & 8 != 0 || (era.hits_remaining != 0 && self.airborne_reaction(t))) && !juggle {
             return false;
