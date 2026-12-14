@@ -162,7 +162,7 @@ fn main() {
     #[cfg(windows)]
     {
         let live_log = args.iter().any(|arg| arg == "--console");
-        if live_log || matches!(command, Some("--version" | "-V" | "smoke")) {
+        if live_log || matches!(command, Some("--version" | "-V" | "smoke" | "pads")) {
             open_diagnostic_console(live_log);
         }
     }
@@ -172,6 +172,9 @@ fn main() {
     }
     if command == Some("smoke") {
         std::process::exit(smoke(&args));
+    }
+    if command == Some("pads") {
+        std::process::exit(pads_probe(&args));
     }
     let normal_app_dir = files::app_dir();
     let evil_ryu_playtest = args.iter().find_map(|arg| match arg.as_str() {
@@ -919,6 +922,33 @@ fn save_replays(session: &mut GameSession, app_dir: &Path, log: &mut Log) {
             log.line("replays", &error.to_string());
         }
     }
+}
+
+/// `sf-game pads [--seconds N] [--no-env-mappings]`: the pad probe, with
+/// no window and no ROMs. It prints the SDL variables Steam sets, each pad
+/// `gilrs` sees and every event it reports, for N seconds (30 by default).
+/// `--no-env-mappings` keeps `gilrs` from reading `SDL_GAMECONTROLLERCONFIG`.
+fn pads_probe(args: &[String]) -> i32 {
+    let mut seconds = 30;
+    let mut env_mappings = true;
+    let mut rest = args.iter().skip(2);
+    while let Some(arg) = rest.next() {
+        match arg.as_str() {
+            "--seconds" => match rest.next().and_then(|n| n.parse::<u64>().ok()) {
+                Some(n) => seconds = n,
+                None => {
+                    eprintln!("--seconds needs a whole number of seconds");
+                    return 2;
+                }
+            },
+            "--no-env-mappings" => env_mappings = false,
+            other => {
+                eprintln!("unknown argument {other}; usage: sf-game pads [--seconds N] [--no-env-mappings]");
+                return 2;
+            }
+        }
+    }
+    sf_host::pads::probe::run(seconds, env_mappings)
 }
 
 /// The host smoke check: the pads connected; the GPU window at 2x, every

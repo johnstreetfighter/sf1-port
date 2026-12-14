@@ -10,6 +10,8 @@ use std::time::{Duration, Instant};
 
 use gilrs::{Axis, Button, EventType, GamepadId, Gilrs};
 
+pub mod probe;
+
 /// How long the backend gets at start to report the pads already plugged
 /// in. Windows Gaming Input reports them as connection events a moment
 /// after it starts (a DualShock 4 over USB took 41 ms), not at once.
@@ -305,7 +307,14 @@ impl PadReader {
         match self.slots.connect(id) {
             Some(n) => {
                 self.names[n] = Some(name.to_owned());
-                self.notes.push(format!("PAD {} seen: {name}", n + 1));
+                // The ids and mapping source, for a pad seen that never
+                // claims a side: `28de:11ff, mapping SdlMappings`.
+                let details = self
+                    .gilrs
+                    .as_ref()
+                    .map(|g| format!(" ({})", probe::ids_and_mapping(&g.gamepad(handle))))
+                    .unwrap_or_default();
+                self.notes.push(format!("PAD {} seen: {name}{details}", n + 1));
             }
             None => self.notes.push(format!("a third pad is ignored: {name}")),
         }
