@@ -1,6 +1,6 @@
 # The CPU's ceiling and automated combo discovery
 
-Date: 2026-12-14. Status: **draft, for the maintainer's approval.** Decided in conversation with the maintainer the same day. Calls marked *(Claude's call)* are mine.
+Date: 2026-12-14. Status: **approved by the maintainer, 2026-12-14.** Decided in conversation with the maintainer the same day. Calls marked *(Claude's call)* are mine.
 
 ## Intent
 

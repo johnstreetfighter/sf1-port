@@ -253,6 +253,18 @@ _Avoid_: bot, AI off, sparring partner
 The overhaul's CPU opponent, which plays like a person through Player 2's pad: it decides from what the screen shows, seen after a human reaction delay, presses the same stick and buttons a player would, and never reads the opponent's inputs. The Gameplay tab's difficulty sets its delay, how often it chooses well and how cleanly it enters specials. Training's CPU under the overhaul presets; Faithful 1987 keeps Capcom's CPU.
 _Avoid_: AI, bot, Capcom's CPU (the 1987 routines), utility CPU (the old practice model's)
 
+**Superhuman**:
+The Fair CPU's top difficulty, after Very Hard: it reacts on the first frame an opponent's move is drawn and never fumbles, but still sees only the screen and never reads inputs.
+_Avoid_: unrestricted, cheat CPU, max difficulty
+
+**Rating ladder**:
+The headless tool that plays CPU versions against a league of past and deliberately skewed versions and rates them, so "stronger" is measured rather than guessed.
+_Avoid_: benchmark, Elo test
+
+**Combo searcher**:
+The tool that finds combo and setup routes by saving the moment a hit lands and trying every action the frame data allows; its finds become combo trials only once the maintainer approves them.
+_Avoid_: combo bot, solver
+
 **Situation**:
 Which state the Fair CPU judges the fight to be in at a moment, such as neutral, it hit, it was blocked, the opponent is knocked down, or defending. It chooses only among that situation's game plans.
 _Avoid_: state (the fighter's state byte), phase, mode
