@@ -67,8 +67,8 @@ fn attract_music_stops_under_the_menu_and_cursor_and_confirm_sound() {
     let menu_latches: Vec<_> = latches.iter().filter(|(f, l)| *f >= 2300 && *l != sound::IDLE).collect();
     assert_eq!(
         menu_latches,
-        [&(2300, sound::STOP_ALL), &(2301, sound::STOP_SAMPLES), &(2421, sound::CURSOR), &(2501, sound::CONFIRM)],
-        "the menus send only the stop and their two effects"
+        [&(2300, sound::STOP_ALL), &(2301, sound::STOP_SAMPLES), &(2302, 0x3a), &(2421, sound::CURSOR), &(2501, sound::CONFIRM)],
+        "the menus send the stop, the menu's own tune (#359: the bonus stage tune 0x3a) and their two effects"
     );
 
     let out = capture.into_samples();
@@ -79,9 +79,9 @@ fn attract_music_stops_under_the_menu_and_cursor_and_confirm_sound() {
     let confirm = rms(&out, 2502, 2540, FIRST);
     println!("rms: music {music:.5}, menu idle {silence:.6}, cursor {cursor:.5}, after {after_cursor:.6}, confirm {confirm:.5}");
     assert!(music > 0.01, "the attract's music plays before the menu ({music})");
-    assert!(silence < 0.001, "the attract's sound stops under the menu ({silence})");
+    assert!(silence > 0.005, "the attract's sound stops and the menu's own tune plays ({silence})");
     assert!(cursor > 0.005, "cursor movement sounds effect 0x09 ({cursor})");
-    assert!(after_cursor < 0.001, "the effect ends and the menu is silent again ({after_cursor})");
+    assert!(after_cursor > 0.005, "the effect ends and the menu's tune plays on ({after_cursor})");
     assert!(confirm > 0.005, "confirm sounds effect 0x0f ({confirm})");
 }
 
@@ -151,18 +151,22 @@ fn title_theme_carries_into_the_menu_and_gives_way_to_the_country_select_tune() 
         latches.iter().filter_map(|&(frame, latch)| (cmd == latch).then_some(frame)).collect::<Vec<_>>()
     };
     let title_starts = starts(sound::TITLE_THEME);
-    assert_eq!(title_starts.len(), 2, "one start at the title and one after character select");
+    // #359: the menus play the bonus stage tune (0x3a), never the title theme.
+    assert_eq!(title_starts.len(), 1, "the title theme starts once, at the title");
     assert!((1288..1293).contains(&title_starts[0]), "{title_starts:?}");
-    assert!((1740..1746).contains(&title_starts[1]), "{title_starts:?}");
+    let menu_starts = starts(0x3a);
+    assert_eq!(menu_starts.len(), 2, "the menu tune starts when the menu opens and again after character select: {menu_starts:?}");
+    assert!((1500..1506).contains(&menu_starts[0]), "{menu_starts:?}");
+    assert!((1740..1746).contains(&menu_starts[1]), "{menu_starts:?}");
     let country_starts = starts(sound::COUNTRY_SELECT);
     assert_eq!(country_starts.len(), 1);
     assert!((1620..1626).contains(&country_starts[0]), "{country_starts:?}");
-    for (enter, start) in [(1620, country_starts[0]), (1740, title_starts[1])] {
+    for (enter, start) in [(1500, menu_starts[0]), (1620, country_starts[0]), (1740, menu_starts[1])] {
         assert!(latches.iter().any(|&(f, l)| (enter..start).contains(&f) && l == sound::STOP_MUSIC),
             "stop the old tune before starting the next at {start}");
     }
-    assert!(latches.iter().all(|&(f, latch)| !(1500..1620).contains(&f) || !matches!(latch, sound::STOP_ALL | sound::STOP_MUSIC)),
-        "the title cue plays through opening the main menu and its submenu");
+    assert!(latches.iter().all(|&(f, latch)| !(1510..1620).contains(&f) || !matches!(latch, sound::STOP_ALL | sound::STOP_MUSIC)),
+        "the menu tune plays through opening the submenu");
 
     let samples = capture.into_samples();
     for (first, last, screen) in [(1350, 1390, "title"), (1510, 1540, "main menu"), (1580, 1600, "submenu"),
@@ -188,6 +192,5 @@ fn title_theme_carries_into_the_menu_and_gives_way_to_the_country_select_tune() 
     let select = title_pitch(1660);
     let returned = title_pitch(1820);
     println!("title pitch amplitude: menu {main:.6}, select {select:.6}, returned {returned:.6}");
-    assert!(main > 0.005 && returned > 0.005, "the title's test pitch plays in the main menu");
-    assert!(select < main.min(returned) / 10.0, "the title's test pitch is gone at character select");
+    assert!(main < 0.002 && returned < 0.002 && select < 0.002, "the title's test pitch plays in no menu (#359)");
 }
