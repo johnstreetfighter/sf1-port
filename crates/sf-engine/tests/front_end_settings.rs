@@ -176,16 +176,16 @@ fn move_inputs_cycles_arrows_numpad_words_and_reset_tab_puts_it_back() {
 }
 
 #[test]
-fn aspect_cycles_true_integer_square_and_reset_tab_puts_it_back() {
+fn aspect_cycles_true_integer_square_fill_and_reset_tab_puts_it_back() {
     let mut s = at_label(2, "ASPECT");
     let mut seen = vec![s.value(s.row())];
-    for _ in 0..3 {
+    for _ in 0..4 {
         assert_eq!(s.apply(MenuInput::Right), Some(Transition::ValueChanged));
         seen.push(s.value(s.row()));
     }
-    assert_eq!(seen, ["TRUE 4:3", "4:3 INTEGER", "SQUARE PIXELS", "TRUE 4:3"]);
+    assert_eq!(seen, ["TRUE 4:3", "4:3 INTEGER", "SQUARE PIXELS", "FILL", "TRUE 4:3"]);
     assert_eq!(s.apply(MenuInput::Left), Some(Transition::ValueChanged));
-    assert_eq!(s.settings().aspect, Aspect::Square, "left wraps back");
+    assert_eq!(s.settings().aspect, Aspect::Fill, "left wraps back");
     assert_eq!(s.apply(MenuInput::Confirm), Some(Transition::ValueChanged));
     assert_eq!(s.settings().aspect, Aspect::True4x3, "confirm steps on");
     s.apply(MenuInput::Right);
@@ -660,12 +660,12 @@ fill_meters = false
     assert!(first.fullscreen && first.vsync && first.frame_delay_ms == 0 && first.scale == 3);
     assert_eq!((first.aspect, first.crt_look.as_str()), (Aspect::True4x3, "arcade_cabinet"));
     assert_eq!(MatchConfig::default().preset, RulesetPreset::DefinitiveOverhaul, "gameplay defaults untouched");
-    // A settings file from before `aspect` loads TRUE 4:3; the three values
+    // A settings file from before `aspect` loads TRUE 4:3; the four values
     // round-trip by their file names; a stray value is refused.
     let old: String = settings.to_toml().lines().filter(|l| !l.starts_with("aspect")).map(|l| l.to_owned() + "\n").collect();
     assert_eq!(Settings::from_toml(&old).unwrap(), Settings { aspect: Aspect::True4x3, ..settings.clone() });
     assert_eq!(Settings::default().aspect, Aspect::True4x3);
-    for (aspect, name) in [(Aspect::True4x3, "true_4_3"), (Aspect::Integer4x3, "integer_4_3"), (Aspect::Square, "square")] {
+    for (aspect, name) in [(Aspect::True4x3, "true_4_3"), (Aspect::Integer4x3, "integer_4_3"), (Aspect::Square, "square"), (Aspect::Fill, "fill")] {
         let s = Settings { aspect, ..settings.clone() };
         assert!(s.to_toml().contains(&format!("aspect = \"{name}\"")));
         assert_eq!(Settings::from_toml(&s.to_toml()), Ok(s));
@@ -734,7 +734,7 @@ fn the_aspect_row_changes_the_picture_at_once_and_is_saved_on_leaving() {
         tap(&mut s, with(|i| i.p1.directions[2] = true));
     }
     // Each press shows in the very step that takes it, the file untouched.
-    for want in [Aspect::Integer4x3, Aspect::Square, Aspect::True4x3] {
+    for want in [Aspect::Integer4x3, Aspect::Square, Aspect::Fill, Aspect::True4x3] {
         s.step(with(|i| i.p1.directions[0] = true));
         assert_eq!(s.live_aspect(), want, "applies in the step that changes it");
         assert_eq!(s.settings().aspect, Aspect::True4x3, "not saved until Settings is left");

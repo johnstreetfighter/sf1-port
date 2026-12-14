@@ -266,7 +266,9 @@ pub fn default_looks() -> Vec<LookName> {
 
 /// The shape of the picture: the 1987 cabinet's 4:3 tube showed each game
 /// pixel 7/9 as wide as it was tall (ADR 0010). The vertical scale is a
-/// whole number in every mode; the host's `picture_rect` places it.
+/// whole number in every mode but `Fill`, which gives it up on a surface
+/// the player has sized (fullscreen, or a resized window); the host's
+/// `picture_rect` places it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Aspect {
     /// Width is height times 4/3, the one non-integer scale.
@@ -276,10 +278,14 @@ pub enum Aspect {
     Integer4x3,
     /// Each pixel as wide as it is tall.
     Square,
+    /// True 4:3 scaled to the surface's full height (ticket #352): at a
+    /// window's own size it is `True4x3`; on a bigger surface the rows are
+    /// no longer a whole number of screen rows tall, and are smoothed.
+    Fill,
 }
 
 impl Aspect {
-    pub const ALL: [Aspect; 3] = [Aspect::True4x3, Aspect::Integer4x3, Aspect::Square];
+    pub const ALL: [Aspect; 4] = [Aspect::True4x3, Aspect::Integer4x3, Aspect::Square, Aspect::Fill];
 
     /// The Video tab value, in the ROM font's character set.
     pub const fn label(self) -> &'static str {
@@ -287,6 +293,7 @@ impl Aspect {
             Aspect::True4x3 => "TRUE 4:3",
             Aspect::Integer4x3 => "4:3 INTEGER",
             Aspect::Square => "SQUARE PIXELS",
+            Aspect::Fill => "FILL",
         }
     }
 
@@ -295,6 +302,7 @@ impl Aspect {
             Aspect::True4x3 => "true_4_3",
             Aspect::Integer4x3 => "integer_4_3",
             Aspect::Square => "square",
+            Aspect::Fill => "fill",
         }
     }
 
@@ -664,7 +672,7 @@ impl Settings {
                     s.aspect = unquoted(v)
                         .as_deref()
                         .and_then(Aspect::from_slug)
-                        .ok_or_else(|| format!("line {n}: expected \"true_4_3\", \"integer_4_3\" or \"square\" for '{k}'"))?;
+                        .ok_or_else(|| format!("line {n}: expected \"true_4_3\", \"integer_4_3\", \"square\" or \"fill\" for '{k}'"))?;
                 }
                 "move_inputs" => {
                     s.move_inputs = unquoted(v)

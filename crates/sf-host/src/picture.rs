@@ -36,18 +36,30 @@ pub struct PictureRect {
 impl PictureRect {
     /// Whether every game pixel is a whole number of surface pixels wide,
     /// so the picture needs no horizontal resampling.
-    pub fn crisp(&self) -> bool {
+    pub fn crisp_across(&self) -> bool {
         self.size.0 % WIDTH as u32 == 0
+    }
+
+    /// Whether every game row is a whole number of surface rows tall, so
+    /// the picture needs no vertical resampling. Always so but in `Fill`.
+    pub fn crisp_down(&self) -> bool {
+        self.size.1 % HEIGHT as u32 == 0
+    }
+
+    /// Whether the picture needs no resampling either way.
+    pub fn crisp(&self) -> bool {
+        self.crisp_across() && self.crisp_down()
     }
 }
 
 /// The picture's width at vertical scale `scale`: height times 4/3 for true
 /// 4:3 (rounded), 7/9 of `scale` wide a pixel (rounded) for 4:3 integer,
-/// `scale` wide for square pixels.
+/// `scale` wide for square pixels. `Fill` is true 4:3: a window at its own
+/// size is a whole-number scale; only a surface the player sized differs.
 pub fn picture_width(scale: u32, aspect: Aspect) -> u32 {
     let (w, h) = (WIDTH as u32, HEIGHT as u32);
     match aspect {
-        Aspect::True4x3 => (h * scale * 4 + 1) / 3,
+        Aspect::True4x3 | Aspect::Fill => (h * scale * 4 + 1) / 3,
         Aspect::Integer4x3 => w * ((scale * 7 + 4) / 9).max(1),
         Aspect::Square => w * scale,
     }
@@ -57,8 +69,17 @@ pub fn picture_width(scale: u32, aspect: Aspect) -> u32 {
 /// is the largest whole number that fits the height and, for true 4:3 and
 /// square pixels, the width (at least 1). In 4:3 integer the width steps down
 /// a whole number of pixels from the nearest to 7/9 of the scale until it
-/// fits.
+/// fits. `Fill` takes the surface's whole height at true 4:3 width, so its
+/// rows are not a whole number of surface rows tall (`scale` is the whole
+/// number each row has at least); where that is too wide it fits the width
+/// instead and centres down, and where that would be smaller than the game
+/// frame it is true 4:3.
 pub fn picture_rect(surface: (u32, u32), aspect: Aspect) -> PictureRect {
+    if aspect == Aspect::Fill {
+        if let Some(rect) = fill_rect(surface) {
+            return rect;
+        }
+    }
     let tall = (surface.1 / HEIGHT as u32).max(1);
     let (scale, width) = match aspect {
         Aspect::Integer4x3 => {
@@ -80,6 +101,26 @@ pub fn picture_rect(surface: (u32, u32), aspect: Aspect) -> PictureRect {
         size: (width, height),
         scale,
     }
+}
+
+/// `Fill`'s rectangle, or None where the picture would be smaller than the
+/// game frame (the true 4:3 rectangle then stands).
+fn fill_rect(surface: (u32, u32)) -> Option<PictureRect> {
+    let wide = |height: u32| (height * 4 + 1) / 3;
+    let (width, height) = if wide(surface.1) <= surface.0 {
+        (wide(surface.1), surface.1)
+    } else {
+        (surface.0, (surface.0 * 3 + 2) / 4)
+    };
+    if height < HEIGHT as u32 {
+        return None;
+    }
+    let centre = |surface: u32, picture: u32| (i64::from(surface) - i64::from(picture)) as i32 / 2;
+    Some(PictureRect {
+        origin: (centre(surface.0, width), centre(surface.1, height)),
+        size: (width, height),
+        scale: height / HEIGHT as u32,
+    })
 }
 
 #[cfg(test)]
@@ -160,8 +201,59 @@ mod tests {
     }
 
     #[test]
+    fn fill_takes_the_surfaces_whole_height_at_true_4_3_width() {
+        // 1080p: 1440 wide, no black above or below (ticket #352).
+        assert_eq!(rect((1920, 1080), Aspect::Fill), ((1440, 1080), (240, 0), 4));
+        assert_eq!(rect((2560, 1440), Aspect::Fill), ((1920, 1440), (320, 0), 6));
+        assert_eq!(rect((3840, 2160), Aspect::Fill), ((2880, 2160), (480, 0), 9));
+        // The Steam Deck: 800 rows, 1067 wide (800 * 4/3 rounded), 3.57 screen rows a game row.
+        assert_eq!(rect((1280, 800), Aspect::Fill), ((1067, 800), (106, 0), 3));
+        // Whole-number heights stay crisp down; the others are smoothed.
+        assert!(picture_rect((2560, 1344), Aspect::Fill).size.1 % HEIGHT as u32 == 0);
+        assert!(!picture_rect((1920, 1080), Aspect::Fill).crisp());
+        assert!(!picture_rect((1280, 800), Aspect::Fill).crisp());
+        assert!(!picture_rect((2560, 1440), Aspect::Fill).crisp(), "1920 across is 5 whole columns, but 1440 down is not 224's multiple");
+        assert!(!picture_rect((1920, 1344), Aspect::Fill).crisp(), "6x tall, but 1792 wide is not 384's multiple");
+    }
+
+    #[test]
+    fn fill_on_a_resized_window_fills_its_height() {
+        assert_eq!(rect((1500, 900), Aspect::Fill), ((1200, 900), (150, 0), 4));
+        // Wider than 4:3 needs: black at the sides only.
+        let r = picture_rect((2000, 700), Aspect::Fill);
+        assert_eq!((r.size.1, r.origin.1), (700, 0));
+    }
+
+    #[test]
+    fn fill_on_a_surface_too_narrow_for_4_3_fits_the_width_instead() {
+        // 1000x1000 would need 1333 across: fit 1000 wide, 750 tall, centred down.
+        assert_eq!(rect((1000, 1000), Aspect::Fill), ((1000, 750), (0, 125), 3));
+        assert_eq!(rect((1080, 1920), Aspect::Fill), ((1080, 810), (0, 555), 3));
+    }
+
+    #[test]
+    fn fill_at_a_windows_own_size_is_true_4_3() {
+        for scale in 1..=u32::from(MAX_SCALE) {
+            let size = (picture_width(scale, Aspect::True4x3), HEIGHT as u32 * scale);
+            assert_eq!(picture_width(scale, Aspect::Fill), size.0);
+            assert_eq!(rect(size, Aspect::Fill), rect(size, Aspect::True4x3), "{scale}x");
+            assert_eq!(rect(size, Aspect::Fill), (size, (0, 0), scale));
+        }
+        for monitor in [(3840, 2160), (1920, 1080), (1280, 800)] {
+            assert_eq!(fit_scale(Some(monitor), Aspect::Fill), fit_scale(Some(monitor), Aspect::True4x3));
+        }
+    }
+
+    #[test]
+    fn fill_never_drops_below_the_game_frame_and_never_divides_by_zero() {
+        assert_eq!(rect((300, 200), Aspect::Fill), rect((300, 200), Aspect::True4x3));
+        assert_eq!(rect((0, 0), Aspect::Fill).2, 1);
+        assert!(picture_rect((0, 0), Aspect::Fill).size.0 > 0);
+    }
+
+    #[test]
     fn always_centred_with_a_whole_vertical_scale() {
-        for aspect in Aspect::ALL {
+        for aspect in Aspect::ALL.into_iter().filter(|&a| a != Aspect::Fill) {
             for surface in [(3200, 2000), (1920, 1080), (2560, 1440), (3840, 2160), (1366, 768), (1280, 800), (800, 600), (640, 480)] {
                 let r = picture_rect(surface, aspect);
                 assert_eq!(r.size.1, HEIGHT as u32 * r.scale, "{aspect:?} {surface:?}: whole rows");
