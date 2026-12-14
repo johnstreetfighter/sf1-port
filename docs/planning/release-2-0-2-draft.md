@@ -11,7 +11,8 @@ Status: **draft, not cut.** Like 2.0.1, it's a patch branch, `release/2.0.2`, cu
 | Birdie's SF5 fixes (#278, #279) | `932bc5f`, `0651901`, `b445690`, `ec4b642`, `a7a612d` | Gameplay change in SF5 style. |
 | Steam Deck: QUICKSTART note | `7ac2778` | |
 | Steam Deck: in-game notice (#357) | `3990b13`, `bd63c57` on main (`efdee05`, `b6b542c` on `deck-notice-357`) | Checked by hand on a Deck, 2026-12-14. |
-| **To decide:** the Fair CPU work (#277) | `wip/277` (`f6fddc4`) | Parked by a closed session: unreviewed and untested. Ship it, or move it to a later release? |
+
+**Not in 2.0.2 (decided 2026-12-14):** the Fair CPU work for #277 on `wip/277` (`f6fddc4`). It was parked unreviewed and untested, and moves to a later release, to be reviewed and measured on its own.
 
 ## Steps (once approved)
 
