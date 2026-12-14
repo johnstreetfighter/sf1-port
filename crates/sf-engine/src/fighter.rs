@@ -3602,7 +3602,7 @@ impl Bus<'_> {
     /// attacker's score (player +0x22..+0x28), outside demo play only.
     fn add_score(&mut self, me: u16, idx: u8) {
         let ps = self.score_player(self.el(me, 0x38));
-        if self.rb(MODE_DEMO) == 0 || ps == CPU_STRUCT {
+        if self.rb(MODE_DEMO) == 0 || ps == CPU_STRUCT || !self.scoring() {
             return;
         }
         self.decimal_add(ps + 0x29, 0x146d6 + 7 + idx as u32, 7);
@@ -3639,11 +3639,22 @@ impl Bus<'_> {
     /// 0x3be6a: redraw a player's score (8 cells at player +0x20).
     pub(crate) fn show_score(&mut self, ps: u32) {
         let ps = self.score_player(ps);
-        if ps == CPU_STRUCT {
+        if ps == CPU_STRUCT || !self.scoring() {
             return;
         }
         let cell = self.rw(ps + 0x20) as u32;
         self.show_digits(ps + 0x22, cell, 7);
+    }
+
+    /// Whether the fight keeps a score (#358): the one-player Arcade run
+    /// does, in every preset. Every other play mode (local Versus, Online
+    /// and its replays, Training, Dramatic Battle, World Tour) accumulates
+    /// no points, shows no digits and runs no end-of-round tally. Attract
+    /// demo play (`MODE_DEMO == 0`) is left as the ROM has it, and so is a
+    /// machine built without a front end's match setup, whose roster mode
+    /// is Arcade.
+    pub(crate) fn scoring(&self) -> bool {
+        self.roster.mode == PlayMode::Arcade || self.rb(MODE_DEMO) == 0
     }
 
     fn score_player(&self, ps: u32) -> u32 {
