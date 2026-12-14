@@ -54,6 +54,9 @@ pub struct Assets {
     pub gfx3: Vec<u8>,
     pub gfx4: Vec<u8>,
     pub tilerom: Vec<u8>,
+    /// Sprite tiles drawn in place of others in one facing (#353): empty
+    /// for the ROM's own graphics, given by a sprite bank.
+    pub sprite_swaps: crate::sprite_bank::SpriteSwaps,
 }
 
 /// The validated ROM files assembled into all regions the game needs.
@@ -232,6 +235,7 @@ fn assets<B: AsRef<[u8]>>(
         gfx3: region(&manifest.entries, "gfx3", read)?,
         gfx4: region(&manifest.entries, "gfx4", read)?,
         tilerom: region(&manifest.entries, "tilerom", read)?,
+        sprite_swaps: Default::default(),
     })
 }
 

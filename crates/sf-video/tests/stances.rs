@@ -108,6 +108,7 @@ fn an_empty_sprite_region_draws_no_stances_and_no_pose() {
         gfx3: Vec::new(),
         gfx4: Vec::new(),
         tilerom: Vec::new(),
+        sprite_swaps: Default::default(),
     };
     let pens = Pens::from_grid(&assets.gfx3, &STANCE_GRIDS[0]);
     assert_eq!((pens.width, pens.height), (STANCE_GRIDS[0].width(), STANCE_GRIDS[0].height()));

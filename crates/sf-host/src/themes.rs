@@ -387,6 +387,7 @@ mod tests {
             gfx3: Vec::new(),
             gfx4: Vec::new(),
             tilerom: Vec::new(),
+            sprite_swaps: Default::default(),
         };
         let rom = rom();
 

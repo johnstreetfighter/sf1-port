@@ -46,6 +46,7 @@ fn blank_graphics() -> Assets {
         gfx3: vec![0; 128],
         gfx4: vec![0; 16],
         tilerom: vec![0; PAGE_BYTES],
+        sprite_swaps: Default::default(),
     }
 }
 

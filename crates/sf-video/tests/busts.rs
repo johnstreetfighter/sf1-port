@@ -179,6 +179,7 @@ fn empty_regions_decode_to_no_busts() {
         gfx3: Vec::new(),
         gfx4: Vec::new(),
         tilerom: Vec::new(),
+        sprite_swaps: Default::default(),
     };
     assert!(decode_busts(&assets).iter().all(Option::is_none));
 }

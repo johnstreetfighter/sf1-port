@@ -488,8 +488,10 @@ fn draw_sprites(
         let replacement = art.iter().enumerate().find(|(_, art)| art.entries.contains(&(2 * offs)));
         let palette_base = replacement.map_or(GFX3_PALETTE_BASE + usize::from(attr & 0x000f) * 16,
             |(index, _)| ALT_PALETTE_BASE + index * 16) | tint_tag;
+        let flipped = attr & 0x0100 != 0;
         sprite_tiles(code, attr, (sx, sy), scene.flip_screen, |code, flip, pos| {
-            draw_sprite_tile(pens, assets, code, palette_base, flip, pos, replacement.map(|(_, art)| art.art));
+            let slot = assets.sprite_swaps.slot(usize::from(code), flipped);
+            draw_sprite_tile(pens, assets, slot, palette_base, flip, pos, replacement.map(|(_, art)| art.art));
         });
         if offs == 0 {
             break;
@@ -549,8 +551,9 @@ pub fn capture_sprite_pose_with_art(
         let colors = std::array::from_fn(|pen| {
             if pen == 0 { 0 } else { art.map_or_else(|| palette.argb(color + pen - 1), |art| art.colors[pen - 1]) }
         });
+        let flipped = attr & 0x0100 != 0;
         sprite_tiles(code, attr, (i32::from(sx), i32::from(sy)), scene.flip_screen, |code, (fx, fy), (x, y)| {
-            let slot = usize::from(code);
+            let slot = assets.sprite_swaps.slot(usize::from(code), flipped);
             if slot >= tile_count {
                 return;
             }
@@ -574,7 +577,7 @@ fn sprite_tile(assets: &Assets, slot: usize, art: Option<&SpriteArt>) -> [[u8; 1
 fn draw_sprite_tile(
     pens: &mut [u16],
     assets: &Assets,
-    code: u16,
+    slot: usize,
     palette_base: usize,
     flip: (bool, bool),
     pos: (i32, i32),
@@ -582,7 +585,6 @@ fn draw_sprite_tile(
 ) {
     let (flipx, flipy) = flip;
     let (sx, sy) = pos;
-    let slot = usize::from(code);
     if slot >= assets.sprite_tiles() {
         // An unloaded bank tile has no sprite to draw at this index.
         return;

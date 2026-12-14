@@ -543,6 +543,7 @@ impl Assets {
             gfx3: self.gfx3.clone(),
             gfx4: self.gfx4.clone(),
             tilerom,
+            sprite_swaps: self.sprite_swaps.clone(),
         }
     }
 

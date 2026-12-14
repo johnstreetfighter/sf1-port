@@ -316,7 +316,7 @@ fn the_window_is_what_the_renderer_reads() {
     // Every palette entry distinct.
     let paletteram: Vec<u8> = (0..0x400u16).flat_map(|i| (i.wrapping_mul(0x9e5) & 0x0fff).to_be_bytes()).collect();
     let recoloured = |keep: &dyn Fn(usize, usize) -> bool, base: usize| {
-        let mut b = Assets { tilerom: a.tilerom.clone(), maincpu: Vec::new(), gfx1: a.gfx1.clone(), gfx2: a.gfx2.clone(), gfx3: a.gfx3.clone(), gfx4: a.gfx4.clone() };
+        let mut b = Assets { tilerom: a.tilerom.clone(), maincpu: Vec::new(), gfx1: a.gfx1.clone(), gfx2: a.gfx2.clone(), gfx3: a.gfx3.clone(), gfx4: a.gfx4.clone(), sprite_swaps: Default::default() };
         for c in 0..COLS {
             for r in 0..ROWS {
                 if !keep(c, r) {

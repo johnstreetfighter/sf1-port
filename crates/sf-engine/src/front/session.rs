@@ -3319,6 +3319,7 @@ mod filter_tests {
             gfx3: Vec::new(),
             gfx4: Vec::new(),
             tilerom: Vec::new(),
+            sprite_swaps: Default::default(),
         };
         GameSession::new(assets, MatchConfig::default())
     }

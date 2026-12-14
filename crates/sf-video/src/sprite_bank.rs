@@ -13,6 +13,8 @@
 //! `0x33bf` over all 137 committed scenarios (ticket #165, `AP1`), so the
 //! bank changes nothing the game already draws.
 
+use std::collections::BTreeMap;
+
 use crate::romset::Assets;
 
 /// The sprite tiles the ROM holds (`gfx3`, 1,835,008 bytes).
@@ -49,6 +51,34 @@ pub fn encode_sprite_tile(pens: &[[u8; 16]; 16]) -> [[u8; HALF_TILE]; 2] {
     halves
 }
 
+/// Facing fix-ups (#353): sprite tiles the renderer draws in place of
+/// others, by the slot it reads, in one facing only. The facing is the
+/// sprite entry's own x-flip bit (0x100), set when a fighter faces left.
+/// A flipped screen turns the picture half a turn, which keeps a fighter's
+/// handedness, so it does not count.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct SpriteSwaps(BTreeMap<(usize, bool), usize>);
+
+impl SpriteSwaps {
+    /// The slot to draw for `slot` in an entry whose x-flip bit is `flipped`.
+    pub fn slot(&self, slot: usize, flipped: bool) -> usize {
+        self.0.get(&(slot, flipped)).copied().unwrap_or(slot)
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    pub fn len(&self) -> usize {
+        self.0.len()
+    }
+
+    /// Every swap: `(slot, flipped)` and the slot drawn instead.
+    pub fn iter(&self) -> impl Iterator<Item = ((usize, bool), usize)> + '_ {
+        self.0.iter().map(|(&k, &v)| (k, v))
+    }
+}
+
 /// Tiles above the ROM's, by the slot the renderer reads.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct SpriteBank {
@@ -56,6 +86,7 @@ pub struct SpriteBank {
     second: Vec<u8>,
     /// Bytes of each half when [`Self::begin_local`] was called (#339).
     local_from: Option<usize>,
+    swaps: SpriteSwaps,
 }
 
 impl SpriteBank {
@@ -82,6 +113,21 @@ impl SpriteBank {
         self.second[at..at + HALF_TILE].copy_from_slice(&second);
     }
 
+    /// Draw tile `with` in place of tile `code` in entries whose x-flip bit
+    /// is `flipped` (#353). Panics if `with` is not one of the bank's tiles,
+    /// or `code` already has a different swap in that facing.
+    pub fn swap(&mut self, code: u16, flipped: bool, with: u16) {
+        let (slot, to) = (sprite_slot(code), sprite_slot(with));
+        assert!(to >= ROM_SPRITE_TILES && to - ROM_SPRITE_TILES < self.tiles(), "tile code {with:#06x} is not in the bank");
+        let old = self.swaps.0.insert((slot, flipped), to);
+        assert!(old.is_none_or(|old| old == to), "tile code {code:#06x} already has a swap in that facing");
+    }
+
+    /// The bank's facing fix-ups.
+    pub fn swaps(&self) -> &SpriteSwaps {
+        &self.swaps
+    }
+
     /// Everything put from here on is local (#339): this machine's Local and
     /// Training drawings, which the online art hash never sees. Tiles put
     /// below the mark afterwards would change the shared part: don't.
@@ -97,7 +143,14 @@ impl SpriteBank {
     /// The bank as it was when [`Self::begin_local`] was called.
     pub fn shared_part(&self) -> SpriteBank {
         let len = self.local_from.unwrap_or(self.first.len());
-        SpriteBank { first: self.first[..len].to_vec(), second: self.second[..len].to_vec(), local_from: None }
+        SpriteBank {
+            first: self.first[..len].to_vec(),
+            second: self.second[..len].to_vec(),
+            local_from: None,
+            swaps: SpriteSwaps(
+                self.swaps.0.iter().filter(|&(_, &to)| (to - ROM_SPRITE_TILES) * HALF_TILE < len).map(|(&k, &v)| (k, v)).collect(),
+            ),
+        }
     }
 
     /// Slots the bank spans above the ROM's tiles (gaps included).
@@ -128,6 +181,7 @@ impl Assets {
             gfx3,
             gfx4: self.gfx4.clone(),
             tilerom: self.tilerom.clone(),
+            sprite_swaps: bank.swaps.clone(),
         }
     }
 

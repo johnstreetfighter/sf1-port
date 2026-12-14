@@ -19,6 +19,7 @@ fn empty_assets() -> Assets {
         gfx3: vec![0u8; 128],
         gfx4: vec![0u8; 16], // 1 char tile
         tilerom: vec![0u8; 0x40000],
+        sprite_swaps: Default::default(),
     }
 }
 

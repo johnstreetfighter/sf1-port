@@ -78,6 +78,7 @@ fn blank_graphics() -> Assets {
         gfx3: vec![0xff; ROM_SPRITE_TILES * 128],
         gfx4: vec![0; 16],
         tilerom: vec![0; 0x20000],
+        sprite_swaps: Default::default(),
     }
 }
 
