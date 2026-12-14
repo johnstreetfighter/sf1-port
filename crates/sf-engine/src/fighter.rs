@@ -2144,19 +2144,33 @@ impl Bus<'_> {
             .is_some_and(|header| self.rb(header + 8) != 0)
     }
 
-    /// Whether a human-driven `ps` asks for move `mv` past the end of a
-    /// boss's ROM CPU table (`table`, not Ryu's or Ken's and not in the
-    /// bank). In 1987 no human plays those tables; their headers past
+    /// Whether a person's pad drives `ps` asking for move `mv` past the end
+    /// of a boss's ROM CPU table (`table`, not Ryu's or Ken's and not in
+    /// the bank). In 1987 no human plays those tables; their headers past
     /// [`BOSS_ROM_MOVES`] are the next table's or other data (past Sagat's
     /// `0x181ec`, move `0x0f` reads a 9x9 grid that overruns his 24-entry
     /// sprite region into the untranslated `0x44506`), so the move is not
-    /// started and the fighter stays as he was (#354). The CPU's own use of
-    /// the tables is unchanged.
+    /// started and the fighter stays as he was (#354). A CPU's starts are
+    /// unchanged, those through the player handler included (the Dramatic
+    /// boss's pad, #354's follow-up).
     fn past_boss_rom_table(&self, ps: u32, table: u32, mv: u8) -> bool {
         !crate::data_bank::in_bank(table)
             && !Self::is_player_table(table)
-            && self.is_player_driven(ps)
+            && self.person_drives(ps)
             && mv >= BOSS_ROM_MOVES
+    }
+
+    /// Whether a person's pad drives `ps`: P1's struct, and P2's but for
+    /// solo Dramatic's Ally 2 (a Fair CPU). Never `CPU_STRUCT`, which the
+    /// 1987 CPU, the Arcade opponent's Fair CPU or the Dramatic boss's
+    /// pad drives, even where [`Self::is_player_driven`] runs the player
+    /// handler for it.
+    fn person_drives(&self, ps: u32) -> bool {
+        match ps {
+            P1_STRUCT => true,
+            P2_STRUCT => self.dramatic_rules().is_none_or(|rules| rules.co_op),
+            _ => false,
+        }
     }
 
     /// Special slot `slot` of the table bound to `ps`: a boss's bank record,
@@ -12252,7 +12266,7 @@ mod tests {
         for ps in [P1_STRUCT, P2_STRUCT, CPU_STRUCT] {
             bus.wl(ps + 0x12, SAGAT);
         }
-        assert!(bus.is_player_driven(P2_STRUCT) && !bus.is_player_driven(CPU_STRUCT));
+        assert!(bus.person_drives(P2_STRUCT) && !bus.person_drives(CPU_STRUCT));
         for mv in [BOSS_ROM_MOVES, 0x0f, 0x17, 0x1b] {
             for i in 0..0x30 {
                 bus.set_eb(e, i, 0x99);
@@ -12275,5 +12289,32 @@ mod tests {
         // Ryu's ROM table is a player table: no bound.
         bus.wl(P2_STRUCT + 0x12, crate::roster::TournamentFighter::Ryu.move_table());
         assert!(bus.move_in_table(P2_STRUCT, 0x1b));
+
+        // Dramatic: the boss on CPU_STRUCT plays through the player handler
+        // on his CPU's pad, and still starts every move his pad asks for;
+        // co-op's Ally 2 on P2's struct is a person, solo's a Fair CPU.
+        bus.wl(P2_STRUCT + 0x12, SAGAT);
+        bus.preset = crate::config::RulesetPreset::DefinitiveOverhaul;
+        bus.wb(MODE_DEMO, 1);
+        bus.wb(GAME_MODE, 2);
+        for co_op in [true, false] {
+            bus.dramatic = Some(crate::dramatic::DramaticRules {
+                co_op,
+                ally2: crate::roster::TournamentFighter::Ken,
+                stage: crate::roster::TournamentFighter::Sagat,
+                lifebar: crate::dramatic::LifebarMode::Shared,
+                friendly_fire: false,
+                styles: [crate::era::Revision::Sf1Plus; 3],
+                rivalry: None,
+            });
+            assert!(bus.dramatic_rules().is_some() && bus.is_player_driven(CPU_STRUCT));
+            for mv in [0x0f, 0x16, 0x19, 0x1e] {
+                assert!(bus.move_in_table(CPU_STRUCT, mv), "the boss's move {mv:#x}");
+                assert!(started(&mut bus, CPU_STRUCT, mv), "the boss starts {mv:#x}");
+            }
+            assert_eq!(bus.move_in_table(P2_STRUCT, 0x0f), !co_op, "Ally 2, co-op {co_op}");
+            assert_eq!(started(&mut bus, P2_STRUCT, 0x0f), !co_op, "Ally 2, co-op {co_op}");
+            assert!(!started(&mut bus, P1_STRUCT, 0x0f), "Ally 1 is a person");
+        }
     }
 }
