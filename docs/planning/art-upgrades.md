@@ -186,3 +186,11 @@ M. Bison's frames and stage (BC9 #35, BC10 #36), and Evil Ryu's and Kage's frame
 | Evil Ryu against himself, second side | The second Evil Ryu keeps his skin and red eye but turns his violet cloth to a charcoal brown and his crimson to a dark rust (`MIRROR_PENS` in `crates/sf-engine/src/bonus_palette.rs`), picked by hand so the two can be told apart. No reference palette backs it. | A second palette taken from an official alternate colour of his (Alpha 3 or SF4), checked against a reference. | Listed by the builder, 2026-12-13 (BC3b) |
 | M. Bison against himself, second side | The second M. Bison keeps his skin, greys and white but turns his reds to navy, red and blue swapped (`MIRROR_PENS` in `crates/sf-engine/src/data_bank/bison.rs`), picked by the builder so the two can be told apart. No reference palette backs it. | A second palette taken from an official alternate colour of his, checked against a reference. | Listed by the builder, 2026-12-13 (BC4a) |
 | Evil Ryu's L and M Hadokens | His light and medium Hadokens stay in the shared fireball row, the same blue as Ryu's; only the heavy Shakunetsu has his red flame row. | A dark-purple Hadoken in a row of its own. | the maintainer, 2026-12-13 (BC3b) |
+
+## Facing fix-ups
+
+Fighters whose asymmetric details (an eyepatch, a scar) land on the wrong side when the sprite is mirrored, fixed by swapping head tiles in one facing (#353, `art/facing/`). Each entry is a pose that still shows the detail on the wrong side.
+
+| Fighter | Move | What ships now | Better later | Approved |
+| --- | --- | --- | --- | --- |
+| Sagat | near-profile pack poses: jump kick (down and high), jumping punch (down), low Tiger Shot (both frames), sweep (all three frames) | Correct facing right. Facing left, the mirrored head shows the patch on his left eye: in near profile only one eye shows, so a tile swap cannot fix it. | Left-facing heads drawn for these eight poses: a bare eye on the visible side, with only the strap crossing the head. | The maintainer, 2026-12-13 (#353) |
