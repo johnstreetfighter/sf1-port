@@ -180,7 +180,7 @@ fn an_older_file_with_tab_on_a_player_or_cabinet_key_leaves_only_the_filters_key
 }
 
 fn frame(pads: [Option<PadState>; 2], seen: [bool; 2], lost: [bool; 2]) -> PadFrame {
-    PadFrame { pads, seen, lost, pressed: None, ids: [None; 2] }
+    PadFrame { pads, seen, lost, ..PadFrame::default() }
 }
 
 #[test]

@@ -19,6 +19,7 @@ use super::after_match::AfterMatchBox;
 use super::attract::{showing_title, FreePlay, TitleLogo};
 use super::title_art::TitleArt;
 use super::cabinet::Players;
+use super::deck_notice::{DeckNotice, DeckState, Place as DeckPlace};
 use super::dramatic_select::{boot_flag, DramaticGuest, DramaticPicks, DramaticSetupScreen};
 use super::faithful::{Cabinet, CabinetEvent, DipScreen};
 use super::fight::{first_opponent_flag, Fight, FightDips, FightEvent, FightKind, FightSetup, SatsuiArt};
@@ -403,6 +404,8 @@ pub struct GameSession {
     display: DisplayInfo,
     /// The pads' names and the sides' `AUTO` claims, as the host last said.
     pad_names: ([Option<String>; 2], [Option<usize>; 2]),
+    /// The Steam Deck notice and first-launch tip (ticket #357).
+    deck: DeckState,
     /// The look the tuning screen asked to save, until the host takes it.
     save_look: Option<SaveLook>,
     /// The keys typed since the last step, for a text entry.
@@ -487,6 +490,7 @@ impl GameSession {
             demo: None,
             display: DisplayInfo::default(),
             pad_names: ([None, None], [None, None]),
+            deck: DeckState::default(),
             save_look: None,
             typed: Vec::new(),
             net_events: VecDeque::new(),
@@ -552,6 +556,36 @@ impl GameSession {
             if let Screen::Settings(s) = screen {
                 s.set_pad_names(names.clone(), auto);
             }
+        }
+    }
+
+    /// Whether the host sees Steam's Desktop action set driving the
+    /// controls (each frame; ticket #357): the notice is up on the title
+    /// screen, the menus and the pause screen while it is.
+    pub fn set_steam_desktop(&mut self, on: bool) {
+        self.deck.set_desktop(on);
+    }
+
+    /// The game runs on a Steam Deck through Steam (`SteamDeck=1`), told
+    /// once at the start after the settings: the first-launch tip shows on
+    /// the title screen unless the settings say it has been shown.
+    pub fn set_steam_deck(&mut self, deck: bool) {
+        self.deck.set_steam_deck(deck, self.settings.deck_tip_shown);
+    }
+
+    /// The Steam Deck box drawn on the last frame, if any.
+    pub fn deck_notice(&self) -> Option<DeckNotice> {
+        self.deck.shown()
+    }
+
+    /// Where the Steam Deck box may go this frame.
+    fn deck_place(&self) -> DeckPlace {
+        match (&self.play, self.stack.last()) {
+            (Some(play), _) if play.pause.is_some() && play.after.is_none() && play.moves.is_none() => DeckPlace::Pause,
+            (Some(_), _) => DeckPlace::Fight,
+            (None, Some(_)) => DeckPlace::Menu,
+            (None, None) if showing_title(&self.attract) => DeckPlace::Title,
+            (None, None) => DeckPlace::Attract,
         }
     }
 
@@ -2960,6 +2994,13 @@ impl GameSession {
         };
         announcements.extend(audition);
         self.net_hud(&mut frame);
+        if self.deck.frame(self.deck_place()) {
+            self.settings.deck_tip_shown = true;
+            self.settings_changed = true;
+        }
+        if let Some(notice) = self.deck.shown() {
+            super::deck_notice::draw(&font, &mut frame, notice, self.deck.row());
+        }
         let panel = match (&self.play, self.stack.last()) {
             (Some(play), _) => play.moves.as_ref().map(|m| m.panel(&font)),
             (None, Some(Screen::Tune(t))) => t.panel(&font),

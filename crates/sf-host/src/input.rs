@@ -142,6 +142,85 @@ impl PadClaims {
     }
 }
 
+impl PadClaims {
+    /// Whether pad number `n` holds a side under `AUTO`.
+    pub fn holds(&self, n: usize) -> bool {
+        self.sides.contains(&Claim::Pad(n))
+    }
+}
+
+/// The USB vendor id of Steam's virtual pads (the Steam Virtual Gamepad).
+pub const STEAM_VENDOR: u16 = 0x28de;
+
+/// The log line when [`SteamDesktopWatch`] first notices Steam's Desktop
+/// action set.
+pub const STEAM_DESKTOP_NOTE: &str =
+    "the Steam Virtual Gamepad sends nothing while keys arrive: Steam's Desktop action set?";
+
+/// Whether Steam's Desktop action set seems to drive the controls (ticket
+/// #357). On a Steam Deck that set turns the built-in controls into keys
+/// (the d-pad sends arrows, A sends Enter) and the Steam Virtual Gamepad
+/// sends nothing. The notice is up while a Steam pad is connected, no Steam
+/// pad has sent input since the start, and arrows or Enter have arrived. A
+/// Steam pad's first press clears it for the run.
+///
+/// [`Self::step`] is pure: the next watch from this one, the frame's pads,
+/// the claims (updated for the frame) and whether arrows or Enter are down.
+/// As with the claims, what a pad holds on the first frame it is seen is its
+/// baseline and does not count as input.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct SteamDesktopWatch {
+    /// Each pad's input on the last frame, or `None` before its baseline.
+    last: [Option<PadState>; 2],
+    /// A Steam pad has sent input since the start.
+    steam_sent: bool,
+    /// Arrows or Enter have arrived since the start.
+    keys_seen: bool,
+    /// The notice, as of the last step.
+    notice: bool,
+    /// The log has had [`STEAM_DESKTOP_NOTE`].
+    noted: bool,
+}
+
+impl SteamDesktopWatch {
+    /// The watch after one frame.
+    pub fn step(self, pads: &PadFrame, claims: &PadClaims, keys: bool) -> SteamDesktopWatch {
+        let steam = |n: usize| pads.pads[n].is_some() && pads.vendors[n] == Some(STEAM_VENDOR);
+        let mut next = self;
+        let mut sent = false;
+        for n in 0..2 {
+            let before = if pads.lost[n] { None } else { self.last[n] };
+            next.last[n] = pads.pads[n];
+            let rose = matches!((pads.pads[n], before), (Some(now), Some(before)) if now.rose_from(&before));
+            sent |= steam(n) && (rose || claims.holds(n));
+        }
+        next.steam_sent |= sent;
+        next.keys_seen |= keys;
+        next.notice = (0..2).any(steam) && !next.steam_sent && next.keys_seen;
+        next
+    }
+
+    /// Whether the notice is up.
+    pub fn notice(&self) -> bool {
+        self.notice
+    }
+
+    /// The log line, the first time the notice is up in the run; `None`
+    /// before that and ever after.
+    pub fn take_note(&mut self) -> Option<&'static str> {
+        (self.notice && !self.noted).then(|| {
+            self.noted = true;
+            STEAM_DESKTOP_NOTE
+        })
+    }
+}
+
+/// Whether the window has focus and a key Steam's Desktop action set sends
+/// for a Deck's d-pad or A (an arrow, Enter) is down.
+pub fn steam_desktop_keys(keyboard: &Keyboard) -> bool {
+    keyboard.has_focus() && [Key::Up, Key::Down, Key::Left, Key::Right, Key::Enter].into_iter().any(|k| keyboard.is_down(k))
+}
+
 /// The log line for a claim: `P1 claimed by PAD 2: <name>`.
 pub fn claim_note(side: usize, pad: usize, name: &str) -> String {
     format!("P{} claimed by PAD {}: {name}", side + 1, pad + 1)
