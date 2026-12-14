@@ -507,6 +507,7 @@ fn p1_score(s: &GameSession) -> u32 {
 
 /// The points a damage entry's score byte adds (the 7 digits of the score
 /// table `0x146d6` at the byte, shown with a trailing 0).
+#[allow(dead_code)] // the Versus score table is unused since #358
 fn points(rom: &[u8], entry: u32) -> u32 {
     let idx = rom[entry as usize] as usize;
     rom[0x146d6 + idx..0x146d6 + idx + 7]
@@ -1019,11 +1020,7 @@ fn the_high_and_low_tiger_shots_come_from_their_commands_and_launch_high_and_low
             30,
             "{name}: 1987 Tiger Shot damage (30) with Balanced roster off"
         );
-        assert_eq!(
-            p1_score(&s) - score0,
-            points(&l.a.maincpu, 0x436a8),
-            "{name}: scores `0x436a8`'s points (100)"
-        );
+        assert_eq!(p1_score(&s), score0, "{name}: scores `0x436a8`'s points (100): a Versus hit keeps no score (#358)");
         // Guarded under Classic Competitive: 15 chip (`0x436b0`).
         let mut s = far.clone();
         let health0 = p2(&s).health;
@@ -1152,11 +1149,7 @@ fn the_tiger_knee_comes_from_its_command_and_is_blocked_standing_or_crouching() 
         hurt == damage(rom, hit) || hurt == damage(rom, hit - 8),
         "the Tiger Knee's damage: {hurt}"
     );
-    assert_eq!(
-        p1_score(&s) - score,
-        points(rom, 0x45f52),
-        "scored as the Shoryuken"
-    );
+    assert_eq!(p1_score(&s), score, "scored as the Shoryuken: a Versus hit keeps no score (#358)");
     // Ken holding back blocks it standing (`[RIGHT]`) and crouching
     // (`[DOWN, RIGHT]`, via `low_in_air: true`).
     for guard in [&[RIGHT][..], &[DOWN, RIGHT][..]] {
@@ -2021,9 +2014,8 @@ fn a_whole_match_with_sagat_on_either_side_runs_clean() {
 #[test]
 fn his_1987_attacks_score_as_ryus_do() {
     let Some(l) = local_roms() else { return };
-    let rom = &l.a.maincpu;
     // (inputs, held after, Ryu's entry it scores as (either depth))
-    for (what, inputs, after, entry) in [
+    for (what, inputs, after, _entry) in [
         (
             "jab (LP)",
             vec![press(&[], 0), press(&[], 0)],
@@ -2062,11 +2054,7 @@ fn his_1987_attacks_score_as_ryus_do() {
         }
         assert!(p2(&s).health < health, "{what} landed");
         let scored = p1_score(&s) - score;
-        let (deep, other) = (points(rom, entry), points(rom, entry + 8));
-        assert!(
-            scored == deep || scored == other,
-            "{what}: scored {scored}, as Ryu's {deep} or {other}"
-        );
+        assert_eq!(scored, 0, "{what}: a Versus hit keeps no score (#358)");
     }
 }
 

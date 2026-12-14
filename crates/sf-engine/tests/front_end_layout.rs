@@ -177,6 +177,18 @@ fn blanked(s: &GameSession, scores: bool, names: [&str; 2]) -> SceneState {
     sc
 }
 
+/// The scene with the score cells (row 3, columns 10 to 53) blanked as the
+/// ROM's own blank neighbour, the playfield showing behind.
+fn blanked_scores(s: &GameSession) -> SceneState {
+    let mut sc = scene(s);
+    let blank = [sc.videoram[2 * (3 * 64 + 9)], sc.videoram[2 * (3 * 64 + 9) + 1]];
+    for col in 10..=53 {
+        let i = 3 * 64 + col;
+        sc.videoram[2 * i..2 * i + 2].copy_from_slice(&blank);
+    }
+    sc
+}
+
 fn in_rect(r: (usize, usize, usize, usize), i: usize) -> bool {
     let (x, y) = (i % WIDTH, i / WIDTH);
     (r.0..r.0 + r.2).contains(&x) && (r.1..r.1 + r.3).contains(&y)
@@ -352,7 +364,13 @@ fn the_faithful_1987_preset_presents_local_and_arcade_as_the_hardware_renderer_d
         let (mut s, a) = fight(mode, RulesetPreset::Faithful1987);
         for f in 0..240 {
             let out = s.step(idle());
-            assert_eq!(out.frame.argb, plain(&s, &a).argb, "{mode:?} frame {f}");
+            // Local keeps no score (#358): its score row shows the playfield.
+            let expected = if mode == Mode::Local {
+                render_frame(&a, &blanked_scores(&s))
+            } else {
+                plain(&s, &a)
+            };
+            assert_eq!(out.frame.argb, expected.argb, "{mode:?} frame {f}");
         }
     }
 }
@@ -552,21 +570,23 @@ fn the_round_result_names_the_fighter_who_won() {
 }
 
 /// The bonus tally after a won round (`docs/reference/match-win.md`) heads
-/// its block `ROUND BONUS` on text row 9, under the layout's TIME: while
-/// the ROM has text on the rows the moved TIME covers, TIME gives way and
-/// the ROM's own screen shows there, as the hardware draws it.
+/// its block `ROUND BONUS` on text row 9. Only the one-player Arcade run
+/// has the tally (#358): a won Versus round, under the overhaul default,
+/// goes straight on and never types the block.
 #[test]
-fn the_moved_time_gives_way_to_the_round_bonus() {
+fn a_versus_round_types_no_round_bonus() {
     if assets().is_none() || !result_art_available() {
         return;
     }
-    let (mut s, a) = lee_against_mike();
+    let (mut s, _a) = lee_against_mike();
     const ROW: usize = 9;
     const COL: usize = 26;
-    let mut seen = false;
+    const ROUND_COUNTER: usize = 0xffc00a - 0xff8000;
+    let first = s.fight_machine().unwrap().work_ram()[ROUND_COUNTER];
+    let mut next_round = false;
     for f in 0..9_000u32 {
         let (forward, phase) = (f % 60 < 30, f % 60 == 45);
-        let out = s.step(with(|i| {
+        s.step(with(|i| {
             i.p1.directions[0] = forward;
             i.p1.buttons[5] = phase;
         }));
@@ -574,19 +594,15 @@ fn the_moved_time_gives_way_to_the_round_bonus() {
         let sc = m.state.scene();
         let i = ROW * 64 + COL;
         // ROUND BONUS's R, typed with the block.
-        if u16::from_be_bytes([sc.videoram[2 * i], sc.videoram[2 * i + 1]]) & 0x3ff != 10 + u16::from(b'R' - b'A') {
-            continue;
+        assert_ne!(
+            u16::from_be_bytes([sc.videoram[2 * i], sc.videoram[2 * i + 1]]) & 0x3ff,
+            10 + u16::from(b'R' - b'A'),
+            "frame {f}: the bonus block is typed",
+        );
+        next_round |= m.work_ram()[ROUND_COUNTER] != first;
+        if next_round {
+            break;
         }
-        let expected = render_frame(&a, &sc);
-        let callouts = s.fight().unwrap().callouts().frame().elements();
-        let (x0, y0, w, h) = NEW_TIME;
-        for y in y0..y0 + h {
-            for x in (x0..x0 + w).filter(|&x| !callouts.iter().any(|e| e.rect.contains(x, y))) {
-                assert_eq!(out.frame.argb[y * WIDTH + x], expected.argb[y * WIDTH + x], "pixel ({x}, {y}) frame {f}");
-            }
-        }
-        seen = true;
-        break;
     }
-    assert!(seen, "the bonus tally showed within the frames given");
+    assert!(next_round, "a round was won and the next began within the frames given");
 }
