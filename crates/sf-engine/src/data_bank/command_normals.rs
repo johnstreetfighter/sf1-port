@@ -14,21 +14,28 @@ use crate::roster::{BonusChallenger, RosterFighter, TournamentFighter};
 /// move's header takes one, an air move's streams one for each jump
 /// (straight up, forward, back).
 const POINTERS: usize = 6;
-/// M. Bison keeps more: his Axe, his Skull Diver and its window, and the
-/// light and medium Crusher and Knee Press.
-const BISON_POINTERS: usize = 8;
+/// M. Bison keeps more: his Axe, his Skull Diver and its window, the light
+/// and medium Crusher and Knee Press, and his SF1+ extras (BC4b, #345): the
+/// light and medium Psycho Shot, Blast and Inferno and his two warps on
+/// three kicks.
+const BISON_POINTERS: usize = 16;
+/// The area Sagat's slot keeps: as long as M. Bison's was when his BC9
+/// playtest table sat there (#35), so the shared bank's bytes stay as they
+/// were.
+const SAGAT_POINTERS: usize = 8;
 
 /// M. Bison's roster slot.
 const BISON: RosterFighter = RosterFighter::Bonus(BonusChallenger::Bison);
 
 /// The bytes `new_roster_slot` keeps for `fighter`'s. Sagat's slot keeps
-/// an empty area as long as M. Bison's, where his BC9 playtest table once
-/// sat in Sagat's slot (#35), so the shared bank's bytes stay as they were.
+/// an empty area as long as M. Bison's was, where his BC9 playtest table
+/// once sat in Sagat's slot (#35), so the shared bank's bytes stay as they
+/// were ([`SAGAT_POINTERS`]); M. Bison's own slot is only in the Local and
+/// Training bank.
 pub(super) const fn area_bytes(fighter: RosterFighter) -> usize {
     match fighter {
-        RosterFighter::Tournament(TournamentFighter::Sagat) | RosterFighter::Bonus(BonusChallenger::Bison) => {
-            BISON_POINTERS * 4
-        }
+        RosterFighter::Tournament(TournamentFighter::Sagat) => SAGAT_POINTERS * 4,
+        RosterFighter::Bonus(BonusChallenger::Bison) => BISON_POINTERS * 4,
         _ => POINTERS * 4,
     }
 }
@@ -61,6 +68,19 @@ pub enum CommandNormal {
     BisonMediumCrusher,
     BisonLightKneePress,
     BisonMediumKneePress,
+    /// M. Bison's SF1+ extras on a light or medium punch (BC4b, #345): the
+    /// heavy ones are his table's (moves `0x29..=0x2b`).
+    BisonLightPsychoShot,
+    BisonMediumPsychoShot,
+    BisonLightPsychoBlast,
+    BisonMediumPsychoBlast,
+    BisonLightPsychoInferno,
+    BisonMediumPsychoInferno,
+    /// His Bison Warps on three kicks: in front of the opponent (623) and
+    /// as far back as the screen allows (421). Three punches are his
+    /// table's (moves `0x2c` and `0x2d`).
+    BisonKickWarpForward,
+    BisonKickWarpBack,
 }
 
 impl CommandNormal {
@@ -76,7 +96,15 @@ impl CommandNormal {
             | CommandNormal::BisonLightCrusher
             | CommandNormal::BisonMediumCrusher
             | CommandNormal::BisonLightKneePress
-            | CommandNormal::BisonMediumKneePress => BISON,
+            | CommandNormal::BisonMediumKneePress
+            | CommandNormal::BisonLightPsychoShot
+            | CommandNormal::BisonMediumPsychoShot
+            | CommandNormal::BisonLightPsychoBlast
+            | CommandNormal::BisonMediumPsychoBlast
+            | CommandNormal::BisonLightPsychoInferno
+            | CommandNormal::BisonMediumPsychoInferno
+            | CommandNormal::BisonKickWarpForward
+            | CommandNormal::BisonKickWarpBack => BISON,
         }
     }
 
@@ -99,6 +127,14 @@ impl CommandNormal {
             CommandNormal::BisonMediumCrusher => 5,
             CommandNormal::BisonLightKneePress => 6,
             CommandNormal::BisonMediumKneePress => 7,
+            CommandNormal::BisonLightPsychoShot => 8,
+            CommandNormal::BisonMediumPsychoShot => 9,
+            CommandNormal::BisonLightPsychoBlast => 10,
+            CommandNormal::BisonMediumPsychoBlast => 11,
+            CommandNormal::BisonLightPsychoInferno => 12,
+            CommandNormal::BisonMediumPsychoInferno => 13,
+            CommandNormal::BisonKickWarpForward => 14,
+            CommandNormal::BisonKickWarpBack => 15,
         }
     }
 

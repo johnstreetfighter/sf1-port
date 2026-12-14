@@ -149,9 +149,19 @@ impl Bus<'_> {
             .enumerate()
         {
             let slot = 0x100 + 0x40 * index as u16;
+            // M. Bison's Blast and Inferno strike unseen: his burst and
+            // pillar are drawn over them (BC4b, #345).
+            let kind = kind.or_else(|| {
+                self.bison_strike_kind(slot).filter(|_| self.move_effects_for(self.el(slot, 0x20)))
+            });
             let Some(kind) = kind.filter(|_| self.eb(slot, 8) != 0) else {
                 continue;
             };
+            // His Psycho Shot's ball takes the place of the Hadoken's tiles
+            // it flies with.
+            if kind == ProjectileKind::BisonShot {
+                cues.native_sparks[index] = true;
+            }
             let (x, y) = self.effect_centre(slot);
             let (x, y) = self.effect_screen_point(i32::from(x as i16), i32::from(y as i16));
             let flip = (self.ew(slot, 2) & 0x100 != 0) ^ flipped;
@@ -280,6 +290,9 @@ impl Bus<'_> {
         if self.is_geki_shuriken(ps, move_id) {
             return Some(ProjectileKind::GekiShuriken);
         }
+        if self.is_bison_shot(ps, move_id) {
+            return Some(ProjectileKind::BisonShot);
+        }
         self.power_projectile(ps, move_id)
     }
 
@@ -297,6 +310,10 @@ impl Bus<'_> {
             ProjectileKind::Shinku => ImpactKind::Shinku,
             ProjectileKind::Metsu => ImpactKind::Metsu,
             ProjectileKind::Shakunetsu => ImpactKind::Shakunetsu,
+            // His Psycho Shot breaks up in the heavy hit's spark; his Blast
+            // and Inferno strikes have no signature of their own.
+            ProjectileKind::BisonShot => ImpactKind::HeavyHit,
+            ProjectileKind::BisonBlast | ProjectileKind::BisonInferno => return,
         };
         self.record_signature_impact(slot, index, kind);
     }

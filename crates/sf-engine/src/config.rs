@@ -307,7 +307,7 @@ impl crate::canonical::Canonical for CoreToggleState {
             utility, scripted_cpu_pad, cpu_drive_reserve: _, schemes,
             ashura_motion, raging_demon, satsui_awakening, missing_ryu_theme: _,
             selected_theme: _, queued_themes: _, latched_theme: _, next_theme_event: _,
-            impact_contacts: _, charge, bonus,
+            impact_contacts: _, charge, bonus, bison_extras,
         } = self;
         out.tag("CoreToggleState.v4");
         neg_edge_latch.encode(out);
@@ -343,6 +343,9 @@ impl crate::canonical::Canonical for CoreToggleState {
         }
         if *bonus != crate::bonus_palette::BonusState::default() {
             bonus.encode(out);
+        }
+        if *bison_extras != crate::fighter::bison_extras::BisonExtrasState::default() {
+            bison_extras.encode(out);
         }
         // A pending music-pack fallback log note is local diagnostic state.
     }
@@ -1816,6 +1819,9 @@ pub struct CoreToggleState {
     /// and Evil Ryu's carried damage tenths, default in every fight
     /// without them.
     pub(crate) bonus: crate::bonus_palette::BonusState,
+    /// M. Bison's SF1+ extras' motions and buttons (BC4b, #345), default in
+    /// every fight without him.
+    pub(crate) bison_extras: crate::fighter::bison_extras::BisonExtrasState,
 }
 
 #[cfg(test)]

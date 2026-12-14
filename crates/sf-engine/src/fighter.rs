@@ -39,6 +39,7 @@ use crate::data_bank::{
 use crate::machine::MachineState;
 use crate::roster::PlayMode;
 
+pub(crate) mod bison_extras;
 mod command_normals;
 pub mod floor;
 mod kessen_stun;
@@ -1881,6 +1882,10 @@ impl Bus<'_> {
             // Birdie's Break Time leftover, dropped from his eating stream (#279).
             crate::data_bank::ROUTINE_BREAK_DROP => {
                 self.floor_drop(me);
+                Some(Resume::Control)
+            }
+            crate::data_bank::ROUTINE_BISON_WARP => {
+                self.bison_warp(me, other, r);
                 Some(Resume::Control)
             }
             crate::data_bank::ROUTINE_CENTRE_Y => {
@@ -6827,6 +6832,7 @@ impl Bus<'_> {
         let pure_footsies = self.world_tour_pure_footsies();
         if !scripted_turn {
             self.track_commands(ps, me, d0);
+            self.track_bison_extras(ps, me, d0);
             let relative = self.relative_directions(me, d0);
             self.era_track_motion(ps, relative);
             if self.try_family_input(ps, me, relative) || (!pure_footsies && self.try_alpha_counter(ps, me, relative)) {
@@ -7003,6 +7009,11 @@ impl Bus<'_> {
             self.filter_neg_edge_latches(ps, me, d0);
         }
         if ashura_ready && self.try_ashura(ps, me, d0) {
+            self.input_tail(me, ps);
+            return;
+        }
+        // M. Bison's SF1+ extras (BC4b, #345).
+        if !scripted_turn && !pure_footsies && self.try_bison_extra(ps, me) {
             self.input_tail(me, ps);
             return;
         }

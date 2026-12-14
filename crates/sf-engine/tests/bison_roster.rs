@@ -422,3 +422,41 @@ fn his_colours_hold_through_a_ko_and_his_win_pose_and_every_row_is_given_back() 
         }
     }
 }
+
+/// BC4b (#345): his SF1+ extras stay out of the SF1 style, where he keeps
+/// his SF1 kit: `236`, `214`, `623` and `421` with a punch, a kick, three
+/// punches or three kicks start none of them; under SF1+ the same `236` +
+/// a punch is his Psycho Shot.
+#[test]
+fn in_the_sf1_style_his_sf1_plus_extras_do_not_come_out() {
+    if data().is_none() {
+        return;
+    }
+    let extras = [bison::extras::SHOT, bison::extras::BLAST, bison::extras::INFERNO, bison::extras::WARP_FORWARD, bison::extras::WARP_BACK];
+    let motions: [[&[usize]; 3]; 4] = [[&[D], &[D, R], &[R]], [&[D], &[D, L], &[L]], [&[R], &[D], &[D, R]], [&[L], &[D], &[D, L]]];
+    let buttons: [&[usize]; 4] = [&[0], &[LK], &[0, MP, HP], &[LK, MK, 5]];
+    let sf1_fight = sf1(bison_(), ken());
+    for dirs in motions {
+        for b in buttons {
+            let mut run = Run { fight: sf1_fight.fight.clone() };
+            let inputs = [pad(dirs[0], &[]), pad(dirs[1], &[]), pad(dirs[2], b), pad(dirs[2], b)];
+            for n in 0..40 {
+                run.step(inputs.get(n).copied().unwrap_or_default(), PlayerInputs::default());
+                let id = run.fight.fight_read().fighters[0].move_id;
+                assert!(!extras.contains(&id), "SF1 style, {dirs:?} + {b:?}: {id:#04x}");
+            }
+        }
+    }
+    let mut run = start(RulesetPreset::DefinitiveOverhaul, bison_(), ken());
+    run.fight.set_selected_styles([Some(StylePick::for_revision(Revision::Sf1Plus, Loadout::Standard)); 2]);
+    while flow_position(run.m()) != FIGHT_LOOP {
+        run.idle(1);
+    }
+    run.idle(90);
+    let mut ids = Vec::new();
+    for p1 in [pad(&[D], &[]), pad(&[D, R], &[]), pad(&[R], &[0]), pad(&[R], &[0])].into_iter().chain([PlayerInputs::default(); 8]) {
+        run.step(p1, PlayerInputs::default());
+        ids.push(run.fight.fight_read().fighters[0].move_id);
+    }
+    assert!(ids.contains(&bison::extras::SHOT), "SF1+ style: {ids:x?}");
+}

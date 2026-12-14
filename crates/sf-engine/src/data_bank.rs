@@ -317,6 +317,12 @@ pub const ROUTINE_BREAK_DROP: u8 = 27;
 /// next frame loads: a bank reaction's grounded pose stands on the ground
 /// whatever pose he was hit in or landed from (BC9, #35).
 pub const ROUTINE_CENTRE_Y: u8 = 28;
+/// M. Bison's Bison Warp (`kind, mode, distance.w`; BC4b, #345): mode 0
+/// puts his centre the signed distance from the opponent's on his own side
+/// (negative: behind the opponent), mode 1 moves him the distance back from
+/// where he stands; the frame's wall clamps then apply as to any step, and
+/// he turns to face the opponent if he crossed over.
+pub const ROUTINE_BISON_WARP: u8 = 29;
 
 /// Private SF6 Ashura travel frame. This leaves the ordinary hurtbox active.
 pub(crate) const SF6_ASHURA_GLIDE: u8 = 0x04;
@@ -7526,11 +7532,12 @@ mod tests {
         assert_eq!(bank.rb(0x10_0000), 0xff);
         assert_eq!(bank.rb(0x1d_0000), 0xff);
 
-        // M. Bison's slot keeps his command-normal area (BC4a, #344), as
-        // long as the empty one Sagat's keeps.
+        // M. Bison's slot keeps his command-normal area (BC4a, #344): his
+        // 8 normals and the light and medium headers of his SF1+ extras
+        // (BC4b, #345), 16 pointers; Sagat's keeps its empty 8.
         let bison = new_roster_slot(BonusChallenger::Bison.into());
         assert_eq!(bison.base, 0x1d_0000);
-        assert_eq!(bison.bytes.len(), ERA_HEADER_END as usize + 32);
+        assert_eq!(bison.bytes.len(), ERA_HEADER_END as usize + 64);
         assert_eq!(new_slot(TournamentFighter::Sagat).bytes.len(), ERA_HEADER_END as usize + 32);
     }
 

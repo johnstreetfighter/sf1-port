@@ -1648,3 +1648,684 @@ fn under_definitive_overhaul_his_crusher_burns_and_flashes() {
     let mean = |v: &[(usize, &(usize, usize))]| v.iter().map(|(_, d)| d.0 - d.1).sum::<usize>() / v.len();
     assert!(mean(&flash) > mean(&plain) + 500, "he flashes: {} tinted pixels, then {}", mean(&flash), mean(&plain));
 }
+
+// ---- BC4b (#345): his SF1+ extras ---------------------------------------------
+
+use sf_engine::data_bank::bison::extras;
+use sf_engine::data_bank::command_normals::CommandNormal;
+
+/// The four motions, for him facing right (as he starts).
+const QCF: [&[usize]; 3] = [&[DOWN], &[DOWN, RIGHT], &[RIGHT]];
+const QCB: [&[usize]; 3] = [&[DOWN], &[DOWN, LEFT], &[LEFT]];
+const DP: [&[usize]; 3] = [&[RIGHT], &[DOWN], &[DOWN, RIGHT]];
+const RDP: [&[usize]; 3] = [&[LEFT], &[DOWN], &[DOWN, LEFT]];
+const PPP: [usize; 3] = [0, 1, 2];
+const KKK: [usize; 3] = [3, 4, 5];
+
+/// `dirs` held with every button of `buttons`.
+fn press_all(dirs: &[usize], buttons: &[usize]) -> FrameInputs {
+    with(|i| {
+        dirs.iter().for_each(|&d| i.p1.directions[d] = true);
+        buttons.iter().for_each(|&b| i.p1.buttons[b] = true);
+    })
+}
+
+/// A motion's three directions, then its last with `buttons` for two frames.
+fn motion(dirs: [&[usize]; 3], buttons: &[usize]) -> Vec<FrameInputs> {
+    vec![
+        hold(dirs[0]),
+        hold(dirs[1]),
+        press_all(dirs[2], buttons),
+        press_all(dirs[2], buttons),
+    ]
+}
+
+/// The header his extra `id` starts from on button `b` (0 to 5), or on
+/// three punches or three kicks (`all`).
+fn extra_header(bank: &DataBank, id: u8, b: usize, all: bool) -> u32 {
+    use CommandNormal as C;
+    let area = match (id, b % 3, all) {
+        (extras::SHOT, 0, false) => Some(C::BisonLightPsychoShot),
+        (extras::SHOT, 1, false) => Some(C::BisonMediumPsychoShot),
+        (extras::BLAST, 0, false) => Some(C::BisonLightPsychoBlast),
+        (extras::BLAST, 1, false) => Some(C::BisonMediumPsychoBlast),
+        (extras::INFERNO, 0, false) => Some(C::BisonLightPsychoInferno),
+        (extras::INFERNO, 1, false) => Some(C::BisonMediumPsychoInferno),
+        (extras::WARP_FORWARD, _, true) if b >= 3 => Some(C::BisonKickWarpForward),
+        (extras::WARP_BACK, _, true) if b >= 3 => Some(C::BisonKickWarpBack),
+        _ => None,
+    };
+    match area {
+        Some(n) => bank.command_normal_header(n).expect("his header"),
+        None => sf_engine::data_bank::move_header(|a| bank_l(bank, a), TABLE, id)
+            .expect("his table's header"),
+    }
+}
+
+fn bank_l(bank: &DataBank, a: u32) -> u32 {
+    u32::from_be_bytes(std::array::from_fn(|i| bank.rb(a + i as u32)))
+}
+
+/// Every extra: its name, motion, buttons, move id, the button its header
+/// goes by, and whether it takes three buttons.
+fn extras_cases() -> Vec<(String, [&'static [usize]; 3], Vec<usize>, u8, usize, bool)> {
+    let mut out = Vec::new();
+    for b in 0..3 {
+        out.push((
+            format!("Psycho Shot {b}"),
+            QCF,
+            vec![b],
+            extras::SHOT,
+            b,
+            false,
+        ));
+        out.push((
+            format!("Psycho Blast {}", b + 3),
+            QCF,
+            vec![b + 3],
+            extras::BLAST,
+            b + 3,
+            false,
+        ));
+        out.push((
+            format!("Psycho Inferno {b}"),
+            QCB,
+            vec![b],
+            extras::INFERNO,
+            b,
+            false,
+        ));
+    }
+    out.push((
+        "623 + PPP warp".into(),
+        DP,
+        PPP.to_vec(),
+        extras::WARP_FORWARD,
+        2,
+        true,
+    ));
+    out.push((
+        "623 + KKK warp".into(),
+        DP,
+        KKK.to_vec(),
+        extras::WARP_FORWARD,
+        5,
+        true,
+    ));
+    out.push((
+        "421 + PPP warp".into(),
+        RDP,
+        PPP.to_vec(),
+        extras::WARP_BACK,
+        2,
+        true,
+    ));
+    out.push((
+        "421 + KKK warp".into(),
+        RDP,
+        KKK.to_vec(),
+        extras::WARP_BACK,
+        5,
+        true,
+    ));
+    out
+}
+
+/// P1's live effects: slot, tile, collision flags, x on screen.
+fn p1_effects(s: &GameSession) -> Vec<(usize, u16, u8, i32)> {
+    let o = &s.fight_machine().unwrap().state.objectram;
+    (0..12)
+        .map(|k| 0x100 + 0x40 * k)
+        .filter(|&e| {
+            o[e + 8] != 0
+                && u32::from_be_bytes(o[e + 0x20..e + 0x24].try_into().unwrap()) == P1_STRUCT
+        })
+        .map(|e| {
+            (
+                e,
+                u16::from_be_bytes([o[e], o[e + 1]]),
+                o[e + 0xe],
+                u16::from_be_bytes([o[e + 6], o[e + 7]]) as i16 as i32,
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn in_sf1_plus_each_extra_comes_out_by_strength_and_plays_its_data() {
+    let Some(l) = local_roms() else { return };
+    let start = apart(&l);
+    let bank = his_bank(&start);
+    let data = Data {
+        rom: &l.a.maincpu,
+        bank: &bank,
+    };
+    for (name, dirs, buttons, id, b, all) in extras_cases() {
+        let mut s = start.clone();
+        let measured = measure_then(&mut s, &motion(dirs, &buttons), idle(), id);
+        let expected = data.header_frames(extra_header(&bank, id, b, all));
+        assert_eq!(
+            measured.len(),
+            expected.len(),
+            "{name}: its header's length"
+        );
+        assert!(
+            unrecovered(&s).is_empty(),
+            "{name}: {:05x?}",
+            unrecovered(&s)
+        );
+    }
+    // Each strength has its own header.
+    for id in [extras::SHOT, extras::BLAST, extras::INFERNO] {
+        let headers: BTreeSet<u32> = (0..3).map(|b| extra_header(&bank, id, b, false)).collect();
+        assert_eq!(headers.len(), 3, "{id:#04x}");
+    }
+}
+
+/// His extras keep their source games' frames at 60 Hz, one for one (the
+/// Psycho Axe's precedent): the frame of the move (from 0) the first strike
+/// is out on, how many frames a strike is out, and the move's length. The
+/// Shot strikes on 12 (Alpha 2: startup 13); the Blast on 11, 14 and 18
+/// for 10 (SFV: 12, 15, 19 startup, 10 active), the move 40, 42 and 42;
+/// the Inferno on 13, 15 and 17 for 11, 13 and 15 in 3, 4 and 5 strikes
+/// (SFV: 14, 16, 18 startup), the move 56, 58 and 63.
+#[test]
+fn his_extras_keep_their_source_frames() {
+    let Some(l) = local_roms() else { return };
+    let start = apart(&l);
+    let cases: [(u8, [&[usize]; 3], usize, (usize, usize, usize, usize)); 9] = [
+        (extras::SHOT, QCF, 0, (12, 0, 1, 57)),
+        (extras::SHOT, QCF, 1, (12, 0, 1, 59)),
+        (extras::SHOT, QCF, 2, (12, 0, 1, 61)),
+        (extras::BLAST, QCF, 3, (11, 10, 1, 40)),
+        (extras::BLAST, QCF, 4, (14, 10, 1, 42)),
+        (extras::BLAST, QCF, 5, (18, 10, 1, 42)),
+        (extras::INFERNO, QCB, 0, (13, 11, 3, 56)),
+        (extras::INFERNO, QCB, 1, (15, 13, 4, 58)),
+        (extras::INFERNO, QCB, 2, (17, 15, 5, 63)),
+    ];
+    let mut wrong = Vec::new();
+    for (id, dirs, b, want) in cases {
+        let mut s = start.clone();
+        let inputs = motion(dirs, &[b]);
+        let (mut frame, mut first, mut out, mut slots, mut seen) =
+            (0usize, None, 0usize, BTreeSet::new(), false);
+        for n in 0..120 {
+            s.step(inputs.get(n).copied().unwrap_or(idle()));
+            let r = p1(&s);
+            let busy = r.move_id == id && r.state & 0x80 != 0;
+            if !busy && seen {
+                break;
+            }
+            if !busy {
+                continue;
+            }
+            seen = true;
+            let fx = p1_effects(&s);
+            if !fx.is_empty() && first.is_none() {
+                first = Some(frame);
+            }
+            let strikes: Vec<_> = fx
+                .iter()
+                .filter(|f| {
+                    matches!(f.1, extras::BLAST_TILE | extras::INFERNO_TILE) && f.2 & 0x80 != 0
+                })
+                .collect();
+            out += usize::from(!strikes.is_empty());
+            for f in &fx {
+                slots.insert((f.0, f.1, frame - out.min(frame)));
+            }
+            frame += 1;
+        }
+        let spawns = if id == extras::SHOT {
+            1
+        } else {
+            count_spawns(&start, &inputs, id)
+        };
+        let got = (first.unwrap_or(999), out, spawns, frame);
+        if got != want {
+            wrong.push(format!("{id:#04x} button {b}: {got:?}, want {want:?}"));
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+/// How many strikes his move `id` spawns: each a new effect of his.
+fn count_spawns(start: &GameSession, inputs: &[FrameInputs], id: u8) -> usize {
+    let mut s = start.clone();
+    let (mut spawns, mut live) = (0, BTreeSet::new());
+    for n in 0..120 {
+        s.step(inputs.get(n).copied().unwrap_or(idle()));
+        let now: BTreeSet<(usize, u16)> = p1_effects(&s).iter().map(|f| (f.0, f.1)).collect();
+        spawns += now.iter().filter(|f| !live.contains(*f)).count();
+        live = now;
+        if n > 8 && p1(&s).move_id != id {
+            break;
+        }
+    }
+    spawns
+}
+
+/// His Psycho Shot flies at Alpha 2's speeds: 350, 400 and 450 pixels in
+/// 100 frames.
+#[test]
+fn his_psycho_shot_flies_at_alpha_2_speeds() {
+    let Some(l) = local_roms() else { return };
+    let start = apart(&l);
+    for (b, want) in [(0, 3.5), (1, 4.0), (2, 4.5)] {
+        let mut s = start.clone();
+        let inputs = motion(QCF, &[b]);
+        let mut xs = Vec::new();
+        for n in 0..60 {
+            s.step(inputs.get(n).copied().unwrap_or(idle()));
+            if let Some(f) = p1_effects(&s).iter().find(|f| f.2 & 0x20 != 0) {
+                xs.push(f.3);
+            }
+        }
+        assert!(xs.len() >= 21, "button {b}: the ball flies, {xs:?}");
+        let speed = f64::from(xs[20] - xs[0]) / 20.0;
+        assert!(
+            (speed - want).abs() < 0.11,
+            "button {b}: {speed} pixels a frame, want {want}"
+        );
+    }
+}
+
+/// Walk P1 into Ken until the gap stops closing.
+fn point_blank(l: &Local) -> GameSession {
+    let mut s = bison_local(l);
+    for _ in 0..90 {
+        s.step(hold(&[RIGHT]));
+    }
+    for _ in 0..4 {
+        s.step(idle());
+    }
+    s
+}
+
+/// Guarded point-blank, his Shot leaves him 16, 18 or 20 frames after Ken
+/// is free (Alpha 2's -16, -18, -20 on block).
+#[test]
+fn a_psycho_shot_guarded_point_blank_leaves_him_alpha_2s_disadvantage() {
+    let Some(l) = local_roms() else { return };
+    let start = point_blank(&l);
+    for (b, want) in [(0, -16), (1, -18), (2, -20)] {
+        let mut s = start.clone();
+        let inputs = motion(QCF, &[b]);
+        let (mut began, mut contact, mut his, mut kens) = (None, None, None, None);
+        let health = s.fight().unwrap().fight_read().fighters[1].health;
+        for n in 0..150 {
+            let mut i = inputs.get(n).copied().unwrap_or(idle());
+            i.p2.directions[RIGHT] = true;
+            s.step(i);
+            let r = s.fight().unwrap().fight_read();
+            if began.is_none() && r.fighters[0].move_id == extras::SHOT {
+                began = Some(n);
+            }
+            if contact.is_none() && r.fighters[1].move_id == 0x30 {
+                contact = Some(n);
+            }
+            if began.is_some() && his.is_none() && r.fighters[0].move_id != extras::SHOT {
+                his = Some(n);
+            }
+            if contact.is_some() && kens.is_none() && r.fighters[1].move_id != 0x30 {
+                kens = Some(n);
+            }
+        }
+        let began = began.expect("the Shot");
+        let contact = contact.expect("Ken guards it");
+        assert_eq!(
+            contact - began,
+            12,
+            "button {b}: it strikes point-blank on frame 12"
+        );
+        assert!(
+            s.fight().unwrap().fight_read().fighters[1].health < health,
+            "button {b}: chip"
+        );
+        let advantage = kens.unwrap() as i32 - his.unwrap() as i32;
+        assert_eq!(advantage, want, "button {b}: on block");
+    }
+}
+
+/// On a hit: the Shot's damage keeps Alpha 2's ratio to its Knee Press,
+/// the Blast's and the Inferno's first strike SFV's to its Crusher. Under
+/// Classic Competitive's 1987 hit rules a reacting fighter is untouchable,
+/// so an Inferno that hits lands its first strike only (as his Knee
+/// Press's second knee).
+#[test]
+fn his_extras_hit_for_their_scaled_damage() {
+    let Some(l) = local_roms() else { return };
+    let far = apart(&l);
+    for (b, want) in [(0, 14), (1, 15), (2, 17)] {
+        let mut s = far.clone();
+        let before = s.fight().unwrap().fight_read().fighters[1].health;
+        let inputs = motion(QCF, &[b]);
+        for n in 0..150 {
+            s.step(inputs.get(n).copied().unwrap_or(idle()));
+        }
+        let after = s.fight().unwrap().fight_read().fighters[1].health;
+        assert_eq!(before - after, want, "Shot button {b}");
+    }
+    let near = point_blank(&l);
+    let cases = [
+        (QCF, 3, 11),
+        (QCF, 5, 11),
+        (QCB, 0, 4),
+        (QCB, 1, 4),
+        (QCB, 2, 3),
+    ];
+    for (dirs, b, want) in cases {
+        let mut s = near.clone();
+        let before = s.fight().unwrap().fight_read().fighters[1].health;
+        let inputs = motion(dirs, &[b]);
+        for n in 0..100 {
+            s.step(inputs.get(n).copied().unwrap_or(idle()));
+        }
+        let after = s.fight().unwrap().fight_read().fighters[1].health;
+        assert_eq!(before - after, want, "{dirs:?} button {b}");
+    }
+}
+
+#[test]
+fn his_extras_inputs_do_not_clash() {
+    let Some(l) = local_roms() else { return };
+    let start = apart(&l);
+    // 236 + P is the Shot and never the Crusher.
+    for b in 0..3 {
+        let mut s = start.clone();
+        let mut ids = BTreeSet::new();
+        for (n, i) in motion(QCF, &[b])
+            .into_iter()
+            .chain(std::iter::repeat_n(idle(), 30))
+            .enumerate()
+        {
+            s.step(i);
+            ids.insert(p1(&s).move_id);
+            let _ = n;
+        }
+        assert!(ids.contains(&extras::SHOT), "236 + button {b}: {ids:x?}");
+        assert!(
+            !ids.contains(&0x1a),
+            "236 + button {b}: no Crusher, {ids:x?}"
+        );
+    }
+    // A charged back, then forward and a punch, is still the Crusher.
+    for b in 0..3 {
+        let mut s = start.clone();
+        charge(&mut s, &[LEFT], 64);
+        let mut ids = BTreeSet::new();
+        for f in 0..10 {
+            s.step(if f < 2 { press(&[RIGHT], b) } else { idle() });
+            ids.insert(p1(&s).move_id);
+        }
+        assert!(
+            ids.contains(&0x1a) && !ids.contains(&extras::SHOT),
+            "[4]6 + button {b}: {ids:x?}"
+        );
+    }
+    // 623 or 421 with one punch or one kick is no warp.
+    for (dirs, b) in [(DP, 0), (DP, 2), (DP, 3), (DP, 5), (RDP, 0), (RDP, 3)] {
+        let mut s = start.clone();
+        for i in motion(dirs, &[b])
+            .into_iter()
+            .chain(std::iter::repeat_n(idle(), 30))
+        {
+            s.step(i);
+            let id = p1(&s).move_id;
+            assert!(
+                id != extras::WARP_FORWARD && id != extras::WARP_BACK,
+                "{dirs:?} button {b}: {id:#04x}"
+            );
+        }
+    }
+    // 214 + P is the Inferno and nothing else of his.
+    for b in 0..3 {
+        let mut s = start.clone();
+        let mut ids = BTreeSet::new();
+        for i in motion(QCB, &[b])
+            .into_iter()
+            .chain(std::iter::repeat_n(idle(), 70))
+        {
+            s.step(i);
+            ids.insert(p1(&s).move_id);
+        }
+        assert!(ids.contains(&extras::INFERNO), "214 + button {b}: {ids:x?}");
+        let others = [
+            0x19,
+            0x1a,
+            0x1b,
+            0x1f,
+            extras::SHOT,
+            extras::BLAST,
+            extras::WARP_FORWARD,
+            extras::WARP_BACK,
+        ];
+        assert!(
+            !others.iter().any(|id| ids.contains(id)),
+            "214 + button {b}: {ids:x?}"
+        );
+    }
+}
+
+/// One Psycho Shot of his at a time: while his ball flies (Ken jumps over
+/// it), 236 + P is no second Shot; once it is gone it is.
+#[test]
+fn one_psycho_shot_of_his_flies_at_a_time() {
+    let Some(l) = local_roms() else { return };
+    let start = apart(&l);
+    // Find when Ken's forward jump carries him over a light Shot.
+    let mut checked = false;
+    for jump_at in 0..40 {
+        let mut s = start.clone();
+        let inputs = motion(QCF, &[0]);
+        let health = s.fight().unwrap().fight_read().fighters[1].health;
+        let mut free = None;
+        for n in 0..120 {
+            let mut i = inputs.get(n).copied().unwrap_or(idle());
+            if (jump_at..jump_at + 2).contains(&n) {
+                i.p2.directions[UP] = true;
+                i.p2.directions[LEFT] = true;
+            }
+            s.step(i);
+            if n > 8 && p1(&s).state & 0x80 == 0 && p1(&s).move_id == 0x01 {
+                free = Some(n);
+                break;
+            }
+        }
+        let flying = p1_effects(&s).iter().any(|f| f.2 & 0x20 != 0);
+        if free.is_none() || !flying || s.fight().unwrap().fight_read().fighters[1].health < health
+        {
+            continue;
+        }
+        // His ball is still out: 236 + P is not a second Shot.
+        for i in motion(QCF, &[0])
+            .into_iter()
+            .chain(std::iter::repeat_n(idle(), 10))
+        {
+            s.step(i);
+            assert_ne!(
+                p1(&s).move_id,
+                extras::SHOT,
+                "Ken's jump on {jump_at}: a second Shot while his flies"
+            );
+        }
+        // Once it has left the screen, it is.
+        for _ in 0..150 {
+            if !p1_effects(&s).iter().any(|f| f.2 & 0x20 != 0) {
+                break;
+            }
+            s.step(idle());
+        }
+        for _ in 0..60 {
+            s.step(idle());
+        }
+        if p1(&s).move_id != 0x01 {
+            continue;
+        }
+        let mut ids = BTreeSet::new();
+        for i in motion(QCF, &[0])
+            .into_iter()
+            .chain(std::iter::repeat_n(idle(), 4))
+        {
+            s.step(i);
+            ids.insert(p1(&s).move_id);
+        }
+        assert!(
+            ids.contains(&extras::SHOT),
+            "after his ball has gone: {ids:x?}"
+        );
+        checked = true;
+        break;
+    }
+    assert!(checked, "Ken never cleared the ball");
+}
+
+/// The warps, USF4's: he moves on frame 11 (its 12th), is invincible on
+/// frames 0 to 28 and stands on 47. 623 + PPP puts him behind Ken, 623 +
+/// KKK 72 pixels in front of him, 421 + PPP half a screen back, 421 + KKK
+/// as far back as the wall lets him; he ends facing Ken.
+#[test]
+fn his_warps_move_him_as_usf4s_and_he_faces_ken() {
+    let Some(l) = local_roms() else { return };
+    let mut start = bison_local(&l);
+    for _ in 0..30 {
+        start.step(hold(&[RIGHT]));
+    }
+    for _ in 0..10 {
+        start.step(idle());
+    }
+    let wall = {
+        let mut s = start.clone();
+        for _ in 0..200 {
+            s.step(hold(&[LEFT]));
+        }
+        centre_x(&s, P1_STRUCT)
+    };
+    for (name, dirs, buttons, id) in [
+        ("623 PPP", DP, PPP, extras::WARP_FORWARD),
+        ("623 KKK", DP, KKK, extras::WARP_FORWARD),
+        ("421 PPP", RDP, PPP, extras::WARP_BACK),
+        ("421 KKK", RDP, KKK, extras::WARP_BACK),
+    ] {
+        let mut s = start.clone();
+        let inputs = motion(dirs, &buttons);
+        let (mut frame, mut xs, mut invincible) = (0usize, Vec::new(), Vec::new());
+        let mut seen = false;
+        for n in 0..120 {
+            s.step(inputs.get(n).copied().unwrap_or(idle()));
+            let r = p1(&s);
+            if r.move_id == id && r.state & 0x80 != 0 {
+                seen = true;
+                let o = &s.fight_machine().unwrap().state.objectram;
+                invincible.push(o[entity(&s, P1_STRUCT) + 0xf] & 8 != 0);
+                xs.push(centre_x(&s, P1_STRUCT));
+                frame += 1;
+            } else if seen {
+                break;
+            }
+        }
+        assert_eq!(frame, 47, "{name}: its length");
+        assert!(
+            invincible[..29].iter().all(|&i| i) && !invincible[29..].iter().any(|&i| i),
+            "{name}: {invincible:?}"
+        );
+        assert_eq!(xs[10], xs[0], "{name}: still before frame 11");
+        assert_ne!(xs[11], xs[10], "{name}: moves on frame 11");
+        let (me, ken) = (centre_x(&s, P1_STRUCT), centre_x(&s, P2_STRUCT));
+        let o = &s.fight_machine().unwrap().state.objectram;
+        let facing_left = o[entity(&s, P1_STRUCT) + 0x37] & 4 != 0;
+        assert_eq!(facing_left, ken < me, "{name}: faces Ken ({me} and {ken})");
+        let before = xs[0];
+        match name {
+            "623 PPP" => assert!(me > ken, "{name}: behind Ken ({me} and {ken})"),
+            "623 KKK" => assert!(
+                ken - me > 40 && ken - me <= 80,
+                "{name}: in front of Ken ({me} and {ken})"
+            ),
+            "421 PPP" => assert!(
+                before - me > 100 && me > wall,
+                "{name}: back from {before} to {me} (the wall at {wall})"
+            ),
+            // The wall clamp goes by the pose's body widths, his warp pose's
+            // not his walk's: within a tile of where walking back stops him.
+            _ => assert!(
+                me >= wall && me - wall <= 16,
+                "{name}: at the wall ({me}, the wall at {wall})"
+            ),
+        }
+        assert!(unrecovered(&s).is_empty(), "{name}");
+    }
+}
+
+/// Under the Definitive Overhaul his Shot, Blast and Inferno are drawn in
+/// their approved purple move effects (`crates/sf-video/src/move_effects/
+/// bison-psycho-*.png`), and drawing them changes nothing in the game.
+#[test]
+fn under_definitive_overhaul_his_psycho_strikes_burn_purple() {
+    let Some(l) = local_roms() else { return };
+    let s = to_fight_screen(definitive(&l));
+    let assets = s.fight_assets().unwrap();
+    const PURPLE: [u32; 6] = [
+        0xffcc77ee, 0xff552299, 0xffaa33dd, 0xffeeccee, 0xff8833dd, 0xffddaaff,
+    ];
+    let pad = |dirs: &[usize], buttons: &[usize]| {
+        let mut p = sf_engine::front::PlayerInputs::default();
+        dirs.iter().for_each(|&d| p.directions[d] = true);
+        buttons.iter().for_each(|&b| p.buttons[b] = true);
+        p
+    };
+    let idle = sf_engine::front::PlayerInputs::default();
+    // Stand him in his stance for 30 frames: the round is on.
+    let mut ready = s.fight().unwrap().clone();
+    let mut standing = 0;
+    for _ in 0..1200 {
+        ready.step(assets, idle, idle, false);
+        standing = if ready.fight_read().fighters[0].move_id == 0x01 {
+            standing + 1
+        } else {
+            0
+        };
+        if standing == 30 {
+            break;
+        }
+    }
+    assert_eq!(standing, 30, "the round starts");
+    for (name, dirs, b, id) in [
+        ("Shot", QCF, 2, extras::SHOT),
+        ("Blast", QCF, 5, extras::BLAST),
+        ("Inferno", QCB, 2, extras::INFERNO),
+    ] {
+        let mut preview = ready.clone();
+        let mut stock = preview.clone();
+        stock.set_stock_move_effects(true);
+        let inputs = [
+            pad(dirs[0], &[]),
+            pad(dirs[1], &[]),
+            pad(dirs[2], &[b]),
+            pad(dirs[2], &[b]),
+        ];
+        let (mut purple, mut seen) = (0usize, false);
+        for n in 0..90 {
+            let p1 = inputs.get(n).copied().unwrap_or(idle);
+            let with = preview.step(assets, p1, idle, false);
+            let without = stock.step(assets, p1, idle, false);
+            assert_eq!(
+                preview.state_checksum(),
+                stock.state_checksum(),
+                "{name} frame {n}: the effect changes nothing in the game"
+            );
+            seen |= preview.fight_read().fighters[0].move_id == id;
+            purple = purple.max(
+                with.frame
+                    .argb
+                    .iter()
+                    .zip(&without.frame.argb)
+                    .filter(|(x, y)| x != y && PURPLE.contains(x))
+                    .count(),
+            );
+        }
+        assert!(seen, "{name} comes out");
+        assert!(purple > 300, "{name}: {purple} purple pixels at the most");
+    }
+}

@@ -2150,6 +2150,7 @@ impl Bus<'_> {
     }
 
     pub(crate) fn era_read_buttons(&mut self, ps: u32, buttons: u8) {
+        self.bison_read_buttons(ps, buttons);
         if let Some(side) = self.era_side(ps).filter(|&i| {
             let state = &self.toggle_state.era.fighters[i];
             state.is_alpha() || state.uses_family_bank() || state.st_sagat() || state.st_new_ken_kicks()

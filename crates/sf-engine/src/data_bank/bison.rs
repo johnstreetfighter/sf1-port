@@ -175,6 +175,9 @@ mod frames {
     /// SFV's (Super Turbo has none): 18 startup, 3 active, 25 recovery on a
     /// whiff. Stance, wind-up, the axe, stance.
     pub const PSYCHO_AXE: [u8; 4] = [4, 13, 3, 25];
+    /// His SF1+ extras' first frames in his stance (as the Axe's), before
+    /// their wind-ups ([`super::extras`]).
+    pub const EXTRA_STANCE: u8 = 4;
 }
 
 /// The Psycho Crusher (`0x1a`): back charged, then forward and a punch, as
@@ -289,6 +292,93 @@ mod knee_press {
     pub const FIRST_HIT: u32 = 0x46fa0;
     pub const SECOND_HIT: u32 = 0x4700e;
     pub const SCORE: u32 = 0x46012;
+}
+
+/// His SF1+ extras (BC4b, #345): the Psycho Shot (`236` + a punch), the
+/// Psycho Blast (`236` + a kick), the Psycho Inferno (`214` + a punch) and
+/// the Bison Warp (`623` or `421` + three punches or three kicks). The
+/// 1987 style keeps his SF1 kit: the fighter code starts them only where it
+/// starts his command normals. Their move ids are past his 1987 moves and
+/// throws, clear of his reactions (`0x30..`); the heavy (or three-punch)
+/// header is his table's, the others his command-normal area's.
+///
+/// Each move keeps the frames of the game it comes from at 60 Hz, one frame
+/// for one, as the Psycho Axe does: a startup of `S` strikes on the move's
+/// frame `S - 1` counted from 0.
+pub mod extras {
+    pub const SHOT: u8 = 0x29;
+    pub const BLAST: u8 = 0x2a;
+    pub const INFERNO: u8 = 0x2b;
+    /// The `623` warp (three punches: behind the opponent; three kicks: in
+    /// front of him) and the `421` warp (three punches: half a screen back;
+    /// three kicks: as far back as the screen allows).
+    pub const WARP_FORWARD: u8 = 0x2c;
+    pub const WARP_BACK: u8 = 0x2d;
+
+    /// The unseen tiles the Blast's and Inferno's strikes draw (each a
+    /// 32-pixel cell of four empty ROM tiles): they strike in front of him
+    /// with no ROM art, and the move effects draw their burst and pillar
+    /// over them ([`crate::fighter`]'s cues tell them apart by these).
+    pub const BLAST_TILE: u16 = 0x000e;
+    pub const INFERNO_TILE: u16 = 0x0066;
+
+    /// Psycho Shot, Street Fighter Alpha 2's (light, medium, heavy).
+    /// `source: supercombo export 2026-12-11, page "Street Fighter Alpha
+    /// 2/M. Bison"`: startup 13; on block -16, -18, -20; damage 12, 13, 14;
+    /// speed 350, 400 and 450 pixels per 100 frames. The damage keeps Alpha
+    /// 2's ratio to its Double Knee Press (15 + 7 = 22, the same source)
+    /// against his own Knee Press (12 + 14 = 26, [`super::knee_press`]):
+    /// 12, 13, 14 times 26 / 22 is 14.2, 15.4, 16.5.
+    pub const SHOT_STARTUP: u8 = 13;
+    pub const SHOT_DAMAGE: [u8; 3] = [14, 15, 17];
+    pub const SHOT_CHIP: [u8; 3] = [3, 4, 4];
+    /// Pixels a frame, two frames each (3.5, 4 and 4.5 a frame).
+    pub const SHOT_STEPS: [[u8; 2]; 3] = [[3, 4], [4, 4], [4, 5]];
+    /// The frames after the ball leaves his hands: his shot pose held, then
+    /// his stance for [`SETTLE`]. Alpha 2 gives no recovery, only the
+    /// advantage on block, so these are set from it: a Shot guarded
+    /// point-blank (it strikes on his frame 12) puts the opponent in the
+    /// Hadoken's 30-frame guard reaction, free on frame 42, and him free 16,
+    /// 18 or 20 frames after that, on frame 58, 60 or 62 (`tests/
+    /// bison_player.rs` measures it).
+    pub const SHOT_HELD: [u8; 3] = [37, 39, 41];
+    pub const SETTLE: u8 = 8;
+
+    /// Psycho Blast, Street Fighter V's (light, medium, heavy): startup,
+    /// active, recovery. `source: FAT SFVFrameData.json @ 33cda6dabc,
+    /// M.Bison / LP|MP|HP Psycho Blast`: 12/10/19, 15/10/18, 19/10/14;
+    /// damage 70. The damage keeps SFV's ratio to its Psycho Crusher (100,
+    /// `source: FAT SFVFrameData.json @ 33cda6dabc, M.Bison / Psycho
+    /// Crusher`) against his own Crusher's deep hit (16, [`super::crusher`]):
+    /// 70 / 100 of 16 is 11.2.
+    pub const BLAST_FRAMES: [(u8, u8, u8); 3] = [(12, 10, 19), (15, 10, 18), (19, 10, 14)];
+    pub const BLAST_DAMAGE: u8 = 11;
+    pub const BLAST_CHIP: u8 = 3;
+
+    /// Psycho Inferno, Street Fighter V's (light, medium, heavy): startup,
+    /// active, recovery and each hit's damage. `source: FAT
+    /// SFVFrameData.json @ 33cda6dabc, M.Bison / LP|MP|HP Psycho Inferno`:
+    /// 14/11/32 in 3 hits (25, 25, 30: 80), 16/13/30 in 4 (25 x 3, 15: 90),
+    /// 18/15/31 in 5 (20 x 5: 100). Against SFV's Crusher (100), of his
+    /// Crusher's 16: 12.8, 14.4 and 16, split as SFV splits them.
+    pub const INFERNO_FRAMES: [(u8, u8, u8); 3] = [(14, 11, 32), (16, 13, 30), (18, 15, 31)];
+    pub const INFERNO_HITS: [&[u8]; 3] = [&[4, 4, 5], &[4, 4, 4, 2], &[3, 3, 3, 3, 4]];
+    pub const INFERNO_CHIP: u8 = 1;
+
+    /// Bison Warp, Ultra Street Fighter IV's. `source: FAT
+    /// USF4FrameData.json @ 33cda6dabc, M.Bison / Bison Warp`: he moves on
+    /// frame 12, is invincible on frames 1 to 29, and the move lasts 47.
+    pub const WARP_MOVES_ON: u8 = 12;
+    pub const WARP_INVINCIBLE: u8 = 29;
+    pub const WARP_TOTAL: u8 = 47;
+    /// Where he reappears from the opponent's centre: Geki's Teleport
+    /// Strike's gap (72), in front of him or behind him.
+    pub const WARP_GAP: i16 = 72;
+    /// How far the three-punch `421` warp takes him back: half the 384-pixel
+    /// screen. The three-kick one asks for the whole screen; the wall stops
+    /// him.
+    pub const WARP_HALF_SCREEN: i16 = 192;
+    pub const WARP_FULL_SCREEN: i16 = 384;
 }
 
 /// What the bank keeps of his table besides its bytes.
@@ -675,6 +765,235 @@ pub(crate) fn build(rom: &[u8], catalogue: &Catalogue) -> Result<(Region, Entrie
         }
         let command = SpecialSlot { tracker: CHARGE_BACK_FORWARD, kick: true, melee: true, low_in_air: false, score: knee_press::SCORE };
         set_special(&mut region, base, 0x1b, command);
+    }
+
+    // His SF1+ extras ([`extras`]).
+    {
+        use command_normals::CommandNormal as C;
+        use extras::*;
+        /// The Hadoken's template, whose layout, palette, collision flags,
+        /// launch sound and flight frames the Shot's starts from; its hit
+        /// and 2P chip entries, whose score and reactions the extras' keep;
+        /// its explosion, where a Shot breaks up; and the heavy hit spark
+        /// (the Tatsumaki's), where a Blast or Inferno strike lands.
+        const HADOKEN: u32 = 0x186dc;
+        const HADOKEN_HIT: u32 = 0x4345e;
+        const HADOKEN_CHIP: u32 = 0x43466;
+        const EXPLOSION: u32 = 0x186fc;
+        const SPARK: u32 = 0x186bc;
+        /// Where the Shot leaves his hands, and where the Blast and each
+        /// Inferno pillar strike: their centres ahead of his centre and
+        /// above the ground, and the strikes' half-sizes (the burst's and
+        /// pillar's drawings, `bison-psycho-blast.png` and
+        /// `bison-psycho-inferno.png` in the move effects).
+        const SHOT_AT: (i32, i32) = (56, 66);
+        const BLAST_AT: (i32, i32) = (64, 56);
+        const BLAST_HALF: (u8, u8) = (22, 20);
+        const INFERNO_AT: (i32, i32) = (60, 57);
+        const INFERNO_HALF: (u8, u8) = (56, 18);
+
+        let entry = |from: u32, damage: u8| -> [u8; 8] {
+            let mut e: [u8; 8] = std::array::from_fn(|i| rom_b(rom, from + i as u32));
+            e[1] = damage;
+            e
+        };
+        // An effect's handlers: against a fighter (kind, flags, 0, 0, hit
+        // entry, chip entry, impact), and for the Shot an attack box and
+        // a projectile (kind, 0, 0, 0, impact), as the Hadoken meets them.
+        let handlers = |region: &mut Region, damage: u8, chip: u8, impact: u32, clashes: bool| -> [u32; 3] {
+            let hit_entry = region.put(&entry(HADOKEN_HIT, damage));
+            let chip_entry = region.put(&entry(HADOKEN_CHIP, chip));
+            let hit = region.put(&[ROUTINE_EFFECT_HIT, 0, 0, 0]);
+            region.put_l(hit_entry);
+            region.put_l(chip_entry);
+            region.put_l(impact);
+            if !clashes {
+                return [hit, 0, 0];
+            }
+            let vs_attack = region.put(&[ROUTINE_EFFECT_VS_ATTACK, 0, 0, 0]);
+            region.put_l(impact);
+            let vs_projectile = region.put(&[ROUTINE_EFFECT_VS_PROJECTILE, 0, 0, 0]);
+            region.put_l(impact);
+            [hit, vs_attack, vs_projectile]
+        };
+        // A template from the Hadoken's: its tile, its offset from his grid's
+        // centre (y, x), its first frame's hold, step and half-sizes, its
+        // collision flags, sound, stream and handlers.
+        #[allow(clippy::too_many_arguments)]
+        let template = |code: u16, at: (i16, i16), hold: u8, dx: u8, half: Option<(u8, u8)>, flags: u8, sound: u8, stream: u32, handlers: [u32; 3]| -> [u8; 0x20] {
+            let mut t: [u8; 0x20] = std::array::from_fn(|i| rom_b(rom, HADOKEN + i as u32));
+            t[0..2].copy_from_slice(&code.to_be_bytes());
+            t[4..6].copy_from_slice(&at.0.to_be_bytes());
+            t[6..8].copy_from_slice(&at.1.to_be_bytes());
+            t[9] = hold;
+            t[0xa] = 0;
+            t[0xb] = dx;
+            if let Some((h, w)) = half {
+                t[0xc] = h;
+                t[0xd] = w;
+            }
+            t[0xe] = flags;
+            t[0xf] = sound;
+            t[0x10..0x14].copy_from_slice(&stream.to_be_bytes());
+            for (i, h) in handlers.iter().enumerate() {
+                t[0x14 + 4 * i..0x18 + 4 * i].copy_from_slice(&h.to_be_bytes());
+            }
+            t
+        };
+        // A point `(ahead, up)` from his centre on the ground, from the grid
+        // centre of `p` (the pose he shows when the effect spawns).
+        let offset = |p: &PoseGeom, (ahead, up): (i32, i32)| -> (i16, i16) {
+            let centre_y = p.top_on_ground() + p.half().1;
+            ((GROUND - up - centre_y) as i16, (ahead - i32::from(p.x_offset())) as i16)
+        };
+        let spawn = |region: &mut Region, template: u32| -> u32 {
+            let at = region.put(&[ROUTINE_PROJECTILE, 0, 0, 0]);
+            region.put_l(template);
+            at
+        };
+        let bind = |region: &mut Region, normal: Option<C>, id: u8, h: &[u8; 0x30]| match normal {
+            Some(normal) => {
+                let at = region.put(h);
+                region.patch(base + normal.offset(), &at.to_be_bytes());
+            }
+            None => put_header(region, base, id, h),
+        };
+        let header_rec = |p: PoseGeom, frames: u8, boxes: [u8; 16], flags: u8| {
+            let mut first = still(p, frames, boxes);
+            first.flags = flags;
+            first
+        };
+
+        // The Psycho Shot: from his stance he winds up, the ball leaves his
+        // hands on frame 13 and flies at the strength's speed; one of his
+        // is on the screen at a time (the fighter code's rule).
+        let (windup, windup_boxes) = pose("psycho-shot-windup")?;
+        let (shot, shot_boxes) = pose("psycho-shot")?;
+        let flight_rom = rom_l(rom, HADOKEN + 0x10);
+        let flags = rom_b(rom, HADOKEN + 0xe);
+        let sound = rom_b(rom, HADOKEN + 0xf);
+        let strengths = [Some(C::BisonLightPsychoShot), Some(C::BisonMediumPsychoShot), None];
+        for (level, normal) in strengths.into_iter().enumerate() {
+            let [first, second] = SHOT_STEPS[level];
+            // The Hadoken's two flight frames, two frames each at the
+            // strength's steps, over and over until it leaves the screen.
+            let flight = region.here();
+            for (k, step) in [first, second].into_iter().enumerate() {
+                let mut f: [u8; 8] = std::array::from_fn(|i| rom_b(rom, flight_rom + 8 * k as u32 + i as u32));
+                f[0] = 2;
+                f[3] = step;
+                region.put(&f);
+            }
+            region.put(&[0xfe, 0]);
+            region.put_l(flight);
+            let h = handlers(&mut region, SHOT_DAMAGE[level], SHOT_CHIP[level], EXPLOSION, true);
+            let code = u16::from_be_bytes([rom_b(rom, flight_rom + 6), rom_b(rom, flight_rom + 7)]);
+            let t = template(code, offset(&windup, SHOT_AT), 2, second, None, flags, sound, flight, h);
+            let t = region.put(&t);
+            let release = spawn(&mut region, t);
+            let stream = {
+                let mut s = Stream::new(&mut region, stance, stance.top_on_ground());
+                let at = s.hold(windup, windup.top_on_ground(), SHOT_STARTUP - 1 - frames::EXTRA_STANCE, windup_boxes, 0, 0);
+                s.call(release, 0);
+                s.hold(shot, shot.top_on_ground(), SHOT_HELD[level], shot_boxes, 0, 0);
+                s.hold(stance, stance.top_on_ground(), SETTLE, stance_boxes, 0, 0);
+                s.end();
+                at
+            };
+            let first = header_rec(stance, frames::EXTRA_STANCE, stance_boxes, 0x20);
+            let h = header(&first.bytes(), stance.top_on_ground(), 0xc2, SHOT, [0; 3], stream);
+            bind(&mut region, normal, SHOT, &h);
+        }
+
+        // The Psycho Blast: a burst at arm's length, active 10 frames.
+        let (windup, windup_boxes) = pose("psycho-blast-windup")?;
+        let (blast, blast_boxes) = pose("psycho-blast")?;
+        let strengths = [Some(C::BisonLightPsychoBlast), Some(C::BisonMediumPsychoBlast), None];
+        for (normal, (startup, active, recovery)) in strengths.into_iter().zip(BLAST_FRAMES) {
+            let end = region.end();
+            let h = handlers(&mut region, BLAST_DAMAGE, BLAST_CHIP, SPARK, false);
+            let t = template(BLAST_TILE, offset(&windup, BLAST_AT), active - 1, 0, Some(BLAST_HALF), 0x80, 0, end, h);
+            let t = region.put(&t);
+            let strike = spawn(&mut region, t);
+            let stream = {
+                let mut s = Stream::new(&mut region, stance, stance.top_on_ground());
+                let at = s.call(routine::SOUND, PUNCH_SOUND);
+                s.hold(windup, windup.top_on_ground(), startup - 1 - frames::EXTRA_STANCE, windup_boxes, 0, 0);
+                s.call(strike, 0);
+                s.hold(blast, blast.top_on_ground(), active + recovery - SETTLE, blast_boxes, 0, 0);
+                s.hold(stance, stance.top_on_ground(), SETTLE, stance_boxes, 0, 0);
+                s.end();
+                at
+            };
+            let first = header_rec(stance, frames::EXTRA_STANCE, stance_boxes, 0x20);
+            let h = header(&first.bytes(), stance.top_on_ground(), 0xc2, BLAST, [0; 3], stream);
+            bind(&mut region, normal, BLAST, &h);
+        }
+
+        // The Psycho Inferno: his hands raised, a pillar of his flame in
+        // front of him for the active frames, one strike after another
+        // (each its share of them, the last the rest).
+        let (start, start_boxes) = pose("psycho-inferno-start")?;
+        let (raised, raised_boxes) = pose("psycho-inferno")?;
+        let strengths = [Some(C::BisonLightPsychoInferno), Some(C::BisonMediumPsychoInferno), None];
+        for ((normal, (startup, active, recovery)), hits) in strengths.into_iter().zip(INFERNO_FRAMES).zip(INFERNO_HITS) {
+            let count = hits.len() as u8;
+            let slices: Vec<u8> = (0..count).map(|k| if k + 1 == count { active - (active / count) * (count - 1) } else { active / count }).collect();
+            let mut strikes = Vec::new();
+            for (k, (&damage, &frames)) in hits.iter().zip(&slices).enumerate() {
+                let end = region.end();
+                let h = handlers(&mut region, damage, INFERNO_CHIP, SPARK, false);
+                // The first spawns from his start pose, the rest from his
+                // raised hands.
+                let from = if k == 0 { &start } else { &raised };
+                let t = template(INFERNO_TILE, offset(from, INFERNO_AT), frames - 1, 0, Some(INFERNO_HALF), 0x80, 0, end, h);
+                let t = region.put(&t);
+                strikes.push(spawn(&mut region, t));
+            }
+            let stream = {
+                let mut s = Stream::new(&mut region, stance, stance.top_on_ground());
+                let at = s.call(routine::SOUND, PUNCH_SOUND);
+                s.hold(start, start.top_on_ground(), startup - 1 - frames::EXTRA_STANCE, start_boxes, 0, 0);
+                for (&strike, &frames) in strikes.iter().zip(&slices) {
+                    s.call(strike, 0);
+                    s.hold(raised, raised.top_on_ground(), frames, raised_boxes, 0, 0);
+                }
+                s.hold(raised, raised.top_on_ground(), recovery - SETTLE, raised_boxes, 0, 0);
+                s.hold(stance, stance.top_on_ground(), SETTLE, stance_boxes, 0, 0);
+                s.end();
+                at
+            };
+            let first = header_rec(stance, frames::EXTRA_STANCE, stance_boxes, 0x20);
+            let h = header(&first.bytes(), stance.top_on_ground(), 0xc2, INFERNO, [0; 3], stream);
+            bind(&mut region, normal, INFERNO, &h);
+        }
+
+        // The Bison Warp: he vanishes, invincible, moves on frame 12 and
+        // shows again, invincible to frame 29, and stands on frame 47.
+        let (warp, warp_boxes) = pose("warp")?;
+        let warps = [
+            (WARP_FORWARD, None, 0u8, -WARP_GAP),
+            (WARP_FORWARD, Some(C::BisonKickWarpForward), 0, WARP_GAP),
+            (WARP_BACK, None, 1, WARP_HALF_SCREEN),
+            (WARP_BACK, Some(C::BisonKickWarpBack), 1, WARP_FULL_SCREEN),
+        ];
+        for (id, normal, mode, distance) in warps {
+            let mv = region.put(&[ROUTINE_BISON_WARP, mode]);
+            region.put(&distance.to_be_bytes());
+            let shown = WARP_INVINCIBLE - (WARP_MOVES_ON - 1);
+            let stream = {
+                let mut s = Stream::new(&mut region, warp, warp.top_on_ground());
+                let at = s.call(mv, 0);
+                s.hold(warp, warp.top_on_ground(), shown, warp_boxes, 0x08, 0);
+                s.hold(warp, warp.top_on_ground(), WARP_TOTAL - WARP_INVINCIBLE - SETTLE, warp_boxes, 0, 0);
+                s.hold(stance, stance.top_on_ground(), SETTLE, stance_boxes, 0, 0);
+                s.end();
+                at
+            };
+            let first = header_rec(warp, WARP_MOVES_ON - 1, warp_boxes, 0x08);
+            let h = header(&first.bytes(), warp.top_on_ground(), 0xc2, id, [0; 3], stream);
+            bind(&mut region, normal, id, &h);
+        }
     }
 
     // His jumps (`0x09` neutral, `0x0a` forward, `0x0b` back): a crouch to

@@ -19,6 +19,7 @@
 
 use super::Bus;
 use crate::data_bank::command_normals::CommandNormal;
+use crate::data_bank::bison::extras;
 use crate::data_bank::roster_fighter_of_table;
 use crate::era::EraFamily;
 use crate::roster::{BonusChallenger, RosterFighter, TournamentFighter};
@@ -34,7 +35,7 @@ const HEAD_PRESS: u8 = 0x19;
 const CRUSHER: u8 = 0x1a;
 const KNEE_PRESS: u8 = 0x1b;
 /// M. Bison, at his own roster slot (BC4a, #344).
-const BISON: RosterFighter = RosterFighter::Bonus(BonusChallenger::Bison);
+pub(super) const BISON: RosterFighter = RosterFighter::Bonus(BonusChallenger::Bison);
 /// The strength byte's light value.
 const LIGHT: u8 = 1;
 /// The strength byte's medium and heavy values.
@@ -50,7 +51,7 @@ impl Bus<'_> {
     /// The roster fighter whose bank table the player structure `ps` runs,
     /// when it is a bank table: a bonus challenger at his own slot too
     /// (BC3a, #338).
-    fn bank_fighter(&self, ps: u32) -> Option<RosterFighter> {
+    pub(super) fn bank_fighter(&self, ps: u32) -> Option<RosterFighter> {
         self.data_bank?;
         roster_fighter_of_table(self.rl(ps + 0x12))
     }
@@ -59,7 +60,7 @@ impl Bus<'_> {
     /// (an overhaul fight without a chosen style plays as SF1+) and every
     /// what-if style (CN7). Eagle's canon SFZ3 kit is not a what-if style,
     /// so it keeps Capcom's moves.
-    fn command_normal_style(&self, ps: u32) -> bool {
+    pub(super) fn command_normal_style(&self, ps: u32) -> bool {
         matches!(self.chosen_era(ps), None | Some(EraFamily::Sf1Plus))
             || self.era_state(ps).is_some_and(|era| era.what_if_active())
     }
@@ -91,6 +92,21 @@ impl Bus<'_> {
                     (CRUSHER, MEDIUM) => CommandNormal::BisonMediumCrusher,
                     (KNEE_PRESS, LIGHT) => CommandNormal::BisonLightKneePress,
                     (KNEE_PRESS, MEDIUM) => CommandNormal::BisonMediumKneePress,
+                    _ => return None,
+                }
+            }
+            // His SF1+ extras on a light or medium button, and his warps on
+            // three kicks (BC4b, #345; [`Self::try_bison_extra`]).
+            f if f == BISON && (extras::SHOT..=extras::WARP_BACK).contains(&mv) => {
+                match (mv, self.eb(entity, 0x34)) {
+                    (extras::SHOT, LIGHT) => CommandNormal::BisonLightPsychoShot,
+                    (extras::SHOT, MEDIUM) => CommandNormal::BisonMediumPsychoShot,
+                    (extras::BLAST, LIGHT) => CommandNormal::BisonLightPsychoBlast,
+                    (extras::BLAST, MEDIUM) => CommandNormal::BisonMediumPsychoBlast,
+                    (extras::INFERNO, LIGHT) => CommandNormal::BisonLightPsychoInferno,
+                    (extras::INFERNO, MEDIUM) => CommandNormal::BisonMediumPsychoInferno,
+                    (extras::WARP_FORWARD, LIGHT) => CommandNormal::BisonKickWarpForward,
+                    (extras::WARP_BACK, LIGHT) => CommandNormal::BisonKickWarpBack,
                     _ => return None,
                 }
             }

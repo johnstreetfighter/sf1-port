@@ -33,6 +33,15 @@ static SLAM_DUST: LazyLock<Strip> =
     LazyLock::new(|| Strip::decode(include_bytes!("slam-dust.png"), 7, (39, 24)));
 static BISON_CAPE: LazyLock<Strip> =
     LazyLock::new(|| Strip::decode(include_bytes!("bison-cape.png"), 2, (48, 40)));
+/// M. Bison's SF1+ extras (BC4b, #345), each anchored on the effect's
+/// centre: the Psycho Shot's ball, the Psycho Inferno's pillar (its middle,
+/// 57 rows above its floor) and the Psycho Blast's short burst.
+static BISON_PSYCHO_SHOT: LazyLock<Strip> =
+    LazyLock::new(|| Strip::decode(include_bytes!("bison-psycho-shot.png"), 2, (32, 32)));
+static BISON_PSYCHO_INFERNO: LazyLock<Strip> =
+    LazyLock::new(|| Strip::decode(include_bytes!("bison-psycho-inferno.png"), 2, (24, 71)));
+static BISON_PSYCHO_BLAST: LazyLock<Strip> =
+    LazyLock::new(|| Strip::decode(include_bytes!("bison-psycho-blast.png"), 2, (24, 24)));
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ProjectileKind {
@@ -42,6 +51,12 @@ pub enum ProjectileKind {
     Shinku,
     Metsu,
     Shakunetsu,
+    /// M. Bison's Psycho Shot ball in flight (BC4b, #345).
+    BisonShot,
+    /// M. Bison's Psycho Blast burst and Psycho Inferno pillar, over the
+    /// unseen effect that strikes in front of him (BC4b, #345).
+    BisonBlast,
+    BisonInferno,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -105,6 +120,10 @@ pub fn signature_projectile(
         ProjectileKind::Shinku | ProjectileKind::Metsu | ProjectileKind::Shakunetsu => {
             return power_projectile(kind, age, x, y, flip);
         }
+        // Two frames each, flickering every 4 ticks.
+        ProjectileKind::BisonShot => return BISON_PSYCHO_SHOT.place(usize::from(age / 4) % 2, x, y, flip),
+        ProjectileKind::BisonBlast => return BISON_PSYCHO_BLAST.place(usize::from(age / 4) % 2, x, y, flip),
+        ProjectileKind::BisonInferno => return BISON_PSYCHO_INFERNO.place(usize::from(age / 4) % 2, x, y, flip),
     };
     strip.place(usize::from(age / hold) % 4, x, y, flip)
 }
