@@ -333,3 +333,106 @@ fn captures_at_3x() {
     }
     assert!(bonus_at.is_some(), "Arcade showed the bonus block");
 }
+
+const PACK: &str = "../../assets/sf1-port-art";
+const FIGHTERS: [&str; 11] = [
+    "ryu", "retsu", "geki", "joe", "mike", "lee", "gen", "birdie", "eagle", "adon", "sagat",
+];
+
+/// The art pack's recipes and reviews, in the order the loader takes them.
+fn art_sources() -> (Vec<String>, Vec<String>) {
+    let read = |dir: &str| {
+        FIGHTERS
+            .iter()
+            .map(|f| std::fs::read_to_string(format!("../../art/{dir}/{f}.json")).expect("the art files read"))
+            .collect::<Vec<_>>()
+    };
+    (read("recipes"), read("review"))
+}
+
+/// The points a damage entry's score byte adds (the score table at
+/// `0x146d6`, shown with a trailing 0).
+fn points(rom: &[u8], entry: u32) -> u32 {
+    let idx = rom[entry as usize] as usize;
+    rom[0x146d6 + idx..0x146d6 + idx + 7].iter().fold(0, |n, &d| n * 10 + u32::from(d)) * 10
+}
+
+/// Arcade as the boss `downs` rows below Ryu on the select (the art pack
+/// opens all twelve), in Japan, stopped at the first fight-loop frame.
+fn arcade_as_boss(a: Assets, downs: usize) -> Option<GameSession> {
+    use sf_video::art::{load_art_from, ArtSources};
+    use sf_video::art_pack::ArtPack;
+    let pack = ArtPack::open(Path::new(PACK)).ok()?;
+    let (recipes, reviews) = art_sources();
+    let (recipes, reviews): (Vec<&str>, Vec<&str>) =
+        (recipes.iter().map(String::as_str).collect(), reviews.iter().map(String::as_str).collect());
+    let art = load_art_from(&a, &ArtSources { recipes: &recipes, reviews: Some(&reviews), pack: Ok(&pack) }).ok()?;
+    let mut s = GameSession::new(a, MatchConfig::default())
+        .with_sprite_bank(&art.bank)
+        .with_player_tables(&art.catalogues);
+    for _ in 0..200 {
+        s.step(idle());
+    }
+    tap(&mut s, with(|i| i.menu.start = true));
+    tap(&mut s, with(|i| i.menu.confirm = true));
+    tap(&mut s, with(|i| i.menu.confirm = true));
+    assert_eq!(s.screen(), "select");
+    for _ in 0..downs {
+        tap(&mut s, with(|i| i.p1.directions[2] = true));
+    }
+    select::confirm_fighter(&mut s, with(|i| i.menu.confirm = true), tap);
+    until(&mut s, "country select", 60);
+    tap(&mut s, with(|i| i.p1.buttons[0] = true));
+    until(&mut s, "fight", 60);
+    to_fight_loop(&mut s);
+    Some(s)
+}
+
+/// In a one-player Arcade fight a boss's hits score by the 1987 table, as
+/// Ryu's matching attacks do: a light punch scores Ryu's `0x45b6e` entry
+/// (either depth). The Versus twins of these checks assert no points (#358).
+#[test]
+fn arcade_hits_by_a_boss_score_by_the_table() {
+    let Some(a) = assets() else { return };
+    let rom = a.maincpu.clone();
+    let allowed = [points(&rom, 0x45b6e), points(&rom, 0x45b6e + 8)];
+    for downs in [1usize, 2, 3] {
+        let Some(s) = arcade_as_boss(load_assets(ROMS, MANIFEST).unwrap(), downs) else {
+            eprintln!("skipping: local art pack not present");
+            return;
+        };
+        let mut fight = s.fight().expect("arcade fight").clone();
+        let table = u32::from_be_bytes(
+            fight.machine().work_ram()[(P1_STRUCT + 0x12 - WORK_BASE) as usize..][..4].try_into().unwrap(),
+        );
+        assert!(sf_engine::data_bank::in_bank(table), "row {downs}: a boss on his bank table");
+        let (mut scored, mut last, mut landed) = (Vec::new(), score(&fight, P1_STRUCT), 0);
+        let mut health = fight.fight_read().fighters[1].health;
+        for f in 0..2400u32 {
+            let c = f % 40;
+            let p1 = PlayerInputs {
+                directions: [c < 15, false, false, false],
+                buttons: [c == 20 || c == 21, false, false, false, false, false],
+            };
+            fight.step(&a, p1, IDLE, false);
+            let now = score(&fight, P1_STRUCT);
+            let digits = |d: [u8; 7]| d.iter().fold(0u32, |n, &x| n * 10 + u32::from(x)) * 10;
+            if now != last {
+                scored.push(digits(now) - digits(last));
+                last = now;
+            }
+            let hp = fight.fight_read().fighters[1].health;
+            if hp < health {
+                landed += 1;
+            }
+            health = hp;
+            if scored.len() >= 3 {
+                break;
+            }
+        }
+        assert!(landed > 0 && !scored.is_empty(), "row {downs}: a jab landed and scored ({landed}, {scored:?})");
+        for points in &scored {
+            assert!(allowed.contains(points), "row {downs}: scored {points}, as Ryu's {allowed:?}");
+        }
+    }
+}
