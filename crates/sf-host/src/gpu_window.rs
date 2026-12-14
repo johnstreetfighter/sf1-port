@@ -464,8 +464,9 @@ impl ApplicationHandler for App<'_> {
 /// pixel covers (`blend`), so no game column is wider than another by more
 /// than the smoothing.
 const SHADER: &str = r#"
-// rect is the picture's origin and size in surface pixels; blend is 1.0
-// when the width is not a whole multiple of the frame's.
+// rect is the picture's origin and size in surface pixels; blend.x is 1.0
+// when the width is not a whole multiple of the frame's, blend.y when the
+// height is not (FILL, ticket #352).
 struct Picture { rect: vec4<f32>, blend: vec4<f32> };
 @group(0) @binding(0) var frame: texture_2d<f32>;
 @group(0) @binding(1) var<uniform> picture: Picture;
@@ -477,6 +478,32 @@ fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4<f32> {
     return vec4<f32>(x, y, 0.0, 1.0);
 }
 
+// Game row `row` at surface column `x` of the picture: the game pixel under
+// it, or where the width is not a whole multiple the average of the (at
+// most two) game pixels it covers.
+fn across(row: i32, x: f32) -> vec3<f32> {
+    let size = vec2<f32>(textureDimensions(frame));
+    let per_pixel = size.x / picture.rect.z;
+    if (picture.blend.x == 0.0) {
+        // Sampled at the pixel's centre, so a division that is a hair off
+        // never tips a whole-number result over an edge.
+        let col = i32(floor((x + 0.5) * size.x / picture.rect.z));
+        return textureLoad(frame, vec2<i32>(col, row), 0).rgb;
+    }
+    let left = x * size.x / picture.rect.z;
+    let right = (x + 1.0) * size.x / picture.rect.z;
+    let first = floor(left);
+    let edge = first + 1.0;
+    let last = i32(size.x) - 1;
+    let a = textureLoad(frame, vec2<i32>(min(i32(first), last), row), 0).rgb;
+    if (right <= edge) {
+        return a;
+    }
+    let b = textureLoad(frame, vec2<i32>(min(i32(edge), last), row), 0).rgb;
+    let share = (edge - left) / per_pixel;
+    return mix(b, a, share);
+}
+
 @fragment
 fn fs(@builtin(position) at: vec4<f32>) -> @location(0) vec4<f32> {
     let size = vec2<f32>(textureDimensions(frame));
@@ -484,27 +511,25 @@ fn fs(@builtin(position) at: vec4<f32>) -> @location(0) vec4<f32> {
     if (any(at_picture < vec2<f32>(0.0)) || any(at_picture >= picture.rect.zw)) {
         return vec4<f32>(0.0, 0.0, 0.0, 1.0);
     }
-    // Sampled at the pixel's centre, so a division that is a hair off never
-    // tips a whole-number result over an edge.
-    let row = i32(floor((at_picture.y + 0.5) * size.y / picture.rect.w));
-    let per_pixel = size.x / picture.rect.z;
-    if (picture.blend.x == 0.0) {
-        let col = i32(floor((at_picture.x + 0.5) * size.x / picture.rect.z));
-        return vec4<f32>(textureLoad(frame, vec2<i32>(col, row), 0).rgb, 1.0);
+    if (picture.blend.y == 0.0) {
+        let row = i32(floor((at_picture.y + 0.5) * size.y / picture.rect.w));
+        return vec4<f32>(across(row, at_picture.x), 1.0);
     }
-    // The span of game pixels under this surface pixel, at most two.
-    let left = at_picture.x * size.x / picture.rect.z;
-    let right = (at_picture.x + 1.0) * size.x / picture.rect.z;
-    let first = floor(left);
+    // The span of game rows under this surface row, at most two: the same
+    // even average as across, so no game row is more than one surface row
+    // taller than another.
+    let per_row = size.y / picture.rect.w;
+    let top = at_picture.y * per_row;
+    let bottom = (at_picture.y + 1.0) * per_row;
+    let first = floor(top);
     let edge = first + 1.0;
-    let last = i32(size.x) - 1;
-    let a = textureLoad(frame, vec2<i32>(min(i32(first), last), row), 0).rgb;
-    if (right <= edge) {
+    let last = i32(size.y) - 1;
+    let a = across(min(i32(first), last), at_picture.x);
+    if (bottom <= edge) {
         return vec4<f32>(a, 1.0);
     }
-    let b = textureLoad(frame, vec2<i32>(min(i32(edge), last), row), 0).rgb;
-    let share = (edge - left) / per_pixel;
-    return vec4<f32>(mix(b, a, share), 1.0);
+    let b = across(min(i32(edge), last), at_picture.x);
+    return vec4<f32>(mix(b, a, (edge - top) / per_row), 1.0);
 }
 "#;
 
@@ -842,14 +867,14 @@ impl Picture {
 
     /// Place the picture at `rect` on the target.
     fn place(&self, queue: &wgpu::Queue, rect: PictureRect) {
-        let blend = if rect.crisp() { 0.0 } else { 1.0 };
+        let blend = |crisp: bool| if crisp { 0.0 } else { 1.0 };
         let values = [
             rect.origin.0 as f32,
             rect.origin.1 as f32,
             rect.size.0 as f32,
             rect.size.1 as f32,
-            blend,
-            0.0,
+            blend(rect.crisp_across()),
+            blend(rect.crisp_down()),
             0.0,
             0.0,
         ];
@@ -984,48 +1009,53 @@ mod tests {
     }
 
     /// What the shader should draw at surface pixel (`x`, `y`) of the
-    /// picture `rect`: black outside; the game row under it; across, the game
-    /// pixel under it where the width is a whole multiple, else the even
-    /// average of the (at most two) game pixels it covers, taken in linear
-    /// light on an sRGB target (`linear`), which blends what it samples.
+    /// picture `rect`: black outside; where a dimension is a whole multiple
+    /// of the game frame's, the game pixel (row) under it; where not, the
+    /// even average of the (at most two) game pixels (rows) it covers, taken
+    /// in linear light on an sRGB target (`linear`), which blends what it
+    /// samples. Across and down are averaged the same way.
     fn expected(frame: &Frame, rect: PictureRect, linear: bool, x: i32, y: i32) -> [f64; 3] {
         let (px, py) = (x - rect.origin.0, y - rect.origin.1);
         if px < 0 || py < 0 || px >= rect.size.0 as i32 || py >= rect.size.1 as i32 {
             return [0.0; 3];
         }
-        let row = py as usize / rect.scale as usize;
-        let rgb = |col: usize| {
-            let p = frame.argb[row * WIDTH + col.min(WIDTH - 1)];
-            [f64::from((p >> 16) as u8), f64::from((p >> 8) as u8), f64::from(p as u8)]
+        // The game cells under surface pixel `at` of `len` across `cells`
+        // cells, with their shares.
+        let cells = |at: i32, len: u32, cells: usize| -> Vec<(usize, f64)> {
+            if len as usize % cells == 0 {
+                return vec![(at as usize / (len as usize / cells), 1.0)];
+            }
+            let per = cells as f64 / f64::from(len);
+            let (from, to) = (f64::from(at) * per, f64::from(at + 1) * per);
+            let first = from.floor();
+            let share = (((first + 1.0).min(to) - from) / per).clamp(0.0, 1.0);
+            vec![(first as usize, share), ((first as usize + 1).min(cells - 1), 1.0 - share)]
         };
-        let per = WIDTH as f64 / f64::from(rect.size.0);
-        if rect.crisp() {
-            return rgb(px as usize / (rect.size.0 as usize / WIDTH));
-        }
-        let (from, to) = (f64::from(px) * per, f64::from(px + 1) * per);
-        let first = from.floor();
-        let (a, b) = (rgb(first as usize), rgb(first as usize + 1));
-        let share = (((first + 1.0).min(to) - from) / per).clamp(0.0, 1.0);
         let to_linear = |v: f64| {
             let v = v / 255.0;
             if v <= 0.04045 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) }
         };
         let to_srgb = |v: f64| 255.0 * if v <= 0.003_130_8 { v * 12.92 } else { 1.055 * v.powf(1.0 / 2.4) - 0.055 };
-        [0, 1, 2].map(|c| {
-            if linear {
-                to_srgb(to_linear(a[c]) * share + to_linear(b[c]) * (1.0 - share))
-            } else {
-                a[c] * share + b[c] * (1.0 - share)
+        let mut sum = [0.0; 3];
+        let linear = linear && !rect.crisp();
+        for (row, down) in cells(py, rect.size.1, HEIGHT) {
+            for (col, across) in cells(px, rect.size.0, WIDTH) {
+                let p = frame.argb[row * WIDTH + col.min(WIDTH - 1)];
+                let rgb = [f64::from((p >> 16) as u8), f64::from((p >> 8) as u8), f64::from(p as u8)];
+                for c in 0..3 {
+                    sum[c] += down * across * if linear { to_linear(rgb[c]) } else { rgb[c] };
+                }
             }
-        })
+        }
+        sum.map(|v| if linear { to_srgb(v) } else { v })
     }
 
     /// The picture as the GPU draws it (offscreen, read back), in each
     /// aspect on plain and sRGB targets alike: black outside the rectangle;
-    /// every game row whole-number scaled with no blending between rows; the
-    /// whole-number widths exactly sharp; true 4:3's width the even average
-    /// of the game pixels under each surface pixel, within rounding. Skips
-    /// without a graphics adapter.
+    /// the whole-number widths and heights exactly sharp; true 4:3's width
+    /// and FILL's height the even average of the game pixels (rows) under
+    /// each surface pixel, within rounding. Skips without a graphics
+    /// adapter.
     #[test]
     fn the_gpu_draws_each_aspect_centred_on_black() {
         let instance = instance();
@@ -1047,7 +1077,7 @@ mod tests {
         // multiple a copy to a buffer needs. 832x500 is 2x tall in every
         // aspect; 1280x720 is 3x; 576x500 is too narrow for
         // 2x tall in every aspect, so each gives a scale back or narrows.
-        for (w, h) in [(832u32, 500u32), (1280, 720), (576, 500)] {
+        for (w, h) in [(832u32, 500u32), (1280, 720), (576, 500), (1280, 800)] {
             for aspect in Aspect::ALL {
                 let rect = picture_rect((w, h), aspect);
                 for format in [wgpu::TextureFormat::Bgra8Unorm, wgpu::TextureFormat::Rgba8Unorm, wgpu::TextureFormat::Bgra8UnormSrgb] {
