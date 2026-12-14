@@ -1,4 +1,4 @@
-use sf_video::background_bank::{BackgroundBank, Cell, MapLayer, MAP_ROWS};
+use sf_video::background_bank::{BackgroundBank, Cell, MapLayer, MAP_ROWS, ROM_BG_TILES};
 use sf_video::busts::FIGHTERS;
 use sf_video::ending_screens::ending_key;
 use sf_video::render::VISAREA_X;
@@ -35,11 +35,22 @@ fn all_ten_composites_keep_the_rom_bust_stage_border_and_blank_text_area() {
         let actual = |col, row| bank.cell(view.page, MapLayer::Bg, first + col, row);
         let vs = visible_column(word(vs_table + opponent * 2));
         let blank = read(vs, 0, 0);
+        // Sagat's card is his bust turned to face right, so the tiles his
+        // facing fix-up changes are the bank's, in the ROM cell's colours
+        // (tests/facing.rs checks their pixels, #353).
+        let mut fixed = 0;
         for col in 4..=9 {
             for row in 3..=8 {
-                assert_eq!(actual(col, row), read(vs, col, row), "{name} bust");
+                let (cell, rom) = (actual(col, row), read(vs, col, row));
+                if usize::from(cell.code) >= ROM_BG_TILES {
+                    assert_eq!(cell.colour, rom.colour, "{name} bust");
+                    fixed += 1;
+                } else {
+                    assert_eq!(cell, rom, "{name} bust");
+                }
             }
         }
+        assert_eq!(fixed > 0, *name == "Sagat", "{name}'s bust tiles from the bank");
         for col in 5..=9 {
             for row in [10, 11] {
                 assert_eq!(actual(col, row), read(vs, col, row), "{name} nameplate");

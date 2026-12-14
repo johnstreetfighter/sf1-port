@@ -39,8 +39,11 @@
 //! built at load (about 55,000 cell writes, a millisecond), so a fight needs
 //! nothing built later and the bank stays immutable once shared.
 
+use crate::art::Pens;
 use crate::background_bank::{BackgroundBank, Cell, LayerView, MapLayer, MAP_ROWS, PAGE_COLS, PALETTE_BYTES};
-use crate::busts::{BLOCK_TILES, FIGHTERS};
+use crate::busts::{bust_block, BLOCK_TILES, FIGHTERS};
+use crate::decode::decode_sprite_tile;
+use crate::facing::{bust_head, Facing};
 use crate::romset::Assets;
 
 /// Columns of one VS screen: the 24 a whole-column scroll shows.
@@ -167,6 +170,63 @@ pub(crate) fn left_boss_card(rom: &Assets, opponent: usize) -> Result<(Cell, Vec
     Ok((read(0, 0), cells))
 }
 
+/// A tile's 16x16 pens.
+type Tile = [[u8; 16]; 16];
+
+/// The tiles a fighter's left bust block draws instead of the ROM's: his
+/// facing fix-up for his bust turned to face right (#353), the left part
+/// of a VS screen and the ending card being his bust turned so. Each is
+/// (column, row) within the block and the tile to draw there unflipped;
+/// empty for a fighter whose facing file does not fix his bust.
+///
+/// The ROM's own left block (his mode-4 screen's) must be his right one
+/// mirrored, as the ROM mirrors a boss's bust between his screens, so that
+/// the correction lines up with it.
+pub(crate) fn turned_bust_tiles(rom: &Assets, fighter: usize) -> Result<Vec<(usize, usize, Tile)>, String> {
+    let Some(head) = bust_head(FIGHTERS[fighter]).filter(|h| h.fix == Facing::Right) else {
+        return Ok(Vec::new());
+    };
+    let name = FIGHTERS[fighter];
+    let stored = bust_block(rom, fighter).ok_or(format!("{name}'s VS bust is past the ROM"))?;
+    let fixed = head.corrected(&stored).map_err(|e| format!("{name}'s VS bust: {e}"))?;
+    let size = BLOCK_TILES * TILE;
+    let turned = |p: &Pens, x: usize, y: usize| p.at(size - 1 - x, y);
+    let part = rom_screen(&rom.maincpu, MODE_4_SCROLLS, fighter - 2, LEFT)?;
+    let mut out = Vec::new();
+    for (k, r, cell) in part_cells(&rom.tilerom, part, LEFT).into_iter().take(BLOCK_TILES * BLOCK_TILES) {
+        let (k, r) = (k - BLOCK_COL[LEFT], r - BLOCK_ROW);
+        let tile = decode_sprite_tile(&rom.gfx1, usize::from(cell.code));
+        let drawn: Tile = std::array::from_fn(|y| {
+            std::array::from_fn(|x| {
+                let tx = if cell.attr & 1 != 0 { TILE - 1 - x } else { x };
+                let ty = if cell.attr & 2 != 0 { TILE - 1 - y } else { y };
+                tile[ty][tx]
+            })
+        });
+        let (ox, oy) = (k * TILE, r * TILE);
+        let wanted: Tile = std::array::from_fn(|y| std::array::from_fn(|x| turned(&fixed, ox + x, oy + y)));
+        let as_stored = (0..TILE * TILE).all(|i| drawn[i / TILE][i % TILE] == turned(&stored, ox + i % TILE, oy + i / TILE));
+        if !as_stored {
+            return Err(format!("{name}'s left VS bust is not his right one mirrored"));
+        }
+        if wanted != drawn {
+            out.push((k, r, wanted));
+        }
+    }
+    Ok(out)
+}
+
+/// `cells` (by screen column and row) with the left bust block's cells
+/// drawing `tiles` ([`turned_bust_tiles`]), added to `bank` once.
+pub(crate) fn turn_left_bust(bank: &mut BackgroundBank, tiles: &[(usize, usize, Tile)], cells: &mut [[Cell; MAP_ROWS]]) {
+    for (k, r, tile) in tiles {
+        let (c, r) = (BLOCK_COL[LEFT] + k, BLOCK_ROW + r);
+        let code = bank.tile_for(MapLayer::Bg, tile);
+        let cell = cells[c][r];
+        cells[c][r] = Cell { code, attr: cell.attr & !3, ..cell };
+    }
+}
+
 /// One built screen: its 24 columns of cells and its palette.
 struct Screen {
     cells: Vec<[Cell; MAP_ROWS]>,
@@ -240,15 +300,19 @@ impl BackgroundBank {
     /// is as it was.
     pub fn add_vs_screens(&mut self, rom: &Assets) -> Result<usize, String> {
         let mut screens = Vec::new();
+        let mut turned = Vec::new();
         for (left, l) in FIGHTERS.iter().enumerate() {
+            // Ryu's left bust is his own, never turned.
+            turned.push(if left < 2 { Vec::new() } else { turned_bust_tiles(rom, left)? });
             for (right, r) in FIGHTERS.iter().enumerate() {
                 if (*l, *r) != ("Ryu", "Ken") {
-                    screens.push((vs_key(l, r), build(rom, left, right)?));
+                    screens.push((vs_key(l, r), left, build(rom, left, right)?));
                 }
             }
         }
         let mut page = 0;
-        for (k, (key, screen)) in screens.iter().enumerate() {
+        for (k, (key, left, screen)) in screens.iter_mut().enumerate() {
+            turn_left_bust(self, &turned[*left], &mut screen.cells);
             let slot = k % SCREENS_PER_PAGE;
             if slot == 0 {
                 page = self.add_page();

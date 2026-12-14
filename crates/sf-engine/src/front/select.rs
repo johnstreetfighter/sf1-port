@@ -796,7 +796,7 @@ impl SelectScreen {
                     // The ROM's busts face left: P1's turns to face P2. An
                     // art-pack bust faces right, so it turns on P2 instead.
                     let face_right = self.two_sides() && side == 0;
-                    let facing = (face_right != art.bust_faces_right(shown)).then(|| b.mirrored());
+                    let facing = (face_right != art.bust_faces_right(shown)).then(|| art.turned_bust(shown)).flatten();
                     let b = facing.as_ref().unwrap_or(b);
                     let (sx, sy) = (
                         (b.width as isize - (pw - 4) as isize) / 2,

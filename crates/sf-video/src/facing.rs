@@ -53,15 +53,21 @@ pub struct CopyBox {
     pub mirror: bool,
 }
 
-/// One of the fighter's drawings: a ROM grid, or a pose of his catalogue
-/// by name (a generated or built pose).
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+/// One of the fighter's drawings: a ROM grid, a pose of his catalogue by
+/// name (a generated or built pose), or his VS bust.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Drawing {
     #[serde(default)]
     pub rom: Option<Grid>,
     #[serde(default)]
     pub pose: Option<String>,
+    /// His VS bust's 6x6-tile block as his ROM VS screen draws it
+    /// ([`crate::busts::bust_block`]); "right" fixes it wherever it is
+    /// turned to face right: the P1 select bust, the left side of a VS
+    /// screen and the ending card.
+    #[serde(default)]
+    pub bust: bool,
 }
 
 /// A drawing corrected in one facing.
@@ -114,12 +120,23 @@ impl FacingFile {
             .map(|h| (&h.drawing, "a head"))
             .chain(file.skips.iter().map(|s| (&s.drawing, "a skip")))
         {
-            if drawing.rom.is_some() == drawing.pose.is_some() {
-                return Err(format!("{} {what}: give a ROM grid or a pose", file.fighter));
+            if usize::from(drawing.rom.is_some()) + usize::from(drawing.pose.is_some()) + usize::from(drawing.bust) != 1 {
+                return Err(format!("{} {what}: give one of a ROM grid, a pose or the bust", file.fighter));
             }
         }
         Ok(file)
     }
+}
+
+/// The fix-up for `fighter`'s VS bust, if his facing file has one. The
+/// name is matched without case ("Sagat" or "sagat").
+pub fn bust_head(fighter: &str) -> Option<Head> {
+    FACING_FILES
+        .iter()
+        .filter_map(|text| FacingFile::parse(text).ok())
+        .filter(|file| file.fighter.eq_ignore_ascii_case(fighter))
+        .flat_map(|file| file.heads)
+        .find(|head| head.drawing.bust)
 }
 
 impl Head {

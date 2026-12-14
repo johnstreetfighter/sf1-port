@@ -529,7 +529,8 @@ fn add_facing(gfx3: &[u8], art: &mut Art, file: &FacingFile, next_row: &mut usiz
                 let pens = built.map(|(_, _, pens)| pens.clone()).ok_or_else(|| format!("{fighter} {name}: not in the bank"))?;
                 (pose.grid, pens, name.clone())
             }
-            (None, None) => unreachable!("FacingFile::parse checks every head names a drawing"),
+            // His VS bust is a background block, not a sprite (crate::busts).
+            (None, None) => continue,
         };
         let at = |e: String| format!("{fighter} {what}: {e}");
         let corrected = head.corrected(&pens).map_err(at)?;

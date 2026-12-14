@@ -13,8 +13,13 @@ use std::path::Path;
 
 use sf_video::art::{load_art, load_art_from, rom_only, ArtSources, Grid, Pens, Source, TRANSPARENT};
 use sf_video::art_pack::ArtPack;
+use sf_video::background_bank::{BackgroundBank, MapLayer, ROM_BG_TILES};
+use sf_video::busts::{bust_block, decode_busts_placed, decode_select_busts, decode_select_busts_turned, FIGHTERS};
+use sf_video::ending_screens::ending_key;
+use sf_video::render::{VISAREA_X, VISAREA_Y};
+use sf_video::vs_screens::vs_key;
 use sf_video::decode::decode_sprite_tile;
-use sf_video::facing::{CopyBox, Drawing, Facing, FacingFile, Head, FACING_FILES};
+use sf_video::facing::{bust_head, CopyBox, Drawing, Facing, FacingFile, Head, FACING_FILES};
 use sf_video::romset::{load_assets, Assets};
 use sf_video::sprite_bank::sprite_slot;
 
@@ -38,7 +43,7 @@ fn pens(width: usize, height: usize, f: impl Fn(usize, usize) -> u8) -> Pens {
 }
 
 fn head(copies: Vec<CopyBox>, pens: Vec<[usize; 3]>) -> Head {
-    Head { drawing: Drawing { rom: None, pose: Some("x".into()) }, fix: Facing::Right, copies, pens, note: String::new() }
+    Head { drawing: Drawing { pose: Some("x".into()), ..Drawing::default() }, fix: Facing::Right, copies, pens, note: String::new() }
 }
 
 #[test]
@@ -77,6 +82,8 @@ fn a_head_or_skip_names_a_rom_grid_or_a_pose_not_both() {
     assert!(FacingFile::parse(&file(grid)).is_ok());
     assert!(FacingFile::parse(&file(r#""pose": "crouch""#)).is_ok());
     assert!(FacingFile::parse(&file(&format!(r#"{grid}, "pose": "crouch""#))).is_err());
+    assert!(FacingFile::parse(&file(r#""bust": true"#)).is_ok());
+    assert!(FacingFile::parse(&file(r#""pose": "crouch", "bust": true"#)).is_err());
     assert!(FacingFile::parse(&file(r#""note": "nothing""#)).is_err());
     assert!(FacingFile::parse(r#"{"fighter": "x", "heads": [], "skips": [{"why": "no drawing"}]}"#).is_err());
 }
@@ -181,4 +188,124 @@ fn each_pose_head_draws_corrected_in_its_facing_and_as_stored_in_the_other() {
         checked += 1;
     }
     assert!(checked >= 10, "{checked} pose heads");
+}
+
+// His VS bust: the ROM's faces left with the patch on his right eye, so
+// it is corrected wherever it is turned to face right: the P1 select
+// bust, the left side of a VS screen and the ending card.
+
+const SAGAT_BUST: usize = 11;
+/// The VS bust blocks' first screen column by side, and their top row.
+const BLOCK_COL: [usize; 2] = [4, 14];
+const BLOCK_ROW: usize = 3;
+
+fn mirrored(p: &Pens) -> Pens {
+    pens(p.width, p.height, |x, y| p.at(p.width - 1 - x, y))
+}
+
+fn his_bust(a: &Assets) -> (Pens, Pens) {
+    let stored = bust_block(a, SAGAT_BUST).unwrap();
+    let head = bust_head(FIGHTERS[SAGAT_BUST]).expect("Sagat's bust has a fix-up");
+    assert_eq!(head.fix, Facing::Right, "wrong when turned to face right");
+    let fixed = head.corrected(&stored).unwrap();
+    assert_ne!(fixed, stored);
+    (stored, fixed)
+}
+
+#[test]
+fn only_sagats_bust_has_a_fix_up() {
+    for (i, name) in FIGHTERS.iter().enumerate() {
+        assert_eq!(bust_head(name).is_some(), i == SAGAT_BUST, "{name}");
+    }
+}
+
+#[test]
+fn his_select_bust_turned_to_face_right_is_corrected() {
+    let Some(a) = rom() else { return };
+    let (stored, fixed) = his_bust(&a);
+    let turned = decode_select_busts_turned(&a);
+    for (i, b) in turned.iter().enumerate() {
+        assert_eq!(b.is_some(), i == SAGAT_BUST, "{}", FIGHTERS[i]);
+    }
+    let turned = turned[SAGAT_BUST].as_ref().unwrap();
+    let plain = decode_select_busts(&a)[SAGAT_BUST].take().unwrap();
+    assert_eq!((turned.width, turned.height), (plain.width, plain.height));
+    // Both are held facing left, as the select holds every ROM bust; the
+    // large frame mirrors them for P1. Where the correction leaves a pen
+    // alone the two are the same pixel.
+    let (_, at) = decode_busts_placed(&a)[SAGAT_BUST].take().unwrap();
+    let (ox, oy) = (at.x as isize - (BLOCK_COL[1] * 16) as isize, at.y as isize - (BLOCK_ROW * 16 - VISAREA_Y) as isize);
+    let mut changed = 0;
+    for y in 0..plain.height {
+        for x in 0..plain.width {
+            let (bx, by) = (x as isize + ox, y as isize + oy);
+            let (t, p) = (turned.argb[y * plain.width + x], plain.argb[y * plain.width + x]);
+            let inside = (0..96).contains(&bx) && (0..96).contains(&by);
+            if !inside || fixed.at(bx as usize, by as usize) == stored.at(bx as usize, by as usize) {
+                assert_eq!(t, p, "({x}, {y})");
+            } else if t != p {
+                changed += 1;
+            }
+        }
+    }
+    assert!(changed > 100, "{changed} pixels change");
+}
+
+/// The bust block a bank view draws on `side`.
+fn view_block(bank: &BackgroundBank, g: &Assets, key: &str, side: usize) -> (Pens, Vec<u16>) {
+    let view = bank.view(key).unwrap_or_else(|| panic!("no {key}"));
+    let first = (usize::from(view.scroll) + VISAREA_X) / 16;
+    let mut codes = Vec::new();
+    let mut out = pens(96, 96, |_, _| 0);
+    for r in 0..6 {
+        for k in 0..6 {
+            let cell = bank.cell(view.page, MapLayer::Bg, first + BLOCK_COL[side] + k, BLOCK_ROW + r);
+            codes.push(cell.code);
+            let tile = decode_sprite_tile(&g.gfx1, usize::from(cell.code));
+            for y in 0..16 {
+                for x in 0..16 {
+                    let tx = if cell.attr & 1 != 0 { 15 - x } else { x };
+                    let ty = if cell.attr & 2 != 0 { 15 - y } else { y };
+                    out.pens[(r * 16 + y) * 96 + k * 16 + x] = tile[ty][tx];
+                }
+            }
+        }
+    }
+    (out, codes)
+}
+
+#[test]
+fn the_vs_screens_and_his_ending_draw_his_left_bust_corrected_and_his_right_as_the_rom() {
+    let Some(a) = rom() else { return };
+    let (stored, fixed) = his_bust(&a);
+    let mut bank = BackgroundBank::new();
+    bank.add_vs_screens(&a).unwrap();
+    bank.add_ending_screens(&a).unwrap();
+    let g = a.with_background_bank(&bank);
+    for other in FIGHTERS {
+        if other != "Sagat" {
+            assert_eq!(view_block(&bank, &g, &vs_key("Sagat", other), 0).0, mirrored(&fixed), "Sagat vs {other}");
+        }
+        assert_eq!(view_block(&bank, &g, &vs_key(other, "Sagat"), 1).0, stored, "{other} vs Sagat");
+    }
+    assert_eq!(view_block(&bank, &g, &vs_key("Sagat", "Sagat"), 0).0, mirrored(&fixed), "his mirror match");
+    assert_eq!(view_block(&bank, &g, &ending_key("Sagat"), 0).0, mirrored(&fixed), "his ending");
+    // Every other bust block is drawn with the ROM's own tiles.
+    for l in FIGHTERS {
+        for r in FIGHTERS {
+            if (l, r) == ("Ryu", "Ken") {
+                continue;
+            }
+            for (side, who) in [(0, l), (1, r)] {
+                if (side, who) != (0, "Sagat") {
+                    let (_, codes) = view_block(&bank, &g, &vs_key(l, r), side);
+                    assert!(codes.iter().all(|&c| usize::from(c) < ROM_BG_TILES), "{l} vs {r}, {who}");
+                }
+            }
+        }
+    }
+    for f in &FIGHTERS[2..11] {
+        let (_, codes) = view_block(&bank, &g, &ending_key(f), 0);
+        assert!(codes.iter().all(|&c| usize::from(c) < ROM_BG_TILES), "{f}'s ending");
+    }
 }

@@ -9,7 +9,7 @@
 //! come from the host ([`SelectArt::with_bust`], [`SelectArt::with_stance`]).
 
 use sf_video::art::Pens;
-use sf_video::busts::{decode_select_busts, Bust};
+use sf_video::busts::{decode_select_busts, decode_select_busts_turned, Bust};
 use sf_video::romset::Assets;
 use sf_video::stances::{decode_select_stances, stance_pens, Stance};
 
@@ -31,11 +31,20 @@ pub struct SelectArt {
     /// Per slot, whether the bust faces right: an art-pack bust, held the
     /// way the pack holds its art, where the ROM's face left.
     faces_right: Vec<bool>,
+    /// Per slot, a ROM bust corrected for facing right by his facing file
+    /// (#353), held facing left like the bust; mirrored, it stands in for
+    /// the bust mirrored.
+    turned: Vec<Option<Bust>>,
 }
 
 impl Default for SelectArt {
     fn default() -> Self {
-        SelectArt { busts: (0..SLOTS).map(|_| None).collect(), stances: vec![None; SLOTS], faces_right: vec![false; SLOTS] }
+        SelectArt {
+            busts: (0..SLOTS).map(|_| None).collect(),
+            stances: vec![None; SLOTS],
+            faces_right: vec![false; SLOTS],
+            turned: (0..SLOTS).map(|_| None).collect(),
+        }
     }
 }
 
@@ -46,6 +55,9 @@ impl SelectArt {
         let mut art = SelectArt::default();
         for (slot, bust) in decode_select_busts(assets).into_iter().enumerate() {
             art.busts[slot] = bust;
+        }
+        for (slot, bust) in decode_select_busts_turned(assets).into_iter().enumerate() {
+            art.turned[slot] = bust;
         }
         for (slot, stance) in decode_select_stances(assets).into_iter().enumerate() {
             art.stances[slot] = stance;
@@ -61,6 +73,7 @@ impl SelectArt {
     pub fn with_bust(mut self, fighter: RosterFighter, bust: Bust) -> Self {
         self.busts[fighter.slot() as usize] = Some(bust);
         self.faces_right[fighter.slot() as usize] = false;
+        self.turned[fighter.slot() as usize] = None;
         self
     }
 
@@ -71,6 +84,7 @@ impl SelectArt {
         let slot = RosterFighter::from(challenger).slot() as usize;
         self.busts[slot] = Some(bust);
         self.faces_right[slot] = pack_bust_faces_right(challenger);
+        self.turned[slot] = None;
         self
     }
 
@@ -97,6 +111,14 @@ impl SelectArt {
 
     pub fn bust(&self, fighter: RosterFighter) -> Option<&Bust> {
         self.busts[fighter.slot() as usize].as_ref()
+    }
+
+    /// `fighter`'s bust turned the other way from how it is held: mirrored,
+    /// and corrected first where his facing file fixes the turned bust
+    /// (Sagat's eyepatch, #353).
+    pub fn turned_bust(&self, fighter: RosterFighter) -> Option<Bust> {
+        let slot = fighter.slot() as usize;
+        self.turned[slot].as_ref().or(self.busts[slot].as_ref()).map(Bust::mirrored)
     }
 
     pub fn stance(&self, fighter: RosterFighter) -> Option<&Stance> {

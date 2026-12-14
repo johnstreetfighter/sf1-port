@@ -6,7 +6,7 @@ use crate::busts::FIGHTERS;
 use crate::render::VISAREA_X;
 use crate::rom_stages::rom_stage;
 use crate::romset::Assets;
-use crate::vs_screens::{left_boss_card, FIRST_COLUMN, SCREEN_COLUMNS};
+use crate::vs_screens::{left_boss_card, turn_left_bust, turned_bust_tiles, FIRST_COLUMN, SCREEN_COLUMNS};
 
 const TILE: usize = 16;
 const TOP_BORDER_ROWS: [usize; 2] = [1, 2];
@@ -62,7 +62,7 @@ impl BackgroundBank {
     /// Build the ten composite views. A ROM or duplicate-key error leaves
     /// the bank as it was.
     pub fn add_ending_screens(&mut self, rom: &Assets) -> Result<usize, String> {
-        let screens = FIGHTERS[2..]
+        let mut screens = FIGHTERS[2..]
             .iter()
             .enumerate()
             .map(|(opponent, fighter)| {
@@ -70,11 +70,13 @@ impl BackgroundBank {
                 if self.view(&key).is_some() {
                     return Err(format!("the bank already holds {key}"));
                 }
-                Ok((key, build(rom, opponent)?))
+                Ok((key, build(rom, opponent)?, turned_bust_tiles(rom, opponent + 2)?))
             })
             .collect::<Result<Vec<_>, String>>()?;
         let page = self.add_page();
-        for (slot, (key, screen)) in screens.iter().enumerate() {
+        for (slot, (key, screen, turned)) in screens.iter_mut().enumerate() {
+            // His card is his bust turned to face right.
+            turn_left_bust(self, turned, &mut screen.cells);
             let first = FIRST_COLUMN + slot * SCREEN_COLUMNS;
             for (col, column) in screen.cells.iter().enumerate() {
                 for (row, cell) in column.iter().copied().enumerate() {

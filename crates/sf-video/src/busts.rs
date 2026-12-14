@@ -35,7 +35,9 @@
 //! tables, tile codes or palette fall outside the regions, or whose block
 //! draws nothing but backdrop or a single colour, is `None`.
 
+use crate::art::Pens;
 use crate::decode::decode_sprite_tile;
+use crate::facing::{bust_head, Facing};
 use crate::palette::Palette;
 use crate::render::{HEIGHT, VISAREA_X, VISAREA_Y, WIDTH};
 use crate::romset::Assets;
@@ -97,6 +99,56 @@ pub fn decode_select_busts(assets: &Assets) -> [Option<Bust>; 12] {
     decode_busts_placed(assets).map(|placed| {
         placed.map(|(bust, at)| if at.x < WIDTH / 2 { bust.mirrored() } else { bust })
     })
+}
+
+/// Each fighter's select bust corrected for facing right (#353), held
+/// facing left as [`decode_select_busts`] holds it, for the large frame to
+/// mirror for P1; `None` for a fighter whose facing file does not fix his
+/// bust, who is drawn mirrored as he is.
+pub fn decode_select_busts_turned(assets: &Assets) -> [Option<Bust>; 12] {
+    std::array::from_fn(|i| {
+        let head = bust_head(FIGHTERS[i]).filter(|h| h.fix == Facing::Right)?;
+        let fixed = head.corrected(&bust_block(assets, i)?).ok()?;
+        let (scroll, palette, side) = source(assets, i)?;
+        let (bust, at) = decode_bust(assets, scroll, palette, side, Some(&fixed))?;
+        Some(if at.x < WIDTH / 2 { bust.mirrored() } else { bust })
+    })
+}
+
+/// Fighter `i`'s 6x6-tile bust block, 96 by 96 pens (15 the backdrop), as
+/// the ROM VS screen [`decode_busts`] reads him from draws it.
+pub fn bust_block(assets: &Assets, i: usize) -> Option<Pens> {
+    let (scroll, _, side) = source(assets, i)?;
+    let block_x = TILE * block_column(side);
+    let first_col = (scroll as usize + VISAREA_X + block_x) % MAP_WIDTH_PX / TILE;
+    let size = BLOCK_TILES * TILE;
+    let mut pens = vec![BACKDROP_PEN; size * size];
+    for k in 0..BLOCK_TILES {
+        for r in 0..BLOCK_TILES {
+            let base = 2 * ((first_col + k) * MAP_ROWS + BLOCK_ROW + r);
+            let code = ((*assets.tilerom.get(base + TILEROM_HALF + 1)? as usize) << 8) | *assets.tilerom.get(base + 1)? as usize;
+            let attr = *assets.tilerom.get(base + TILEROM_HALF)?;
+            if code >= assets.gfx1.len() / TILE_BYTES {
+                return None;
+            }
+            let tile = decode_sprite_tile(&assets.gfx1, code);
+            for y in 0..TILE {
+                for x in 0..TILE {
+                    let tx = if attr & 1 != 0 { TILE - 1 - x } else { x };
+                    let ty = if attr & 2 != 0 { TILE - 1 - y } else { y };
+                    pens[(r * TILE + y) * size + k * TILE + x] = tile[ty][tx];
+                }
+            }
+        }
+    }
+    Some(Pens { width: size, height: size, pens })
+}
+
+fn block_column(side: Side) -> usize {
+    match side {
+        Side::Left => LEFT_BLOCK,
+        Side::Right => RIGHT_BLOCK,
+    }
 }
 
 /// Where a decoded bust comes from and where the machine draws it.
@@ -176,7 +228,7 @@ pub fn decode_busts(assets: &Assets) -> [Option<Bust>; 12] {
 pub fn decode_busts_placed(assets: &Assets) -> [Option<(Bust, BustPlacement)>; 12] {
     std::array::from_fn(|i| {
         let (scroll, palette, side) = source(assets, i)?;
-        decode_bust(assets, scroll, palette, side)
+        decode_bust(assets, scroll, palette, side, None)
     })
 }
 
@@ -210,30 +262,30 @@ fn long(m: &[u8], addr: usize) -> Option<u32> {
     Some(((word(m, addr)? as u32) << 16) | word(m, addr + 2)? as u32)
 }
 
-/// One background-layer pixel: its pen and its colour.
+/// One background-layer pixel: its pen, its cell's colour row and its
+/// colour.
 #[derive(Clone, Copy)]
 struct Pixel {
     pen: u8,
+    row: usize,
     argb: u32,
 }
 
-/// Decode the bust on `side` of the VS screen at `scroll` with `palette`.
+/// Decode the bust on `side` of the VS screen at `scroll` with `palette`,
+/// its block drawn with `block`'s pens in place of the ROM's when given.
 fn decode_bust(
     assets: &Assets,
     scroll: u16,
     palette: usize,
     side: Side,
+    block: Option<&Pens>,
 ) -> Option<(Bust, BustPlacement)> {
     let table = assets.maincpu.get(palette..palette + PALETTE_BYTES)?;
     let mut ram = vec![0u8; 0x800];
     ram[..PALETTE_BYTES].copy_from_slice(table);
     let palette_ram = Palette::from_ram(&ram);
 
-    let block_x = TILE
-        * match side {
-            Side::Left => LEFT_BLOCK,
-            Side::Right => RIGHT_BLOCK,
-        };
+    let block_x = TILE * block_column(side);
     let block_y = BLOCK_ROW * TILE - VISAREA_Y;
     let size = BLOCK_TILES * TILE;
     // The block and a one-pixel ring around it, in screen pixels.
@@ -243,6 +295,15 @@ fn decode_bust(
     for sy in wy..wy + ww {
         for sx in wx..wx + ww {
             window.push(background_pixel(assets, &palette_ram, &mut tiles, scroll, sx, sy)?);
+        }
+    }
+    if let Some(block) = block {
+        for y in 0..size {
+            for x in 0..size {
+                let p = &mut window[(y + 1) * ww + x + 1];
+                p.pen = block.at(x, y);
+                p.argb = palette_ram.argb(p.row * 16 + usize::from(p.pen));
+            }
         }
     }
 
@@ -321,6 +382,7 @@ fn background_pixel(
     let pen = tile[ty][tx];
     Some(Pixel {
         pen,
+        row: colour,
         argb: palette.argb(colour * 16 + pen as usize),
     })
 }

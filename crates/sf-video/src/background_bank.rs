@@ -337,6 +337,21 @@ impl BackgroundBank {
         code as u16
     }
 
+    /// The code of the layer's bank tile holding `pens`, added as its next
+    /// tile when the bank holds none yet.
+    pub(crate) fn tile_for(&mut self, layer: MapLayer, pens: &[[u8; 16]; 16]) -> u16 {
+        let [first, second] = encode_sprite_tile(pens);
+        let tiles = &self.tiles[layer.index()];
+        let held = (0..self.tiles(layer)).find(|&i| {
+            let at = i * HALF_TILE..(i + 1) * HALF_TILE;
+            tiles.first[at.clone()] == first[..] && tiles.second[at] == second[..]
+        });
+        match held {
+            Some(i) => (layer.rom_tiles() + i) as u16,
+            None => self.add_tile(layer, pens),
+        }
+    }
+
     /// The tiles the bank holds above the layer's ROM tiles.
     pub fn tiles(&self, layer: MapLayer) -> usize {
         self.tiles[layer.index()].first.len() / HALF_TILE

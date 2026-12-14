@@ -64,7 +64,7 @@ fn graphics(fix_when_flipped: bool) -> Assets {
 }
 
 fn grey(level: u32) -> u32 {
-    0xff00_0000 | (level * 0x11) << 16 | (level * 0x11) << 8 | level * 0x11
+    0xff00_0000 | ((level * 0x11) << 16) | ((level * 0x11) << 8) | (level * 0x11)
 }
 
 fn first_row(assets: &Assets, scene: &SceneState) -> Vec<u32> {

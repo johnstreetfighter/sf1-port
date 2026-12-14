@@ -14,6 +14,10 @@
 //!   and Ryu vs Ken is the ROM's `0x780` screen frame for frame. A Faithful
 //!   1987 Local fight still shows RYU VS KEN.
 //!
+//! - A bust turned to face right on the left side is the ROM's but for the
+//!   pixels his facing fix-up changes (Sagat's eyepatch, #353; their pens
+//!   are checked in `sf-video/tests/facing.rs`).
+//!
 //! The expected pixels come from this file's own reading of the ROM tables,
 //! not from the builder. Local ROMs only; each test skips without them.
 
@@ -29,7 +33,8 @@ use sf_engine::roster::{PlayMode, TournamentFighter};
 use sf_video::art::{load_art_from, Art, ArtSources};
 use sf_video::art_pack::ArtPack;
 use sf_video::background_bank::{BackgroundBank, LayerView, MapLayer};
-use sf_video::busts::FIGHTERS;
+use sf_video::busts::{bust_block, FIGHTERS};
+use sf_video::facing::{bust_head, Facing};
 use sf_video::render::{render_frame, WIDTH};
 use sf_video::romset::{load_assets, Assets};
 use sf_video::scene::SceneState;
@@ -153,6 +158,15 @@ fn built_frame(banked: &Assets, bank: &BackgroundBank, view: LayerView) -> Vec<u
     bg_frame(banked, view.page, view.scroll, bank.palette(view.palette).unwrap())
 }
 
+/// The left bust block's pixels (96x96, row-major) that fighter `i`'s
+/// facing fix-up changes when his bust is turned to face right there.
+fn turned_fix(rom: &Assets, i: usize) -> Vec<bool> {
+    let Some(head) = bust_head(FIGHTERS[i]).filter(|h| h.fix == Facing::Right) else { return vec![false; 96 * 96] };
+    let stored = bust_block(rom, i).unwrap();
+    let fixed = head.corrected(&stored).unwrap();
+    (0..96 * 96).map(|k| fixed.at(95 - k % 96, k / 96) != stored.at(95 - k % 96, k / 96)).collect()
+}
+
 /// Check the VS screen pixels `got` (a 384x224 frame) for `left` against
 /// `right`: each side's bust block and name are its ROM source's, mirrored
 /// when the fighter changes sides, in that source's palette; every other
@@ -163,15 +177,22 @@ fn check_pair(rom: &Assets, got: &[u32], left: usize, right: usize, what: &str) 
         let (scroll, palette, from) = rom_source(&rom.maincpu, i, side);
         let src = rom_frame(rom, scroll, palette);
         let mut colours = std::collections::BTreeSet::new();
+        let fix = if side == LEFT { turned_fix(rom, i) } else { vec![false; 96 * 96] };
+        let mut fixed = 0;
         for y in BLOCK_Y..BLOCK_Y + 96 {
             for x in 0..96 {
                 let sx = BLOCK_X[from] + if from == side { x } else { 95 - x };
                 let at = y * WIDTH + BLOCK_X[side] + x;
-                assert_eq!(got[at], src[y * WIDTH + sx], "{what}: {}'s bust at ({}, {y})", FIGHTERS[i], BLOCK_X[side] + x);
+                if fix[(y - BLOCK_Y) * 96 + x] {
+                    fixed += usize::from(got[at] != src[y * WIDTH + sx]);
+                } else {
+                    assert_eq!(got[at], src[y * WIDTH + sx], "{what}: {}'s bust at ({}, {y})", FIGHTERS[i], BLOCK_X[side] + x);
+                }
                 colours.insert(got[at]);
                 owned[at] = true;
             }
         }
+        assert_eq!(fixed > 100, fix.contains(&true), "{what}: {}'s turned bust corrected", FIGHTERS[i]);
         assert!(colours.len() > 4, "{what}: {}'s bust draws a picture", FIGHTERS[i]);
         for y in NAME_Y..NAME_Y + 32 {
             for x in 0..64 {
@@ -224,7 +245,16 @@ fn ryu_against_a_boss_and_a_boss_against_ken_rebuild_the_rom_screens() {
             let key = vs_key(FIGHTERS[left], FIGHTERS[right]);
             let scroll = word(m, long(m, table) + 2 * opponent) as u16;
             let got = built_frame(&banked, &bank, bank.view(&key).unwrap());
-            assert!(got == rom_frame(&rom, scroll, palette), "{key}: the ROM's own screen");
+            let want = rom_frame(&rom, scroll, palette);
+            // But for the pixels a turned bust's fix-up changes on the left.
+            let fix = turned_fix(&rom, left);
+            let fixed = |at: usize| {
+                let (x, y) = (at % WIDTH, at / WIDTH);
+                (BLOCK_X[LEFT]..BLOCK_X[LEFT] + 96).contains(&x)
+                    && (BLOCK_Y..BLOCK_Y + 96).contains(&y)
+                    && fix[(y - BLOCK_Y) * 96 + x - BLOCK_X[LEFT]]
+            };
+            assert!((0..got.len()).all(|at| fixed(at) || got[at] == want[at]), "{key}: the ROM's own screen");
         }
     }
 }

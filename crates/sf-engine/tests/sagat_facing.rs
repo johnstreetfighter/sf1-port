@@ -4,8 +4,9 @@
 //! - Every drawing his moves reach, and every pose of his catalogue, is
 //!   either corrected for one facing or skipped with the reason.
 //! - Faithful 1987 draws him exactly as the ROM does; an overhaul preset
-//!   draws his head corrected. The fix is drawn only: both fights step the
-//!   same.
+//!   draws his head corrected. The fix lives in the graphics alone (the
+//!   sprite bank), never in game state.
+//! - The P1 select bust, turned to face P2, is corrected; P2's is the ROM's.
 //!
 //! Local ROMs only; each test skips without them.
 
@@ -18,12 +19,14 @@ use std::path::Path;
 use sf_engine::box_audit::{fighter_moves, walk_stream, FrameRecord};
 use sf_engine::config::{MatchConfig, RulesetPreset};
 use sf_engine::front::cabinet::flow_position;
+use sf_engine::front::select::SelectScreen;
 use sf_engine::front::{FrameInputs, GameSession};
 use sf_engine::roster::TournamentFighter;
 use sf_video::art::{load_art_from, Art, ArtSources};
 use sf_video::art_pack::ArtPack;
 use sf_video::facing::{Drawing, FacingFile, FACING_FILES};
-use sf_video::render::render_frame;
+use sf_video::busts::{decode_select_busts, decode_select_busts_turned, Bust};
+use sf_video::render::{render_frame, Frame, WIDTH};
 use sf_video::romset::{load_assets, Assets};
 
 const ROMS: &str = "../../tools/reference/local/roms/sf";
@@ -31,6 +34,33 @@ const PACK: &str = "../../assets/sf1-port-art";
 const MANIFEST: &str = "../../tools/reference/rom-manifest.json";
 const SAGAT: &str = include_str!("../../../art/recipes/sagat.json");
 const SAGAT_REVIEW: &str = include_str!("../../../art/review/sagat.json");
+/// Every fighter's art, so each tile of the Local select is live.
+const RECIPES: [&str; 11] = [
+    include_str!("../../../art/recipes/ryu.json"),
+    include_str!("../../../art/recipes/retsu.json"),
+    include_str!("../../../art/recipes/geki.json"),
+    include_str!("../../../art/recipes/joe.json"),
+    include_str!("../../../art/recipes/mike.json"),
+    include_str!("../../../art/recipes/lee.json"),
+    include_str!("../../../art/recipes/gen.json"),
+    include_str!("../../../art/recipes/birdie.json"),
+    include_str!("../../../art/recipes/eagle.json"),
+    include_str!("../../../art/recipes/adon.json"),
+    include_str!("../../../art/recipes/sagat.json"),
+];
+const REVIEWS: [&str; 11] = [
+    include_str!("../../../art/review/ryu.json"),
+    include_str!("../../../art/review/retsu.json"),
+    include_str!("../../../art/review/geki.json"),
+    include_str!("../../../art/review/joe.json"),
+    include_str!("../../../art/review/mike.json"),
+    include_str!("../../../art/review/lee.json"),
+    include_str!("../../../art/review/gen.json"),
+    include_str!("../../../art/review/birdie.json"),
+    include_str!("../../../art/review/eagle.json"),
+    include_str!("../../../art/review/adon.json"),
+    include_str!("../../../art/review/sagat.json"),
+];
 
 fn assets() -> Option<Assets> {
     if !Path::new(ROMS).is_dir() {
@@ -44,6 +74,13 @@ fn art(a: &Assets) -> Art {
     let pack = ArtPack::open(Path::new(PACK));
     let pack = pack.as_ref().map_err(|_| "it is not present");
     load_art_from(a, &ArtSources { recipes: &[SAGAT], reviews: Some(&[SAGAT_REVIEW]), pack }).unwrap()
+}
+
+/// The whole cast's art, as the game loads it.
+fn cast_art(a: &Assets) -> Art {
+    let pack = ArtPack::open(Path::new(PACK));
+    let pack = pack.as_ref().map_err(|_| "it is not present");
+    load_art_from(a, &ArtSources { recipes: &RECIPES, reviews: Some(&REVIEWS), pack }).unwrap()
 }
 
 fn file() -> FacingFile {
@@ -85,14 +122,14 @@ fn every_drawing_of_his_is_corrected_or_skipped_with_a_reason() {
     }
     assert!(grids.len() >= 20, "{} grids", grids.len());
     for &(code, large, rows, cols) in &grids {
-        let d = Drawing { rom: Some(sf_video::art::Grid { code, large, rows, cols }), pose: None };
+        let d = Drawing { rom: Some(sf_video::art::Grid { code, large, rows, cols }), ..Drawing::default() };
         assert!(listed(&f, &d), "his ROM drawing {code:#06x} has no fix-up and no skip");
     }
     // His catalogue's own drawings: its ROM poses are among the grids above.
     let art = art(&a);
     if let Some(c) = art.catalogue("sagat") {
         for pose in c.poses.iter().filter(|p| p.source != sf_video::art::Source::Rom) {
-            let d = Drawing { rom: None, pose: Some(pose.name.clone()) };
+            let d = Drawing { pose: Some(pose.name.clone()), ..Drawing::default() };
             assert!(listed(&f, &d), "his pose {} has no fix-up and no skip", pose.name);
         }
     }
@@ -126,14 +163,35 @@ fn tap(s: &mut GameSession, input: FrameInputs) -> &'static str {
 }
 
 const RIGHT_DIR: usize = 0;
+const LEFT_DIR: usize = 1;
 const DOWN_DIR: usize = 2;
+const UP_DIR: usize = 3;
 
-/// Main Menu, Multi Player, Local; P1 takes Sagat (the 6x2 select grid's
-/// last: from Ryu's place, down and five right), P2 takes Ken, where his
+/// Move one player's select cursor from tile `from` to the tile showing
+/// `to`, waiting out each step's motion.
+fn walk_to(s: &mut GameSession, layout: &SelectScreen, p2: bool, from: usize, to: TournamentFighter) {
+    let tiles = layout.tiles();
+    let to = tiles.iter().position(|f| f.tournament() == Some(to)).expect("his tile");
+    let at = |slot| layout.tile_rect(slot);
+    let cols = (0..tiles.len()).take_while(|&k| at(k).1 == at(0).1).count();
+    let (fr, fc, tr, tc) = (from / cols, from % cols, to / cols, to % cols);
+    let vertical = std::iter::repeat_n(if tr > fr { DOWN_DIR } else { UP_DIR }, tr.abs_diff(fr));
+    let across = std::iter::repeat_n(if tc > fc { RIGHT_DIR } else { LEFT_DIR }, tc.abs_diff(fc));
+    for d in vertical.chain(across) {
+        tap(s, with(|i| if p2 { i.p2.directions[d] = true } else { i.p1.directions[d] = true }));
+        for _ in 0..4 {
+            s.step(idle());
+        }
+    }
+}
+
+/// Main Menu, Multi Player, Local; P1 takes `p1`, P2 takes Ken, where his
 /// cursor starts; Japan; a second into the fight loop.
-fn sagat_vs_ken(preset: RulesetPreset, rom: Assets) -> GameSession {
-    let art = art(&rom);
-    let mut s = GameSession::new(rom, MatchConfig::from_preset(preset))
+fn local_vs_ken(preset: RulesetPreset, rom: Assets, p1: TournamentFighter) -> GameSession {
+    let art = cast_art(&rom);
+    let config = MatchConfig::from_preset(preset);
+    let layout = SelectScreen::local(&config, &TournamentFighter::ALL);
+    let mut s = GameSession::new(rom, config)
         .with_sprite_bank(&art.bank)
         .with_player_tables(&art.catalogues);
     for _ in 0..200 {
@@ -143,10 +201,7 @@ fn sagat_vs_ken(preset: RulesetPreset, rom: Assets) -> GameSession {
     tap(&mut s, with(|i| i.p1.directions[DOWN_DIR] = true));
     tap(&mut s, with(|i| i.menu.confirm = true));
     assert_eq!(tap(&mut s, with(|i| i.menu.confirm = true)), "select");
-    tap(&mut s, with(|i| i.p1.directions[DOWN_DIR] = true));
-    for _ in 0..5 {
-        tap(&mut s, with(|i| i.p1.directions[RIGHT_DIR] = true));
-    }
+    walk_to(&mut s, &layout, false, 0, p1);
     select::confirm_fighter(&mut s, with(|i| i.p1.buttons[0] = true), tap);
     select::confirm_fighter(&mut s, with(|i| i.p2.buttons[0] = true), tap);
     let mut f = 0;
@@ -165,6 +220,8 @@ fn sagat_vs_ken(preset: RulesetPreset, rom: Assets) -> GameSession {
     for _ in 0..60 {
         s.step(idle());
     }
+    let roster = s.fight_machine().unwrap().match_config().roster;
+    assert_eq!((roster.p1_tournament(), roster.p2_tournament()), (p1, TournamentFighter::Ken));
     s
 }
 
@@ -179,21 +236,59 @@ fn p1_faces_right(s: &GameSession) -> bool {
 #[test]
 fn faithful_1987_draws_a_right_facing_sagat_as_the_rom_does_and_an_overhaul_corrects_him() {
     let Some(a) = assets() else { return };
-    let faithful = sagat_vs_ken(RulesetPreset::Faithful1987, a);
-    let overhaul = sagat_vs_ken(RulesetPreset::DefinitiveOverhaul, assets().unwrap());
+    // Faithful 1987's Local offers the arcade's two, so its fight is Ryu's;
+    // the overhaul's puts Sagat on the left, facing right.
+    let faithful = local_vs_ken(RulesetPreset::Faithful1987, a, TournamentFighter::Ryu);
+    let overhaul = local_vs_ken(RulesetPreset::DefinitiveOverhaul, assets().unwrap(), TournamentFighter::Sagat);
     let rom = assets().unwrap();
-    for s in [&faithful, &overhaul] {
-        assert!(p1_faces_right(s), "Sagat on the left faces right");
-    }
-    let scene = faithful.fight_machine().unwrap().state.scene();
+    assert!(p1_faces_right(&overhaul), "Sagat on the left faces right");
+    let scene = overhaul.fight_machine().unwrap().state.scene();
+
+    // His right-facing frame through Faithful 1987's graphics is the ROM's.
     let graphics = faithful.fight_assets().unwrap();
     assert!(graphics.sprite_swaps.is_empty(), "Faithful 1987 has no swaps");
     assert_eq!(render_frame(graphics, &scene).argb, render_frame(&rom, &scene).argb, "Faithful 1987 is the ROM's frame");
 
-    let scene = overhaul.fight_machine().unwrap().state.scene();
+    // Through the overhaul's, only his eye area changes.
     let graphics = overhaul.fight_assets().unwrap();
     assert!(!graphics.sprite_swaps.is_empty());
     let (fixed, plain) = (render_frame(graphics, &scene).argb, render_frame(&rom, &scene).argb);
     let changed = fixed.iter().zip(&plain).filter(|(a, b)| a != b).count();
     assert!((10..200).contains(&changed), "only his eye area changes: {changed} pixels");
+}
+
+/// Whether `side`'s large frame shows `bust` whole, pixel for pixel,
+/// centred inside the frame's two-pixel border (`front_end_select.rs`).
+fn panel_shows(frame: &Frame, layout: &SelectScreen, side: usize, bust: &Bust) -> bool {
+    let (x, y, w, h) = layout.panel_rect(side);
+    let (ox, oy) = (x + 2 + (w - 4 - bust.width) / 2, y + 2 + (h - 4 - bust.height) / 2);
+    bust.argb.iter().enumerate().all(|(i, &p)| frame.argb[(oy + i / bust.width) * WIDTH + ox + i % bust.width] == p)
+}
+
+#[test]
+fn the_p1_select_bust_turned_to_face_p2_is_corrected_and_p2s_is_the_roms() {
+    let Some(a) = assets() else { return };
+    let turned = decode_select_busts_turned(&a)[11].take().expect("his bust has a fix-up");
+    let plain = decode_select_busts(&a)[11].take().unwrap();
+    let config = MatchConfig::from_preset(RulesetPreset::DefinitiveOverhaul);
+    let layout = SelectScreen::local(&config, &TournamentFighter::ALL);
+    let art = cast_art(&a);
+    let mut s = GameSession::new(a, config).with_sprite_bank(&art.bank).with_player_tables(&art.catalogues);
+    for _ in 0..200 {
+        s.step(idle());
+    }
+    tap(&mut s, with(|i| i.menu.start = true));
+    tap(&mut s, with(|i| i.p1.directions[DOWN_DIR] = true));
+    tap(&mut s, with(|i| i.menu.confirm = true));
+    assert_eq!(tap(&mut s, with(|i| i.menu.confirm = true)), "select");
+    // P1 from Ryu and P2 from Ken onto Sagat.
+    walk_to(&mut s, &layout, false, 0, TournamentFighter::Sagat);
+    walk_to(&mut s, &layout, true, 1, TournamentFighter::Sagat);
+    for _ in 0..30 {
+        s.step(idle());
+    }
+    let frame = s.step(idle()).frame;
+    assert!(panel_shows(&frame, &layout, 0, &turned.mirrored()), "P1: his bust turned to face right, corrected");
+    assert!(!panel_shows(&frame, &layout, 0, &plain.mirrored()), "P1: not the ROM's mirrored");
+    assert!(panel_shows(&frame, &layout, 1, &plain), "P2: the ROM's, facing left");
 }
