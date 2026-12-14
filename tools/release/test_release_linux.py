@@ -92,7 +92,7 @@ class LinuxArchiveTests(unittest.TestCase):
     def test_the_quick_start_covers_rom_setup_and_the_steam_deck(self):
         text = "\n".join(PACKAGE["quick_start"]("Street Fighter", "v9.9.9"))
         for needed in ("~/.local/share/sf1-port/roms/sf", "BROWSE FOLDER", "Switch to Desktop",
-                       "Add a Non-Steam Game to My Library", "Return to Gaming Mode", "Steam + X",
+                       "Add a Non-Steam Game to My Library", "Return to Gaming Mode", "Steam + X", "Gamepad action set",
                        "--roms /path/to/sf.zip", "OPEN ROOM", "CODE / IP", "REMATCH"):
             self.assertIn(needed, text)
         self.assertNotIn("not available on Linux", text)

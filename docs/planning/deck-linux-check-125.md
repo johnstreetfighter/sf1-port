@@ -41,7 +41,7 @@ The Deck in Desktop Mode is our real-hardware Linux check (cross-platform plan, 
 
 ## Controls
 
-9. Use the Deck's built-in controls. In Desktop Mode, Steam Input may present them as a pad or as a keyboard and mouse.
+9. Use the Deck's built-in controls, with Steam's **Gamepad** action set. The Desktop action set turns them into arrow keys and Enter: the menus move, but a fight gets no moves and the Settings tabs don't switch (found 2026-12-14). Launch through Steam, press the Steam button, open the game's controller settings, and switch the action set to Gamepad.
    - [ ] The menus move with the d-pad and stick.
    - [ ] In a fight, P1 moves, jumps, crouches and uses all six attacks (the four face buttons plus the bumpers or triggers, as bound).
    - [ ] Start pauses, and the pause menu works.
