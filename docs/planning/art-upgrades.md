@@ -191,8 +191,9 @@ M. Bison's frames and stage (BC9 #35, BC10 #36), and Evil Ryu's and Kage's frame
 
 ## Facing fix-ups
 
-Fighters whose asymmetric details (an eyepatch, a scar) land on the wrong side when the sprite is mirrored, fixed by swapping head tiles in one facing (#353, `art/facing/`). Each entry is a pose that still shows the detail on the wrong side.
+Fighters whose asymmetric details (an eyepatch, a scar) land on the wrong side when the sprite is mirrored, corrected in one facing (#353, `art/facing/`). Each entry is a pose that still shows the detail on the wrong side.
 
 | Fighter | Move | What ships now | Better later | Approved |
 | --- | --- | --- | --- | --- |
-| Sagat | near-profile pack poses: jump kick (down and high), jumping punch (down), low Tiger Shot (both frames), sweep (all three frames) | Correct facing right. Facing left, the mirrored head shows the patch on his left eye: in near profile only one eye shows, so a tile swap cannot fix it. | Left-facing heads drawn for these eight poses: a bare eye on the visible side, with only the strap crossing the head. | The maintainer, 2026-12-13 (#353) |
+| Sagat | `0x2e84` facing left (win pose, arms crossed) | Every other fight frame facing left now draws its new NB3 head, composited over the plain mirror in his ROM pens (`art/facing/sagat.json`, #353; the owner's review, 2026-12-14). `0x2e84` stays the plain mirror, with the patch on his left eye, by the owner's choice. `0x2d0a` is one drawing reached as both throw_knee and jump_knee: it uses group A's head (the owner's decision), so jump_knee's round 3 head is not used. `0x2e88` shows no patch. Facing right every frame is the ROM's drawing. | A new `0x2e84` head if the owner wants one later. Frames the 3.1 rework (#280) replaces entirely get their new left-facing head there. | The owner, 2026-12-14 (#353 head reviews) |
+| Sagat | Bust (select screen, VS screens, ending) | It follows the #353 rule, which is correct for the bust: turned to face right it is fixed, facing left it is the ROM drawing. The facing-right edit moves the patch with a tile edit that doesn't read well enough. | A redrawn facing-right bust in NB3, with the patch drawn on properly: part of the 3.1 rework (#280). | The maintainer, 2026-12-14 (#353 review) |

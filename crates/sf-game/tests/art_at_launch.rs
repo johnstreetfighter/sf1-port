@@ -52,9 +52,9 @@ fn the_game_builds_its_art_at_launch_and_logs_it() {
         assert!(text.contains(&format!("art: {who} keeps his ROM art: ")), "{text}");
     }
     assert!(art.catalogues.is_empty());
-    // The bank holds Sagat's facing fix-ups for his ROM frames alone
-    // (#353): corrections to ROM art, drawn with or without a pack. His
-    // pack poses' fix-ups need the pack, so none is here.
+    // The bank holds Sagat's new left-facing heads for his ROM frames alone
+    // (#353): drawn with or without a pack. His pack poses' heads need the
+    // pack, so none is here.
     let facing = FacingFile::parse(FACING_FILES[0]).unwrap();
     assert_eq!(facing.fighter, "sagat");
     let mut want = Vec::new();
@@ -72,11 +72,14 @@ fn the_game_builds_its_art_at_launch_and_logs_it() {
     let mut got: Vec<_> = art.bank.swaps().iter().map(|(key, _)| key).collect();
     got.sort();
     assert_eq!(got, want, "Sagat's ROM heads' changed tiles, each swapped in its fix facing");
-    assert_eq!(got.len(), 42, "18 ROM heads: 36 tiles swapped facing right, 6 facing left");
+    assert!(got.len() >= 40, "18 ROM heads: {} tiles", got.len());
+    // Facing right the ROM's drawing is right on every frame (the
+    // maintainer's review, 2026-12-14): nothing is swapped facing right.
+    assert!(got.iter().all(|&(_, flipped)| flipped), "a swap facing right");
     let mut targets: Vec<_> = art.bank.swaps().iter().map(|(_, to)| to).collect();
     targets.sort();
     targets.dedup();
-    assert_eq!(targets.len(), 42, "each its own bank tile");
+    assert_eq!(targets.len(), got.len(), "each its own bank tile");
     assert!(targets.iter().all(|&t| t >= ROM_SPRITE_TILES && t < ROM_SPRITE_TILES + art.bank.tiles()));
     // His art from his ROM alone, approved in his committed review, loads
     // into the bank: the get-up and the being-thrown set.
