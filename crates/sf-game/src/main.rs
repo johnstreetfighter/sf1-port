@@ -40,7 +40,7 @@ use sf_host::audio::{Audio, Gains, SoundStart};
 use sf_host::bindings::BindingsTable;
 use sf_host::files::{self, Files};
 use sf_host::gpu_window::{self, Driver, VideoMode, WindowState};
-use sf_host::input::{claim_note, driving_pads, frame_inputs, PadClaims};
+use sf_host::input::{claim_note, driving_pads, frame_inputs, PadClaims, SteamDesktopWatch, steam_desktop_keys};
 use sf_host::jukebox::{Action, Deck};
 use sf_host::keys::Keyboard;
 use sf_host::log::Log;
@@ -73,6 +73,10 @@ fn evil_ryu_title(playtest: EvilRyuPlaytest) -> &'static str {
         EvilRyuPlaytest::Sf6 => "SF6 What-If Playtest - Evil Ryu vs. Sagat",
     }
 }
+
+/// Whether the game watches for Steam's Desktop action set (ticket #357):
+/// on Linux, where a Steam Deck runs it, and never on Windows.
+const STEAM_DESKTOP_WATCH: bool = !cfg!(windows);
 
 /// The `--roms` directory or archive, when given.
 fn roms_arg(args: &[String]) -> Option<PathBuf> {
@@ -230,6 +234,7 @@ fn main() {
         bindings,
         pads,
         claims: PadClaims::default(),
+        steam_watch: SteamDesktopWatch::default(),
         candidates,
         selected_rom: None,
         browsing: None,
@@ -271,6 +276,9 @@ struct Game {
     pads: PadReader,
     /// Which pad each side has claimed under AUTO (host-side routing only).
     claims: PadClaims,
+    /// Whether Steam's Desktop action set seems to drive the controls
+    /// (ticket #357), and whether the log has said so.
+    steam_watch: SteamDesktopWatch,
     candidates: Vec<Candidate>,
     /// The latest manually chosen source, including a failed choice to retry.
     selected_rom: Option<PathBuf>,
@@ -404,6 +412,9 @@ impl Game {
         if let Some((id, error)) = self.look_failed.take() {
             session.look_failed(&id, &error);
         }
+        // Steam sets `SteamDeck=1` for a game it launches on a Deck: the
+        // first-launch tip about its action sets (ticket #357).
+        session.set_steam_deck(std::env::var("SteamDeck").as_deref() == Ok("1"));
         if let Some(art) = &art {
             session = session.with_sprite_bank(&art.bank).with_player_tables(&art.catalogues);
         } else {
@@ -628,6 +639,17 @@ impl Driver for Game {
                 }
                 let devices = session.settings().devices;
                 let inputs = frame_inputs(keyboard, &self.bindings, devices, &pad_frame, &mut self.claims);
+                // Steam's Desktop action set (ticket #357): a Deck's controls
+                // arrive as arrows and Enter while the Steam Virtual Gamepad
+                // stays silent. Not watched on Windows.
+                if STEAM_DESKTOP_WATCH {
+                    let keys = steam_desktop_keys(keyboard);
+                    self.steam_watch = self.steam_watch.step(&pad_frame, &self.claims, keys);
+                    if let Some(note) = self.steam_watch.take_note() {
+                        log.line("pads", note);
+                    }
+                    session.set_steam_desktop(self.steam_watch.notice());
+                }
                 session.set_pad_names(
                     [0, 1].map(|n| self.pads.name(n).map(str::to_owned)),
                     driving_pads([sf_engine::front::settings::Device::Auto; 2], &pad_frame, &self.claims),

@@ -15,6 +15,7 @@ pub mod attract;
 pub mod cabinet;
 pub mod coach;
 pub mod dramatic_select;
+pub mod deck_notice;
 mod draw;
 pub mod faithful;
 pub mod fight;

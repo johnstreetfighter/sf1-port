@@ -99,7 +99,7 @@ fn the_walks_names_turn_back_into_the_table() {
 }
 
 fn frame(pads: [Option<PadState>; 2], seen: [bool; 2], lost: [bool; 2]) -> PadFrame {
-    PadFrame { pads, seen, lost, pressed: None, ids: [None; 2] }
+    PadFrame { pads, seen, lost, ..PadFrame::default() }
 }
 
 #[test]

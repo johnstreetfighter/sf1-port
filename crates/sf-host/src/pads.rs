@@ -172,6 +172,9 @@ pub struct PadFrame {
     /// Which physical pad holds each number (the backend's id): a pad that
     /// is lost and returns may take the other number.
     pub ids: [Option<usize>; 2],
+    /// Each numbered pad's USB vendor id, when the backend reports one
+    /// (Steam's virtual pads are `0x28de`).
+    pub vendors: [Option<u16>; 2],
 }
 
 /// The KADE SDL mapping's `righty:a5` aliases the first hat's vertical
@@ -395,6 +398,7 @@ impl PadReader {
                 held | self.hat[n].map_or(0, PadButton::bit)
             };
             let (x, y) = (pad.value(Axis::LeftStickX), pad.value(Axis::LeftStickY));
+            frame.vendors[n] = pad.vendor_id();
             frame.pads[n] = Some(PadState {
                 held,
                 stick: stick_past_deadzone(x, y),
