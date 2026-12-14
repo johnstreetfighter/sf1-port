@@ -11,6 +11,7 @@ Status: **draft, not cut.** Like 2.0.1, it's a patch branch, `release/2.0.2`, cu
 | Birdie's SF5 fixes (#278, #279) | `932bc5f`, `0651901`, `b445690`, `ec4b642`, `a7a612d` | Gameplay change in SF5 style. |
 | Steam Deck: QUICKSTART note | `7ac2778` | |
 | Score only in 1P Arcade (#358) | to build | No tally or HUD score outside a 1P Arcade run, in every preset. |
+| Main menu music (#359) | to build | The bonus stage music on the main menu; a mode's music never carries into it. |
 | Steam Deck: in-game notice (#357) | `3990b13`, `bd63c57` on main (`efdee05`, `b6b542c` on `deck-notice-357`) | Checked by hand on a Deck, 2026-12-14. |
 
 **Not in 2.0.2 (decided 2026-12-14):** the Fair CPU work for #277 on `wip/277` (`f6fddc4`). It was parked unreviewed and untested, and moves to a later release, to be reviewed and measured on its own.
@@ -36,6 +37,9 @@ Status: **draft, not cut.** Like 2.0.1, it's a patch branch, `release/2.0.2`, cu
 >
 > **Score**
 > - Score now belongs only to single-player Arcade runs. Online, Versus, Training, Dramatic Battle and World Tour no longer count a bonus after each round or show score on screen.
+>
+> **Music**
+> - The main menu now plays the bonus stage music. Music from a fight or another mode no longer carries over when you return to the menu.
 >
 > **Birdie (SF5 style)**
 > - The EX Hanging Chain now hits where the chain is drawn.
