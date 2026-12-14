@@ -180,8 +180,8 @@ impl Level {
     pub const fn unfocused_reaction(self) -> u32 {
         match self {
             Level::Easy => 32,
-            Level::Normal => 24,
-            Level::Hard => 20,
+            Level::Normal => 29,
+            Level::Hard => 26,
             Level::VeryHard => 24,
         }
     }
@@ -5498,11 +5498,17 @@ mod tests {
     #[test]
     fn the_levels_delays_sit_in_the_researchs_bands() {
         // (difficulty, level, watching for it, anything else): pinned (#368).
-        let table = [(1, Level::Easy, 27, 32), (2, Level::Normal, 19, 24), (3, Level::Hard, 15, 20), (4, Level::VeryHard, 15, 24)];
+        let table = [(1, Level::Easy, 27, 32), (2, Level::Normal, 19, 29), (3, Level::Hard, 15, 26), (4, Level::VeryHard, 15, 24)];
         for (d, level, focused, unfocused) in table {
             assert_eq!(Level::from_difficulty(d), level);
             assert_eq!(level.reaction(), focused, "{level:?} focused");
             assert_eq!(level.unfocused_reaction(), unfocused, "{level:?} unfocused");
+        }
+        // Each level's delays are no faster than the next level up's.
+        for pair in table.windows(2) {
+            let ((_, low, ..), (_, high, ..)) = (pair[0], pair[1]);
+            assert!(low.reaction() >= high.reaction(), "{low:?} watches faster than {high:?}");
+            assert!(low.unfocused_reaction() >= high.unfocused_reaction(), "{low:?} answers the rest faster than {high:?}");
         }
         for d in 0..=5 {
             assert!(Level::from_difficulty(d).reaction() >= 12);
@@ -7245,11 +7251,11 @@ mod tests {
         for pair in LEVELS.windows(2) {
             let (low, high) = (pair[0], pair[1]);
             assert!(low.rank() < high.rank());
-            // #368: Very Hard watches as fast as Hard (15) and answers anything
-            // else slower (24 against 20), so only the lower levels are strictly
-            // slower; the delays themselves are pinned in the table test.
-            assert!(low.reaction() >= high.reaction(), "{low:?} reacts slower");
-            assert!(high == Level::VeryHard || low.unfocused_reaction() > high.unfocused_reaction(), "{low:?} reacts slower");
+            // #368: a level is never faster than the one above it, at either
+            // delay, and slower at one of them at least (Hard and Very Hard
+            // watch alike at 15 but answer anything else at 26 and 24).
+            assert!(low.reaction() >= high.reaction() && low.unfocused_reaction() >= high.unfocused_reaction(), "{low:?} reacts slower");
+            assert!(low.reaction() > high.reaction() || low.unfocused_reaction() > high.unfocused_reaction(), "{low:?} reacts slower");
             assert!(low.quality() < high.quality(), "{low:?} chooses worse");
             assert!(low.execution() < high.execution() && low.clean(true) < high.clean(true), "{low:?} slips more");
             assert!(low.guard() < high.guard(), "{low:?} guards less");
