@@ -120,6 +120,14 @@ _Avoid_: pose move, exit move
 The one-hit window on an airborne victim after a pose-exit attack lands, in which the next move of any kind connects once.
 _Avoid_: free juggle, bonus state
 
+**Box methodology**:
+The habits by which a style's boxes are placed against its drawings: SF1 and SF1+ follow the 1987 board, each later era family follows Capcom's habits in that era, and SF KESSEN's boxes match what's drawn (ADR-0033).
+_Avoid_: hitbox philosophy, box style
+
+**Box rulebook**:
+A short, maintainer-approved list of rules for boxing a normal or command normal in one methodology: one for the 1987 board, one per later era family (two for SF2: WW and ST).
+_Avoid_: box guide, hitbox rules
+
 **Hurtbox tier**:
 A fighter's body class for SF KESSEN's routes: small, medium, tall or wide. It belongs to the fighter in every style and changes no boxes outside an SF KESSEN kit.
 _Avoid_: size class, sprite class, weight class

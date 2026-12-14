@@ -1,6 +1,6 @@
 # Box methodology: Capcom's habits per era style
 
-Date: 2026-12-14. Status: **draft, for the maintainer's approval.** Decided in conversation with the maintainer the same day. Calls marked *(Claude's call)* are mine, for the maintainer to check.
+Date: 2026-12-14. Status: **approved by the maintainer, 2026-12-14** (ADR-0033). Decided in conversation with the maintainer the same day. Calls marked *(Claude's call)* are mine, for the maintainer to check.
 
 ## Intent
 
@@ -49,6 +49,8 @@ Each era also has its own habits. SF6's body boxes on extended limbs are notably
 The SF1+ design's "boxes match what's drawn" rule now binds only KESSEN, and SF1+'s new moves until their rulebook lands.
 
 ## The rulebooks
+
+**Revisions map to rulebooks by family** (the maintainer, 2026-12-14): SF2 has two, WW (for WW, CE and HF) and ST (for Super and ST); SFZ's comes from Alpha 3, SF3's from 3rd Strike, SF4's from USF4, SF5's from CE, and SF6 has its own. Where an earlier revision clearly differs, the rulebook notes it. That makes eight rulebooks with the 1987 one.
 
 There is one rulebook per era, plus the 1987 one. Each is a short list of rules (5 to 10) a box author can follow when boxing a normal or command normal on new art. Each covers:
 - the attack box against the drawn limb;
