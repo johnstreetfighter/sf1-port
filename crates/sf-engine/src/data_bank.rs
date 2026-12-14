@@ -4386,7 +4386,7 @@ mod mike {
 mod lee {
     use super::*;
 
-    /// His ROM move table (`0x175bc`, twenty moves; `0x05..=0x08` are empty).
+    /// His ROM move table (`0x175bc`, thirteen moves; `0x05..=0x08` are empty).
     const ROM_TABLE: u32 = 0x175bc;
 
     /// His 1987 standing attacks and sweep (the streams his CPU records
@@ -4839,7 +4839,7 @@ mod lee {
 mod gen {
     use super::*;
 
-    /// His ROM move table (`0x1782c`, twenty moves; `0x05..=0x08` are empty).
+    /// His ROM move table (`0x1782c`, thirteen moves; `0x05..=0x08` are empty).
     const ROM_TABLE: u32 = 0x1782c;
     const HADOKEN_ENTRY: u32 = 0x4345e;
     const SHORYUKEN_ENTRY: u32 = 0x45f52;
@@ -6274,7 +6274,7 @@ mod eagle {
 mod adon {
     use super::*;
 
-    /// His ROM move table (`0x17f7c`, twenty moves; `0x05..=0x08` are empty).
+    /// His ROM move table (`0x17f7c`, thirteen moves; `0x05..=0x08` are empty).
     const ROM_TABLE: u32 = 0x17f7c;
     const SHORYUKEN_ENTRY: u32 = 0x45f52;
     const TATSUMAKI_ENTRY: u32 = 0x46012;

@@ -6,8 +6,13 @@
 //! read a header past the table's end whose 9x9 grid overran his 24-entry
 //! sprite region into the park loop's wrapping clear.
 //!
-//! A human on a boss's ROM CPU table no longer starts a move past its end.
-//! Ken against Sagat in Local Versus, both human, Classic Competitive, with
+//! The menus cannot reach this setup: without his player table (no art
+//! pack) Sagat's tile is greyed on every select and no cursor lands on him
+//! (ADR-0014; `front_end_select.rs`,
+//! `a_boss_without_his_player_table_is_greyed_and_skipped_on_every_select`).
+//! This test drives the engine directly, past the select, to prove the
+//! safety net behind it: a human on a boss's ROM CPU table no longer starts
+//! a move past its end. Ken against Sagat in Local Versus, both human, Classic Competitive, with
 //! Sagat on P2 and on P1, with no bank, the shared bank and the Local and
 //! Training bank, each for 3,000 frames of scripted exchanges. Local ROMs
 //! only; skips without them.

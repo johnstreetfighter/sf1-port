@@ -581,6 +581,78 @@ fn without_the_art_pack_the_ten_bosses_are_greyed_out_on_every_select_with_a_log
     }
 }
 
+/// #354: a boss with no 1987 player table (Sagat without his catalogue,
+/// the others with theirs) cannot be picked by a human in Local (either
+/// side), Arcade, or Training (P1, and P2 against the CPU under an
+/// overhaul preset): his tile is greyed, Arcade and Training caption it
+/// `SF1+` (Local greys it with no caption), and no cursor ever lands on
+/// him. This is what keeps a human off his 13-move ROM CPU table.
+#[test]
+fn a_boss_without_his_player_table_is_greyed_and_skipped_on_every_select() {
+    let Some(a) = assets() else { return };
+    let font = RomFont::new(&a.gfx4, &a.maincpu);
+    let art = SelectArt::from_rom(&a);
+    let tables: Vec<_> = TournamentFighter::ALL.into_iter().filter(|&f| f != TournamentFighter::Sagat).collect();
+    let config = MatchConfig::default();
+    assert_ne!(config.preset, RulesetPreset::Faithful1987);
+    let sagat = |select: &SelectScreen| {
+        select.tiles().iter().position(|&f| f == RosterFighter::from(TournamentFighter::Sagat)).expect("his tile")
+    };
+    let sf1_plus = |select: &SelectScreen, slot: usize| {
+        let frame = select.render(&font, &art);
+        let (x, y, w, h) = select.tile_rect(slot);
+        text_at(&frame, &a, x + w - 2 - 32, y + h - 10, "SF1", ink::YELLOW)
+    };
+    // A long walk in every direction: the cursor reaches all eleven others
+    // and never rests on him.
+    let sweep = |select: &mut SelectScreen, side: usize, merged: bool, label: &str| {
+        use sf_engine::roster::MenuInput::{Down, Left, Right, Up};
+        let mut seen = std::collections::BTreeSet::new();
+        let mut rng = 0x354u32;
+        for _ in 0..600 {
+            rng = rng.wrapping_mul(1_103_515_245).wrapping_add(12_345);
+            let input = [Right, Left, Down, Up][(rng >> 16) as usize % 4];
+            if merged {
+                select.apply(input);
+            } else {
+                select.apply_side(side, input);
+            }
+            let at = select.fighter(side);
+            assert_ne!(at, TournamentFighter::Sagat, "{label}: side {side} landed on Sagat after {input:?}");
+            seen.insert(at.name());
+        }
+        assert_eq!(seen.len(), 11, "{label}: side {side} reached every other fighter: {seen:?}");
+    };
+
+    let mut local = SelectScreen::local(&config, &tables);
+    let slot = sagat(&local);
+    assert!(local.greyed(slot), "Local");
+    assert!(!sf1_plus(&local, slot), "Local greys with no caption");
+    for side in 0..2 {
+        sweep(&mut local, side, false, "Local");
+    }
+
+    let mut arcade = SelectScreen::arcade(&config, &tables);
+    let slot = sagat(&arcade);
+    assert!(arcade.greyed(slot), "Arcade");
+    assert!(sf1_plus(&arcade, slot), "Arcade captions SF1+");
+    sweep(&mut arcade, 0, true, "Arcade");
+
+    let mut training = SelectScreen::training(&config, true, &tables);
+    let slot = sagat(&training);
+    assert!(training.greyed(slot), "Training, P1");
+    sweep(&mut training, 0, true, "Training");
+    // P1 locks (through his style card when the preset has one).
+    if config.era_select_enabled() {
+        assert_eq!(training.apply(sf_engine::roster::MenuInput::Confirm), Some(Transition::StyleOpened));
+    }
+    let locked = training.apply(sf_engine::roster::MenuInput::Confirm);
+    assert!(matches!(locked, Some(Transition::Picked(_))), "P1 locks: {locked:?}");
+    assert!(training.greyed(slot), "Training, P2 against the CPU");
+    assert!(sf1_plus(&training, slot), "Training captions SF1+ for the CPU's side");
+    sweep(&mut training, 1, true, "Training");
+}
+
 #[test]
 fn faithful_1987_local_is_ryu_against_ken_on_the_two_country_screen() {
     let Some(a) = assets() else { return };
