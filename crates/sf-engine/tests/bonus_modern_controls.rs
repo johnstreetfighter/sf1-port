@@ -1,12 +1,12 @@
-//! #344: modern controls' shortcuts for the bonus challengers start only
-//! their own specials, chosen for each rather than through his host:
+//! #344, #355: modern controls' shortcuts for the bonus challengers start
+//! their own specials, from their own kits, never through his host:
 //!
-//! - **Evil Ryu**: his table copies Ryu's ROM specials at Ryu's moves, so
-//!   the shortcuts pick from Ryu's list and start his own Hadoken,
-//!   Shoryuken or Tatsumaki.
-//! - **M. Bison**: the shortcuts do not describe his charge specials yet,
-//!   so they start nothing (before, Sagat's list reached whatever of his
-//!   sat at Sagat's moves).
+//! - **Evil Ryu**: projectile his Hadoken (the Shakunetsu at heavy
+//!   strength), anti-air his Metsu Shoryuken, advance his Tatsumaki,
+//!   extra his forward Ashura Senku; no finisher.
+//! - **M. Bison**: his charge specials without the charge, by the twelve's
+//!   slots: projectile the Psycho Crusher, anti-air the Head Press,
+//!   advance the Double Knee Press, extra the Devil Reverse; no finisher.
 //!
 //! Local ROMs and the local art pack only; each test skips without them.
 
@@ -34,6 +34,8 @@ const REVIEWS: [&str; 2] = [include_str!("../../../art/review/ryu.json"), includ
 
 /// Hadoken, Shoryuken, Tatsumaki: Ryu's specials' moves, and Evil Ryu's.
 const RYU_SPECIALS: [u8; 3] = [0x1a, 0x19, 0x1b];
+/// Evil Ryu's forward Ashura Senku.
+const ASHURA_FORWARD: u8 = sf_engine::fighter::EVIL_RYU_ASHURA_FORWARD;
 /// The first special move; below it are the normals, walks and stance.
 const FIRST_SPECIAL: u8 = 0x19;
 
@@ -119,26 +121,32 @@ fn specials_after(ready: &Fight, bits: u8) -> BTreeSet<u8> {
 }
 
 #[test]
-fn evil_ryus_shortcuts_start_only_his_own_specials_and_ryus_still_work() {
+fn ryus_shortcuts_start_only_his_specials() {
     let Some(_) = data() else { return };
-    for p1 in [RosterFighter::from(TournamentFighter::Ryu), BonusChallenger::EvilRyu.into()] {
-        let fight = ready(p1);
-        for (name, bits) in SHORTCUTS {
-            let seen = specials_after(&fight, bits);
-            assert!(seen.iter().all(|mv| RYU_SPECIALS.contains(mv)), "{p1:?} {name}: {seen:x?}");
-            if name == "projectile" {
-                assert!(seen.contains(&0x1a), "{p1:?}: the projectile shortcut is his Hadoken: {seen:x?}");
-            }
+    let fight = ready(TournamentFighter::Ryu.into());
+    for (name, bits) in SHORTCUTS {
+        let seen = specials_after(&fight, bits);
+        assert!(seen.iter().all(|mv| RYU_SPECIALS.contains(mv)), "Ryu {name}: {seen:x?}");
+        if name == "projectile" {
+            assert!(seen.contains(&0x1a), "Ryu: the projectile shortcut is his Hadoken: {seen:x?}");
         }
     }
 }
 
+/// Each challenger's shortcuts, by stick, start the one move his kit
+/// names, and the finisher nothing.
 #[test]
-fn bisons_shortcuts_start_nothing_rather_than_sagats_slots() {
+fn each_challengers_shortcuts_start_his_own_kits_moves() {
     let Some(_) = data() else { return };
-    let fight = ready(BonusChallenger::Bison.into());
-    for (name, bits) in SHORTCUTS {
-        let seen = specials_after(&fight, bits);
-        assert!(seen.is_empty(), "M. Bison {name}: {seen:x?}");
+    let expected: [(BonusChallenger, [Option<u8>; 5]); 2] = [
+        (BonusChallenger::EvilRyu, [Some(0x1a), Some(0x19), Some(0x1b), Some(ASHURA_FORWARD), None]),
+        (BonusChallenger::Bison, [Some(0x1a), Some(0x19), Some(0x1b), Some(0x1f), None]),
+    ];
+    for (challenger, moves) in expected {
+        let fight = ready(challenger.into());
+        for ((name, bits), mv) in SHORTCUTS.into_iter().zip(moves) {
+            let seen = specials_after(&fight, bits);
+            assert_eq!(seen, mv.into_iter().collect(), "{challenger:?} {name}: {seen:x?}");
+        }
     }
 }

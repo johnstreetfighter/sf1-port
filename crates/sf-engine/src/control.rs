@@ -239,6 +239,8 @@ pub(crate) fn shortcut_buttons(button: ButtonClass, strength: u8) -> u8 {
         ButtonClass::PairPunch => 0b000011,
         ButtonClass::PairKick => 0b011000,
         ButtonClass::SameStrength => punch | punch << 3,
+        // Evil Ryu's Hadoken (#355): its heavy strength is the Shakunetsu.
+        ButtonClass::LightOrMediumPunch => punch & 0b011,
         _ => button.fixed_mask(),
     }
 }

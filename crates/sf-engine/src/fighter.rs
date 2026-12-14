@@ -40,6 +40,7 @@ use crate::machine::MachineState;
 use crate::roster::PlayMode;
 
 pub(crate) mod bison_extras;
+mod challenger_shortcuts;
 mod command_normals;
 pub mod floor;
 mod kessen_stun;
@@ -7124,7 +7125,13 @@ impl Bus<'_> {
         }
         let strength = scheme.shortcut_strength;
         let era = self.era_state(ps).copied().unwrap_or_default();
-        let Some(fighter) = era.fighter.or_else(|| self.modern_kit(entity)) else { return false };
+        if era.fighter.is_none() {
+            if let Some(challenger) = self.roster_fighter_of_entity(entity).and_then(|fighter| fighter.bonus()) {
+                // His own kit's shortcuts, never his host's (#355).
+                return self.try_challenger_shortcut(ps, entity, side, challenger, era.style.family, shortcut, strength);
+            }
+        }
+        let Some(fighter) = era.fighter.or_else(|| self.roster_fighter_of_entity(entity)?.tournament()) else { return false };
         let specials = crate::moves::live_move_list(fighter, self.preset, self.on_bank_player_table(ps), &era);
 
         let candidates = specials.iter().filter(|entry| {
@@ -8311,6 +8318,14 @@ impl Bus<'_> {
         if !fires {
             return false;
         }
+        self.start_ashura(ps, me, mv, variable_range.then_some(long_glide));
+        true
+    }
+
+    /// Start the Ashura Senku `mv` (forward or back) for `me`, as its
+    /// command or a modern shortcut (#355) brings it out; `glide` is the
+    /// variable-range glide's length (long or not) where it has one.
+    fn start_ashura(&mut self, ps: u32, me: u16, mv: u8, glide: Option<bool>) {
         self.clear_all_trackers(ps);
         self.toggle_state.ashura_motion = [[0; 2]; 2];
         self.clear_recovery_buffer(ps);
@@ -8319,11 +8334,11 @@ impl Bus<'_> {
         self.hold_evil_ryu_stance(me, mv);
         // Ryu's planted Hadoken gather winds up the raised-knee glide.
         self.load_frame(me, 0x01362);
-        if variable_range {
+        let long_glide = glide == Some(true);
+        if let Some(long_glide) = glide {
             self.set_eb(me, 0x34, u8::from(long_glide));
         }
         self.set_eb(me, 0x33, if long_glide { 27 } else { 23 });
-        true
     }
 
     fn try_raging_demon(&mut self, ps: u32, me: u16, other: u16, grounded: bool) -> bool {
@@ -9792,22 +9807,6 @@ impl Bus<'_> {
     fn fighter_of_entity(&self, e: u16) -> Option<crate::roster::TournamentFighter> {
         let table = self.rl(self.el(e, 0x38) + 0x12);
         crate::roster::RosterFighter::from_move_table(table).and_then(crate::roster::RosterFighter::fight_host)
-    }
-
-    /// Whose move list `e`'s modern shortcuts pick from, chosen for each
-    /// fighter rather than by his host (#344): the twelve their own; Evil
-    /// Ryu Ryu's, whose ROM specials his table copies at Ryu's moves
-    /// (BC3b, #339), so each shortcut starts his own Hadoken, Shoryuken or
-    /// Tatsumaki; none for M. Bison, whose charge specials the shortcuts
-    /// do not describe yet, so they start nothing rather than whatever of
-    /// his sits at Sagat's moves.
-    fn modern_kit(&self, e: u16) -> Option<crate::roster::TournamentFighter> {
-        use crate::roster::{BonusChallenger, RosterFighter, TournamentFighter};
-        match self.roster_fighter_of_entity(e)? {
-            RosterFighter::Tournament(fighter) => Some(fighter),
-            RosterFighter::Bonus(BonusChallenger::EvilRyu) => Some(TournamentFighter::Ryu),
-            RosterFighter::Bonus(_) => None,
-        }
     }
 
     /// The roster fighter `e` plays, a bonus challenger on his own table.
