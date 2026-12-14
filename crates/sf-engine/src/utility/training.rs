@@ -305,6 +305,9 @@ enum Action {
     Start(u8),
     HeavySpecial,
     Finish,
+    /// The special `id` at strength `level` that hits in the combo: Evil
+    /// Ryu's Shakunetsu is his heavy Hadoken (#355).
+    SpecialAt(u8, u8),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -327,6 +330,9 @@ impl ComboTrialSpec {
     ) -> Self {
         use TournamentFighter::*;
         let fighter = fighter.into();
+        if let Some(spec) = Self::challenger_trial(fighter, family, index) {
+            return spec;
+        }
         let (normal, special, kick) = match fighter {
             RosterFighter::Tournament(Ryu | Ken) | RosterFighter::Bonus(BonusChallenger::EvilRyu) => {
                 // The crouching recoil that allows the jump-in link rejects Tatsumaki.
@@ -450,6 +456,48 @@ impl ComboTrialSpec {
         };
         Self { index, steps }
     }
+
+    /// A bonus challenger's own trials in his native SF1+ style (#355),
+    /// each a route his table links or cancels: none for another
+    /// challenger or style, which take the recipes above.
+    fn challenger_trial(fighter: RosterFighter, family: EraFamily, index: u8) -> Option<Self> {
+        let RosterFighter::Bonus(challenger) = fighter else { return None };
+        if family != EraFamily::Sf1Plus {
+            return None;
+        }
+        let step = |label, action| TrialStep { label, action };
+        let low = step("CR.MK", Action::CrouchMediumKick);
+        let index = index.clamp(1, 5);
+        let steps = match challenger {
+            // His 1987 specials cancel his normals, as Ryu's do; his
+            // command normals and the Ashura cancel nothing.
+            BonusChallenger::EvilRyu => {
+                let shakunetsu = step("SHAKUNETSU", Action::SpecialAt(0x1a, 3));
+                let metsu = step("METSU SHORYUKEN", Action::Hit(0x19));
+                match index {
+                    1 => vec![step("CR.LP", Action::Hit(0x11)), shakunetsu],
+                    2 => vec![low, shakunetsu],
+                    3 => vec![step("ST.MP", Action::Hit(0x0f)), metsu],
+                    4 => vec![step("ST.LP", Action::Hit(0x0d)), metsu],
+                    _ => vec![step("CR.LK", Action::Hit(0x17)), shakunetsu],
+                }
+            }
+            // His charges and SF1+ extras cancel nothing on his table, and
+            // none links from a light, so his trials are his normals' links.
+            BonusChallenger::Bison => {
+                let jab = step("ST.LP", Action::Hit(0x0d));
+                match index {
+                    1 => vec![step("CR.LP", Action::Hit(0x11)), low],
+                    2 => vec![step("ST.LK", Action::Hit(0x14)), low],
+                    3 => vec![jab, step("ST.MP", Action::Hit(0x0f))],
+                    4 => vec![jab, low],
+                    _ => vec![step("ST.LK", Action::Hit(0x14)), step("ST.MP", Action::Hit(0x0f))],
+                }
+            }
+            _ => return None,
+        };
+        Some(Self { index, steps })
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -538,6 +586,10 @@ impl TrialController {
                     .iter()
                     .find(|entry| entry.kind == MoveKind::System && entry.produces == id),
                 Action::Finish => finisher,
+                Action::SpecialAt(id, _) => entries
+                    .iter()
+                    .filter(ground_special)
+                    .find(|entry| entry.produces == id && entry.name.starts_with(step.label)),
                 _ => None,
             };
             if let Some(entry) = entry {
@@ -565,6 +617,9 @@ impl TrialController {
 
     pub fn index(&self) -> u8 {
         self.spec.index
+    }
+    pub fn steps(&self) -> usize {
+        self.spec.steps.len()
     }
     pub fn progress(&self) -> usize {
         self.progress
@@ -595,6 +650,9 @@ impl TrialController {
                 combo_hit && frame.strength == 3 && self.specials.contains(&body.move_id)
             }
             Action::Finish => false,
+            Action::SpecialAt(move_id, level) => {
+                combo_hit && body.move_id == move_id && frame.strength == level
+            }
         };
         if match_step {
             self.progress += 1;

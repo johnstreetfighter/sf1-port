@@ -16,7 +16,11 @@ const RIGHT: u8 = 1;
 const LEFT: u8 = 2;
 const DOWN: u8 = 4;
 const UP: u8 = 8;
+const LP: usize = 0;
+const MP: usize = 1;
 const HP: usize = 2;
+const LK: usize = 3;
+const MK: usize = 4;
 
 fn session() -> Option<GameSession> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
@@ -191,4 +195,110 @@ fn try_counts_his_own_commands_when_they_come_out() {
         }
         assert_eq!(wrong.coach().unwrap().successes(), 0, "{challenger:?}: a lone HP is not {name}");
     }
+}
+
+fn x_of(fight: &Fight, addr: u32) -> i32 {
+    let ram = fight.machine().work_ram();
+    let index = (addr + 0x10 - crate::fighter::WORK_BASE) as usize;
+    let entity = u16::from_be_bytes([ram[index], ram[index + 1]]) as usize;
+    let objects = &fight.machine().state.objectram;
+    let coord = i32::from(u16::from_be_bytes([objects[entity + 6], objects[entity + 7]]));
+    let cell = if i16::from_be_bytes([objects[entity + 2], objects[entity + 3]]) >= 0x400 { 32 } else { 16 };
+    coord + (i32::from(objects[entity + 0x0d]) + 1) * cell / 2
+}
+
+/// The camera pinned right, Ken by the corner and P1 `apart` pixels from
+/// him, both standing: the positions only, every hit comes from play.
+fn place(fight: &mut Fight, assets: &Assets, apart: i32) {
+    use crate::fighter::{P1_STRUCT, P2_STRUCT, WORK_BASE};
+    let mut snapshot = fight.save_netplay_snapshot(0);
+    let camera = (0xffc00c - WORK_BASE) as usize;
+    snapshot.machine.work[camera..camera + 2].copy_from_slice(&0x180u16.to_be_bytes());
+    for (fighter, center_x) in [(P1_STRUCT, 390 - apart), (P2_STRUCT, 390)] {
+        let delta = center_x - x_of(fight, fighter);
+        let index = (fighter + 0x10 - WORK_BASE) as usize;
+        let work = &snapshot.machine.work;
+        let entity = u16::from_be_bytes([work[index], work[index + 1]]) as usize;
+        let objects = &mut snapshot.machine.state.objectram;
+        let rows = usize::from(objects[entity + 0xc]) + 1;
+        let cols = usize::from(objects[entity + 0xd]) + 1;
+        for cell in 0..rows * cols {
+            let offset = entity + cell * 0x40 + 6;
+            let raw_x = &mut objects[offset..offset + 2];
+            let left = u16::from_be_bytes(raw_x.try_into().unwrap());
+            raw_x.copy_from_slice(&(left.wrapping_add_signed(delta as i16)).to_be_bytes());
+        }
+    }
+    fight.restore_netplay_snapshot(&snapshot);
+    for _ in 0..8 {
+        step(fight, assets, PlayerInputs::default());
+    }
+    assert_eq!(x_of(fight, P2_STRUCT) - x_of(fight, P1_STRUCT), apart);
+}
+
+/// A route: `(directions, button, frames)` runs, the button pressed on the
+/// run's first frame; the run of no frames is held `wait` frames, the gap
+/// the player leaves for the link or cancel.
+fn route(runs: &[(u8, Option<usize>, u32)], wait: u32) -> Vec<PlayerInputs> {
+    let mut frames = Vec::new();
+    for &(directions, button, count) in runs {
+        let count = if count == 0 { wait } else { count };
+        frames.extend((0..count).map(|f| pad(directions, button.filter(|_| f == 0))));
+    }
+    frames
+}
+
+/// The trials his SF1+ list offers, each performed on his real table by
+/// the pad alone from a placed start: some timing of the route passes the
+/// trial (its progress reaches its last step), with the strip naming the
+/// steps.
+#[test]
+fn each_of_his_trials_is_performed_and_passes() {
+    const DR: u8 = DOWN | RIGHT;
+    type Runs = &'static [(u8, Option<usize>, u32)];
+    let trials: [(BonusChallenger, u8, &[&str], Runs); 10] = [
+        (BonusChallenger::EvilRyu, 1, &["CR.LP", "236 HP"], &[(DOWN, Some(LP), 1), (DOWN, None, 0), (DR, None, 1), (RIGHT, Some(HP), 1)]),
+        (BonusChallenger::EvilRyu, 2, &["CR.MK", "236 HP"], &[(DOWN, Some(MK), 1), (DOWN, None, 0), (DR, None, 1), (RIGHT, Some(HP), 1)]),
+        (BonusChallenger::EvilRyu, 3, &["ST.MP", "623 P"], &[(0, Some(MP), 1), (0, None, 0), (RIGHT, None, 1), (DOWN, None, 1), (DR, Some(HP), 1)]),
+        (BonusChallenger::EvilRyu, 4, &["ST.LP", "623 P"], &[(0, Some(LP), 1), (0, None, 0), (RIGHT, None, 1), (DOWN, None, 1), (DR, Some(HP), 1)]),
+        (BonusChallenger::EvilRyu, 5, &["CR.LK", "236 HP"], &[(DOWN, Some(LK), 1), (DOWN, None, 0), (DR, None, 1), (RIGHT, Some(HP), 1)]),
+        (BonusChallenger::Bison, 1, &["CR.LP", "CR.MK"], &[(DOWN, Some(LP), 1), (DOWN, None, 0), (DOWN, Some(MK), 1)]),
+        (BonusChallenger::Bison, 2, &["ST.LK", "CR.MK"], &[(0, Some(LK), 1), (0, None, 0), (DOWN, Some(MK), 1)]),
+        (BonusChallenger::Bison, 3, &["ST.LP", "ST.MP"], &[(0, Some(LP), 1), (0, None, 0), (0, Some(MP), 1)]),
+        (BonusChallenger::Bison, 4, &["ST.LP", "CR.MK"], &[(0, Some(LP), 1), (0, None, 0), (DOWN, Some(MK), 1)]),
+        (BonusChallenger::Bison, 5, &["ST.LK", "ST.MP"], &[(0, Some(LK), 1), (0, None, 0), (0, Some(MP), 1)]),
+    ];
+    let mut sessions: Vec<(BonusChallenger, GameSession)> = Vec::new();
+    let mut failed = Vec::new();
+    for (challenger, index, strip, runs) in trials {
+        if !sessions.iter().any(|(c, _)| *c == challenger) {
+            let Some(s) = training(challenger, Revision::Sf1Plus) else { return };
+            sessions.push((challenger, s));
+        }
+        let s = &sessions.iter().find(|(c, _)| *c == challenger).unwrap().1;
+        let assets = s.assets();
+        let mut start = s.fight().unwrap().clone();
+        start.set_move_inputs(InputNotation::Numpad);
+        start.set_combo_trial(Some(index));
+        assert_eq!(start.active_trial(), Some(index), "{challenger:?} trial {index}");
+        assert_eq!(
+            start.trial_strip(),
+            Some(sf_video::callouts::Strip::Input { steps: strip.iter().map(|step| step.to_string()).collect(), lit: 0 }),
+            "{challenger:?} trial {index}",
+        );
+        place(&mut start, assets, 36);
+        let steps = start.trial_steps().unwrap();
+        let passing: Vec<u32> = (0..24).filter(|&wait| {
+            let mut fight = start.clone();
+            route(runs, wait).into_iter().chain(std::iter::repeat_n(PlayerInputs::default(), 60)).any(|input| {
+                step(&mut fight, assets, input);
+                fight.trial_progress() == Some(steps)
+            })
+        }).collect();
+        eprintln!("{challenger:?} trial {index} {strip:?}: passes waiting {passing:?}");
+        if passing.is_empty() {
+            failed.push(format!("{challenger:?} trial {index} {strip:?}"));
+        }
+    }
+    assert!(failed.is_empty(), "no timing passes: {failed:?}");
 }

@@ -1458,6 +1458,11 @@ impl Fight {
         self.trial.as_ref().map(TrialController::index)
     }
 
+    /// The active trial's steps: it is passed when its progress gets there.
+    pub fn trial_steps(&self) -> Option<usize> {
+        self.trial.as_ref().map(TrialController::steps)
+    }
+
     pub fn trial_progress(&self) -> Option<usize> {
         self.trial.as_ref().map(TrialController::progress)
     }
@@ -1524,6 +1529,8 @@ impl Fight {
         self.trial = index.filter(|index| (1..=5).contains(index)).map(|index| {
             let fighter = if self.setup.config.evil_ryu_playtest.is_some() {
                 RosterFighter::Bonus(crate::roster::BonusChallenger::EvilRyu)
+            } else if let RosterFighter::Bonus(challenger) = self.player_roster_fighter(0) {
+                challenger.into()
             } else {
                 self.player_fighter(0).into()
             };
