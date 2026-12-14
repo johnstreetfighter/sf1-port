@@ -2,16 +2,15 @@
 //! drawings that shows a one-sided detail (Sagat's eyepatch) in the facing
 //! where it is on the wrong side. The art build puts each corrected
 //! drawing's changed tiles in the bank and swaps them in for that facing
-//! only, so:
-//! - in the facing a head names, his drawing is the corrected one;
-//! - in the other facing it is exactly as stored;
-//! - other fighters get no swaps.
+//! only. Today Sagat's bust is the one drawing fixed: his fight frames
+//! are the ROM's facing right and its plain mirror facing left until
+//! their new left-facing heads land (#353).
 //!
 //! The ROM checks need the local ROMs and skip without them.
 
 use std::path::Path;
 
-use sf_video::art::{load_art, load_art_from, rom_only, ArtSources, Grid, Pens, Source, TRANSPARENT};
+use sf_video::art::{load_art, load_art_from, rom_only, ArtSources, Pens, TRANSPARENT};
 use sf_video::art_pack::ArtPack;
 use sf_video::background_bank::{BackgroundBank, MapLayer, ROM_BG_TILES};
 use sf_video::busts::{bust_block, decode_busts_placed, decode_select_busts, decode_select_busts_turned, FIGHTERS};
@@ -26,7 +25,6 @@ use sf_video::sprite_bank::sprite_slot;
 const ROMS: &str = "../../tools/reference/local/roms/sf";
 const MANIFEST: &str = "../../tools/reference/rom-manifest.json";
 const SAGAT: &str = include_str!("../../../art/recipes/sagat.json");
-const RYU: &str = include_str!("../../../art/recipes/ryu.json");
 const SAGAT_REVIEW: &str = include_str!("../../../art/review/sagat.json");
 const PACK: &str = "../../assets/sf1-port-art";
 
@@ -100,7 +98,7 @@ fn sagats_file_is_the_only_one_and_fixes_each_drawing_once() {
     assert_eq!(named.len(), all, "a drawing is listed twice");
 }
 
-/// A drawing's name in the review: its ROM code or its pose.
+/// A drawing's name: its ROM code or its pose.
 fn name(d: &Drawing) -> String {
     match (&d.rom, &d.pose) {
         (Some(g), _) => format!("{:#06x}", g.code),
@@ -109,164 +107,65 @@ fn name(d: &Drawing) -> String {
     }
 }
 
-/// The maintainer's frame-by-frame review (#353, 2026-12-14): facing right
-/// the ROM draws the patch on his right eye on every frame, so no fight
-/// drawing is fixed facing right. Facing left:
-/// - the "wrong eye" frames a tile swap can fix move the patch;
-/// - thrown 1, thrown 2 and 0x2e84 keep the fix they had;
-/// - grabbed 0x2e00, 0x2e80 and 0x2e0c need new art and keep their fix
-///   until it comes (the 3.1 rework, #280).
-const FIXED_FACING_LEFT: [&str; 28] = [
-    // Wrong eye, by tile swap.
-    "0x2c00", "crouch", "crouching_hit", "crouching_punch", "crouching_kick_chamber", "crouching_kick_2",
-    "0x2f06", "0x2d0a", "0x2d80", "0x2c8c", "jump_punch", "jump_kick", "tiger_knee_high_kick",
-    "0x2c04", "0x2c0a", "0x2c80", "0x2d8c", "0x2c86", "0x2d06", "0x2d84", "0x2f00", "0x2e06",
-    // The fixed head is right.
-    "thrown_1", "thrown_2", "0x2e84",
-    // Needs new art; the least wrong today.
-    "0x2e00", "0x2e80", "0x2e0c",
-];
-
-/// "Wrong eye" frames no tile swap can fix: near profile (one eye shows),
-/// his back turned (only the strap), lying face up. New art, #280.
-const NEW_ART_FACING_LEFT: [&str; 10] = [
-    "sweep_1", "sweep_2", "sweep_3", "jump_punch_down", "jump_kick_high", "jump_kick_down",
-    "low_tiger_shot_1", "low_tiger_shot_2", "0x2d00", "lying",
-];
+// The maintainer's second review (#353, 2026-12-14): facing right the ROM
+// draws the patch on his right eye on every fight frame, so it stands.
+// Facing left every fight frame needs a new head (NB3, #353); tile swaps
+// did not read well enough. Until the new heads land, facing left is the
+// plain mirror. His bust keeps its fix (below).
 
 #[test]
-fn facing_right_no_fight_drawing_of_his_is_fixed() {
+fn no_fight_drawing_of_his_is_fixed_in_either_facing() {
     let file = FacingFile::parse(FACING_FILES[0]).unwrap();
-    for h in file.heads.iter().filter(|h| !h.drawing.bust) {
-        assert_eq!(h.fix, Facing::Left, "{} is fixed facing right", name(&h.drawing));
-    }
+    let fixed: Vec<String> = file.heads.iter().filter(|h| !h.drawing.bust).map(|h| name(&h.drawing)).collect();
+    assert!(fixed.is_empty(), "fight drawings fixed: {fixed:?}");
+    assert_eq!(file.heads.len(), 1, "his bust's fix-up alone");
 }
 
 #[test]
-fn facing_left_the_reviewed_frames_are_fixed_and_the_rest_wait_for_new_art() {
+fn each_fight_drawing_waits_for_its_new_left_head_but_0x2e88() {
     let file = FacingFile::parse(FACING_FILES[0]).unwrap();
-    let mut fixed: Vec<String> = file.heads.iter().filter(|h| !h.drawing.bust).map(|h| name(&h.drawing)).collect();
-    fixed.sort();
-    let mut want: Vec<String> = FIXED_FACING_LEFT.iter().map(|s| s.to_string()).collect();
-    want.sort();
-    assert_eq!(fixed, want);
-    let mut skipped: Vec<String> = file.skips.iter().map(|s| name(&s.drawing)).collect();
-    skipped.sort();
-    let mut want: Vec<String> = NEW_ART_FACING_LEFT.iter().map(|s| s.to_string()).chain(["0x2e88".to_string()]).collect();
-    want.sort();
-    assert_eq!(skipped, want, "the new-art frames and 0x2e88");
+    assert!(file.skips.len() >= 38, "{} skips", file.skips.len());
     for s in &file.skips {
         let n = name(&s.drawing);
         if n == "0x2e88" {
             assert!(s.why.contains("no change in either facing"), "{}", s.why);
         } else {
-            assert!(s.why.contains("#280"), "{n}: {}", s.why);
+            assert!(s.why.contains("plain mirror") && s.why.contains("NB3"), "{n}: {}", s.why);
         }
     }
 }
 
 #[test]
-fn every_swap_of_his_fight_drawings_is_for_facing_left() {
+fn facing_right_is_the_rom_and_facing_left_the_plain_mirror() {
+    // No swap in either facing: the renderer reads the stored tile and
+    // mirrors it for facing left.
     let Some(a) = rom() else { return };
     let art = load_art(&a, &[&rom_only(SAGAT).unwrap()]).unwrap();
-    assert!(!art.bank.swaps().is_empty());
-    assert!(art.bank.swaps().iter().all(|((_, flipped), _)| flipped), "a swap facing right");
+    assert!(art.bank.swaps().is_empty(), "a swap on his ROM frames");
+    let banked = a.with_sprite_bank(&art.bank);
+    let file = FacingFile::parse(FACING_FILES[0]).unwrap();
+    let mut checked = 0;
+    for grid in file.skips.iter().filter_map(|s| s.drawing.rom) {
+        for (code, _, _) in grid.tiles() {
+            let stored = decode_sprite_tile(&a.gfx3, sprite_slot(code));
+            assert_eq!(drawn(&banked, code, false), stored, "{:#06x} facing right", grid.code);
+            assert_eq!(drawn(&banked, code, true), stored, "{:#06x} facing left", grid.code);
+        }
+        checked += 1;
+    }
+    assert!(checked >= 18, "{checked} ROM drawings");
     let Ok(pack) = ArtPack::open(Path::new(PACK)) else {
         eprintln!("skipping the pack's poses: the art pack is not present");
         return;
     };
     let art = load_art_from(&a, &ArtSources { recipes: &[SAGAT], reviews: Some(&[SAGAT_REVIEW]), pack: Ok(&pack) }).unwrap();
-    assert!(art.bank.swaps().iter().all(|((_, flipped), _)| flipped), "a swap facing right");
+    assert!(art.kept.is_empty(), "{:?}", art.kept);
+    assert!(art.bank.swaps().is_empty(), "a swap on his pack poses");
 }
 
 /// The tile the renderer reads for `code` with the x-flip bit `flipped`.
 fn drawn(a: &Assets, code: u16, flipped: bool) -> [[u8; 16]; 16] {
     decode_sprite_tile(&a.gfx3, a.sprite_swaps.slot(sprite_slot(code), flipped))
-}
-
-fn tile_of(p: &Pens, ox: usize, oy: usize) -> [[u8; 16]; 16] {
-    std::array::from_fn(|y| std::array::from_fn(|x| p.pens[(oy + y) * p.width + ox + x]))
-}
-
-#[test]
-fn each_rom_head_draws_corrected_in_its_facing_and_as_stored_in_the_other() {
-    let Some(a) = rom() else { return };
-    let art = load_art(&a, &[&rom_only(SAGAT).unwrap()]).unwrap();
-    let banked = a.with_sprite_bank(&art.bank);
-    let file = FacingFile::parse(FACING_FILES[0]).unwrap();
-    let mut checked = 0;
-    for h in file.heads.iter().filter(|h| h.drawing.rom.is_some()) {
-        let grid: Grid = h.drawing.rom.unwrap();
-        let stored = Pens::from_grid(&a.gfx3, &grid);
-        let fixed = h.corrected(&stored).unwrap();
-        assert_ne!(fixed, stored, "{:#06x} changes", grid.code);
-        let wrong = h.fix.flipped();
-        for (code, ox, oy) in grid.tiles() {
-            assert_eq!(drawn(&banked, code, wrong), tile_of(&fixed, ox, oy), "{:#06x} tile {code:#06x}", grid.code);
-            assert_eq!(drawn(&banked, code, !wrong), tile_of(&stored, ox, oy), "{:#06x} tile {code:#06x}", grid.code);
-        }
-        checked += 1;
-    }
-    assert!(checked >= 18, "{checked} ROM heads");
-    // The ROM's own graphics swap nothing.
-    assert!(a.sprite_swaps.is_empty());
-}
-
-#[test]
-fn other_fighters_get_no_swaps() {
-    let Some(a) = rom() else { return };
-    let ryu = load_art(&a, &[&rom_only(RYU).unwrap()]).unwrap();
-    assert!(ryu.bank.swaps().is_empty(), "Sagat's fix-ups load with his recipe only");
-    let both = load_art(&a, &[&rom_only(RYU).unwrap(), &rom_only(SAGAT).unwrap()]).unwrap();
-    let ryu_codes: Vec<u16> = both
-        .catalogue("ryu")
-        .unwrap()
-        .poses
-        .iter()
-        .flat_map(|p| p.grid.tiles())
-        .map(|(code, _, _)| code)
-        .collect();
-    for ((slot, _), _) in both.bank.swaps().iter() {
-        assert!(!ryu_codes.iter().any(|&c| sprite_slot(c) == slot), "a swap on Ryu's tile slot {slot:#06x}");
-    }
-}
-
-#[test]
-fn each_pose_head_draws_corrected_in_its_facing_and_as_stored_in_the_other() {
-    let Some(a) = rom() else { return };
-    let Ok(pack) = ArtPack::open(Path::new(PACK)) else {
-        eprintln!("skipping: the art pack is not present");
-        return;
-    };
-    let art = load_art_from(&a, &ArtSources { recipes: &[SAGAT], reviews: Some(&[SAGAT_REVIEW]), pack: Ok(&pack) }).unwrap();
-    assert!(art.kept.is_empty(), "{:?}", art.kept);
-    let banked = a.with_sprite_bank(&art.bank);
-    let sagat = art.catalogue("sagat").unwrap();
-    let file = FacingFile::parse(FACING_FILES[0]).unwrap();
-    let mut checked = 0;
-    for h in &file.heads {
-        let Some(name) = &h.drawing.pose else { continue };
-        let pose = sagat.pose(name).unwrap_or_else(|| panic!("no pose {name}"));
-        assert_ne!(pose.source, Source::Rom, "{name}");
-        let stored = Pens::from_grid(&banked.gfx3, &pose.grid);
-        let built = &art.built.iter().find(|(_, p, _)| p == name).unwrap().2;
-        // The built drawing, corrected, on its grid's padded canvas.
-        let mut fixed = stored.clone();
-        let c = h.corrected(built).unwrap();
-        for y in 0..c.height {
-            for x in 0..c.width {
-                fixed.pens[y * fixed.width + x] = c.at(x, y);
-            }
-        }
-        assert_ne!(fixed, stored, "{name} changes");
-        let wrong = h.fix.flipped();
-        for (code, ox, oy) in pose.grid.tiles() {
-            assert_eq!(drawn(&banked, code, wrong), tile_of(&fixed, ox, oy), "{name} tile {code:#06x}");
-            assert_eq!(drawn(&banked, code, !wrong), tile_of(&stored, ox, oy), "{name} tile {code:#06x}");
-        }
-        checked += 1;
-    }
-    assert!(checked >= 10, "{checked} pose heads");
 }
 
 // His VS bust: the ROM's faces left with the patch on his right eye, so
