@@ -15,6 +15,8 @@ Main has 106 commits since v2.0.0, most of them unreleased 3.0 work: the roster 
 
 **Moved to 2.0.2:** the Fair CPU work on `wip/277` (unreviewed and untested), and Birdie's #278 and #279.
 
+**Also for 2.0.2 (decided 2026-12-13):** the fix for #354 (a human-played Sagat stops the engine, also in 2.0.0) once it exists, and FILL (#352: `849c122`, `b3e7475`), cut from `release/2.0.1` the same way.
+
 ## Steps (once approved)
 
 1. Cut `release/2.0.1` from `v2.0.0` and cherry-pick the commits above. Check each applies cleanly; stop and report any conflict.
