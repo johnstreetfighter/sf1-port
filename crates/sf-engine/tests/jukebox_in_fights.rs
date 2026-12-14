@@ -645,7 +645,7 @@ fn jukebox_places(stage: &str, fighter: &str) -> (usize, usize) {
     let (stages, fighters) = sf_engine::front::jukebox::entries(Some(&b), false, 0);
     let stage = stages.iter().position(|e| e.key == stage).expect("a listed stage");
     let fighter = fighters.iter().position(|e| e.key == fighter).expect("a fighter");
-    (1 + stage, 1 + stages.len() + fighter)
+    (2 + stage, 2 + stages.len() + fighter)
 }
 
 /// A session at the Main Menu under the Definitive Overhaul preset with the
@@ -663,7 +663,7 @@ fn a_stage_set_on_the_jukebox_screen_is_the_next_fights_track_and_is_saved() {
     }
     let gen = 5;
     let (stage_row, _) = jukebox_places("gen", "Ken");
-    assert_eq!(stage_row, 1 + gen, "Gen is the sixth stage, as the stage screen has it");
+    assert_eq!(stage_row, 2 + gen, "Gen is the sixth stage, as the stage screen has it");
     // The folder holds two tracks (and files the Jukebox does not play).
     let mut r = with_folder(&["ken.wav", "gen.ogg", "readme.txt", "song.mp3"]);
     r.to_jukebox_screen();

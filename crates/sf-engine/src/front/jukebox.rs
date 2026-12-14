@@ -91,6 +91,8 @@ pub fn shown_name(file: &str) -> String {
 pub enum Row {
     /// The track for every fight with no stage or fighter entry.
     Global,
+    /// The main menu's music: a choice among the menu tracks.
+    Menu,
     Heading(&'static str),
     Stage(usize),
     Fighter(usize),
@@ -175,7 +177,7 @@ impl JukeboxScreen {
     /// The rows, top to bottom: the global track, the stages, the fighters,
     /// and `CLEAR ALL`. A heading is left out with an empty list.
     pub fn rows(&self) -> Vec<Row> {
-        let mut rows = vec![Row::Global];
+        let mut rows = vec![Row::Global, Row::Menu];
         if !self.stages.is_empty() {
             rows.push(Row::Heading("STAGES"));
             rows.extend((0..self.stages.len()).map(Row::Stage));
@@ -197,6 +199,7 @@ impl JukeboxScreen {
     pub fn label(&self, row: Row) -> String {
         match row {
             Row::Global => "GLOBAL TRACK".to_owned(),
+            Row::Menu => "MENU".to_owned(),
             Row::Heading(name) => name.to_owned(),
             Row::Stage(i) => self.stages[i].label.clone(),
             Row::Fighter(i) => self.fighters[i].label.clone(),
@@ -221,6 +224,9 @@ impl JukeboxScreen {
     /// The row's value as drawn: `NATIVE`, `GLOBAL` or a file's name, cut
     /// with `..` to fit.
     pub fn value(&self, row: Row) -> String {
+        if row == Row::Menu {
+            return fit(self.jukebox.menu_track().label, self.value_cells(row));
+        }
         let full = match self.slot(row) {
             Some(Slot::Follow) => "GLOBAL".to_owned(),
             Some(Slot::Native) => NATIVE.to_owned(),
@@ -251,7 +257,7 @@ impl JukeboxScreen {
             Row::Global => self.jukebox.global().map_or(Slot::Native, |file| Slot::File(file.to_owned())),
             Row::Stage(i) => of(self.jukebox.stage_pick(&self.stages[i].key)),
             Row::Fighter(i) => of(self.jukebox.fighter_pick(&self.fighters[i].key)),
-            Row::Heading(_) | Row::ClearAll => return None,
+            Row::Menu | Row::Heading(_) | Row::ClearAll => return None,
         })
     }
 
@@ -272,6 +278,11 @@ impl JukeboxScreen {
 
     /// Move `row` by `delta` choices, wrapping.
     fn step(&mut self, row: Row, delta: isize) {
+        if row == Row::Menu {
+            let at = self.jukebox.menu_index() as isize;
+            self.jukebox.set_menu_index((at + delta.signum()).rem_euclid(crate::jukebox::MENU_TRACKS.len() as isize) as usize);
+            return;
+        }
         let (Some(here), ring) = (self.slot(row), self.ring(row)) else { return };
         let at = ring.iter().position(|s| *s == here).unwrap_or(0) as isize;
         let next = ring[(at + delta).rem_euclid(ring.len() as isize) as usize].clone();
@@ -295,7 +306,7 @@ impl JukeboxScreen {
                     Slot::File(file) => j.set_fighter(key, &file),
                 }
             }
-            (Row::Heading(_) | Row::ClearAll, _) => {}
+            (Row::Menu | Row::Heading(_) | Row::ClearAll, _) => {}
         }
     }
 

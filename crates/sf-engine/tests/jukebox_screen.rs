@@ -235,6 +235,7 @@ fn up_and_down_skip_the_headings_and_wrap() {
         rows,
         [
             Row::Global,
+            Row::Menu,
             Row::Heading("STAGES"),
             Row::Stage(0),
             Row::Stage(1),
@@ -245,7 +246,7 @@ fn up_and_down_skip_the_headings_and_wrap() {
         ]
     );
     let mut seen = vec![s.row()];
-    for _ in 0..6 {
+    for _ in 0..7 {
         s.apply(MenuInput::Down);
         seen.push(s.row());
     }
@@ -256,7 +257,7 @@ fn up_and_down_skip_the_headings_and_wrap() {
     assert_eq!(s.row(), Row::ClearAll, "up wraps from the top");
     // A heading is left out with nothing under it.
     let bare = JukeboxScreen::open(Jukebox::default(), Vec::new(), vec![entry("Ryu")], Vec::new());
-    assert_eq!(bare.rows(), [Row::Global, Row::Heading("FIGHTERS"), Row::Fighter(0), Row::ClearAll]);
+    assert_eq!(bare.rows(), [Row::Global, Row::Menu, Row::Heading("FIGHTERS"), Row::Fighter(0), Row::ClearAll]);
 }
 
 fn listing_bank() -> BackgroundBank {
