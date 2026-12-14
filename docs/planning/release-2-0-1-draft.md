@@ -15,7 +15,7 @@ Main has 106 commits since v2.0.0, most of them unreleased 3.0 work: the roster 
 
 **Moved to 2.0.2:** the Fair CPU work on `wip/277` (unreviewed and untested), and Birdie's #278 and #279.
 
-**Also for 2.0.2 (decided 2026-12-13):** the fix for #354 (a human-played Sagat stops the engine, also in 2.0.0) once it exists, and FILL (#352: `849c122`, `b3e7475`), cut from `release/2.0.1` the same way.
+**Also for 2.0.2 (decided 2026-12-13):** the #354 guard (a human-played Sagat on a CPU table stops the engine; not reachable from the menus), and FILL (#352: `849c122`, `b3e7475`), cut from `release/2.0.1` the same way.
 
 ## Steps (once approved)
 
@@ -43,4 +43,4 @@ Main has 106 commits since v2.0.0, most of them unreleased 3.0 work: the roster 
 
 - `release/2.0.1` at `51a056b`, cut from `v2.0.0` (58ae305); the four #343 commits applied cleanly, plus the version bump. Not pushed, not tagged.
 - Full suite on the branch: `suite-parallel` 2520 passed, 3 skipped; `suite-serial` 166 passed, 1 skipped.
-- **#354 is in v2.0.0 too:** a human-played Sagat (Ken vs Sagat, Local Versus) stops the engine at frame 545, branch 0x44506. No fix exists yet; it is not on the branch.
+- **#354 is in v2.0.0's engine, but players can't reach it (corrected 2026-12-14):** driven directly with no art pack, a human-played Sagat stops the engine at frame 545, branch 0x44506. Without the pack the select screen greys every boss out (ADR-0014), so no menu reaches that setup. The "known issue" line was removed from the 2.0.1 release notes. The guard that fixes it goes into 2.0.2 as hardening.
