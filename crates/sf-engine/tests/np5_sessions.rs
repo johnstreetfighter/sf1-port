@@ -1378,6 +1378,52 @@ fn quitting_a_live_match_sends_forfeit_returns_both_online_and_old_forfeits_stay
     }
 }
 
+/// #359: the Online lobby plays the main menu's tune. An online fight's
+/// music stops when its player leaves for the lobby, then the tune plays.
+#[test]
+fn leaving_an_online_fight_stops_its_music_and_the_lobby_plays_the_menu_tune() {
+    use sf_engine::front::sound;
+    let mut pair = Pair::round_live();
+    let mut heard: [Vec<u8>; 2] = [Vec::new(), Vec::new()];
+    let mut run = |pair: &mut Pair, inputs: [FrameInputs; 2]| {
+        let out = pair.step(inputs);
+        for side in 0..2 {
+            if out[side].sound_latch != sound::IDLE {
+                heard[side].push(out[side].sound_latch);
+            }
+        }
+    };
+    let press = |pair: &mut Pair, run: &mut dyn FnMut(&mut Pair, [FrameInputs; 2]), input: MenuInput| {
+        let mut inputs = [FrameInputs::default(); 2];
+        inputs[1] = key(input);
+        run(pair, inputs);
+        run(pair, [FrameInputs::default(); 2]);
+    };
+    for _ in 0..120 {
+        run(&mut pair, [FrameInputs::default(); 2]);
+    }
+    press(&mut pair, &mut run, MenuInput::Start);
+    for _ in 0..6 {
+        press(&mut pair, &mut run, MenuInput::Down);
+    }
+    press(&mut pair, &mut run, MenuInput::Confirm);
+    press(&mut pair, &mut run, MenuInput::Right);
+    press(&mut pair, &mut run, MenuInput::Confirm);
+    for _ in 0..40 {
+        run(&mut pair, [FrameInputs::default(); 2]);
+    }
+    assert!(pair.peers.iter().all(|peer| peer.screen() == "online"));
+    for (side, seen) in heard.iter().enumerate() {
+        assert!(!seen.contains(&sound::TITLE_THEME), "peer {side}: no title theme: {seen:02x?}");
+        let tune = seen.iter().rposition(|&l| l == 0x3a);
+        let stop = seen.iter().position(|&l| l == sound::STOP_MUSIC || l == sound::STOP_ALL);
+        assert!(
+            matches!((stop, tune), (Some(a), Some(b)) if a < b),
+            "peer {side}: the fight's music stops, then the menu tune plays in the lobby: {seen:02x?}"
+        );
+    }
+}
+
 #[test]
 fn gameplay_loss_shows_waiting_and_rollback_timeout_closes_even_while_pings_continue() {
     let mut pair = Pair::fighting();
