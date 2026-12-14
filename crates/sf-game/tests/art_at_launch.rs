@@ -72,7 +72,10 @@ fn the_game_builds_its_art_at_launch_and_logs_it() {
     let mut got: Vec<_> = art.bank.swaps().iter().map(|(key, _)| key).collect();
     got.sort();
     assert_eq!(got, want, "Sagat's ROM heads' changed tiles, each swapped in its fix facing");
-    assert_eq!(got.len(), 42, "18 ROM heads: 36 tiles swapped facing right, 6 facing left");
+    assert_eq!(got.len(), 42, "18 ROM heads: 42 tiles, every one swapped facing left");
+    // Facing right the ROM's drawing is right on every frame (the
+    // maintainer's review, 2026-12-14): nothing is swapped facing right.
+    assert!(got.iter().all(|&(_, flipped)| flipped), "a swap facing right");
     let mut targets: Vec<_> = art.bank.swaps().iter().map(|(_, to)| to).collect();
     targets.sort();
     targets.dedup();

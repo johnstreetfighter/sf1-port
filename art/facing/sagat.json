@@ -1,10 +1,10 @@
 {
   "fighter": "sagat",
-  "note": "His eyepatch belongs on his right eye (the maintainer, #353). Each head is fixed in the facing that shows it on his left eye: the three-quarter heads and one bowed hit head (0x2e06) have it there as stored, so they are fixed facing right; the win poses and the other bowed hit heads have it on his right eye as stored, so they are fixed facing left.",
+  "note": "His eyepatch belongs on his right eye (the maintainer, #353). Facing right the ROM draws it there on every frame (the maintainer's frame-by-frame review, 2026-12-14), so no fight drawing is fixed facing right. Facing left each head is fixed by swapping its eye area. The drawings no tile swap can fix (near profile, his back turned, lying face up) wait for new art from the 3.1 rework (#280); so do grabbed 0x2e00, 0x2e80 and 0x2e0c, which keep their fix until then. His VS bust is fixed wherever it is turned to face right.",
   "heads": [
     {
       "rom": {"code": "0x2c00", "large": true, "rows": 3, "cols": 1},
-      "fix": "right",
+      "fix": "left",
       "copies": [
         {"from": [34, 16, 5, 5], "to": [28, 16], "mirror": true},
         {"from": [28, 16, 5, 5], "to": [34, 16], "mirror": true}
@@ -16,11 +16,11 @@
         [28, 14, 0], [38, 14, 3],
         [28, 15, 0], [38, 15, 4]
       ],
-      "note": "three-quarter stance head: patch to the near eye"
+      "note": "three-quarter stance head: the patch moved to the other eye"
     },
     {
       "rom": {"code": "0x2c04", "large": true, "rows": 3, "cols": 2},
-      "fix": "right",
+      "fix": "left",
       "copies": [
         {"from": [34, 16, 5, 5], "to": [28, 16], "mirror": true},
         {"from": [28, 16, 5, 5], "to": [34, 16], "mirror": true}
@@ -32,11 +32,11 @@
         [28, 14, 0], [38, 14, 3],
         [28, 15, 0], [38, 15, 4]
       ],
-      "note": "three-quarter stance head: patch to the near eye"
+      "note": "three-quarter stance head: the patch moved to the other eye"
     },
     {
       "rom": {"code": "0x2c0a", "large": true, "rows": 3, "cols": 2},
-      "fix": "right",
+      "fix": "left",
       "copies": [
         {"from": [66, 16, 5, 5], "to": [60, 16], "mirror": true},
         {"from": [60, 16, 5, 5], "to": [66, 16], "mirror": true}
@@ -48,11 +48,11 @@
         [60, 14, 0], [70, 14, 3],
         [60, 15, 0], [70, 15, 4]
       ],
-      "note": "three-quarter stance head: patch to the near eye"
+      "note": "three-quarter stance head: the patch moved to the other eye"
     },
     {
       "rom": {"code": "0x2c80", "large": true, "rows": 3, "cols": 2},
-      "fix": "right",
+      "fix": "left",
       "copies": [
         {"from": [26, 16, 5, 5], "to": [20, 16], "mirror": true},
         {"from": [20, 16, 5, 5], "to": [26, 16], "mirror": true}
@@ -64,11 +64,11 @@
         [20, 14, 0], [30, 14, 3],
         [20, 15, 0], [30, 15, 4]
       ],
-      "note": "three-quarter stance head: patch to the near eye"
+      "note": "three-quarter stance head: the patch moved to the other eye"
     },
     {
       "rom": {"code": "0x2c86", "large": true, "rows": 3, "cols": 2},
-      "fix": "right",
+      "fix": "left",
       "copies": [
         {"from": [26, 16, 5, 5], "to": [20, 16], "mirror": true},
         {"from": [20, 16, 5, 5], "to": [26, 16], "mirror": true}
@@ -80,11 +80,11 @@
         [20, 14, 0], [30, 14, 3],
         [20, 15, 0], [30, 15, 4]
       ],
-      "note": "three-quarter stance head: patch to the near eye"
+      "note": "three-quarter stance head: the patch moved to the other eye"
     },
     {
       "rom": {"code": "0x2c8c", "large": true, "rows": 3, "cols": 1},
-      "fix": "right",
+      "fix": "left",
       "copies": [
         {"from": [34, 8, 5, 5], "to": [28, 8], "mirror": true},
         {"from": [28, 8, 5, 5], "to": [34, 8], "mirror": true}
@@ -96,11 +96,11 @@
         [28, 6, 0], [38, 6, 3],
         [28, 7, 0], [38, 7, 4]
       ],
-      "note": "three-quarter stance head: patch to the near eye"
+      "note": "three-quarter stance head: the patch moved to the other eye"
     },
     {
       "rom": {"code": "0x2d06", "large": true, "rows": 3, "cols": 1},
-      "fix": "right",
+      "fix": "left",
       "copies": [
         {"from": [26, 8, 5, 5], "to": [20, 8], "mirror": true},
         {"from": [20, 8, 5, 5], "to": [26, 8], "mirror": true}
@@ -112,11 +112,11 @@
         [20, 6, 0], [30, 6, 3],
         [20, 7, 0], [30, 7, 4]
       ],
-      "note": "three-quarter stance head: patch to the near eye"
+      "note": "three-quarter stance head: the patch moved to the other eye"
     },
     {
       "rom": {"code": "0x2d0a", "large": true, "rows": 3, "cols": 2},
-      "fix": "right",
+      "fix": "left",
       "copies": [
         {"from": [50, 8, 5, 5], "to": [44, 8], "mirror": true},
         {"from": [44, 8, 5, 5], "to": [50, 8], "mirror": true}
@@ -128,11 +128,11 @@
         [44, 6, 0], [54, 6, 3],
         [44, 7, 0], [54, 7, 4]
       ],
-      "note": "three-quarter stance head: patch to the near eye"
+      "note": "three-quarter stance head: the patch moved to the other eye"
     },
     {
       "rom": {"code": "0x2d80", "large": true, "rows": 3, "cols": 1},
-      "fix": "right",
+      "fix": "left",
       "copies": [
         {"from": [34, 24, 5, 5], "to": [28, 24], "mirror": true},
         {"from": [28, 24, 5, 5], "to": [34, 24], "mirror": true}
@@ -144,11 +144,11 @@
         [28, 22, 0], [38, 22, 3],
         [28, 23, 0], [38, 23, 4]
       ],
-      "note": "three-quarter stance head: patch to the near eye"
+      "note": "three-quarter stance head: the patch moved to the other eye"
     },
     {
       "rom": {"code": "0x2d8c", "large": true, "rows": 3, "cols": 1},
-      "fix": "right",
+      "fix": "left",
       "copies": [
         {"from": [34, 8, 5, 5], "to": [28, 8], "mirror": true},
         {"from": [28, 8, 5, 5], "to": [34, 8], "mirror": true}
@@ -160,11 +160,11 @@
         [28, 6, 0], [38, 6, 3],
         [28, 7, 0], [38, 7, 4]
       ],
-      "note": "three-quarter stance head: patch to the near eye"
+      "note": "three-quarter stance head: the patch moved to the other eye"
     },
     {
       "rom": {"code": "0x2f00", "large": true, "rows": 3, "cols": 2},
-      "fix": "right",
+      "fix": "left",
       "copies": [
         {"from": [50, 16, 5, 5], "to": [44, 16], "mirror": true},
         {"from": [44, 16, 5, 5], "to": [50, 16], "mirror": true}
@@ -176,11 +176,11 @@
         [44, 14, 0], [54, 14, 3],
         [44, 15, 0], [54, 15, 4]
       ],
-      "note": "three-quarter stance head: patch to the near eye"
+      "note": "three-quarter stance head: the patch moved to the other eye"
     },
     {
       "rom": {"code": "0x2f06", "large": true, "rows": 3, "cols": 3},
-      "fix": "right",
+      "fix": "left",
       "copies": [
         {"from": [66, 24, 5, 5], "to": [60, 24], "mirror": true},
         {"from": [60, 24, 5, 5], "to": [66, 24], "mirror": true}
@@ -192,11 +192,11 @@
         [60, 22, 0], [70, 22, 3],
         [60, 23, 0], [70, 23, 4]
       ],
-      "note": "three-quarter stance head: patch to the near eye"
+      "note": "three-quarter stance head: the patch moved to the other eye"
     },
     {
       "pose": "jump_kick",
-      "fix": "right",
+      "fix": "left",
       "copies": [
         {"from": [26, 7, 5, 5], "to": [20, 7], "mirror": true},
         {"from": [20, 7, 5, 5], "to": [26, 7], "mirror": true}
@@ -208,11 +208,11 @@
         [20, 5, 0], [30, 5, 3],
         [20, 6, 0], [30, 6, 4]
       ],
-      "note": "three-quarter stance head: patch to the near eye"
+      "note": "three-quarter stance head: the patch moved to the other eye"
     },
     {
       "pose": "jump_punch",
-      "fix": "right",
+      "fix": "left",
       "copies": [
         {"from": [26, 7, 5, 5], "to": [20, 7], "mirror": true},
         {"from": [20, 7, 5, 5], "to": [26, 7], "mirror": true}
@@ -224,11 +224,11 @@
         [20, 5, 0], [30, 5, 3],
         [20, 6, 0], [30, 6, 4]
       ],
-      "note": "three-quarter stance head: patch to the near eye"
+      "note": "three-quarter stance head: the patch moved to the other eye"
     },
     {
       "rom": {"code": "0x2d84", "large": true, "rows": 3, "cols": 2},
-      "fix": "right",
+      "fix": "left",
       "copies": [
         {"from": [26, 16, 5, 3], "to": [20, 16], "mirror": true},
         {"from": [20, 16, 5, 3], "to": [26, 16], "mirror": true}
@@ -241,11 +241,11 @@
         [20, 15, 0], [30, 15, 4],
         [28, 19, 2], [29, 19, 3], [30, 19, 3]
       ],
-      "note": "the stance head behind his shoulder: patch to the near eye"
+      "note": "the stance head behind his shoulder: the patch moved to the other eye"
     },
     {
       "pose": "tiger_knee_high_kick",
-      "fix": "right",
+      "fix": "left",
       "copies": [
         {"from": [58, 16, 5, 3], "to": [52, 16], "mirror": true},
         {"from": [52, 16, 5, 3], "to": [58, 16], "mirror": true}
@@ -258,7 +258,7 @@
         [52, 15, 0], [62, 15, 4],
         [60, 19, 2], [61, 19, 3], [62, 19, 3]
       ],
-      "note": "the stance head behind his shoulder: patch to the near eye"
+      "note": "the stance head behind his shoulder: the patch moved to the other eye"
     },
     {
       "rom": {"code": "0x2e80", "large": true, "rows": 3, "cols": 1},
@@ -270,7 +270,7 @@
         [22, 11, 3], [23, 11, 2], [24, 11, 3], [25, 11, 2], [26, 11, 0], [27, 11, 10], [28, 11, 10], [29, 11, 0], [30, 11, 0],
         [22, 12, 2], [23, 12, 3], [24, 12, 2], [25, 12, 2], [26, 12, 2], [27, 12, 0], [28, 12, 0], [29, 12, 0], [30, 12, 2]
       ],
-      "note": "first win pose: head turned right, the patch on the near eye, his right"
+      "note": "first win pose: head turned right, the patch on the near eye, his right. The least wrong today; new art: handed to the 3.1 rework (#280)."
     },
     {
       "rom": {"code": "0x2e00", "large": true, "rows": 3, "cols": 2},
@@ -282,11 +282,11 @@
         [38, 19, 3], [39, 19, 2], [40, 19, 3], [41, 19, 2], [42, 19, 0], [43, 19, 0], [44, 19, 0], [45, 19, 0], [46, 19, 0],
         [38, 20, 2], [39, 20, 3], [40, 20, 2], [41, 20, 2], [42, 20, 2], [43, 20, 0], [44, 20, 0], [45, 20, 0], [46, 20, 2]
       ],
-      "note": "hit reaction: the first win pose head, eyes shut"
+      "note": "hit reaction: the first win pose head, eyes shut. The least wrong today; new art: handed to the 3.1 rework (#280)."
     },
     {
       "pose": "crouch",
-      "fix": "right",
+      "fix": "left",
       "pens": [
         [32, 2, 0],
         [32, 3, 0], [42, 3, 2],
@@ -301,11 +301,11 @@
         [32, 12, 0], [33, 12, 0], [34, 12, 0], [35, 12, 0], [38, 12, 4], [39, 12, 3], [40, 12, 2],
         [39, 13, 3], [40, 13, 2]
       ],
-      "note": "crouch head, three-quarter: patch to the near eye"
+      "note": "crouch head, three-quarter: the patch moved to the other eye"
     },
     {
       "pose": "crouching_kick_2",
-      "fix": "right",
+      "fix": "left",
       "pens": [
         [32, 2, 0],
         [32, 3, 0], [42, 3, 2],
@@ -320,11 +320,11 @@
         [32, 12, 0], [33, 12, 0], [34, 12, 0], [35, 12, 0], [38, 12, 4], [39, 12, 3], [40, 12, 2],
         [39, 13, 3], [40, 13, 2]
       ],
-      "note": "crouch head, three-quarter: patch to the near eye"
+      "note": "crouch head, three-quarter: the patch moved to the other eye"
     },
     {
       "pose": "crouching_kick_chamber",
-      "fix": "right",
+      "fix": "left",
       "pens": [
         [32, 2, 0],
         [32, 3, 0], [42, 3, 2],
@@ -339,11 +339,11 @@
         [32, 12, 0], [33, 12, 0], [34, 12, 0], [35, 12, 0], [38, 12, 4], [39, 12, 3], [40, 12, 2],
         [39, 13, 3], [40, 13, 2]
       ],
-      "note": "crouch head, three-quarter: patch to the near eye"
+      "note": "crouch head, three-quarter: the patch moved to the other eye"
     },
     {
       "pose": "crouching_hit",
-      "fix": "right",
+      "fix": "left",
       "pens": [
         [36, 8, 0], [47, 8, 1],
         [36, 9, 0], [47, 9, 3],
@@ -355,11 +355,11 @@
         [35, 15, 0], [36, 15, 10], [37, 15, 10], [38, 15, 10], [39, 15, 0], [41, 15, 4], [42, 15, 3], [43, 15, 4], [44, 15, 3],
         [36, 16, 0], [37, 16, 0], [38, 16, 0], [39, 16, 0], [40, 16, 3], [41, 16, 3], [42, 16, 2], [43, 16, 2]
       ],
-      "note": "crouching hit head, three-quarter: patch to the near eye"
+      "note": "crouching hit head, three-quarter: the patch moved to the other eye"
     },
     {
       "pose": "crouching_punch",
-      "fix": "right",
+      "fix": "left",
       "copies": [
         {"from": [45, 7, 5, 5], "to": [39, 7], "mirror": true},
         {"from": [39, 7, 5, 5], "to": [45, 7], "mirror": true}
@@ -371,7 +371,7 @@
         [39, 5, 0], [49, 5, 4],
         [39, 6, 0], [49, 6, 4]
       ],
-      "note": "crouching punch head, three-quarter: patch to the near eye"
+      "note": "crouching punch head, three-quarter: the patch moved to the other eye"
     },
     {
       "rom": {"code": "0x2e84", "large": true, "rows": 3, "cols": 1},
@@ -405,7 +405,7 @@
         [32, 26, 2], [33, 26, 3], [34, 26, 3], [35, 26, 2],
         [31, 27, 2], [32, 27, 3], [33, 27, 3], [34, 27, 3]
       ],
-      "note": "hit reaction, head bowed"
+      "note": "hit reaction, head bowed. The least wrong today; new art: handed to the 3.1 rework (#280)."
     },
     {
       "pose": "thrown_1",
@@ -441,7 +441,7 @@
     },
     {
       "rom": {"code": "0x2e06", "large": true, "rows": 3, "cols": 1},
-      "fix": "right",
+      "fix": "left",
       "pens": [
         [27, 14, 0],
         [28, 15, 0],
@@ -507,17 +507,16 @@
     }
   ],
   "skips": [
-    {"rom": {"code": "0x2d00", "large": true, "rows": 3, "cols": 2}, "why": "back turned: only the strap shows, no eye (maintainer, #353)"},
-    {"rom": {"code": "0x2e88", "large": true, "rows": 0, "cols": 3}, "why": "lying face up: the ROM draws no patch here, so there is nothing to move"},
-    {"rom": {"code": "0x218c", "large": true, "rows": 2, "cols": 1}, "why": "not his drawing: a robed figure his unused jump-back slot points at"},
-    {"pose": "lying", "why": "lying face up with a patch the art pipeline added: which eye it sits on cannot be read. Reported to the maintainer (#353)."},
-    {"pose": "jump_kick_down", "why": "near profile, facing right: the patch shows on the visible eye with its strap running back to the ear, which reads as his near eye, his right, so correct as stored and wrong flipped. Reported to the maintainer (#353) before drawing."},
-    {"pose": "jump_kick_high", "why": "near profile, facing right: the patch shows on the visible eye with its strap running back to the ear, which reads as his near eye, his right, so correct as stored and wrong flipped. Reported to the maintainer (#353) before drawing."},
-    {"pose": "jump_punch_down", "why": "near profile, facing right: the patch shows on the visible eye with its strap running back to the ear, which reads as his near eye, his right, so correct as stored and wrong flipped. Reported to the maintainer (#353) before drawing."},
-    {"pose": "low_tiger_shot_1", "why": "near profile, facing right: the patch shows on the visible eye with its strap running back to the ear, which reads as his near eye, his right, so correct as stored and wrong flipped. Reported to the maintainer (#353) before drawing."},
-    {"pose": "low_tiger_shot_2", "why": "near profile, facing right: the patch shows on the visible eye with its strap running back to the ear, which reads as his near eye, his right, so correct as stored and wrong flipped. Reported to the maintainer (#353) before drawing."},
-    {"pose": "sweep_1", "why": "near profile, facing right: the patch shows on the visible eye with its strap running back to the ear, which reads as his near eye, his right, so correct as stored and wrong flipped. Reported to the maintainer (#353) before drawing."},
-    {"pose": "sweep_2", "why": "near profile, facing right: the patch shows on the visible eye with its strap running back to the ear, which reads as his near eye, his right, so correct as stored and wrong flipped. Reported to the maintainer (#353) before drawing."},
-    {"pose": "sweep_3", "why": "near profile, facing right: the patch shows on the visible eye with its strap running back to the ear, which reads as his near eye, his right, so correct as stored and wrong flipped. Reported to the maintainer (#353) before drawing."}
+    {"rom": {"code": "0x2d00", "large": true, "rows": 3, "cols": 2}, "why": "back turned: only the strap shows, crossing the wrong side facing left, and no tile swap moves a strap. New art: handed to the 3.1 rework (#280)."},
+    {"rom": {"code": "0x2e88", "large": true, "rows": 0, "cols": 3}, "why": "lying face up, the patch off: no change in either facing (the maintainer, #353)"},
+    {"pose": "lying", "why": "lying face up: the patch is on the wrong eye facing left, and moving it means redrawing the face. New art: handed to the 3.1 rework (#280)."},
+    {"pose": "jump_kick_down", "why": "near profile: only one eye shows, so no tile swap moves the patch facing left. New art: handed to the 3.1 rework (#280)."},
+    {"pose": "jump_kick_high", "why": "near profile: only one eye shows, so no tile swap moves the patch facing left. New art: handed to the 3.1 rework (#280)."},
+    {"pose": "jump_punch_down", "why": "near profile: only one eye shows, so no tile swap moves the patch facing left. New art: handed to the 3.1 rework (#280)."},
+    {"pose": "low_tiger_shot_1", "why": "near profile: only one eye shows, so no tile swap moves the patch facing left. New art: handed to the 3.1 rework (#280)."},
+    {"pose": "low_tiger_shot_2", "why": "near profile: only one eye shows, so no tile swap moves the patch facing left. New art: handed to the 3.1 rework (#280)."},
+    {"pose": "sweep_1", "why": "near profile: only one eye shows, so no tile swap moves the patch facing left. New art: handed to the 3.1 rework (#280)."},
+    {"pose": "sweep_2", "why": "near profile: only one eye shows, so no tile swap moves the patch facing left. New art: handed to the 3.1 rework (#280)."},
+    {"pose": "sweep_3", "why": "near profile: only one eye shows, so no tile swap moves the patch facing left. New art: handed to the 3.1 rework (#280)."}
   ]
 }

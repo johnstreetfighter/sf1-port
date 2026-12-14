@@ -100,6 +100,85 @@ fn sagats_file_is_the_only_one_and_fixes_each_drawing_once() {
     assert_eq!(named.len(), all, "a drawing is listed twice");
 }
 
+/// A drawing's name in the review: its ROM code or its pose.
+fn name(d: &Drawing) -> String {
+    match (&d.rom, &d.pose) {
+        (Some(g), _) => format!("{:#06x}", g.code),
+        (None, Some(p)) => p.clone(),
+        _ => "bust".into(),
+    }
+}
+
+/// The maintainer's frame-by-frame review (#353, 2026-12-14): facing right
+/// the ROM draws the patch on his right eye on every frame, so no fight
+/// drawing is fixed facing right. Facing left:
+/// - the "wrong eye" frames a tile swap can fix move the patch;
+/// - thrown 1, thrown 2 and 0x2e84 keep the fix they had;
+/// - grabbed 0x2e00, 0x2e80 and 0x2e0c need new art and keep their fix
+///   until it comes (the 3.1 rework, #280).
+const FIXED_FACING_LEFT: [&str; 28] = [
+    // Wrong eye, by tile swap.
+    "0x2c00", "crouch", "crouching_hit", "crouching_punch", "crouching_kick_chamber", "crouching_kick_2",
+    "0x2f06", "0x2d0a", "0x2d80", "0x2c8c", "jump_punch", "jump_kick", "tiger_knee_high_kick",
+    "0x2c04", "0x2c0a", "0x2c80", "0x2d8c", "0x2c86", "0x2d06", "0x2d84", "0x2f00", "0x2e06",
+    // The fixed head is right.
+    "thrown_1", "thrown_2", "0x2e84",
+    // Needs new art; the least wrong today.
+    "0x2e00", "0x2e80", "0x2e0c",
+];
+
+/// "Wrong eye" frames no tile swap can fix: near profile (one eye shows),
+/// his back turned (only the strap), lying face up. New art, #280.
+const NEW_ART_FACING_LEFT: [&str; 10] = [
+    "sweep_1", "sweep_2", "sweep_3", "jump_punch_down", "jump_kick_high", "jump_kick_down",
+    "low_tiger_shot_1", "low_tiger_shot_2", "0x2d00", "lying",
+];
+
+#[test]
+fn facing_right_no_fight_drawing_of_his_is_fixed() {
+    let file = FacingFile::parse(FACING_FILES[0]).unwrap();
+    for h in file.heads.iter().filter(|h| !h.drawing.bust) {
+        assert_eq!(h.fix, Facing::Left, "{} is fixed facing right", name(&h.drawing));
+    }
+}
+
+#[test]
+fn facing_left_the_reviewed_frames_are_fixed_and_the_rest_wait_for_new_art() {
+    let file = FacingFile::parse(FACING_FILES[0]).unwrap();
+    let mut fixed: Vec<String> = file.heads.iter().filter(|h| !h.drawing.bust).map(|h| name(&h.drawing)).collect();
+    fixed.sort();
+    let mut want: Vec<String> = FIXED_FACING_LEFT.iter().map(|s| s.to_string()).collect();
+    want.sort();
+    assert_eq!(fixed, want);
+    let mut skipped: Vec<String> = file.skips.iter().map(|s| name(&s.drawing)).collect();
+    skipped.sort();
+    let mut want: Vec<String> = NEW_ART_FACING_LEFT.iter().map(|s| s.to_string()).chain(["0x2e88".to_string()]).collect();
+    want.sort();
+    assert_eq!(skipped, want, "the new-art frames and 0x2e88");
+    for s in &file.skips {
+        let n = name(&s.drawing);
+        if n == "0x2e88" {
+            assert!(s.why.contains("no change in either facing"), "{}", s.why);
+        } else {
+            assert!(s.why.contains("#280"), "{n}: {}", s.why);
+        }
+    }
+}
+
+#[test]
+fn every_swap_of_his_fight_drawings_is_for_facing_left() {
+    let Some(a) = rom() else { return };
+    let art = load_art(&a, &[&rom_only(SAGAT).unwrap()]).unwrap();
+    assert!(!art.bank.swaps().is_empty());
+    assert!(art.bank.swaps().iter().all(|((_, flipped), _)| flipped), "a swap facing right");
+    let Ok(pack) = ArtPack::open(Path::new(PACK)) else {
+        eprintln!("skipping the pack's poses: the art pack is not present");
+        return;
+    };
+    let art = load_art_from(&a, &ArtSources { recipes: &[SAGAT], reviews: Some(&[SAGAT_REVIEW]), pack: Ok(&pack) }).unwrap();
+    assert!(art.bank.swaps().iter().all(|((_, flipped), _)| flipped), "a swap facing right");
+}
+
 /// The tile the renderer reads for `code` with the x-flip bit `flipped`.
 fn drawn(a: &Assets, code: u16, flipped: bool) -> [[u8; 16]; 16] {
     decode_sprite_tile(&a.gfx3, a.sprite_swaps.slot(sprite_slot(code), flipped))

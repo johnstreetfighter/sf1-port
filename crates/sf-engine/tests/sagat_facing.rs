@@ -3,9 +3,11 @@
 //!
 //! - Every drawing his moves reach, and every pose of his catalogue, is
 //!   either corrected for one facing or skipped with the reason.
-//! - Faithful 1987 draws him exactly as the ROM does; an overhaul preset
-//!   draws his head corrected. The fix lives in the graphics alone (the
-//!   sprite bank), never in game state.
+//! - Facing right his fight frames are the ROM's drawing in every preset
+//!   (the maintainer's frame-by-frame review, 2026-12-14); facing left an
+//!   overhaul preset draws his head corrected and Faithful 1987 draws it
+//!   as the ROM does. The fix lives in the graphics alone (the sprite
+//!   bank), never in game state.
 //! - The P1 select bust, turned to face P2, is corrected; P2's is the ROM's.
 //!
 //! Local ROMs only; each test skips without them.
@@ -106,6 +108,17 @@ fn sagat_frames(rom: &[u8]) -> Vec<FrameRecord> {
     out
 }
 
+/// Gen's drawing that Sagat's unused jump-back slot points at.
+const GENS_DRAWING: u16 = 0x218c;
+
+#[test]
+fn gens_drawing_is_not_on_his_list() {
+    let f = file();
+    let gens = |d: &Drawing| d.rom.is_some_and(|g| g.code == GENS_DRAWING);
+    assert!(!f.heads.iter().any(|h| gens(&h.drawing)), "a fix-up on Gen's drawing");
+    assert!(!f.skips.iter().any(|s| gens(&s.drawing)), "a skip for Gen's drawing");
+}
+
 #[test]
 fn every_drawing_of_his_is_corrected_or_skipped_with_a_reason() {
     let Some(a) = assets() else { return };
@@ -116,6 +129,11 @@ fn every_drawing_of_his_is_corrected_or_skipped_with_a_reason() {
         // His table's empty slots (crouch and jump: the 1987 CPU boss never
         // uses them) point at tile 0, which is not a drawing of anyone.
         if frame.code == 0 {
+            continue;
+        }
+        // His unused jump-back slot points at Gen's drawing, not his (the
+        // maintainer, #353): it is not on his list.
+        if frame.code == GENS_DRAWING {
             continue;
         }
         grids.insert((frame.code, frame.big(), frame.rows, frame.cols));
@@ -139,10 +157,12 @@ fn every_drawing_of_his_is_corrected_or_skipped_with_a_reason() {
 }
 
 #[test]
-fn the_back_turned_throw_shows_no_eye_and_is_skipped() {
+fn the_back_turned_throw_waits_for_new_art() {
+    // Only his strap shows; it crosses the wrong side facing left, and no
+    // tile swap moves a strap. Its new art is the 3.1 rework's (#280).
     let f = file();
     let skip = f.skips.iter().find(|s| s.drawing.rom.is_some_and(|g| g.code == 0x2d00)).expect("0x2d00 is skipped");
-    assert!(skip.why.contains("no eye"), "{}", skip.why);
+    assert!(skip.why.contains("#280"), "{}", skip.why);
     assert!(!f.heads.iter().any(|h| h.drawing.rom.is_some_and(|g| g.code == 0x2d00)));
 }
 
@@ -233,8 +253,20 @@ fn p1_faces_right(s: &GameSession) -> bool {
     (0..24).all(|e| u16::from_be_bytes([o[start + e * 0x40 + 2], o[start + e * 0x40 + 3]]) & 0x100 == 0)
 }
 
+/// The scene with P1's sprite entries turned to face left: the x-flip bit
+/// set on each, nothing else moved.
+fn p1_turned_left(s: &GameSession) -> sf_video::scene::SceneState {
+    let m = s.fight_machine().unwrap();
+    let start = usize::from(m.diagnostic_telemetry().p1.entity_offset);
+    let mut scene = m.state.scene();
+    for e in 0..24 {
+        scene.objectram[start + e * 0x40 + 2] |= 0x01;
+    }
+    scene
+}
+
 #[test]
-fn faithful_1987_draws_a_right_facing_sagat_as_the_rom_does_and_an_overhaul_corrects_him() {
+fn facing_right_every_preset_draws_him_as_the_rom_does_and_facing_left_an_overhaul_corrects_him() {
     let Some(a) = assets() else { return };
     // Faithful 1987's Local offers the arcade's two, so its fight is Ryu's;
     // the overhaul's puts Sagat on the left, facing right.
@@ -249,12 +281,20 @@ fn faithful_1987_draws_a_right_facing_sagat_as_the_rom_does_and_an_overhaul_corr
     assert!(graphics.sprite_swaps.is_empty(), "Faithful 1987 has no swaps");
     assert_eq!(render_frame(graphics, &scene).argb, render_frame(&rom, &scene).argb, "Faithful 1987 is the ROM's frame");
 
-    // Through the overhaul's, only his eye area changes.
+    // Through the overhaul's too: facing right the ROM's drawing is right.
     let graphics = overhaul.fight_assets().unwrap();
     assert!(!graphics.sprite_swaps.is_empty());
-    let (fixed, plain) = (render_frame(graphics, &scene).argb, render_frame(&rom, &scene).argb);
+    assert!(graphics.sprite_swaps.iter().all(|((_, flipped), _)| flipped), "every swap is for facing left");
+    assert_eq!(render_frame(graphics, &scene).argb, render_frame(&rom, &scene).argb, "facing right: the ROM's frame");
+
+    // Turned to face left, only his eye area changes.
+    let left = p1_turned_left(&overhaul);
+    let (fixed, plain) = (render_frame(graphics, &left).argb, render_frame(&rom, &left).argb);
     let changed = fixed.iter().zip(&plain).filter(|(a, b)| a != b).count();
-    assert!((10..200).contains(&changed), "only his eye area changes: {changed} pixels");
+    assert!((10..200).contains(&changed), "facing left only his eye area changes: {changed} pixels");
+    // Faithful 1987 draws him facing left as the ROM does.
+    let graphics = faithful.fight_assets().unwrap();
+    assert_eq!(render_frame(graphics, &left).argb, render_frame(&rom, &left).argb, "Faithful 1987 facing left");
 }
 
 /// Whether `side`'s large frame shows `bust` whole, pixel for pixel,
