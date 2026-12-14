@@ -470,9 +470,6 @@ impl Game {
         if let Some((id, error)) = self.look_failed.take() {
             session.look_failed(&id, &error);
         }
-        // Steam sets `SteamDeck=1` for a game it launches on a Deck: the
-        // first-launch tip about its action sets (ticket #357).
-        session.set_steam_deck(std::env::var("SteamDeck").as_deref() == Ok("1"));
         // The wave 1 challengers' approved VS busts for the select's large
         // frames, held as the pack's files hold them.
         for (challenger, png) in [

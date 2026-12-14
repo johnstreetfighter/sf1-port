@@ -404,7 +404,7 @@ pub struct GameSession {
     display: DisplayInfo,
     /// The pads' names and the sides' `AUTO` claims, as the host last said.
     pad_names: ([Option<String>; 2], [Option<usize>; 2]),
-    /// The Steam Deck notice and first-launch tip (ticket #357).
+    /// The Steam Deck notice (ticket #357).
     deck: DeckState,
     /// The look the tuning screen asked to save, until the host takes it.
     save_look: Option<SaveLook>,
@@ -564,13 +564,6 @@ impl GameSession {
     /// screen, the menus and the pause screen while it is.
     pub fn set_steam_desktop(&mut self, on: bool) {
         self.deck.set_desktop(on);
-    }
-
-    /// The game runs on a Steam Deck through Steam (`SteamDeck=1`), told
-    /// once at the start after the settings: the first-launch tip shows on
-    /// the title screen unless the settings say it has been shown.
-    pub fn set_steam_deck(&mut self, deck: bool) {
-        self.deck.set_steam_deck(deck, self.settings.deck_tip_shown);
     }
 
     /// The Steam Deck box drawn on the last frame, if any.
@@ -2994,10 +2987,7 @@ impl GameSession {
         };
         announcements.extend(audition);
         self.net_hud(&mut frame);
-        if self.deck.frame(self.deck_place()) {
-            self.settings.deck_tip_shown = true;
-            self.settings_changed = true;
-        }
+        self.deck.frame(self.deck_place());
         if let Some(notice) = self.deck.shown() {
             super::deck_notice::draw(&font, &mut frame, notice, self.deck.row());
         }
