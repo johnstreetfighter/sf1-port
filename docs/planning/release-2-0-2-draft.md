@@ -12,6 +12,7 @@ Status: **draft, not cut.** Like 2.0.1, it's a patch branch, `release/2.0.2`, cu
 | Steam Deck: QUICKSTART note | `7ac2778` | |
 | Score only in 1P Arcade (#358) | to build | No tally or HUD score outside a 1P Arcade run, in every preset. |
 | Main menu music (#359) | to build | The bonus stage music on the main menu; a mode's music never carries into it. |
+| Very Hard CPU 15 / 24 frames (#368) | to build | Fairer Very Hard; win gates re-measured first. |
 | Steam Deck: in-game notice (#357) | `3990b13`, `bd63c57` on main (`efdee05`, `b6b542c` on `deck-notice-357`) | Checked by hand on a Deck, 2026-12-14. |
 
 **Not in 2.0.2 (decided 2026-12-14):** the Fair CPU work for #277 on `wip/277` (`f6fddc4`). It was parked unreviewed and untested, and moves to a later release, to be reviewed and measured on its own.
@@ -40,6 +41,9 @@ Status: **draft, not cut.** Like 2.0.1, it's a patch branch, `release/2.0.2`, cu
 >
 > **Music**
 > - The main menu now plays the bonus stage music. Music from a fight or another mode no longer carries over when you return to the menu.
+>
+> **CPU**
+> - Very Hard now reacts like the very best human players, rather than faster than any human can: 15 frames to what it's watching for and 24 to anything else, up from 12 and 17. It can no longer react to mix-ups a person would have to guess on.
 >
 > **Birdie (SF5 style)**
 > - The EX Hanging Chain now hits where the chain is drawn.
