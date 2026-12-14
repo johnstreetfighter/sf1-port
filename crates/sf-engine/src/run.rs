@@ -2583,6 +2583,11 @@ impl PowerOnMachine {
         &self.program.work
     }
 
+    /// The object RAM (from `0xffe000`): the fighters' entities and effects.
+    pub fn object_ram(&self) -> &[u8] {
+        &self.state.objectram
+    }
+
     /// The horizontal camera position in stage pixels.
     pub fn camera_x(&self) -> u16 {
         use crate::fighter::{CAMERA, WORK_BASE};
