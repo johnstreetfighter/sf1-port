@@ -1,11 +1,9 @@
 //! The Steam Deck notice (ticket #357). Steam's Desktop action set turns
 //! the Deck's built-in controls into keys, so the menus move but a fight
 //! gets no moves. The game cannot switch Steam's action set itself, so it
-//! says how: a box at the foot of the title screen, the menus and the
-//! fight's pause screen, in the ROM font inside the gold frame, while the
-//! host reports the Desktop set ([`DeckNotice::DesktopMode`]). With
-//! `SteamDeck=1` the same advice shows once on the title screen at the
-//! first launch ([`DeckNotice::FirstLaunchTip`]).
+//! says how: a box on the title screen, the menus and the fight's pause
+//! screen, in the ROM font inside the gold frame, while the host reports
+//! the Desktop set ([`DeckNotice::DesktopMode`]).
 
 use sf_video::compositor::{ink, RomFont};
 use sf_video::render::Frame;
@@ -27,8 +25,6 @@ pub const BOX_ROW_MENUS: usize = 0;
 pub enum DeckNotice {
     /// The host sees Steam's Desktop action set driving the controls.
     DesktopMode,
-    /// The first launch on a Steam Deck, before anything is known.
-    FirstLaunchTip,
 }
 
 impl DeckNotice {
@@ -37,11 +33,6 @@ impl DeckNotice {
         match self {
             DeckNotice::DesktopMode => [
                 "STEAM DECK: CONTROLS ARE IN DESKTOP MODE.",
-                "PRESS THE STEAM BUTTON, OPEN CONTROLLER",
-                "SETTINGS AND CHOOSE THE GAMEPAD ACTION SET.",
-            ],
-            DeckNotice::FirstLaunchTip => [
-                "STEAM DECK: IF A FIGHT IGNORES THE CONTROLS,",
                 "PRESS THE STEAM BUTTON, OPEN CONTROLLER",
                 "SETTINGS AND CHOOSE THE GAMEPAD ACTION SET.",
             ],
@@ -64,24 +55,10 @@ pub(crate) enum Place {
     Fight,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-enum Tip {
-    /// Not on a Deck, or shown at an earlier launch.
-    #[default]
-    Off,
-    /// To show at the next title screen.
-    Waiting,
-    /// Up on the title screen, until the player leaves the attract.
-    Showing,
-    /// Shown this launch.
-    Done,
-}
-
 /// The box's state across frames.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct DeckState {
     desktop: bool,
-    tip: Tip,
     shown: Option<DeckNotice>,
     /// The box's top row on the last frame.
     row: usize,
@@ -92,29 +69,14 @@ impl DeckState {
         self.desktop = on;
     }
 
-    /// `deck`: `SteamDeck=1`; `already_shown`: the settings' flag.
-    pub(crate) fn set_steam_deck(&mut self, deck: bool, already_shown: bool) {
-        self.tip = if deck && !already_shown { Tip::Waiting } else { Tip::Off };
-    }
-
-    /// One frame at `place`. Returns true on the frame the tip first shows,
-    /// when the settings should record it.
-    pub(crate) fn frame(&mut self, place: Place) -> bool {
-        let first = self.tip == Tip::Waiting && place == Place::Title;
-        if first {
-            self.tip = Tip::Showing;
-        } else if self.tip == Tip::Showing && matches!(place, Place::Menu | Place::Pause | Place::Fight) {
-            self.tip = Tip::Done;
-        }
+    /// One frame at `place`.
+    pub(crate) fn frame(&mut self, place: Place) {
         self.shown = if self.desktop && matches!(place, Place::Title | Place::Menu | Place::Pause) {
             Some(DeckNotice::DesktopMode)
-        } else if self.tip == Tip::Showing && place == Place::Title {
-            Some(DeckNotice::FirstLaunchTip)
         } else {
             None
         };
         self.row = if place == Place::Title { BOX_ROW_TITLE } else { BOX_ROW_MENUS };
-        first
     }
 
     /// The box drawn on the last frame.

@@ -108,10 +108,6 @@ pub struct Settings {
     /// A custom Internet room relay as `host` or `host:port`; absent uses
     /// the default relay ([`Settings::relay_endpoint`]).
     pub relay: Option<String>,
-    /// The Steam Deck first-launch tip (ticket #357) has been shown. The
-    /// file carries it only once it is true, so a file from before it, or
-    /// from a machine that never showed it, loads it false.
-    pub deck_tip_shown: bool,
 }
 
 impl Settings {
@@ -404,7 +400,6 @@ impl Default for Settings {
             netplay_port: 7000,
             lobby_url: None,
             relay: None,
-            deck_tip_shown: false,
         }
     }
 }
@@ -567,8 +562,6 @@ impl Settings {
             .map(|(k, v)| format!("{k} = {v}
 "))
             .collect::<String>()
-            + if self.deck_tip_shown { "deck_tip_shown = true
-" } else { "" }
             + &self.jukebox.to_toml()
     }
 
@@ -648,7 +641,7 @@ impl Settings {
                 // A delay past the cap (the cap was higher once) is
                 // clamped, never refused: the rest of the file still loads.
                 "frame_delay_ms" => s.frame_delay_ms = num(u32::MAX)?.min(u32::from(FRAME_DELAY_CAP_MS)) as u8,
-                "fullscreen" | "vsync" | "screen_shake" | "hold_combo" | "fill_meters" | "wired_only" | "deck_tip_shown" => {
+                "fullscreen" | "vsync" | "screen_shake" | "hold_combo" | "fill_meters" | "wired_only" => {
                     let on = match v {
                         "true" => true,
                         "false" => false,
@@ -660,7 +653,6 @@ impl Settings {
                         "screen_shake" => s.screen_shake = on,
                         "hold_combo" => s.hold_combo = on,
                         "wired_only" => s.wired_only = on,
-                        "deck_tip_shown" => s.deck_tip_shown = on,
                         _ => s.fill_meters = on,
                     }
                 }

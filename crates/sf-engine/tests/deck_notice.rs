@@ -1,11 +1,9 @@
-//! Ticket #357: the Steam Deck notice and first-launch tip. When the host
-//! reports Steam's Desktop action set, a boxed notice in the ROM font and
-//! the gold frame sits at the foot of the title screen and at the top of
-//! the menus and the fight's pause screen, and goes as soon as the host clears it. With
-//! `SteamDeck=1` the same advice shows once on the title screen at the
-//! first launch, and the settings record that it was shown. The settings
-//! tests run anywhere; the session tests need the local ROMs and skip
-//! without them.
+//! Ticket #357: the Steam Deck notice. When the host reports Steam's
+//! Desktop action set, a boxed notice in the ROM font and the gold frame
+//! sits at the foot of the title screen and at the top of the menus and
+//! the fight's pause screen, and goes as soon as the host clears it. The
+//! settings file is unchanged. The session test needs the local ROMs and
+//! skips without them.
 
 #[path = "support/select.rs"]
 mod select;
@@ -26,17 +24,15 @@ const FIGHT_LOOP: u32 = 0x3eafa;
 const DOWN: usize = 2;
 
 #[test]
-fn the_notice_and_the_tip_fit_inside_their_box_in_the_rom_font() {
+fn the_notice_fits_inside_its_box_in_the_rom_font() {
     for row in [BOX_ROW_TITLE, BOX_ROW_MENUS] {
         assert!(BOX_COL + BOX_COLS <= TEXT_COLS && row + BOX_ROWS <= TEXT_ROWS, "the box is on the screen");
     }
-    for notice in [DeckNotice::DesktopMode, DeckNotice::FirstLaunchTip] {
-        let lines = notice.lines();
-        assert_eq!(lines.len(), BOX_ROWS - 2, "a line a row inside the frame");
-        for line in lines {
-            assert!(line.chars().count() <= BOX_COLS - 2, "{line:?} fits inside the frame");
-            assert!(line.chars().all(drawable), "{line:?} is all in the ROM font");
-        }
+    let lines = DeckNotice::DesktopMode.lines();
+    assert_eq!(lines.len(), BOX_ROWS - 2, "a line a row inside the frame");
+    for line in lines {
+        assert!(line.chars().count() <= BOX_COLS - 2, "{line:?} fits inside the frame");
+        assert!(line.chars().all(drawable), "{line:?} is all in the ROM font");
     }
     assert_eq!(
         DeckNotice::DesktopMode.lines().join(" "),
@@ -45,15 +41,9 @@ fn the_notice_and_the_tip_fit_inside_their_box_in_the_rom_font() {
 }
 
 #[test]
-fn the_tip_flag_round_trips_and_older_files_load_without_it() {
-    assert!(!Settings::default().deck_tip_shown);
-    let fresh = Settings::default().to_toml();
-    assert!(!fresh.contains("deck_tip_shown"), "a file that never showed the tip carries no line for it");
-    assert_eq!(Settings::from_toml(&fresh), Ok(Settings::default()), "an older file loads with the tip not shown");
-    let shown = Settings { deck_tip_shown: true, ..Settings::default() };
-    assert!(shown.to_toml().contains("\ndeck_tip_shown = true\n"));
-    assert_eq!(Settings::from_toml(&shown.to_toml()), Ok(shown));
-    assert!(Settings::from_toml("deck_tip_shown = yes\n").is_err());
+fn the_settings_file_is_unchanged_by_the_notice() {
+    assert!(!Settings::default().to_toml().contains("deck"), "nothing about the Deck is saved");
+    assert!(Settings::from_toml("deck_tip_shown = true\n").is_err(), "no flag for a tip");
 }
 
 fn assets() -> Option<Assets> {
@@ -96,8 +86,8 @@ fn expected(a: &Assets, notice: DeckNotice, row: usize) -> Vec<u32> {
     box_area(&frame, row)
 }
 
-/// Step until the title screen shows: the session draws the tip or the
-/// notice only there on the attract.
+/// Step until the title screen shows: on the attract the session draws
+/// the notice only there.
 fn to_title(s: &mut GameSession) -> FrameOutput {
     for _ in 0..3_000 {
         let out = s.step(idle());
@@ -158,44 +148,4 @@ fn the_desktop_notice_draws_on_the_title_the_menus_and_the_pause_screen_and_clea
     assert_eq!(paused.screen, "pause");
     assert_eq!(s.deck_notice(), Some(DeckNotice::DesktopMode));
     assert!(area(&paused.frame) == want, "on the pause screen");
-}
-
-#[test]
-fn the_first_launch_tip_shows_once_on_a_deck_and_never_without_one() {
-    let (Some(a), Some(b), Some(c), Some(d)) = (assets(), assets(), assets(), assets()) else { return };
-    let want = expected(&d, DeckNotice::FirstLaunchTip, BOX_ROW_TITLE);
-
-    // The first launch on a Deck: the tip on the title, recorded.
-    let mut s = GameSession::new(a, MatchConfig::from_preset(RulesetPreset::DefinitiveOverhaul));
-    s.set_steam_deck(true);
-    let title = to_title(&mut s);
-    assert_eq!(s.deck_notice(), Some(DeckNotice::FirstLaunchTip));
-    assert!(box_area(&title.frame, BOX_ROW_TITLE) == want);
-    assert!(title.settings_changed, "the settings are saved with the flag");
-    assert!(s.settings().deck_tip_shown);
-    // Gone once the player leaves the title, and not back on it.
-    tap(&mut s, with(|i| i.menu.start = true));
-    assert_eq!(s.deck_notice(), None, "not on the menu");
-    tap(&mut s, with(|i| i.menu.back = true));
-    for _ in 0..3_000 {
-        s.step(idle());
-        assert_eq!(s.deck_notice(), None, "not on the title again this run");
-    }
-
-    // The next launch reads the flag: no tip.
-    let saved = s.settings().clone();
-    let mut s = GameSession::new(b, MatchConfig::from_preset(RulesetPreset::DefinitiveOverhaul)).with_settings(saved);
-    s.set_steam_deck(true);
-    for _ in 0..3_000 {
-        assert!(!s.step(idle()).settings_changed);
-        assert_eq!(s.deck_notice(), None, "never again");
-    }
-
-    // Without `SteamDeck=1`, never.
-    let mut s = GameSession::new(c, MatchConfig::from_preset(RulesetPreset::DefinitiveOverhaul));
-    for _ in 0..3_000 {
-        assert!(!s.step(idle()).settings_changed);
-        assert_eq!(s.deck_notice(), None);
-    }
-    assert!(!s.settings().deck_tip_shown);
 }
