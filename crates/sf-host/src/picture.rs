@@ -1,6 +1,7 @@
 //! Where the picture goes on the window (ticket #206, VO3; ADR-0010): the
-//! 384×224 game frame at a whole-number vertical scale, its width set by the
-//! aspect, centred on the surface. Pure arithmetic, so every look draws into
+//! 384×224 game frame at a whole-number vertical scale (FILL, #352: the
+//! surface's full height), its width set by the aspect, centred on the
+//! surface. Pure arithmetic, so every look draws into
 //! the same rectangle.
 
 use sf_engine::front::settings::{Aspect, MAX_SCALE};
@@ -30,6 +31,8 @@ pub struct PictureRect {
     pub origin: (i32, i32),
     pub size: (u32, u32),
     /// The whole-number vertical scale: each game row is this many rows.
+    /// Under FILL it is the floor: each game row is this many rows or one
+    /// more, so don't map coordinates with it.
     pub scale: u32,
 }
 
