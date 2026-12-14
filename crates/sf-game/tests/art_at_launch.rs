@@ -13,9 +13,10 @@ use std::path::{Path, PathBuf};
 
 use sf_host::art::{find_pack, load_from, pack_folders, RECIPES, REVIEWS};
 use sf_host::log::Log;
-use sf_video::art::rom_only;
+use sf_video::art::{rom_only, Pens};
+use sf_video::facing::{FacingFile, FACING_FILES};
 use sf_video::romset::load_assets;
-use sf_video::sprite_bank::ROM_SPRITE_TILES;
+use sf_video::sprite_bank::{sprite_slot, ROM_SPRITE_TILES};
 
 const ROMS: &str = "../../tools/reference/local/roms/sf";
 const MANIFEST: &str = "../../tools/reference/rom-manifest.json";
@@ -50,7 +51,33 @@ fn the_game_builds_its_art_at_launch_and_logs_it() {
     for who in ["ryu", "ken", "sagat", "retsu", "geki", "joe"] {
         assert!(text.contains(&format!("art: {who} keeps his ROM art: ")), "{text}");
     }
-    assert!(art.catalogues.is_empty() && art.bank.is_empty());
+    assert!(art.catalogues.is_empty());
+    // The bank holds Sagat's facing fix-ups for his ROM frames alone
+    // (#353): corrections to ROM art, drawn with or without a pack. His
+    // pack poses' fix-ups need the pack, so none is here.
+    let facing = FacingFile::parse(FACING_FILES[0]).unwrap();
+    assert_eq!(facing.fighter, "sagat");
+    let mut want = Vec::new();
+    for head in facing.heads.iter().filter(|h| h.drawing.rom.is_some()) {
+        let grid = head.drawing.rom.unwrap();
+        let (stored, fixed) = (Pens::from_grid(&rom.gfx3, &grid), head.corrected(&Pens::from_grid(&rom.gfx3, &grid)).unwrap());
+        for (code, ox, oy) in grid.tiles() {
+            let changed = (0..256).any(|i| stored.at(ox + i % 16, oy + i / 16) != fixed.at(ox + i % 16, oy + i / 16));
+            if changed {
+                want.push((sprite_slot(code), head.fix.flipped()));
+            }
+        }
+    }
+    want.sort();
+    let mut got: Vec<_> = art.bank.swaps().iter().map(|(key, _)| key).collect();
+    got.sort();
+    assert_eq!(got, want, "Sagat's ROM heads' changed tiles, each swapped in its fix facing");
+    assert_eq!(got.len(), 42, "18 ROM heads: 36 tiles swapped facing right, 6 facing left");
+    let mut targets: Vec<_> = art.bank.swaps().iter().map(|(_, to)| to).collect();
+    targets.sort();
+    targets.dedup();
+    assert_eq!(targets.len(), 42, "each its own bank tile");
+    assert!(targets.iter().all(|&t| t >= ROM_SPRITE_TILES && t < ROM_SPRITE_TILES + art.bank.tiles()));
     // His art from his ROM alone, approved in his committed review, loads
     // into the bank: the get-up and the being-thrown set.
     let (mut log, path) = scratch_log("rom-only");
