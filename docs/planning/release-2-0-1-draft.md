@@ -17,6 +17,8 @@ Main has 106 commits since v2.0.0, most of them unreleased 3.0 work: the roster 
 
 **Also for 2.0.2 (decided 2026-12-13):** the #354 guard (a human-played Sagat on a CPU table stops the engine; not reachable from the menus), and FILL (#352: `849c122`, `b3e7475`), cut from `release/2.0.1` the same way.
 
+**Also for 2.0.2 (decided 2026-12-14):** the Steam Deck note in the Linux QUICKSTART (`7ac2778`: the built-in controls need Steam's Gamepad action set), and #357, an in-game notice when the Desktop action set is driving the controls.
+
 ## Steps (once approved)
 
 1. Cut `release/2.0.1` from `v2.0.0` and cherry-pick the commits above. Check each applies cleanly; stop and report any conflict.
