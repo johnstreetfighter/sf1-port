@@ -15,6 +15,7 @@ pub mod callouts;
 pub mod compositor;
 pub mod decode;
 pub mod ending_screens;
+pub mod facing;
 pub mod mirror_palette;
 pub mod move_effects;
 pub mod era_hud;

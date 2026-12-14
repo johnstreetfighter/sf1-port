@@ -27,6 +27,7 @@ use serde::Deserialize;
 use crate::art_pack::ArtPack;
 use crate::art_review::{Review, Verdict};
 use crate::decode::decode_sprite_tile;
+use crate::facing::{FacingFile, FACING_FILES};
 use crate::romset::Assets;
 use crate::sprite_bank::{sprite_slot, SpriteBank, ROM_SPRITE_TILES};
 
@@ -401,9 +402,11 @@ pub fn load_art_from(rom: &Assets, sources: &ArtSources) -> Result<Art, String> 
     // Built poses are laid out one after another in whole 16-tile rows of
     // the sheet, from the bank's first row.
     let mut next_row = 0usize;
+    let mut given = Vec::new();
     for text in sources.recipes {
         let file: RecipeFile = serde_json::from_str(text).map_err(|e| format!("a recipe file: {e}"))?;
         let fighter = file.fighter;
+        given.push(fighter.clone());
         // First what each pose is; its pens wait until he is known to load.
         let mut poses = Vec::new();
         for p in &file.poses {
@@ -481,7 +484,78 @@ pub fn load_art_from(rom: &Assets, sources: &ArtSources) -> Result<Art, String> 
         }
         art.catalogues.push(catalogue);
     }
+    // Then each given fighter's facing fix-ups (#353): his ROM drawings
+    // whether or not his new poses load, his catalogue's when they do.
+    for text in FACING_FILES {
+        let file = FacingFile::parse(text)?;
+        if given.contains(&file.fighter) {
+            add_facing(&rom.gfx3, &mut art, &file, &mut next_row)?;
+        }
+    }
     Ok(art)
+}
+
+/// A drawing's 16x16 tile at (`ox`, `oy`), transparent past its edges.
+fn tile_at(pens: &Pens, ox: usize, oy: usize) -> [[u8; 16]; 16] {
+    std::array::from_fn(|y| {
+        std::array::from_fn(|x| {
+            let (px, py) = (ox + x, oy + y);
+            if px < pens.width && py < pens.height {
+                pens.at(px, py)
+            } else {
+                TRANSPARENT
+            }
+        })
+    })
+}
+
+/// Put each corrected drawing's changed tiles in the bank, in whole rows
+/// after its other tiles, and swap them in for the facing it is wrong in.
+fn add_facing(gfx3: &[u8], art: &mut Art, file: &FacingFile, next_row: &mut usize) -> Result<(), String> {
+    let fighter = &file.fighter;
+    for head in &file.heads {
+        let (grid, pens, what) = match (&head.drawing.rom, &head.drawing.pose) {
+            (Some(grid), _) => {
+                check_rom_grid(fighter, "a facing fix-up", grid)?;
+                (*grid, Pens::from_grid(gfx3, grid), format!("{:#06x}", grid.code))
+            }
+            (None, Some(name)) => {
+                // His new poses did not load: he draws his ROM poses alone.
+                let Some(pose) = art.catalogue(fighter).and_then(|c| c.pose(name)) else { continue };
+                if pose.source == Source::Rom {
+                    return Err(format!("{fighter} {name}: a ROM pose is fixed by its grid, not its name"));
+                }
+                let built = art.built.iter().find(|(f, p, _)| f == fighter && p == name);
+                let pens = built.map(|(_, _, pens)| pens.clone()).ok_or_else(|| format!("{fighter} {name}: not in the bank"))?;
+                (pose.grid, pens, name.clone())
+            }
+            (None, None) => unreachable!("FacingFile::parse checks every head names a drawing"),
+        };
+        let at = |e: String| format!("{fighter} {what}: {e}");
+        let corrected = head.corrected(&pens).map_err(at)?;
+        let flipped = head.fix.flipped();
+        let mut changed = Vec::new();
+        for (code, ox, oy) in grid.tiles() {
+            let tile = tile_at(&corrected, ox, oy);
+            if tile != tile_at(&pens, ox, oy) {
+                if art.bank.swaps().slot(sprite_slot(code), flipped) != sprite_slot(code) {
+                    return Err(at(format!("tile {code:#06x} is corrected twice")));
+                }
+                changed.push((code, tile));
+            }
+        }
+        if changed.is_empty() {
+            return Err(at("the correction changes nothing".to_owned()));
+        }
+        let first = ROM_SPRITE_TILES + *next_row * 16;
+        for (i, (code, tile)) in changed.iter().enumerate() {
+            let with = (first + i) as u16;
+            art.bank.put(with, tile);
+            art.bank.swap(*code, flipped, with);
+        }
+        *next_row += changed.len().div_ceil(16);
+    }
+    Ok(())
 }
 
 /// A pose's grid until it is placed in the bank.
