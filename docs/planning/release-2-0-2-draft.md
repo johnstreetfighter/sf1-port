@@ -10,6 +10,7 @@ Status: **draft, not cut.** Like 2.0.1, it's a patch branch, `release/2.0.2`, cu
 | #354 guard | `6a94269`, `e9bbe50` | `e9bbe50` fixes the guard's notion of "a person"; without it, Dramatic Battle bosses stop. `c2b699a` adds the select test and data-bank comments; only its test part fits a patch, so check whether it applies. |
 | Birdie's SF5 fixes (#278, #279) | `932bc5f`, `0651901`, `b445690`, `ec4b642`, `a7a612d` | Gameplay change in SF5 style. |
 | Steam Deck: QUICKSTART note | `7ac2778` | |
+| Score only in 1P Arcade (#358) | to build | No tally or HUD score outside a 1P Arcade run, in every preset. |
 | Steam Deck: in-game notice (#357) | `3990b13`, `bd63c57` on main (`efdee05`, `b6b542c` on `deck-notice-357`) | Checked by hand on a Deck, 2026-12-14. |
 
 **Not in 2.0.2 (decided 2026-12-14):** the Fair CPU work for #277 on `wip/277` (`f6fddc4`). It was parked unreviewed and untested, and moves to a later release, to be reviewed and measured on its own.
@@ -32,6 +33,9 @@ Status: **draft, not cut.** Like 2.0.1, it's a patch branch, `release/2.0.2`, cu
 > **Steam Deck and Linux**
 > - The Linux package's quick start now explains Steam's action sets. The Deck's built-in controls must use the **Gamepad** action set. Under the Desktop set, the menus move but nothing works in a fight.
 > - On Linux, if the Steam Deck's controls are on the Desktop action set, the game now says so on screen and explains how to switch. The notice clears as soon as the controller works.
+>
+> **Score**
+> - Score now belongs only to single-player Arcade runs. Online, Versus, Training, Dramatic Battle and World Tour no longer count a bonus after each round or show score on screen.
 >
 > **Birdie (SF5 style)**
 > - The EX Hanging Chain now hits where the chain is drawn.
