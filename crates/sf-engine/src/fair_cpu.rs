@@ -2504,7 +2504,8 @@ impl FairCpu {
     /// over the single choices. Among several the best score wins, after a
     /// little noise. A pressure plan past the level's run of them is not
     /// taken ([`Level::pressure_plans`]): it backs off instead
-    /// ([`Self::backs_off`]).
+    /// ([`Self::backs_off`]). The play itself calls [`FairCpu::start`].
+    #[cfg(test)]
     fn start_game_plan(&mut self, step: u32, view: Percept, ctx: &Context) -> bool {
         self.start(step, view, ctx) == Started::Plan
     }
@@ -2587,7 +2588,8 @@ impl FairCpu {
                 weighed.push((THROW_NOT_PLAN, mix::MixKind::Throw, score));
             }
             let options: Vec<_> = weighed.iter().map(|&(_, kind, score)| (kind, score)).collect();
-            let at = mix::pick(&mut self.rng, &options, point, &ctx.tune, &ctx.style_numbers, &self.own_choices);
+            let beaten = self.habits.beaten_by(point, ctx.tune);
+            let at = mix::pick(&mut self.rng, &options, point, &ctx.tune, &ctx.style_numbers, &self.own_choices, beaten);
             best = Some((weighed[at].0, weighed[at].2));
         }
         let Some((plan, _)) = best else { return Started::Nothing };
@@ -3784,7 +3786,8 @@ impl FairCpu {
         let live = options.iter().filter(|o| o.1 > 0).count().max(1);
         if live == 1 || self.rng.chance(tune.quality) {
             let kinds: Vec<_> = options.iter().map(|o| (mix::choice_kind(o.0), o.1)).collect();
-            return options[mix::pick(&mut self.rng, &kinds, point, tune, &ctx.style_numbers, &self.own_choices)].0;
+            let beaten = self.habits.beaten_by(point, ctx.tune);
+            return options[mix::pick(&mut self.rng, &kinds, point, tune, &ctx.style_numbers, &self.own_choices, beaten)].0;
         }
         for o in options.iter_mut() {
             o.1 += self.rng.below(tune.pick_noise) as i32;

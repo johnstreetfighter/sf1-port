@@ -19,6 +19,15 @@
 //!   guessing point that was of its kind: what has worked still scores up
 //!   (the stronger play's `leans_on_what_works`), and repeating itself
 //!   scores down, in the same points.
+//! - **Exploit until he adapts** (the maintainer's ruling): an option of a
+//!   kind its habit memory says he keeps losing to there
+//!   ([`super::habit::Habits::beaten_by`]: a throw on one who never techs)
+//!   loses nothing for its repeats. Once his answers change, the faded
+//!   memory stops saying so, and it leans away from them again.
+//! - Holding back is a kind it mixes in only where it is strong: its best
+//!   option before any leaning away, or one he keeps losing to. Leaning
+//!   away from its repeated attacks never turns them into waits, so the
+//!   top level keeps its pressure.
 //! - A kind scores as its best option. The strong kinds are those within
 //!   [`Tuning::mix_band`] of the best kind. The best weighs 100 and one at
 //!   the band's edge [`Tuning::mix_even`]; those between, in proportion.
@@ -180,12 +189,13 @@ impl OwnChoices {
 
 /// Each option's score less what it leans away from: [`Tuning::mix_avoid`]
 /// for each of its own last [`Tuning::mix_memory`] choices at `point` of
-/// the option's kind. An option scored at nothing or below stays out.
-fn avoided(options: &[(MixKind, i32)], point: GuessPoint, tune: &Tuning, own: &OwnChoices) -> Vec<i32> {
+/// the option's kind. An option scored at nothing or below stays out, and
+/// one of a kind `beaten` says he keeps losing to keeps its score.
+fn avoided(options: &[(MixKind, i32)], point: GuessPoint, tune: &Tuning, own: &OwnChoices, beaten: [bool; 3]) -> Vec<i32> {
     options
         .iter()
         .map(|&(kind, score)| {
-            if score <= 0 {
+            if score <= 0 || beaten[kind as usize] {
                 return score;
             }
             let repeats = own.remembered(point, kind, tune.mix_memory) as i32;
@@ -207,14 +217,29 @@ fn weight(score: i32, top: i32, tune: &Tuning) -> u64 {
     even * 100 + (100 - even) * 100 * above / span
 }
 
+/// The best of `scores` among `options` of each kind ([`MixKind::ALL`]'s
+/// order), 0 for a kind with none.
+fn best_of_kinds(options: &[(MixKind, i32)], scores: &[i32]) -> [i32; 3] {
+    MixKind::ALL.map(|kind| options.iter().zip(scores).filter(|(o, _)| o.0 == kind).map(|(_, &score)| score).max().unwrap_or(0))
+}
+
 /// The weight of each kind ([`MixKind::ALL`]'s order) among `options`
 /// (its kind and score) at `point`: 0 for a kind with no option, or none
-/// strong. See the module docs.
-pub(super) fn kind_weights(options: &[(MixKind, i32)], point: GuessPoint, tune: &Tuning, style: &StyleNumbers, own: &OwnChoices) -> [u64; 3] {
-    let scores = avoided(options, point, tune, own);
-    let best = MixKind::ALL.map(|kind| {
-        options.iter().zip(&scores).filter(|(o, _)| o.0 == kind).map(|(_, &score)| score).max().unwrap_or(0)
-    });
+/// strong. `beaten` are the kinds his habits say he keeps losing to there
+/// ([`super::habit::Habits::beaten_by`]). See the module docs.
+pub(super) fn kind_weights(options: &[(MixKind, i32)], point: GuessPoint, tune: &Tuning, style: &StyleNumbers, own: &OwnChoices, beaten: [bool; 3]) -> [u64; 3] {
+    let raw: Vec<i32> = options.iter().map(|o| o.1).collect();
+    let raw = best_of_kinds(options, &raw);
+    // Holding back is a choice it mixes in only where it is strong: its
+    // best option before any leaning away, or what he keeps losing to. Its
+    // repeats of an attack do not turn it into a wait.
+    let hold = MixKind::Hold as usize;
+    let hold_strong = beaten[hold] || raw[hold] >= raw[MixKind::Strike as usize].max(raw[MixKind::Throw as usize]);
+    let scores = avoided(options, point, tune, own, beaten);
+    let mut best = best_of_kinds(options, &scores);
+    if !hold_strong {
+        best[hold] = 0;
+    }
     let top = best.iter().copied().max().unwrap_or(0);
     std::array::from_fn(|at| weight(best[at], top, tune) * u64::from(style.mix_tilt(point, MixKind::ALL[at])) / 100)
 }
@@ -239,12 +264,12 @@ fn draw(rng: &mut Rng, weights: &[u64]) -> Option<usize> {
 /// Which of `options` (its kind and score) it takes at `point`: a kind
 /// by [`kind_weights`], then one of its options. With none scored above
 /// nothing, the first best.
-pub(super) fn pick(rng: &mut Rng, options: &[(MixKind, i32)], point: GuessPoint, tune: &Tuning, style: &StyleNumbers, own: &OwnChoices) -> usize {
+pub(super) fn pick(rng: &mut Rng, options: &[(MixKind, i32)], point: GuessPoint, tune: &Tuning, style: &StyleNumbers, own: &OwnChoices, beaten: [bool; 3]) -> usize {
     let first_best = || options.iter().enumerate().max_by_key(|&(at, o)| (o.1, std::cmp::Reverse(at))).map_or(0, |(at, _)| at);
-    let Some(kind) = draw(rng, &kind_weights(options, point, tune, style, own)).map(|at| MixKind::ALL[at]) else {
+    let Some(kind) = draw(rng, &kind_weights(options, point, tune, style, own, beaten)).map(|at| MixKind::ALL[at]) else {
         return first_best();
     };
-    let scores = avoided(options, point, tune, own);
+    let scores = avoided(options, point, tune, own, beaten);
     let top = options.iter().zip(&scores).filter(|(o, _)| o.0 == kind).map(|(_, &score)| score).max().unwrap_or(0);
     let weights: Vec<u64> = options.iter().zip(&scores).map(|(o, &score)| if o.0 == kind { weight(score, top, tune) } else { 0 }).collect();
     draw(rng, &weights).unwrap_or_else(first_best)
@@ -293,6 +318,43 @@ mod tests {
         }
     }
 
+    /// The maintainer's ruling, "exploit until he adapts": a kind he keeps
+    /// losing to keeps its score however often it repeated; the others
+    /// still lean away from their repeats.
+    #[test]
+    fn a_kind_he_keeps_losing_to_is_not_avoided_for_repeating() {
+        let tune = Tuning::of(Level::VeryHard);
+        let options = [(MixKind::Strike, 60), (MixKind::Throw, 60)];
+        let mut own = OwnChoices::default();
+        for _ in 0..MIX_KEPT {
+            own.record(GuessPoint::Close, MixKind::Throw);
+            own.record(GuessPoint::Close, MixKind::Strike);
+        }
+        let lean = avoided(&options, GuessPoint::Close, &tune, &own, [false; 3]);
+        assert!(lean[0] < 60 && lean[1] < 60, "{lean:?}");
+        let throws_win = avoided(&options, GuessPoint::Close, &tune, &own, [false, true, false]);
+        assert!(throws_win[0] < 60 && throws_win[1] == 60, "{throws_win:?}");
+    }
+
+    /// Holding back is mixed in only where it is its best option anyway, or
+    /// he keeps losing to it: repeated attacks do not turn into waits.
+    #[test]
+    fn holding_back_is_mixed_in_only_where_it_is_strong() {
+        let tune = Tuning::of(Level::VeryHard);
+        let home = StyleNumbers::of(PlayStyle::Home);
+        let options = [(MixKind::Strike, 60), (MixKind::Hold, 58)];
+        let mut own = OwnChoices::default();
+        for _ in 0..MIX_KEPT {
+            own.record(GuessPoint::Blocked, MixKind::Strike);
+        }
+        let weights = kind_weights(&options, GuessPoint::Blocked, &tune, &home, &own, [false; 3]);
+        assert!(weights[0] > 0 && weights[2] == 0, "{weights:?}");
+        let baited = kind_weights(&options, GuessPoint::Blocked, &tune, &home, &own, [false, false, true]);
+        assert!(baited[2] > 0, "{baited:?}");
+        let best = kind_weights(&[(MixKind::Strike, 50), (MixKind::Hold, 58)], GuessPoint::Blocked, &tune, &home, &own, [false; 3]);
+        assert!(best[2] > 0, "{best:?}");
+    }
+
     /// A style's throw number tilts the throws at a guessing point, its
     /// patience the holding back (PS5 to PS7 set them).
     #[test]
@@ -300,15 +362,15 @@ mod tests {
         let tune = Tuning::of(Level::VeryHard);
         let options = [(MixKind::Strike, 60), (MixKind::Throw, 60), (MixKind::Hold, 60)];
         let own = OwnChoices::default();
-        let home = kind_weights(&options, GuessPoint::Close, &tune, &StyleNumbers::of(PlayStyle::Home), &own);
+        let home = kind_weights(&options, GuessPoint::Close, &tune, &StyleNumbers::of(PlayStyle::Home), &own, [false; 3]);
         assert_eq!(home[0], home[1]);
         let mut grappler = StyleNumbers::of(PlayStyle::Home);
         grappler.throw = 150;
-        let tilted = kind_weights(&options, GuessPoint::Close, &tune, &grappler, &own);
+        let tilted = kind_weights(&options, GuessPoint::Close, &tune, &grappler, &own, [false; 3]);
         assert!(tilted[1] > home[1] && tilted[0] == home[0]);
         let mut turtle = StyleNumbers::of(PlayStyle::Home);
         turtle.patience = 150;
-        let tilted = kind_weights(&options, GuessPoint::Wakeup, &tune, &turtle, &own);
+        let tilted = kind_weights(&options, GuessPoint::Wakeup, &tune, &turtle, &own, [false; 3]);
         assert!(tilted[2] > home[2]);
     }
 }

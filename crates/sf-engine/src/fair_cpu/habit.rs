@@ -33,6 +33,7 @@
 //! [`super::FairCpu`], so snapshots and rollback carry it.
 
 use super::game::knocked_down;
+use super::mix::{GuessPoint, MixKind};
 use super::{Focus, Percept, Situation, Tuning};
 use crate::combo::throw::{THROWN_MOVE, THROW_MOVE};
 
@@ -553,6 +554,37 @@ impl Habits {
         }
         let used = i32::from(tune.habit_uses);
         ResetLean { chance: lean.chance * used / 100, throw: lean.throw * used / 100, low: lean.low * used / 100, bait: lean.bait * used / 100 }
+    }
+
+    /// The kinds of choice ([`MixKind::ALL`]'s order) he keeps losing to
+    /// at `point`, as far as the level leans on the memory (PS1, `#387`;
+    /// the maintainer's ruling, "exploit until he adapts"): its mixing does
+    /// not lean away from repeating these, and holds back there on purpose
+    /// only where holding is one of them or its best option anyway.
+    /// - A throw: he does not tech; or he keeps guarding its pressure, or
+    ///   guards rising from a knockdown, there.
+    /// - A strike: rising, he presses a button, throws or backs off slowly
+    ///   (an attack timed to his rise beats each); after guarding, he
+    ///   presses a button, throws or jumps (a frame trap catches each).
+    /// - Holding back: rising, he reverses (a held guard baits it).
+    ///
+    /// Once his answers change, the faded counts stop saying so within a few
+    /// sightings, and it leans away from its repeats again.
+    pub(super) fn beaten_by(&self, point: GuessPoint, tune: impl Into<Tuning>) -> [bool; 3] {
+        let tune: Tuning = tune.into();
+        let is = |tally: &[u16], answer: usize| expected(tally, answer, tune);
+        let rising = |answers: &[RiseAnswer]| point == GuessPoint::Wakeup && answers.iter().any(|&a| is(&self.rising, a as usize));
+        let guarding = |answers: &[GuardAnswer]| point == GuessPoint::Blocked && answers.iter().any(|&a| is(&self.after_guard, a as usize));
+        MixKind::ALL.map(|kind| match kind {
+            MixKind::Throw => {
+                is(&self.grabbed, GrabAnswer::NotTeched as usize) || guarding(&[GuardAnswer::KeptGuarding]) || rising(&[RiseAnswer::Guarded])
+            }
+            MixKind::Strike => {
+                rising(&[RiseAnswer::Button, RiseAnswer::Throw, RiseAnswer::BackOff])
+                    || guarding(&[GuardAnswer::Button, GuardAnswer::Throw, GuardAnswer::Jumped])
+            }
+            MixKind::Hold => rising(&[RiseAnswer::Reversal]),
+        })
     }
 
     pub(super) fn throw_bonus(&self, tune: impl Into<Tuning>) -> i32 {
