@@ -323,7 +323,7 @@ fn start_waits_for_the_ram_clear_and_every_start_source_and_button_opens_the_men
         set(&mut input);
         assert_eq!(s.step(input).screen, "main menu");
     }
-    // Any attack button skips the opening too (George, 2026-11-17); a
+    // Any attack button skips the opening too (the maintainer, 2026-11-17); a
     // direction alone does not.
     for player in 0..2 {
         for button in 0..6 {
@@ -729,7 +729,7 @@ fn the_main_menu_shows_the_title_logo_inside_an_unbroken_frame() {
     }
 
     // The logo's lowest ink is on y=111: the subtitle stands clear of it
-    // and of the rows (George, 2026-11-17).
+    // and of the rows (the maintainer, 2026-11-17).
     for (gap, rows) in [("between the logo and the subtitle", 112..116), ("under the subtitle", 124..132)] {
         for y in rows {
             let interior = &menu.frame.argb[y * WIDTH + 6 * 8..y * WIDTH + 42 * 8];

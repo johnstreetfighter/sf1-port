@@ -1755,7 +1755,7 @@ impl GameSession {
         }
         let training = matches!(play.fight.setup().kind, FightKind::TrainingCpu | FightKind::TrainingDummy);
         // A player opens the box only while the round is being fought
-        // (George, 2026-11-17). A lost pad's notice is not a player's
+        // (the maintainer, 2026-11-17). A lost pad's notice is not a player's
         // choice: it waits only for the hidden drive and the continue
         // countdown, as before.
         let can_pause = play.fight.round_live();
@@ -2945,7 +2945,7 @@ fn edge(prev: bool, now: bool) -> bool {
 
 /// The attract opens the menu on any Start: the menu Start, the menu
 /// confirm, or either cabinet start; and on either player's attack buttons,
-/// so any button skips the opening (George, 2026-11-17). Directions do
+/// so any button skips the opening (the maintainer, 2026-11-17). Directions do
 /// nothing.
 fn attract_start(prev: &FrameInputs, now: &FrameInputs) -> bool {
     let attack = |before: &PlayerInputs, after: &PlayerInputs| {
