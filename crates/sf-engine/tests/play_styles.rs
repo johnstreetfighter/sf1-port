@@ -1,16 +1,26 @@
 //! Ticket #389 (`PS3`, spec #386, ADR-0035): the play-style layer, HOME
 //! only.
 //!
-//! Spars on [`sf_engine::measure::sparring_machine`], counted by the
-//! fingerprint harness (`support/fingerprint.rs`). Local ROMs and the art
-//! pack only; each test skips without them.
+//! Spars on [`sf_engine::measure::sparring_machine`] (a Local fight),
+//! counted by the fingerprint harness (`support/fingerprint.rs`), and
+//! Training, Arcade and Faithful 1987 fights started as the front end
+//! starts them, Player 1's pad the harness's sparring partner. Local ROMs
+//! and the art pack only; each test skips without them.
 
 #[path = "support/fingerprint.rs"]
 mod fingerprint;
 
-use fingerprint::{deep, fingerprint, Spars};
-use sf_engine::era::{Loadout, Revision};
-use sf_engine::roster::TournamentFighter;
+use fingerprint::{data, deep, fingerprint, partner_pad, Spars};
+use sf_engine::config::{MatchConfig, RulesetPreset};
+use sf_engine::era::{Loadout, Revision, StylePick};
+use sf_engine::fair_cpu::{perceive, Level, PlayStyle};
+use sf_engine::front::cabinet::Players;
+use sf_engine::front::fight::{Fight, FightDips, FightKind, FightSetup};
+use sf_engine::front::PlayerInputs;
+use sf_engine::netplay::encode_inputs;
+use sf_engine::replay::{MatchReplay, ReplayPlayback};
+use sf_engine::roster::{PlayMode, StagePick, TournamentFighter};
+use sf_video::callouts::Side;
 
 /// The spars the before-and-after comparison plays: a fighter in each era
 /// style the stronger play has plans in, at each level.
@@ -49,5 +59,168 @@ fn fingerprints_report() {
             let Some(print) = fingerprint(&Spars::mirror(fighter, revision, level, 3)) else { return };
             println!("{fighter:?} {:?} L{level}: {print}", revision.0);
         }
+    });
+}
+
+/// A picked style reaches the Fair CPU of a Local fight, and only the
+/// stronger play reads it: with the switch off, the spar is the same.
+#[test]
+fn a_picked_style_reaches_the_local_cpu_only_with_the_stronger_play() {
+    deep(|| {
+        let home = Spars { frames: 2_000, ..Spars::mirror(TournamentFighter::Ryu, (Revision::Sf6, Loadout::Standard), 3, 1) };
+        let Some(base) = fingerprint(&home) else { return };
+        for style in [PlayStyle::Rushdown, PlayStyle::Zoning, PlayStyle::Footsies, PlayStyle::Turtle, PlayStyle::Grappler] {
+            let picked = fingerprint(&home.in_style(style)).unwrap();
+            assert_ne!(picked.digest, base.digest, "{style:?} plays otherwise than HOME");
+        }
+        let off = Spars { stronger: false, ..home };
+        let off_home = fingerprint(&off).unwrap();
+        let off_rushdown = fingerprint(&off.in_style(PlayStyle::Rushdown)).unwrap();
+        assert_eq!(off_rushdown, off_home, "the switch-off play reads no style");
+    });
+}
+
+/// A fight as the front end starts it, Ryu against Ken at Very Difficult
+/// with the CPU STYLE rows at `styles`: Training against the Fair CPU,
+/// Arcade, or Faithful 1987's Training against Capcom's CPU. Stepped past
+/// its opening drive.
+fn front_end_fight(kind: FightKind, preset: RulesetPreset, styles: [PlayStyle; 2], stronger: bool) -> Option<Fight> {
+    let d = data()?;
+    let fair = preset != RulesetPreset::Faithful1987;
+    let mut config = MatchConfig::from_preset(preset);
+    config.roster.mode = if kind == FightKind::Arcade { PlayMode::Arcade } else { PlayMode::Training };
+    config.roster.p1 = TournamentFighter::Ryu.into();
+    config.roster.p2 = TournamentFighter::Ken.into();
+    config.roster.what_if_styles = true;
+    config.p2_fair_cpu = fair;
+    config.stronger_cpu = stronger;
+    config.cpu_styles = styles;
+    config.difficulty = 4;
+    let players = if kind == FightKind::TrainingCpu && fair { Players::Two } else { Players::One };
+    let setup = FightSetup {
+        kind,
+        players,
+        config,
+        dsw1: FightDips::DSW1,
+        dsw2: FightDips { difficulty: 4, round_time: 100 }.dsw2(),
+    };
+    let mut fight = Fight::start_banked(&d.rom, setup, Some(0), None, Some(d.bank.clone())).expect("the fight starts");
+    if kind == FightKind::TrainingCpu && fair {
+        fight.set_selected_styles([Some(StylePick::for_revision(Revision::Sf6, Loadout::Standard)); 2]);
+    }
+    while fight.driving() {
+        fight.step(&d.assets, PlayerInputs::default(), PlayerInputs::default(), false);
+    }
+    Some(fight)
+}
+
+/// Player 1's pad from the partner, as the CPU on Player 2's side sees
+/// the frame.
+fn partner(fight: &Fight, i: u32) -> PlayerInputs {
+    let m = fight.machine();
+    let v = perceive(m.state.frame, true, m.work_ram(), &m.state.objectram, Side::P2);
+    let (dirs, buttons) = partner_pad(i, &v);
+    PlayerInputs { directions: [1, 2, 4, 8].map(|bit| dirs & bit != 0), buttons: std::array::from_fn(|b| buttons & (1 << b) != 0) }
+}
+
+/// `frames` frames against the partner (Player 2's pad left to the
+/// machine): the fight's memory after each, the fight's own checksum
+/// after each, and the pads as a recording keeps them.
+fn play(fight: &mut Fight, frames: u32) -> (Vec<u64>, Vec<u64>, Vec<(u16, u16)>) {
+    let d = data().unwrap();
+    let (mut memory, mut checksums, mut pads) = (Vec::new(), Vec::new(), Vec::new());
+    for i in 0..frames {
+        let p1 = partner(fight, i);
+        fight.step(&d.assets, p1, PlayerInputs::default(), false);
+        pads.push((encode_inputs(p1), encode_inputs(PlayerInputs::default())));
+        let m = fight.machine();
+        let bytes = m.work_ram().iter().chain(m.state.objectram.iter());
+        memory.push(bytes.fold(0xcbf2_9ce4_8422_2325u64, |h, &b| (h ^ u64::from(b)).wrapping_mul(0x100_0000_01b3)));
+        checksums.push(fight.state_checksum());
+    }
+    (memory, checksums, pads)
+}
+
+/// The Training CPU plays its side's CPU STYLE row, with the stronger play
+/// only.
+#[test]
+fn a_picked_style_reaches_the_training_cpu_only_with_the_stronger_play() {
+    deep(|| {
+        let styles = [PlayStyle::Home, PlayStyle::Rushdown];
+        let Some(mut home) = front_end_fight(FightKind::TrainingCpu, RulesetPreset::DefinitiveOverhaul, [PlayStyle::Home; 2], true) else { return };
+        let mut picked = front_end_fight(FightKind::TrainingCpu, RulesetPreset::DefinitiveOverhaul, styles, true).unwrap();
+        let config = *picked.machine().match_config();
+        assert_eq!(config.cpu_style(1, Level::VeryHard), PlayStyle::Rushdown, "Player 2's row reaches its CPU");
+        assert_ne!(play(&mut picked, 2_400).0, play(&mut home, 2_400).0, "RUSHDOWN plays otherwise than HOME");
+        let mut home = front_end_fight(FightKind::TrainingCpu, RulesetPreset::DefinitiveOverhaul, [PlayStyle::Home; 2], false).unwrap();
+        let mut picked = front_end_fight(FightKind::TrainingCpu, RulesetPreset::DefinitiveOverhaul, styles, false).unwrap();
+        assert_eq!(play(&mut picked, 2_400).0, play(&mut home, 2_400).0, "the switch-off play reads no style");
+    });
+}
+
+/// Arcade's stronger CPU and Faithful 1987's Capcom CPU play the same
+/// fight whatever the rows say.
+#[test]
+fn arcade_and_faithful_1987_play_the_same_whatever_the_rows_say() {
+    deep(|| {
+        let picked = [PlayStyle::Grappler, PlayStyle::Rushdown];
+        for (kind, preset) in [(FightKind::Arcade, RulesetPreset::DefinitiveOverhaul), (FightKind::TrainingCpu, RulesetPreset::Faithful1987)] {
+            let Some(mut home) = front_end_fight(kind, preset, [PlayStyle::Home; 2], true) else { return };
+            let mut styled = front_end_fight(kind, preset, picked, true).unwrap();
+            assert_eq!(styled.machine().match_config().cpu_style(1, Level::VeryHard), PlayStyle::Home, "{kind:?}");
+            assert_eq!(play(&mut styled, 2_400).0, play(&mut home, 2_400).0, "{kind:?} under {preset:?}");
+        }
+    });
+}
+
+/// A recorded Training fight against a CPU playing a picked style replays
+/// identically, checksum for checksum; the same pads played back as HOME
+/// play another fight (its memory differs), so it is the style that
+/// replays.
+#[test]
+fn a_recorded_cpu_match_with_a_picked_style_replays_identically() {
+    deep(|| {
+        let styles = [PlayStyle::Home, PlayStyle::Zoning];
+        let Some(mut fight) = front_end_fight(FightKind::TrainingCpu, RulesetPreset::DefinitiveOverhaul, styles, true) else { return };
+        let (memory, checksums, pads) = play(&mut fight, 1_800);
+        let d = data().unwrap();
+        let replay = |styles: [PlayStyle; 2]| {
+            let fight = front_end_fight(FightKind::TrainingCpu, RulesetPreset::DefinitiveOverhaul, styles, true).unwrap();
+            let style = StylePick::for_revision(Revision::Sf6, Loadout::Standard);
+            let recording = MatchReplay {
+                id: 389,
+                title: "PS3 picked style".into(),
+                kind: FightKind::TrainingCpu,
+                online: false,
+                config: fight.setup().config,
+                dips: FightDips { difficulty: 4, round_time: 100 },
+                stage: StagePick::Bank(0),
+                flag: Some(0),
+                seed: 389,
+                data_hash: 0,
+                p1_fighter: TournamentFighter::Ryu.into(),
+                p2_fighter: TournamentFighter::Ken.into(),
+                p1_style: style,
+                p2_style: style,
+                theme: None,
+                frames: pads.clone(),
+                commands: Vec::new(),
+            };
+            assert_eq!(recording.config.cpu_styles, styles, "the recording keeps the rows");
+            let mut playback = ReplayPlayback::new(recording, fight).with_stronger_cpu(true);
+            (0..pads.len())
+                .map(|_| {
+                    playback.step(&d.assets, PlayerInputs::default()).expect("a recorded frame");
+                    let m = playback.fight().machine();
+                    let bytes = m.work_ram().iter().chain(m.state.objectram.iter());
+                    let memory = bytes.fold(0xcbf2_9ce4_8422_2325u64, |h, &b| (h ^ u64::from(b)).wrapping_mul(0x100_0000_01b3));
+                    (playback.fight().state_checksum(), memory)
+                })
+                .unzip::<_, _, Vec<_>, Vec<_>>()
+        };
+        let (replayed, replayed_memory) = replay(styles);
+        assert_eq!(replayed, checksums, "the replay plays the recorded fight");
+        assert_eq!(replayed_memory, memory);
+        assert_ne!(replay([PlayStyle::Home; 2]).1, memory, "played back as HOME it is another fight");
     });
 }

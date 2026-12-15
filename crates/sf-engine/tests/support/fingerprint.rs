@@ -1,9 +1,10 @@
 //! The fingerprint harness (PS3, `#389`; spec `#386`, ADR-0035): what a
 //! Fair CPU's play looks like over many spars, counted from the frames.
 //!
-//! Each spar is a match on [`sf_engine::measure::sparring_machine`]: Player
-//! 2 is the Fair CPU being measured, playing its fighter and era style at
-//! the given level, and Player 1's pad is the scripted sparring partner
+//! Each spar is a match on [`sf_engine::measure::sparring_machine`], a
+//! Local fight: Player 2 is the Fair CPU being measured, playing its
+//! fighter and era style at the given level in the play style given (its
+//! side's CPU STYLE row), the stronger play unless the spars say not, and Player 1's pad is the scripted sparring partner
 //! below, the same partner the SC tests use. A spar ends with its match or
 //! after `frames`; the next starts from a new seed. Everything is counted
 //! from the frames as the CPU itself is shown them ([`perceive`]), on
@@ -35,14 +36,14 @@ use std::sync::{Arc, OnceLock};
 use sf_engine::combo::throw::THROW_MOVE;
 use sf_engine::data_bank::DataBank;
 use sf_engine::era::{Loadout, Revision};
-use sf_engine::fair_cpu::{perceive, Percept};
+use sf_engine::fair_cpu::{perceive, Percept, PlayStyle};
 use sf_engine::measure::{sparring_machine, MeasureSpec};
 use sf_engine::roster::TournamentFighter;
 use sf_engine::run::PowerOnMachine;
 use sf_video::art::{load_art_from, ArtSources};
 use sf_video::art_pack::ArtPack;
 use sf_video::callouts::Side;
-use sf_video::romset::load_assets;
+use sf_video::romset::{load_assets, Assets};
 
 const ROMS: &str = "../../tools/reference/local/roms/sf";
 const PACK: &str = "../../assets/sf1-port-art";
@@ -85,18 +86,19 @@ const U: u8 = 8;
 const HP: u8 = 4;
 const HK: u8 = 32;
 
-/// The spars to play: the CPU's fighter and era style (revision and
-/// loadout), its opponent's
-/// fighter (the partner's pad plays him), the level (1 Easy to 4 Very
-/// Difficult), how many spars and the most frames of each, and the first
-/// seed.
+/// The spars to play: the CPU's fighter, era style (revision and loadout)
+/// and play style, its opponent's fighter (the partner's pad plays him),
+/// the level (1 Easy to 4 Very Difficult), whether it plays the stronger
+/// game, how many spars and the most frames of each, and the first seed.
 #[derive(Clone, Copy, Debug)]
 pub struct Spars {
     pub fighter: TournamentFighter,
     pub opponent: TournamentFighter,
     pub revision: Revision,
     pub loadout: Loadout,
+    pub style: PlayStyle,
     pub level: u8,
+    pub stronger: bool,
     pub spars: u32,
     pub frames: u32,
     pub seed: u64,
@@ -104,9 +106,25 @@ pub struct Spars {
 
 impl Spars {
     /// `spars` mirrors of `fighter` in `revision`'s `loadout` at `level`,
-    /// up to 3,000 frames each, from seed 1.
+    /// HOME and the stronger game, up to 3,000 frames each, from seed 1.
     pub fn mirror(fighter: TournamentFighter, (revision, loadout): (Revision, Loadout), level: u8, spars: u32) -> Self {
-        Spars { fighter, opponent: fighter, revision, loadout, level, spars, frames: 3_000, seed: 1 }
+        Spars {
+            fighter,
+            opponent: fighter,
+            revision,
+            loadout,
+            style: PlayStyle::Home,
+            level,
+            stronger: true,
+            spars,
+            frames: 3_000,
+            seed: 1,
+        }
+    }
+
+    /// The same spars in `style`.
+    pub fn in_style(self, style: PlayStyle) -> Self {
+        Spars { style, ..self }
     }
 }
 
@@ -177,23 +195,31 @@ impl std::fmt::Display for Fingerprint {
     }
 }
 
-/// The ROM and the data bank with the cast's player tables, loaded once.
-pub fn assets() -> Option<&'static (Arc<Vec<u8>>, Arc<DataBank>)> {
-    static ASSETS: OnceLock<Option<(Arc<Vec<u8>>, Arc<DataBank>)>> = OnceLock::new();
-    ASSETS
-        .get_or_init(|| {
-            if !Path::new(ROMS).is_dir() || !Path::new(PACK).is_dir() {
-                eprintln!("skipping: local ROM set or art pack not present");
-                return None;
-            }
-            let assets = load_assets(ROMS, MANIFEST).expect("local ROM set assembles");
-            let pack = ArtPack::open(Path::new(PACK)).expect("the art pack opens");
-            let art = load_art_from(&assets, &ArtSources { recipes: &RECIPES, reviews: Some(&REVIEWS), pack: Ok(&pack) })
-                .expect("the art loads");
-            let data = Arc::new(DataBank::build(&assets.maincpu, &art.catalogues));
-            Some((Arc::new(assets.maincpu), data))
-        })
-        .as_ref()
+/// The ROM set, its program ROM and the data bank with the cast's player
+/// tables.
+pub struct Data {
+    pub assets: Assets,
+    pub rom: Arc<Vec<u8>>,
+    pub bank: Arc<DataBank>,
+}
+
+/// The local data, loaded once.
+pub fn data() -> Option<&'static Data> {
+    static DATA: OnceLock<Option<Data>> = OnceLock::new();
+    DATA.get_or_init(|| {
+        if !Path::new(ROMS).is_dir() || !Path::new(PACK).is_dir() {
+            eprintln!("skipping: local ROM set or art pack not present");
+            return None;
+        }
+        let assets = load_assets(ROMS, MANIFEST).expect("local ROM set assembles");
+        let pack = ArtPack::open(Path::new(PACK)).expect("the art pack opens");
+        let art = load_art_from(&assets, &ArtSources { recipes: &RECIPES, reviews: Some(&REVIEWS), pack: Ok(&pack) })
+            .expect("the art loads");
+        let bank = Arc::new(DataBank::build(&assets.maincpu, &art.catalogues));
+        let rom = Arc::new(assets.maincpu.clone());
+        Some(Data { assets, rom, bank })
+    })
+    .as_ref()
 }
 
 /// A whole match is deep in the translated program's calls.
@@ -201,18 +227,20 @@ pub fn deep<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> T {
     std::thread::Builder::new().stack_size(256 << 20).spawn(f).unwrap().join().unwrap()
 }
 
-/// One spar's machine: Player 2 the stronger Fair CPU, Player 1's pad the
-/// partner's.
+/// One spar's machine: Player 2 the Fair CPU in its style, Player 1's pad
+/// the partner's.
 pub fn sparring(spars: &Spars, seed: u64) -> Option<PowerOnMachine> {
-    let (rom, data) = assets()?;
+    let data = data()?;
     let spec = MeasureSpec {
         fighters: [spars.opponent, spars.fighter],
         styles: [(spars.revision, spars.loadout); 2],
         difficulty: [spars.level; 2],
         seed,
-        stronger: [false, true],
+        stronger: [false, spars.stronger],
     };
-    Some(sparring_machine(rom, Some(data.clone()), &spec).expect("the fight starts"))
+    let mut machine = sparring_machine(&data.rom, Some(data.bank.clone()), &spec).expect("the fight starts");
+    machine.match_config_mut().cpu_styles[1] = spars.style;
+    Some(machine)
 }
 
 fn toward(v: &Percept) -> u8 {
