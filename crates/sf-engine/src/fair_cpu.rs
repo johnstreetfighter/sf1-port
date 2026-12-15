@@ -79,7 +79,7 @@ use crate::config::{CoreToggles, RulesetPreset};
 use crate::data_bank::SpecialSlot;
 use crate::fight_reader::{player_struct, FIGHTER_SLOTS};
 use crate::fighter::floor::{self, FloorObject, FLOOR_SLOTS};
-use crate::fighter::{GAME_MODE, WORK_BASE};
+use crate::fighter::{CAMERA, GAME_MODE, WORK_BASE};
 use crate::era_fight::EraFighterState;
 use crate::moves::{live_move_list, move_list, ButtonClass, Dir, MoveEntry, MoveKind, Recognizer, Strength};
 use crate::roster::TournamentFighter;
@@ -354,9 +354,9 @@ crate::canonical::canonical_struct!(Body, "Body.v1", {
     present, x, y, facing_left, move_id, state, active, front, hurt, health,
 });
 
-crate::canonical::canonical_struct!(Percept, "Percept.v2", {
+crate::canonical::canonical_struct!(Percept, "Percept.v3", {
     frame, fighting, me, foe, shot, shot_x, shot_half, my_shot, my_shot_dist,
-    trap, trap_x, can, can_x, can_left, my_peel, my_can,
+    trap, trap_x, can, can_x, can_left, my_peel, my_can, camera,
 });
 
 crate::canonical::canonical_struct!(Plan, "Plan.v2", {
@@ -496,6 +496,11 @@ pub struct Percept {
     /// The CPU's own peel and can are on the floor.
     pub my_peel: bool,
     pub my_can: bool,
+    /// Where the screen stood on the stage (the camera, `$400c`): every x
+    /// above is on the screen, so a fighter standing still moves on it as
+    /// the screen scrolls. The CPU feels its own fighter's ground, not his
+    /// place on a screen scrolled since by the opponent (#368).
+    pub camera: i16,
 }
 
 impl Percept {
@@ -634,7 +639,8 @@ pub fn perceive_fighters(
     };
     let me = body(my_ps);
     let foe = body(foe_ps);
-    let mut p = Percept { frame, fighting: in_fight && me.present && foe.present, me, foe, ..Percept::default() };
+    let camera = u16::from_be_bytes([wb(CAMERA), wb(CAMERA + 1)]) as i16;
+    let mut p = Percept { frame, fighting: in_fight && me.present && foe.present, me, foe, camera, ..Percept::default() };
     // The projectile and effect slots (`0x100 + 0x40 * k`) whose collision
     // flags are live, by their owner's player structure.
     for k in 0..12u32 {
@@ -2940,7 +2946,7 @@ impl FairCpu {
         let walking_in = self.pad & (RIGHT | LEFT) == forward;
         let blocked = walking_in
             && gap <= reach + ctx.tune.shimmy_body
-            && self.seen(step.saturating_sub(1 + ctx.tune.shimmy_stuck)).is_some_and(|was| was.me.x == felt.me.x);
+            && self.seen(step.saturating_sub(1 + ctx.tune.shimmy_stuck)).is_some_and(|was| was.me.x + was.camera == felt.me.x + view.camera);
         // Well inside the attack's reach, or stopped against him: a few
         // frames' walk back out, if it leaves time to come in again before
         // the attack is due; otherwise in, a frame at a time.
@@ -3011,9 +3017,18 @@ impl FairCpu {
     /// `view` with its own fighter as the last frame shows him: a player
     /// feels where his own fighter stands, and sees the opponent through
     /// the reaction delay.
+    ///
+    /// Its own fighter is placed where he stands now on the screen as
+    /// `view` shows it: the screen has scrolled since, as much with the
+    /// opponent's moves as with its own, and that scroll is seen only
+    /// through the delay (#368).
     fn felt(&self, step: u32, view: Percept) -> Percept {
         match self.seen(step.saturating_sub(1)).filter(|now| now.fighting) {
-            Some(now) => Percept { me: now.me, ..view },
+            Some(now) => {
+                let dx = now.camera.wrapping_sub(view.camera);
+                let me = Body { x: now.me.x + dx, front: now.me.front + dx, hurt: (now.me.hurt.0 + dx, now.me.hurt.1 + dx), ..now.me };
+                Percept { me, ..view }
+            }
             None => view,
         }
     }
@@ -3048,7 +3063,8 @@ impl FairCpu {
         // Native walking can move in small steps or rock back and forth
         // over its animation. Keep genuine forward progress, including
         // Retsu's slow steps; a complete cycle with none ends the reach.
-        (now.me.x - from.me.x) * toward <= 0
+        // On the stage, not the screen: a scroll is not a step (#368).
+        ((now.me.x + now.camera) - (from.me.x + from.camera)) * toward <= 0
             && (1..=FRAMES).all(|age| self.seen(step - age).is_some_and(|was| {
                 was.me.present && was.me.free() && !was.me.guarding() && !was.me.jumping()
                     && was.me.facing_left == now.me.facing_left
@@ -7944,6 +7960,29 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn its_own_fighter_is_felt_on_the_screen_its_delayed_view_shows() {
+        // #368: the screen scrolls as the opponent moves. Its own fighter,
+        // standing still on the stage, moves on the screen with that scroll,
+        // and the scroll is seen only through the delay: the CPU feels its
+        // ground, placed on the screen as its view of him shows it.
+        let (mut cpu, view, _) = sc21_punish_ready_fixture(1, false, false);
+        let mut scrolled = cpu;
+        let mut latest = cpu.seen(99).unwrap();
+        let mut moved = latest;
+        moved.camera = latest.camera + 10;
+        moved.me = Body { x: latest.me.x - 10, front: latest.me.front - 10, hurt: (latest.me.hurt.0 - 10, latest.me.hurt.1 - 10), ..latest.me };
+        scrolled.observe(moved);
+        assert_eq!(cpu.felt(100, view), scrolled.felt(100, view), "a scroll alone does not move its own fighter");
+        // Its own step is felt at once, scrolled or not.
+        latest.me.x += 4;
+        cpu.observe(latest);
+        moved.me.x += 4;
+        scrolled.observe(moved);
+        assert_eq!(cpu.felt(100, view).me.x, scrolled.felt(100, view).me.x);
+        assert_eq!(cpu.felt(100, view).me.x, latest.me.x + latest.camera - view.camera);
     }
 
     #[test]
