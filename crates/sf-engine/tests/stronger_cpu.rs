@@ -2950,9 +2950,16 @@ fn the_habit_memory_turns_more_combo_resets_into_throws_against_one_who_never_te
     // techs, with the CPU's habit memory and with it wiped every frame.
     // With it, it learns he never techs and cuts more of its routes, and
     // more of those into throws.
-    let tally = |forget: bool| {
+    //
+    // The ratios are read over at least 100 routes each way: the twenty
+    // starts, and up to three more windows of twenty (the same idle offsets,
+    // 2251 frames later each), the same fights both ways, until each has
+    // taken 100 (PS1, `#387`: once throws up close take a share of the
+    // close choices by the maintainer's ruling, each throw takes fight time
+    // a strike would not, and the twenty held 56 routes with its memory).
+    let tally = |forget: bool, idle: &[u32]| {
         let (mut routes, mut resets, mut throws) = (0u32, 0u32, 0u32);
-        for m in starts_from(true, 4, &HOVER_STARTS) {
+        for m in starts_from(true, 4, idle) {
             let (seen, entered) = resets_seen(&mut m.clone(), 12_000, forget, guarding_never_techs);
             routes += entered;
             resets += seen.len() as u32;
@@ -2960,11 +2967,21 @@ fn the_habit_memory_turns_more_combo_resets_into_throws_against_one_who_never_te
         }
         (routes, resets, throws)
     };
-    let (kept, wiped) = (tally(false), tally(true));
+    let add = |a: (u32, u32, u32), b: (u32, u32, u32)| (a.0 + b.0, a.1 + b.1, a.2 + b.2);
+    let (mut kept, mut wiped, mut windows) = ((0, 0, 0), (0, 0, 0), 0);
+    for window in 0..4 {
+        if kept.0 >= 100 && wiped.0 >= 100 {
+            break;
+        }
+        let idle: Vec<u32> = HOVER_STARTS.iter().map(|&i| i + window * 2251).collect();
+        kept = add(kept, tally(false, &idle));
+        wiped = add(wiped, tally(true, &idle));
+        windows += 1;
+    }
     if !roms_present() {
         return;
     }
-    eprintln!("routes, resets, into throws: {kept:?} with its memory, {wiped:?} wiped");
+    eprintln!("routes, resets, into throws over {windows} windows: {kept:?} with its memory, {wiped:?} wiped");
     assert!(kept.0 >= 100 && wiped.0 >= 100, "routes taken: {} and {}", kept.0, wiped.0);
     // Throw resets per route taken, and resets per route taken.
     assert!(kept.2 * wiped.0 >= 3 * wiped.2 * kept.0 / 2, "throw resets: {kept:?} with its memory, {wiped:?} wiped");
