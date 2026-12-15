@@ -27,6 +27,7 @@ class FakeGitHub:
         self.stored = {}
         self.calls = []
         self.before_create = None
+        self.extra = []
 
     def view(self, tag):
         release = self.releases.get(tag)
@@ -44,6 +45,8 @@ class FakeGitHub:
     def run(self, args):
         ok = lambda out="": subprocess.CompletedProcess(args, 0, out, "")
         fail = lambda err: subprocess.CompletedProcess(args, 1, "", err)
+        if args[:1] == ["api"] and "--paginate" in args:
+            return ok("".join(f"{t}\n" for t in list(self.releases) + self.extra))
         if args[:1] == ["api"]:
             if args[1].endswith(f"/git/ref/tags/{TAG}"):
                 return ok(json.dumps({"object": {"type": "tag", "sha": "t" * 40}}))
@@ -146,6 +149,11 @@ class PublishTests(unittest.TestCase):
         self.publish(LINUX)
         self.assertTrue(self.github.releases[TAG]["isDraft"])
         self.assertEqual(len(self.names()), 2)
+
+    def test_a_second_release_for_the_tag_stops_the_run(self):
+        self.github.extra = [TAG]
+        with self.assertRaises(SystemExit):
+            self.publish(LINUX)
 
     def test_a_rerun_keeps_the_published_archive_and_checks_its_downloads(self):
         self.publish(WINDOWS)

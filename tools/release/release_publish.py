@@ -7,6 +7,11 @@ latest. The Linux workflow attaches: it creates the same draft if no workflow
 has yet, uploads its archive, and leaves publishing to Windows. If Windows has
 already published, Linux adds its archive to the public release.
 
+GitHub lets one tag hold several draft releases, so two workflows creating at
+the same moment would make two. The workflows' publish jobs therefore share one
+concurrency group and run one at a time, and a run stops if it ever finds more
+than one release for its tag.
+
 A rerun can build different package bytes because each package records its
 build time. Files already on a published release are kept, and the run checks
 those downloads instead of replacing them.
@@ -159,7 +164,15 @@ def ensure_release(repo, tag):
             raise SystemExit(created.stderr.strip() or "Could not create the GitHub release")
     if release["tagName"] != tag or release["isPrerelease"]:
         raise SystemExit("Expected a stable GitHub release for the requested tag")
+    check_single_release(repo, tag)
     return release
+
+
+def check_single_release(repo, tag):
+    listed = gh("api", "--paginate", f"repos/{repo}/releases?per_page=100", "--jq", ".[].tag_name").stdout
+    count = listed.split().count(tag)
+    if count != 1:
+        raise SystemExit(f"Expected one GitHub release for {tag}, found {count}: remove the extra by hand")
 
 
 def upload(repo, tag, release, files):

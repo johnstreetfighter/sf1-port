@@ -14,8 +14,10 @@ release. Each run retains its verified files as an Actions artifact. The build
 jobs use the runner's read-only token for public dependency notices. The
 publishing jobs use the runner's repository contents permission.
 
-Either workflow can reach GitHub first (`release_publish.py`). Whichever finds
-no release creates it as a draft; the other uploads to that draft. Only the
+Either workflow can reach GitHub first (`release_publish.py`). The two publish
+jobs share one concurrency group, so they take turns: GitHub would let both
+create a draft for the same tag. Whichever goes first creates the release as a
+draft; the other uploads to that draft. Only the
 Windows workflow makes the release public and latest. If Linux finishes after
 that, it adds its archive to the public release. If the Windows workflow fails,
 the release stays a draft with whatever has been attached: fix and rerun it.

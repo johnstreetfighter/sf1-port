@@ -109,6 +109,11 @@ jobs:
     if: github.event_name == 'push'
     needs: build
     runs-on: ubuntu-24.04
+    # Shared with the other release workflow, so only one publishes at a time:
+    # GitHub would let two runs each create a draft for the same tag.
+    concurrency:
+      group: github-release-${{ github.ref }}
+      cancel-in-progress: false
     timeout-minutes: 10
     permissions:
       contents: write
