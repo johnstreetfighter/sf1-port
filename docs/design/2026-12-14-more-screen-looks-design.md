@@ -52,7 +52,8 @@ That's **7 new looks**, making 11 built-in looks plus OFF.
 - **If the primary fails speed:** try the fallback, then trim the preset's heaviest passes. If nothing holds the bar, report that look to the maintainer rather than shipping it slow.
 - **Tuning by eye:** the maintainer approves each look from captures at a fixed fight moment, side by side with ARCADE CABINET, on a review page. This follows #208's pattern.
 - **Picture size:** true 4:3 and whole-number vertical scaling stay (ADR-0010). The LCD's grid follows the PSP's 480×272 screen *(Claude's call: the builder may pick the closest look that keeps the vertical scale whole)*.
-- **Licensing:** the vendored shaders' licences are already tracked under ADR-0010. Each new preset's shader files are checked to be inside the vendored tree, so nothing new is fetched.
+- **Licensing:** the vendored shaders' licences are tracked under ADR-0010. *Corrected 2026-12-15:* the vendored tree holds only the files the first four looks reach, so a new look's files are fetched from upstream at the same pinned commit, with the maintainer's yes, checked against upstream's git blob hashes, and listed with their licences in `shaders/README.md`. LK2 added the Guest PAL preset's five files.
+- **The decoupled presets (found in LK2):** upstream's `decoupled-guest-advanced-*` presets draw only the TV signal, with no scanlines, mask or tube; they're meant to sit in front of another CRT shader. NTSC RF and PAL TV therefore take the full Guest NTSC and PAL presets and set the signal as the RF presets do.
 - **Tests:** each look loads, compiles and draws in the existing `crt_look` tests, and a broken file still falls back to OFF.
 
 ## Left to the builder

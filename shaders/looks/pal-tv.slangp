@@ -1,0 +1,32 @@
+#reference "../crt/crt-guest-advanced-pal.slangp"
+
+# PAL TV (LK2 #381, spec #379): a European television fed over RF, as the
+# home computer ports were played. Written for this game, not upstream; the
+# shaders it reaches are the vendored Guest PAL passes. Proposed values, for
+# the maintainer to approve by eye on the 3200x2000 screen.
+#
+# The design named upstream's "decoupled-guest-advanced-pal 3-RF" preset,
+# but that draws only the signal, with no scanlines, mask or tube (it is
+# meant to sit in front of another CRT shader). So this takes the full
+# Guest PAL preset and sets its signal as that RF preset does.
+#
+# The signal: PAL over RF, with Guest's own artifacting and fringing, no
+# anti-ringing, and a little RF noise in luma and chroma.
+PAL_FILT = "1.000000"
+ARTIFACTING = "0.700000"
+FRINGING = "0.700000"
+pal_ring = "0.000000"
+RFNOISE1 = "0.040000"
+RFNOISE2 = "0.040000"
+# A home set's tube, as CONSUMER TV: a dot-triad shadow mask, softer beams
+# than the arcade monitor, a gentle curve and rounded corners.
+shadowMask = "1.000000"
+beam_min = "1.300000"
+beam_max = "1.000000"
+warpX = "0.020000"
+warpY = "0.030000"
+csize = "0.030000"
+glow = "0.080000"
+halation = "0.080000"
+# 224 lines never interlace.
+interm = "0.000000"

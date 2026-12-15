@@ -5,7 +5,7 @@ These are the shader files behind the game's built-in looks (ticket #204, spec #
 - **Source:** https://github.com/libretro/slang-shaders
 - **Pinned commit:** `53deb2efcb79f4fc3e94e9602d5974b4b64e8f94` (2026-11-02, "Precompute one_x in Maister NTSC vertex stage (#979)")
 - **Layout:** the upstream paths are kept as they are (`crt/`, `blurs/`, `include/`), so every `#reference`, `shaderN`, texture and `#include` resolves exactly as it does upstream. Nothing is renamed or edited. Every file keeps its own header.
-- **Scope:** only the files the presets below reach, followed through `#reference`, `shaderN`, textures and LUTs, and `#include` (102 files, about 1.6 MB, plus the three Royale text files below).
+- **Scope:** only the files the presets below reach, followed through `#reference`, `shaderN`, textures and LUTs, and `#include` (107 files, about 1.6 MB, plus the three Royale text files below). The Guest PAL preset's five files were added on 2026-12-15 for PAL TV (LK2, #381), from the same commit, each checked against upstream's git blob hash.
 
 ## Presets
 
@@ -15,6 +15,7 @@ These are the shader files behind the game's built-in looks (ticket #204, spec #
 | `crt/crt-guest-advanced-fast.slangp` | Guest advanced, fast variant | 13 |
 | `crt/crt-guest-advanced-fastest.slangp` | Guest advanced, fastest variant | 10 |
 | `crt/crt-guest-advanced-ntsc.slangp` | Guest advanced with the NTSC passes | 22 |
+| `crt/crt-guest-advanced-pal.slangp` | Guest advanced with the PAL passes | 22 |
 | `crt/crt-royale.slangp` | CRT-Royale, full (with `blurs/shaders/royale`) | 38 |
 | `crt/crt-royale-fast.slangp` | CRT-Royale, fast (with `blurs/shaders/royale`) | 19 |
 | `crt/crt-geom.slangp` | crt-geom | 2 |
@@ -28,9 +29,12 @@ The counts are each preset's own closure; the presets share files (`include/`, t
 | Preset | Look | Built on |
 |---|---|---|
 | `looks/arcade-cabinet.slangp` | `ARCADE CABINET` | `#reference`s Guest advanced, tuned toward a 15 kHz arcade monitor |
+| `looks/arcade-cabinet-curved.slangp` | `ARCADE CABINET (CURVED)` | `#reference`s `arcade-cabinet.slangp` and adds Guest's warp (LK1, #380) |
 | `looks/consumer-tv.slangp` | `CONSUMER TV` | `#reference`s Guest advanced NTSC: composite colour, a shadow mask, a gentle curve |
 | `looks/pro-monitor.slangp` | `PRO MONITOR` | `#reference`s full CRT-Royale: an aperture grille, tight beams, a flat tube |
 | `looks/curved-tube.slangp` | `CURVED TUBE` | one pass, `looks/curved-tube/crt-geom-lean.slang` |
+| `looks/ntsc-rf.slangp` | `NTSC RF` | `#reference`s Guest advanced NTSC with upstream's RF signal settings (LK2, #381) |
+| `looks/pal-tv.slangp` | `PAL TV` | `#reference`s Guest advanced PAL, PAL over RF (LK2, #381) |
 
 `looks/curved-tube/crt-geom-lean.slang` is the one modified shader here: a copy of `crt/shaders/crt-geom.slang` (GPL v2-or-later, header kept) with the mask patterns that build a lookup table per pixel cut out, because through librashader's wgpu runtime they made the whole shader run at about 3 fps. Its header says what changed and when. The vendored original is untouched.
 
@@ -40,7 +44,7 @@ Read from the files' own headers on 2026-11-04.
 
 | Files | License |
 |---|---|
-| Guest advanced and fast (`crt/shaders/guest/`) | GPL v2-or-later (header in each pass) |
+| Guest advanced and fast (`crt/shaders/guest/`) | GPL v2-or-later (header in each pass, except the helpers listed below) |
 | CRT-Royale (`crt/shaders/crt-royale/`) | GPL v2-or-later; upstream's `LICENSE.TXT` (GPL version 2) is kept beside it, with its `README.TXT` and `THANKS.TXT` |
 | crt-geom (`crt/shaders/crt-geom.slang`) | GPL v2-or-later (header: "version 2 of the License, or (at your option) any later version") |
 | Shared `include/*.h` (blur-functions, gamma-management, quad-pixel-communication, special-functions) | MIT (header in each) |
@@ -53,6 +57,7 @@ Files with no license header of their own, so nothing in the file states their t
 - `crt/shaders/crt-royale/user-settings.h`, `src/user-cgp-constants.h`, `src-fast/user-settings.h`, `src-fast/user-cgp-constants.h`, `src-fast/derived-settings-and-constants.h`
 - `crt/shaders/crt-royale/src/crt-royale-bloom-approx.slang`, `crt-royale-geometry-aa-last-pass.slang`, `crt-royale-scanlines-horizontal-apply-mask.slang` (they include Royale's headers, which carry the GPL notice)
 - `include/compat_macros.inc` (a list of macros)
+- `crt/shaders/guest/advanced/pal/pal-pass1.slang`, `pal-pass2.slang`, `pal-pass3.slang` ("Pal shader - pass N, by guest.r"; Guest's PAL passes, beside the GPL `custom-fast-sharpen-pal.slang`)
 
 The Guest, Royale and Geom shaders being GPL v2-or-later and the shared includes MIT matches the spec. The repository is private and use is personal and local. The licensing check waits for the distribution decision (ADR-0010).
 

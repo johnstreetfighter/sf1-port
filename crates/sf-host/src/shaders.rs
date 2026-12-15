@@ -26,7 +26,7 @@ pub struct BuiltIn {
 /// The built-in looks, in list order after `OFF` (ticket #208: names,
 /// tuning and order proposed, for the user's eye). Each holds the ship
 /// bar in spec #203 when measured offscreen at true 4:3 on the 780M.
-pub const BUILT_IN: [BuiltIn; 5] = [
+pub const BUILT_IN: [BuiltIn; 7] = [
     BuiltIn {
         id: DEFAULT_LOOK,
         name: "ARCADE CABINET",
@@ -51,6 +51,16 @@ pub const BUILT_IN: [BuiltIn; 5] = [
         id: "curved_tube",
         name: "CURVED TUBE",
         preset: "looks/curved-tube.slangp",
+    },
+    BuiltIn {
+        id: "ntsc_rf",
+        name: "NTSC RF",
+        preset: "looks/ntsc-rf.slangp",
+    },
+    BuiltIn {
+        id: "pal_tv",
+        name: "PAL TV",
+        preset: "looks/pal-tv.slangp",
     },
 ];
 
@@ -457,6 +467,8 @@ mod tests {
             ("consumer_tv", "CONSUMER TV"),
             ("pro_monitor", "PRO MONITOR"),
             ("curved_tube", "CURVED TUBE"),
+            ("ntsc_rf", "NTSC RF"),
+            ("pal_tv", "PAL TV"),
         ]
         .map(|(id, name)| (id.to_owned(), name.to_owned()));
         assert_eq!(names, expected);

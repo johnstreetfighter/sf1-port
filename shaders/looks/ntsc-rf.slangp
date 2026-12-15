@@ -1,0 +1,34 @@
+#reference "../crt/crt-guest-advanced-ntsc.slangp"
+
+# NTSC RF (LK2 #381, spec #379): a US or Japanese television fed over RF,
+# as the PC Engine CD and TurboGrafx-CD were played. Written for this game,
+# not upstream; the shaders it reaches are the vendored Guest NTSC passes.
+# Proposed values, for the maintainer to approve by eye on the 3200x2000
+# screen.
+#
+# The design named upstream's "decoupled-guest-advanced-ntsc 2-RF" preset,
+# but that draws only the signal, with no scanlines, mask or tube (it is
+# meant to sit in front of another CRT shader). So this takes the full
+# Guest NTSC preset, as CONSUMER TV does, and sets its signal as that RF
+# preset does: stronger artifacting and fringing than composite, wide
+# chroma bleed, no anti-ringing. The colour phase stays Guest's own: the
+# PC Engine's phase (tried) drew a cleaner picture than CONSUMER TV's
+# composite on our 384-wide frame, the wrong way round for RF.
+cust_artifacting = "2.000000"
+cust_fringing = "2.000000"
+ntsc_cscale = "3.200000"
+ntsc_ring = "0.000000"
+RFNOISE1 = "0.040000"
+RFNOISE2 = "0.040000"
+# A home set's tube, as CONSUMER TV: a dot-triad shadow mask, softer beams
+# than the arcade monitor, a gentle curve and rounded corners.
+shadowMask = "1.000000"
+beam_min = "1.300000"
+beam_max = "1.000000"
+warpX = "0.020000"
+warpY = "0.030000"
+csize = "0.030000"
+glow = "0.080000"
+halation = "0.080000"
+# 224 lines never interlace.
+interm = "0.000000"

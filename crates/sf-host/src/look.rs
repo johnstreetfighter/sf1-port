@@ -784,6 +784,33 @@ mod tests {
         assert_eq!(ids.len(), params.len(), "each parameter once");
     }
 
+    /// Every value a built-in look's own file sets names a parameter of the
+    /// shaders it reaches, and the look starts at that value: a misspelt
+    /// name would be silently ignored (LK2, #381). Pass settings
+    /// (`shaders`, `scale_type0` and the like) are not parameters.
+    #[test]
+    fn every_value_a_built_in_look_sets_is_a_real_parameter() {
+        let pass_key = |k: &str| {
+            ["shader", "alias", "wrap_mode", "mipmap_input", "filter_linear", "float_framebuffer", "srgb_framebuffer", "scale", "frame_count_mod", "textures"]
+                .iter()
+                .any(|p| k.starts_with(p))
+        };
+        for b in &crate::shaders::BUILT_IN {
+            let path = repo_shaders().join(b.preset);
+            let text = std::fs::read_to_string(&path).unwrap();
+            let params = parameters(&path).unwrap_or_else(|e| panic!("{}: {e}", b.name));
+            for line in text.lines().map(str::trim).filter(|l| !l.starts_with('#') && l.contains('=')) {
+                let (key, value) = line.split_once('=').unwrap();
+                let (key, value) = (key.trim(), value.trim().trim_matches('"'));
+                if pass_key(key) {
+                    continue;
+                }
+                let param = params.iter().find(|p| p.id == key).unwrap_or_else(|| panic!("{}: {key} is not a parameter", b.name));
+                assert_eq!(param.initial, value.parse::<f32>().unwrap(), "{}: {key}", b.name);
+            }
+        }
+    }
+
     /// ARCADE CABINET (CURVED) is ARCADE CABINET with a warp (LK1, #380):
     /// every value comes through its `#reference`, and only the curve and
     /// the corners differ. The flat look stays flat.
