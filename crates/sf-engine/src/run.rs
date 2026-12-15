@@ -1422,6 +1422,13 @@ pub struct PowerOnMachine {
     /// Ally 1 in a solo Dramatic fight (SC23, `#215`). Boxed so other
     /// fights keep small snapshots.
     p1_fair_cpu: Option<Box<crate::fair_cpu::FairCpu>>,
+    /// The numbers each side's Fair CPU plays instead of its level's shipped
+    /// ones, by era side (0 Player 1, 1 Player 2): the rating ladder's CPU
+    /// versions (CA1, `#370`). A developer tool sets it, no game mode does;
+    /// like the overlay it is no part of a snapshot or the gameplay hash.
+    // Boxed: a whole table inline makes the machine too big for the
+    // deepest tests' stacks.
+    cpu_numbers: [Option<Box<crate::fair_cpu::Numbers>>; 2],
 }
 
 impl PowerOnMachine {
@@ -1429,7 +1436,7 @@ impl PowerOnMachine {
         use crate::canonical::Canonical;
         let Self {
             state, program, scheduler, io, freeze_vblank_cycles, fair_cpu, dramatic_cpu, p1_fair_cpu,
-            latch_writes: _, overlay: _,
+            latch_writes: _, overlay: _, cpu_numbers: _,
         } = self;
         let crate::fighter::Program {
             work, match_config, toggle_state, training,
@@ -1490,6 +1497,7 @@ impl PowerOnMachine {
             fair_cpu: None,
             dramatic_cpu: None,
             p1_fair_cpu: None,
+            cpu_numbers: [None, None],
         }
     }
 
@@ -1769,6 +1777,13 @@ impl PowerOnMachine {
         ));
     }
 
+    /// The numbers the Fair CPU on `side`'s pad (0 Player 1, 1 Player 2)
+    /// plays, in place of its level's shipped ones; `None` for those
+    /// (CA1, `#370`: the rating ladder's versions).
+    pub(crate) fn set_cpu_numbers(&mut self, side: usize, numbers: Option<crate::fair_cpu::Numbers>) {
+        self.cpu_numbers[side] = numbers.map(Box::new);
+    }
+
     /// Player 1's pad is the caller's again: the measuring run's Fair CPU
     /// on it is dropped (SC15, `#207`: [`crate::measure::sparring_machine`]).
     pub(crate) fn drop_p1_fair_cpu(&mut self) {
@@ -1953,6 +1968,9 @@ impl PowerOnMachine {
         // The CPU being driven may play at a level of its own (the
         // measuring run's, SC11 `#203`); otherwise the match's.
         let level = forced.unwrap_or(Level::from_difficulty(cfg.difficulty));
+        // A rating-ladder version plays numbers of its own (CA1, `#370`).
+        let numbers = self.cpu_numbers.get(era_side).and_then(|n| n.as_deref().copied()).unwrap_or(crate::fair_cpu::Numbers::of(level));
+        let tune = numbers.tune;
         let mut context = if crate::era_fight::EraRules::from(cfg).enabled && era.fighter == Some(fighter)
             && !matches!(era.style.family, crate::era::EraFamily::Sf1987 | crate::era::EraFamily::Sf1Plus)
         {
@@ -1979,9 +1997,9 @@ impl PowerOnMachine {
                     waking: matches!(move_id, 0x28 | 0x35..=0x3f),
                 }
             }).unwrap_or_default();
-            Context::with_era(level, fighter, slots, cfg, era, control)
+            Context::with_era_tuned(level, tune, fighter, slots, cfg, era, control)
         } else {
-            let context = Context::new(level, Kit::of(fighter, cfg.preset, slots), &cfg.toggles);
+            let context = Context::new(level, Kit::of(fighter, cfg.preset, slots), &cfg.toggles).with_tuning(tune);
             // Baseline styles have plans but no later-era tactics. Delay
             // their identity until the controller actually plays stronger,
             // so forced measuring/replay CPUs work and switch-off choices
@@ -2000,6 +2018,7 @@ impl PowerOnMachine {
                 context
             }
         };
+        context.delays = numbers.delays;
         // Dramatic Battle's boss and ally play it too (SC23, `#215`).
         context.stronger = cfg.stronger_cpu;
         // A World Tour mission that allows only normals and throws, read as

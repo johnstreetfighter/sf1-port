@@ -1,0 +1,17 @@
+{
+  "name": "very-hard-aggressive",
+  "level": 4,
+  "delays": [12, 17],
+  "knobs": {
+    "wait": 2,
+    "approach_far": 60,
+    "approach_near": 14,
+    "retreat": 2,
+    "retreat_close": 10,
+    "poke": 54,
+    "throw": 54,
+    "throw_close": 24,
+    "jump_in": 42
+  },
+  "note": "Very Difficult that walks in, pokes, throws and jumps in more and backs off less"
+}

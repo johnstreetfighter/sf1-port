@@ -270,6 +270,21 @@ impl Level {
 /// at which an anti-air meets it low.
 const ANTI_AIR_MEET: u32 = 32;
 
+/// What a Fair CPU plays at: its tunable numbers and its delays (CA1,
+/// `#370`: a rating-ladder version is one of these).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Numbers {
+    pub tune: Tuning,
+    pub delays: Delays,
+}
+
+impl Numbers {
+    /// `level`'s shipped numbers.
+    pub const fn of(level: Level) -> Numbers {
+        Numbers { tune: Tuning::of(level), delays: Delays::of(level) }
+    }
+}
+
 /// The CPU's reaction delays and the timings that follow from them, each
 /// formula in one place: what a CPU plays at is its level's
 /// ([`Delays::of`]) unless its [`Context`] is given others (the rating
@@ -1005,6 +1020,7 @@ impl Context {
         self
     }
 
+    #[cfg(test)]
     pub(crate) fn with_era(
         level: Level,
         fighter: TournamentFighter,

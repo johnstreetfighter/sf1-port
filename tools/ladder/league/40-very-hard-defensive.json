@@ -1,0 +1,16 @@
+{
+  "name": "very-hard-defensive",
+  "level": 4,
+  "delays": [12, 17],
+  "knobs": {
+    "wait": 20,
+    "approach_far": 25,
+    "approach_near": 2,
+    "retreat": 16,
+    "retreat_close": 40,
+    "anticipate": 62,
+    "guard_threatened": 45,
+    "jump_in": 18
+  },
+  "note": "Very Difficult that waits, backs off and guards more and comes in less"
+}

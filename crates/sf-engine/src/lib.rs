@@ -57,6 +57,7 @@ pub mod impact;
 pub mod jukebox;
 pub mod fighter;
 pub mod machine;
+pub mod ladder;
 pub mod measure;
 pub mod mirror;
 pub mod bonus_palette;

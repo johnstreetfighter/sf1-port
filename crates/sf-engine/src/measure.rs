@@ -184,7 +184,22 @@ struct Opening {
 /// each side did. `data` is the extended data bank holding the bosses'
 /// player tables; without one only Ryu and Ken can be played.
 pub fn measure_match(program_rom: &[u8], data: Option<Arc<DataBank>>, spec: &MeasureSpec) -> Result<MatchReport, String> {
+    measure_match_tuned(program_rom, data, spec, [None; 2])
+}
+
+/// [`measure_match`], with each side's Fair CPU playing `numbers` where
+/// one is given (its tunable numbers and delays) instead of its level's
+/// (CA1, `#370`: the rating ladder's versions).
+pub fn measure_match_tuned(
+    program_rom: &[u8],
+    data: Option<Arc<DataBank>>,
+    spec: &MeasureSpec,
+    numbers: [Option<crate::fair_cpu::Numbers>; 2],
+) -> Result<MatchReport, String> {
     let mut machine = measuring_machine(program_rom, data, spec)?;
+    for (side, numbers) in numbers.into_iter().enumerate() {
+        machine.set_cpu_numbers(side, numbers);
+    }
     let mut report = MatchReport { spec: *spec, ended: false, winner: None, frames: 0, live_frames: 0, sides: [SideReport::default(); 2] };
     let mut before: Option<([Body; 2], [u32; 2])> = None;
     let mut open: [Option<Opening>; 2] = [None; 2];
