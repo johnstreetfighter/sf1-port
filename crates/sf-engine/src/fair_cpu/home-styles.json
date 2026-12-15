@@ -1,0 +1,402 @@
+{
+  "_about": "Home styles approved by the maintainer on 2026-12-15 (PS4, #390; ADR-0035). One per fighter, with era-style exceptions keyed by the code's EraFamily names.",
+  "fighters": {
+    "Ryu": {
+      "home": "FOOTSIES",
+      "exceptions": {},
+      "reason": "The honest fireball and uppercut, the best fast check: his KESSEN sheet says he wins by checking and spacing and converting a well-spaced hit, not by pressure.",
+      "sources": [
+        "docs/design/sf-kessen-kit-ryu.md section 1",
+        "crates/sf-engine/src/fair_cpu/cast.rs",
+        "frame_data find SFV Ryu Hadoken (FAT SFVFrameData.json @ 33cda6dabc, Ryu / LP Hadoken: -6 on block)"
+      ]
+    },
+    "Ken": {
+      "home": "RUSHDOWN",
+      "exceptions": {},
+      "reason": "The play-styles design names him as the rushdown example; his KESSEN sheet says he wins by pressure and routing, with the weaker fireball and shorter pokes, and SF6's Dragonlash and Jinrai kicks carry him in.",
+      "sources": [
+        "docs/design/2026-12-15-cpu-play-styles-design.md (Goals: 'Ken is rushdown')",
+        "docs/design/sf-kessen-kit-ken.md section 1",
+        "crates/sf-engine/src/fair_cpu/cast.rs (SF6 Ken table)",
+        "frame_data find SF6 Ken Dragonlash / Jinrai (FAT SF6FrameData.json @ 33cda6dabc)"
+      ]
+    },
+    "Retsu": {
+      "home": "TURTLE",
+      "exceptions": {},
+      "reason": "A Shorinji monk and teacher whose Kiai Shot is a short blast that fades in front of him, best kept for close punishes; the what-if Izuna catch and Shoryuken answer whoever comes in.",
+      "sources": [
+        "crates/sf-engine/src/moves.rs (SF1+ registry)",
+        "docs/design/2026-11-07-sf1plus-on-the-real-engine-design.md (Kiai Shot is a short-range blast)",
+        "crates/sf-engine/src/fair_cpu/cast.rs",
+        "docs/design/2026-11-08-endings-dramatic-battle-and-world-tour-design.md (ending text, the project's own writing)",
+        "docs/design/2026-11-03-bonus-roster-by-lore-design.md (Gouken's and Dhalsim's friend)"
+      ]
+    },
+    "Geki": {
+      "home": "ZONING",
+      "exceptions": {},
+      "reason": "A ninja with the Shuriken from 1987 on, and a Teleport Strike (SF1+) or Utsusemi (what-ifs) to escape whoever jumps the wall: hit from range and vanish.",
+      "sources": [
+        "crates/sf-engine/src/moves.rs (SF1+ registry)",
+        "crates/sf-engine/src/fair_cpu/cast.rs",
+        "docs/design/2026-11-08-endings-dramatic-battle-and-world-tour-design.md (ending text, the project's own writing)"
+      ]
+    },
+    "Joe": {
+      "home": "FOOTSIES",
+      "exceptions": {},
+      "reason": "The American champ whose game is his long low kicks at mid range, with the Rolling Sobat to close a gap he has made and the Dynamite Straight against jumps; the what-if Shockwave is a tool, not his plan.",
+      "sources": [
+        "crates/sf-engine/src/moves.rs (SF1+ registry)",
+        "crates/sf-engine/src/fair_cpu/cast.rs",
+        "docs/design/2026-11-08-endings-dramatic-battle-and-world-tour-design.md (ending text, the project's own writing)"
+      ]
+    },
+    "Mike": {
+      "home": "RUSHDOWN",
+      "exceptions": {},
+      "reason": "A heavyweight boxer with no projectile in any style: the Bison Rush, Murder Straight and Rolling Blow carry him in and the Iron Upper or Weaving Upper stops jumps.",
+      "sources": [
+        "crates/sf-engine/src/moves.rs (SF1+ registry)",
+        "crates/sf-engine/src/fair_cpu/cast.rs",
+        "docs/design/2026-11-08-endings-dramatic-battle-and-world-tour-design.md (ending text, the project's own writing)"
+      ]
+    },
+    "Lee": {
+      "home": "RUSHDOWN",
+      "exceptions": {},
+      "reason": "A close-range Bajiquan fighter: the Zesshouohken and Double Kick carry him in, and his dive kick and knee-up kick (SF1+) are air approaches.",
+      "sources": [
+        "crates/sf-engine/src/moves.rs (SF1+ registry) and COMMAND_NORMALS",
+        "docs/design/2026-11-20-eagle-lee-command-normals-design.md",
+        "crates/sf-engine/src/fair_cpu/cast.rs",
+        "docs/design/2026-11-08-endings-dramatic-battle-and-world-tour-design.md (ending text, the project's own writing) (Bajiquan)"
+      ]
+    },
+    "Gen": {
+      "home": "RUSHDOWN",
+      "exceptions": {},
+      "reason": "Chun-Li's and Dorai's old teacher, whose Mantis school is close, fast hands (Hyakurenko) with the Gekiro against jumps; his Alpha and SF4 kits start in Mantis.",
+      "sources": [
+        "crates/sf-engine/src/moves.rs (SF1+ registry)",
+        "crates/sf-engine/src/fair_cpu/cast.rs (SFZ and SF4 Gen: Gekiro, Hyakurenko, Jasen, Oga)",
+        "docs/design/2026-12-12-chun-li-1987-design.md (Gen stance: close, fast hand strikes; Gen's Alpha style starts in Mantis)",
+        "frame_data find USF4 Gen Gekiro (supercombo export 2026-12-11, usfiv Frame Data: -35 on block)",
+        "docs/design/2026-11-03-bonus-roster-by-lore-design.md (Gen taught Chun-Li and Dorai)"
+      ]
+    },
+    "Birdie": {
+      "home": "GRAPPLER",
+      "exceptions": {
+        "Sf1987": "RUSHDOWN"
+      },
+      "reason": "A big brawler whose Murderer Chain (what-ifs, SFZ) and Killing Head (SF5) take a guarding opponent, behind Bull Head charges; the design itself treats zoning as his weak fit.",
+      "sources": [
+        "crates/sf-engine/src/moves.rs (SF1+ registry)",
+        "crates/sf-engine/src/fair_cpu/cast.rs (catch_range 54; SF5 Bull Head / Bull Horn)",
+        "docs/design/2026-12-15-cpu-play-styles-design.md (zoning Birdie is tuned up)",
+        "frame_data find SFV Birdie Killing Head (FAT SFVFrameData.json @ 33cda6dabc: hcb+P, startup 5, a throw)",
+        "docs/design/2026-11-08-endings-dramatic-battle-and-world-tour-design.md (ending text, the project's own writing)",
+        "docs/design/2026-12-12-dorai-1987-design.md section 5 ('Raw SF1 has no throws for anyone')"
+      ]
+    },
+    "Eagle": {
+      "home": "FOOTSIES",
+      "exceptions": {},
+      "reason": "A gentleman with two Kali sticks: long pokes, the two-stick thrust and dive thrust, and the St. Andrew's Green counter for the opponent who reaches in.",
+      "sources": [
+        "crates/sf-engine/src/moves.rs (SF1+ registry) and COMMAND_NORMALS",
+        "docs/design/2026-11-20-eagle-lee-command-normals-design.md",
+        "docs/design/2026-12-11-original-twelve-rework-design.md (Capcom vs. SNK 2 as his canon base)",
+        "crates/sf-engine/src/fair_cpu/cast.rs",
+        "docs/design/2026-11-08-endings-dramatic-battle-and-world-tour-design.md (ending text, the project's own writing)"
+      ]
+    },
+    "Adon": {
+      "home": "RUSHDOWN",
+      "exceptions": {},
+      "reason": "Sagat's pupil, out to surpass him: the Jaguar Kick carries him in from mid-screen and the Rising Jaguar covers jumps; no projectile in any style.",
+      "sources": [
+        "crates/sf-engine/src/moves.rs (SF1+ registry)",
+        "crates/sf-engine/src/fair_cpu/cast.rs",
+        "frame_data find USF4 Adon Jaguar Kick (FAT USF4FrameData.json @ 33cda6dabc: LK Jaguar Kick -3 on block)",
+        "docs/design/2026-11-08-endings-dramatic-battle-and-world-tour-design.md (ending text, the project's own writing)"
+      ]
+    },
+    "Sagat": {
+      "home": "ZONING",
+      "exceptions": {},
+      "reason": "High and low Tiger Shots hold the opponent out and the Tiger Uppercut meets the jump; his KESSEN sheet says his shots hold the opponent at range.",
+      "sources": [
+        "crates/sf-engine/src/moves.rs (SF1+ registry)",
+        "crates/sf-engine/src/fair_cpu/cast.rs",
+        "docs/design/sf-kessen-kit-sagat.md section 1",
+        "frame_data find USF4 Sagat High Tiger Shot (FAT USF4FrameData.json @ 33cda6dabc: startup 11, -5 on block)",
+        "docs/design/2026-11-03-bonus-roster-by-lore-design.md (Gou took his eye)"
+      ]
+    },
+    "Evil Ryu": {
+      "home": "RUSHDOWN",
+      "exceptions": {},
+      "reason": "The Ryu who scarred Sagat with the Satsui no Hado: a high-offense glass cannon with a teleport, and his KESSEN sheet says he wins by breaking the guard.",
+      "sources": [
+        "docs/design/2026-11-08-bonus-challengers-wave-1-design.md section on Evil Ryu",
+        "docs/design/sf-kessen-kit-evil-ryu.md section 1",
+        "docs/design/2026-11-03-bonus-roster-by-lore-design.md (wave 1 tie)"
+      ]
+    },
+    "M. Bison": {
+      "home": "RUSHDOWN",
+      "exceptions": {},
+      "reason": "The Shadaloo dictator who recruited the beaten Sagat: fast walk, plus-on-block Double Knee Press, chip from the Psycho Crusher; the wave 1 design calls him relentless.",
+      "sources": [
+        "docs/design/2026-11-08-bonus-challengers-wave-1-design.md section on M. Bison",
+        "crates/sf-engine/src/moves/challengers.rs (BISON_SF1, BISON_SF1_PLUS)",
+        "docs/design/2026-11-03-bonus-roster-by-lore-design.md"
+      ]
+    },
+    "Gou": {
+      "home": "ZONING",
+      "exceptions": {},
+      "reason": "Dan's father, dead since 1977, who took Sagat's eye: his design says the Fair CPU plays him as a patient zoner who rushes in, with the Kyoha-ken ki blast and the rushing kick.",
+      "sources": [
+        "docs/design/2026-12-12-gou-and-dan-1987-design.md sections 5 and 9",
+        "docs/research/gou-and-dan-1987-sources.md",
+        "docs/design/2026-11-03-bonus-roster-by-lore-design.md"
+      ]
+    },
+    "Dan": {
+      "home": "RUSHDOWN",
+      "exceptions": {},
+      "reason": "The earnest, angry son out after Sagat with half-learned moves: his design says the Fair CPU plays him all-in and reckless, using the short Gadoken close.",
+      "sources": [
+        "docs/design/2026-12-12-gou-and-dan-1987-design.md sections 2 and 9",
+        "docs/research/gou-and-dan-1987-sources.md",
+        "docs/design/2026-11-03-bonus-roster-by-lore-design.md"
+      ]
+    },
+    "Gouken": {
+      "home": "TURTLE",
+      "exceptions": {},
+      "reason": "Ryu and Ken's master, who took the killing intent out of the art: his design says the Fair CPU plays a patient counter-fighter, with angled Gohadoken and Kongoshin reads.",
+      "sources": [
+        "docs/design/2026-12-12-gouken-and-akuma-1987-design.md sections 3, 5 and 9",
+        "docs/research/gouken-and-akuma-1987-sources.md (cites capcom.co.jp/sf4/gouken.html via web.archive.org; not re-fetched)"
+      ]
+    },
+    "Akuma": {
+      "home": "RUSHDOWN",
+      "exceptions": {},
+      "reason": "Gouken's brother who took the art to its end: his design says the Fair CPU plays a relentless rushdown with air fireballs and teleports.",
+      "sources": [
+        "docs/design/2026-12-12-gouken-and-akuma-1987-design.md sections 5 and 9",
+        "docs/research/gouken-and-akuma-1987-sources.md (cites capcom.co.jp/sf4/gouki.html via web.archive.org; not re-fetched)"
+      ]
+    },
+    "Goutetsu": {
+      "home": "FOOTSIES",
+      "exceptions": {},
+      "reason": "The stern old teacher of perfect basics with the fewest specials: his design says the Fair CPU plays him patient and exact, whiff-punishing and anti-airing on reaction.",
+      "sources": [
+        "docs/design/2026-12-12-goutetsu-1987-design.md sections 1, 5 and 9",
+        "docs/research/goutetsu-1987-sources.md"
+      ]
+    },
+    "Chun-Li": {
+      "home": "FOOTSIES",
+      "exceptions": {},
+      "reason": "Fast walk, Super Turbo's long normals and wall jump, and two stances after Gen and Lee to switch between; her palm strike doesn't fly in 1987, so she wins at mid range.",
+      "sources": [
+        "docs/design/2026-12-12-chun-li-1987-design.md section 4",
+        "docs/design/2026-11-09-bonus-challengers-wave-2-design.md item 6",
+        "docs/research/chun-li-1987-look-sources.md"
+      ]
+    },
+    "Guile": {
+      "home": "ZONING",
+      "exceptions": {},
+      "reason": "Ken's brother-in-law and the premier charge zoner: Sonic Boom with a fast recovery and an invulnerable Flash Kick.",
+      "sources": [
+        "docs/design/2026-11-09-bonus-challengers-wave-2-design.md item 7 and its 2026-12-12 amendment",
+        "docs/design/2026-11-03-bonus-roster-by-lore-design.md"
+      ]
+    },
+    "Dhalsim": {
+      "home": "ZONING",
+      "exceptions": {},
+      "reason": "A yoga master whose limbs reach half the screen: Yoga Fire, Yoga Blast against jumps and a teleport out.",
+      "sources": [
+        "docs/design/2026-11-09-bonus-challengers-wave-2-design.md item 8 and its 2026-12-12 amendment",
+        "docs/design/2026-11-03-bonus-roster-by-lore-design.md (Retsu's friend)"
+      ]
+    },
+    "Oro": {
+      "home": "TURTLE",
+      "exceptions": {},
+      "reason": "A hermit over 140 who fights with one arm bound inside his gi: an old master who waits and punishes, with the Nichirin Shou orb and the Niou Riki grab up close.",
+      "sources": [
+        "docs/design/2026-11-09-bonus-challengers-wave-2-design.md item 9",
+        "docs/design/2026-11-03-bonus-roster-by-lore-design.md (Retsu knew him)"
+      ]
+    },
+    "Dorai": {
+      "home": "TURTLE",
+      "exceptions": {},
+      "reason": "Chun-Li's father and Gen's old friend, heavy and planted with a slow walk: his design says the Fair CPU plays him patient, planted and punishing.",
+      "sources": [
+        "docs/design/2026-12-12-dorai-1987-design.md sections 2, 5 and 9",
+        "docs/research/dorai-1987-look-sources.md (cites game.capcom.com/cfn/sfv/column/122153; not re-fetched)"
+      ]
+    },
+    "Guy": {
+      "home": "RUSHDOWN",
+      "exceptions": {},
+      "reason": "Final Fight's Bushinryu hero: Hayagake sprint with stop, slide and overhead, Hozanto through fireballs, and an air throw.",
+      "sources": [
+        "docs/design/2026-11-09-bonus-challengers-wave-3-design.md Group 1, item 1",
+        "docs/design/2026-11-03-bonus-roster-by-lore-design.md"
+      ]
+    },
+    "Cody": {
+      "home": "FOOTSIES",
+      "exceptions": {},
+      "reason": "The Final Fight hero, in prison stripes by Alpha 3: Bad Stone along the ground, Ruffian Kick and the knife stance are tools for mid range, with the Criminal Upper against jumps.",
+      "sources": [
+        "docs/design/2026-11-09-bonus-challengers-wave-3-design.md Group 1, item 2",
+        "docs/design/2026-11-03-bonus-roster-by-lore-design.md"
+      ]
+    },
+    "Rolento": {
+      "home": "RUSHDOWN",
+      "exceptions": {},
+      "reason": "A Final Fight boss with the Patriot Circle rekka, Mekong Delta roll and baton pogo: mobile pressure and mix-ups.",
+      "sources": [
+        "docs/design/2026-11-09-bonus-challengers-wave-3-design.md Group 2, item 5",
+        "docs/design/2026-11-03-bonus-roster-by-lore-design.md"
+      ]
+    },
+    "Sodom": {
+      "home": "GRAPPLER",
+      "exceptions": {},
+      "reason": "A Final Fight boss with the Butsumetsu Buster 360 grab and the Daikyo Burning drag. The maintainer ruled on 2026-12-15 that he keeps his command grab in the 1987 style, so he is a grappler there too.",
+      "sources": [
+        "docs/design/2026-11-09-bonus-challengers-wave-3-design.md Group 2, item 6",
+        "docs/design/2026-12-12-dorai-1987-design.md section 5 ('Raw SF1 has no throws for anyone')",
+        "docs/design/2026-11-03-bonus-roster-by-lore-design.md"
+      ]
+    },
+    "Rose": {
+      "home": "ZONING",
+      "exceptions": {},
+      "reason": "Soul Power, built around her opposing Bison: Soul Spark from range, Soul Reflect against fireballs, Soul Throw against jumps.",
+      "sources": [
+        "docs/design/2026-11-09-bonus-challengers-wave-3-design.md Group 4, item 13",
+        "docs/design/2026-11-03-bonus-roster-by-lore-design.md"
+      ]
+    },
+    "Charlie Nash": {
+      "home": "ZONING",
+      "exceptions": {},
+      "reason": "On the Shadaloo investigation in all three Alpha games: Sonic Boom and Somersault Shell, with a faster-recovering boom than Guile's.",
+      "sources": [
+        "docs/design/2026-11-09-bonus-challengers-wave-3-design.md Group 4, item 14",
+        "docs/design/2026-11-03-bonus-roster-by-lore-design.md"
+      ]
+    },
+    "Mike Haggar": {
+      "home": "GRAPPLER",
+      "exceptions": {},
+      "reason": "The mayor at war with Mad Gear: Spinning Piledriver and an invulnerable Double Lariat. The maintainer ruled on 2026-12-15 that he keeps his command grab in the 1987 style, so he is a grappler there too.",
+      "sources": [
+        "docs/design/2026-11-09-bonus-challengers-wave-3-design.md Group 1, item 3",
+        "docs/design/2026-12-12-dorai-1987-design.md section 5 ('Raw SF1 has no throws for anyone')",
+        "docs/design/2026-11-03-bonus-roster-by-lore-design.md"
+      ]
+    },
+    "Zangief": {
+      "home": "GRAPPLER",
+      "exceptions": {},
+      "reason": "The Red Cyclone: the 44 px Spinning Piledriver, Double Lariat and Banishing Flat to walk through fireballs. The maintainer ruled on 2026-12-15 that he keeps his command grab in the 1987 style, so he is a grappler there too.",
+      "sources": [
+        "docs/design/2026-11-09-bonus-challengers-wave-3-design.md Group 3, item 9",
+        "docs/design/2026-12-12-dorai-1987-design.md section 5 ('Raw SF1 has no throws for anyone')",
+        "docs/design/2026-11-03-bonus-roster-by-lore-design.md"
+      ]
+    },
+    "Vega": {
+      "home": "FOOTSIES",
+      "exceptions": {},
+      "reason": "A Shadaloo agent whose claw gives long pokes, with the wall dive and backflip to reset the distance.",
+      "sources": [
+        "docs/design/2026-11-09-bonus-challengers-wave-3-design.md Group 4, item 15 and Pillar 2 B (claw reach)",
+        "docs/design/2026-11-03-bonus-roster-by-lore-design.md"
+      ]
+    },
+    "Balrog": {
+      "home": "RUSHDOWN",
+      "exceptions": {},
+      "reason": "A Shadaloo boxer: Dash Straight and Dash Low Smash carry him in, the Buffalo Headbutt passes fireballs.",
+      "sources": [
+        "docs/design/2026-11-09-bonus-challengers-wave-3-design.md Group 4, item 16",
+        "docs/design/2026-11-03-bonus-roster-by-lore-design.md"
+      ]
+    },
+    "Zeku": {
+      "home": "FOOTSIES",
+      "exceptions": {},
+      "reason": "Guy's old Bushin master, who can turn young mid-fight: the old form's Bushin Gram moves suit a measured mid-range game, the young form's Hozanto and Hayagake the push in.",
+      "sources": [
+        "docs/design/2026-11-09-bonus-challengers-wave-3-design.md Group 1, item 4 and Pillar 2 C",
+        "docs/design/2026-11-03-bonus-roster-by-lore-design.md"
+      ]
+    },
+    "Belger": {
+      "home": "ZONING",
+      "exceptions": {},
+      "reason": "Mad Gear's boss, Final Fight's final boss: Crossbow Shot on the ground and in the air, the chair ram to cross the screen.",
+      "sources": [
+        "docs/design/2026-11-09-bonus-challengers-wave-3-design.md Group 3, item 10",
+        "docs/design/2026-11-03-bonus-roster-by-lore-design.md"
+      ]
+    },
+    "Poison": {
+      "home": "ZONING",
+      "exceptions": {},
+      "reason": "Final Fight's Poison with the Aeolus Edge wave and a long whip, and Kissed By a Goddess against jumps.",
+      "sources": [
+        "docs/design/2026-11-09-bonus-challengers-wave-3-design.md Group 2, item 7",
+        "docs/design/2026-11-03-bonus-roster-by-lore-design.md"
+      ]
+    },
+    "Hugo": {
+      "home": "GRAPPLER",
+      "exceptions": {},
+      "reason": "Final Fight's Andore: Moonsault Press, the Shootdown Backbreaker air grab and an armoured lariat. The maintainer ruled on 2026-12-15 that he keeps his command grab in the 1987 style, so he is a grappler there too.",
+      "sources": [
+        "docs/design/2026-11-09-bonus-challengers-wave-3-design.md Group 2, item 8",
+        "docs/design/2026-12-12-dorai-1987-design.md section 5 ('Raw SF1 has no throws for anyone')",
+        "docs/design/2026-11-03-bonus-roster-by-lore-design.md"
+      ]
+    },
+    "Abigail": {
+      "home": "RUSHDOWN",
+      "exceptions": {},
+      "reason": "Final Fight's huge stage 5 boss: the armoured Nitro Charge run, the Abigail Punch flurry and the tire reflect.",
+      "sources": [
+        "docs/design/2026-11-09-bonus-challengers-wave-3-design.md Group 3, item 11",
+        "docs/design/2026-11-03-bonus-roster-by-lore-design.md"
+      ]
+    },
+    "Damnd": {
+      "home": "RUSHDOWN",
+      "exceptions": {},
+      "reason": "Final Fight's first boss, who kidnaps Jessica: he whistles up a Mad Gear thug from behind him and rams in with it.",
+      "sources": [
+        "docs/design/2026-11-09-bonus-challengers-wave-3-design.md Group 3, item 12 and Pillar 2 D",
+        "docs/design/2026-11-03-bonus-roster-by-lore-design.md"
+      ]
+    }
+  }
+}
