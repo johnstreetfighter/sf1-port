@@ -206,13 +206,18 @@ struct Seen {
 /// Fill meters would; recording the meter on both sides of the engine
 /// step still proves that the command pays its actual cost.
 fn watch(style: Style, stronger: bool, frames: u32, meter: Option<u8>, pad: fn(u32, &Percept) -> (u8, u8)) -> Option<Seen> {
+    watch_from_seed(1, style, stronger, frames, meter, pad)
+}
+
+/// [`watch`] over fights from seed `first_seed` on.
+fn watch_from_seed(first_seed: u64, style: Style, stronger: bool, frames: u32, meter: Option<u8>, pad: fn(u32, &Percept) -> (u8, u8)) -> Option<Seen> {
     data()?;
     Some(deep(move || {
         let mut s = Seen::default();
         let routes = book(style.fighter, style.revision, style.art);
         let route_count = routes.map_or(0, |b| b.routes.len());
         let art_slot = match style.art { Loadout::Art1 => 0x29, Loadout::Art2 => 0x2a, Loadout::Art3 => 0x2b, _ => unreachable!() };
-        let mut seed = 1;
+        let mut seed = first_seed;
         while s.frames < frames {
             let mut m = fight(style, stronger, 4, seed).unwrap();
             seed += 1;
@@ -414,7 +419,20 @@ fn selected_super_arts_are_spent_inside_real_routes() {
         let style = Style::third_strike(fighter, art);
         let b = book(fighter, style.revision, art).expect("a checked-in SF3 route book");
         assert!(b.routes.iter().any(|r| r.steps.iter().any(|s| s.name.starts_with("236236+"))), "{style:?} has a proven Super Art route");
-        let Some(s) = watch(style, true, 30_000, Some(u8::MAX), standing_pad) else { return };
+        let Some(mut s) = watch(style, true, 30_000, Some(u8::MAX), standing_pad) else { return };
+        // A Super Art route is one of several it picks from: 0 or 1 come up
+        // in 30,000 frames by the seeds' luck (#368). Up to three more
+        // windows of fights, from seeds of their own, until one does; none
+        // of them may use an unselected Super Art.
+        for first_seed in [101, 201, 301] {
+            if s.super_routes >= 1 && s.supers_in_routes >= 1 {
+                break;
+            }
+            let Some(more) = watch_from_seed(first_seed, style, true, 30_000, Some(u8::MAX), standing_pad) else { return };
+            s.super_routes += more.super_routes;
+            s.supers_in_routes += more.supers_in_routes;
+            s.wrong_art += more.wrong_art;
+        }
         eprintln!("{style:?}: {} Super Art routes, {} Super Art starts in them", s.super_routes, s.supers_in_routes);
         assert!(s.super_routes >= 1 && s.supers_in_routes >= 1, "{style:?} actually starts its selected Super Art while entering a route: {s:?}");
         assert_eq!(s.wrong_art, 0, "{style:?}: never uses an unselected Super Art");
