@@ -1,0 +1,347 @@
+//! The fingerprint harness (PS3, `#389`; spec `#386`, ADR-0035): what a
+//! Fair CPU's play looks like over many spars, counted from the frames.
+//!
+//! Each spar is a match on [`sf_engine::measure::sparring_machine`]: Player
+//! 2 is the Fair CPU being measured, playing its fighter and era style at
+//! the given level, and Player 1's pad is the scripted sparring partner
+//! below, the same partner the SC tests use. A spar ends with its match or
+//! after `frames`; the next starts from a new seed. Everything is counted
+//! from the frames as the CPU itself is shown them ([`perceive`]), on
+//! frames of a live round only.
+//!
+//! The counts, for the CPU:
+//! - **distance:** the sum of the gap between the two fighters' centres,
+//!   so `distance / live_frames` is the average;
+//! - **jumps:** jumps begun (the pre-jump crouch first drawn);
+//! - **throws:** throws begun (the 1987 throw move first drawn; an era
+//!   style's command throw drawn as a special is not counted here);
+//! - **projectiles:** its own projectiles that appeared on screen;
+//! - **pokes:** ground normals begun (an attack in a normal move, not in
+//!   the air), each new normal counted;
+//! - **guard_frames:** frames drawn in the standing or crouching guard;
+//! - **blocked:** its attacks the opponent was drawn guarding during, once
+//!   an attack;
+//! - **pressed_on:** of those, the ones after which it began another
+//!   attack or a throw within [`PRESS_WINDOW`] frames of the blocked
+//!   attack ending, which is its pressure after a blocked attack.
+//!
+//! These are approximations read once a frame, like the measuring run's.
+
+#![allow(dead_code)]
+
+use std::path::Path;
+use std::sync::{Arc, OnceLock};
+
+use sf_engine::combo::throw::THROW_MOVE;
+use sf_engine::data_bank::DataBank;
+use sf_engine::era::{Loadout, Revision};
+use sf_engine::fair_cpu::{perceive, Percept};
+use sf_engine::measure::{sparring_machine, MeasureSpec};
+use sf_engine::roster::TournamentFighter;
+use sf_engine::run::PowerOnMachine;
+use sf_video::art::{load_art_from, ArtSources};
+use sf_video::art_pack::ArtPack;
+use sf_video::callouts::Side;
+use sf_video::romset::load_assets;
+
+const ROMS: &str = "../../tools/reference/local/roms/sf";
+const PACK: &str = "../../assets/sf1-port-art";
+const MANIFEST: &str = "../../tools/reference/rom-manifest.json";
+const RECIPES: [&str; 11] = [
+    include_str!("../../../../art/recipes/ryu.json"),
+    include_str!("../../../../art/recipes/retsu.json"),
+    include_str!("../../../../art/recipes/geki.json"),
+    include_str!("../../../../art/recipes/joe.json"),
+    include_str!("../../../../art/recipes/mike.json"),
+    include_str!("../../../../art/recipes/lee.json"),
+    include_str!("../../../../art/recipes/gen.json"),
+    include_str!("../../../../art/recipes/birdie.json"),
+    include_str!("../../../../art/recipes/eagle.json"),
+    include_str!("../../../../art/recipes/adon.json"),
+    include_str!("../../../../art/recipes/sagat.json"),
+];
+const REVIEWS: [&str; 11] = [
+    include_str!("../../../../art/review/ryu.json"),
+    include_str!("../../../../art/review/retsu.json"),
+    include_str!("../../../../art/review/geki.json"),
+    include_str!("../../../../art/review/joe.json"),
+    include_str!("../../../../art/review/mike.json"),
+    include_str!("../../../../art/review/lee.json"),
+    include_str!("../../../../art/review/gen.json"),
+    include_str!("../../../../art/review/birdie.json"),
+    include_str!("../../../../art/review/eagle.json"),
+    include_str!("../../../../art/review/adon.json"),
+    include_str!("../../../../art/review/sagat.json"),
+];
+
+/// Frames after a blocked attack ends within which a new attack counts as
+/// pressing on.
+pub const PRESS_WINDOW: u32 = 40;
+
+const R: u8 = 1;
+const L: u8 = 2;
+const D: u8 = 4;
+const U: u8 = 8;
+const HP: u8 = 4;
+const HK: u8 = 32;
+
+/// The spars to play: the CPU's fighter and era style (revision and
+/// loadout), its opponent's
+/// fighter (the partner's pad plays him), the level (1 Easy to 4 Very
+/// Difficult), how many spars and the most frames of each, and the first
+/// seed.
+#[derive(Clone, Copy, Debug)]
+pub struct Spars {
+    pub fighter: TournamentFighter,
+    pub opponent: TournamentFighter,
+    pub revision: Revision,
+    pub loadout: Loadout,
+    pub level: u8,
+    pub spars: u32,
+    pub frames: u32,
+    pub seed: u64,
+}
+
+impl Spars {
+    /// `spars` mirrors of `fighter` in `revision`'s `loadout` at `level`,
+    /// up to 3,000 frames each, from seed 1.
+    pub fn mirror(fighter: TournamentFighter, (revision, loadout): (Revision, Loadout), level: u8, spars: u32) -> Self {
+        Spars { fighter, opponent: fighter, revision, loadout, level, spars, frames: 3_000, seed: 1 }
+    }
+}
+
+/// What the spars showed of the CPU. See the module docs for each count.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Fingerprint {
+    pub spars: u32,
+    pub live_frames: u32,
+    pub distance: u64,
+    pub jumps: u32,
+    pub throws: u32,
+    pub projectiles: u32,
+    pub pokes: u32,
+    pub guard_frames: u32,
+    pub blocked: u32,
+    pub pressed_on: u32,
+    /// Rounds the CPU's side ended with more health than the partner's.
+    pub rounds_won: u32,
+    pub rounds: u32,
+    /// A hash of every pad the CPU's side took, in order: two runs with the
+    /// same digest played the same.
+    pub digest: u64,
+}
+
+impl Fingerprint {
+    /// Average gap between the fighters' centres on live frames.
+    pub fn average_distance(&self) -> f64 {
+        self.distance as f64 / f64::from(self.live_frames.max(1))
+    }
+
+    /// `count` per minute (3,600 frames) of live round.
+    pub fn per_minute(&self, count: u32) -> f64 {
+        f64::from(count) * 3_600.0 / f64::from(self.live_frames.max(1))
+    }
+
+    /// Percent of live frames spent guarding.
+    pub fn guarding(&self) -> f64 {
+        f64::from(self.guard_frames) * 100.0 / f64::from(self.live_frames.max(1))
+    }
+
+    /// Percent of blocked attacks it pressed on after.
+    pub fn pressure(&self) -> f64 {
+        f64::from(self.pressed_on) * 100.0 / f64::from(self.blocked.max(1))
+    }
+}
+
+impl std::fmt::Display for Fingerprint {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "spars {} live {} avg-dist {:.1} jumps/min {:.2} throws/min {:.2} shots/min {:.2} pokes/min {:.2} guard% {:.1} \
+             pressure% {:.1} ({}/{}) rounds {}/{} digest {:016x}",
+            self.spars,
+            self.live_frames,
+            self.average_distance(),
+            self.per_minute(self.jumps),
+            self.per_minute(self.throws),
+            self.per_minute(self.projectiles),
+            self.per_minute(self.pokes),
+            self.guarding(),
+            self.pressure(),
+            self.pressed_on,
+            self.blocked,
+            self.rounds_won,
+            self.rounds,
+            self.digest,
+        )
+    }
+}
+
+/// The ROM and the data bank with the cast's player tables, loaded once.
+pub fn assets() -> Option<&'static (Arc<Vec<u8>>, Arc<DataBank>)> {
+    static ASSETS: OnceLock<Option<(Arc<Vec<u8>>, Arc<DataBank>)>> = OnceLock::new();
+    ASSETS
+        .get_or_init(|| {
+            if !Path::new(ROMS).is_dir() || !Path::new(PACK).is_dir() {
+                eprintln!("skipping: local ROM set or art pack not present");
+                return None;
+            }
+            let assets = load_assets(ROMS, MANIFEST).expect("local ROM set assembles");
+            let pack = ArtPack::open(Path::new(PACK)).expect("the art pack opens");
+            let art = load_art_from(&assets, &ArtSources { recipes: &RECIPES, reviews: Some(&REVIEWS), pack: Ok(&pack) })
+                .expect("the art loads");
+            let data = Arc::new(DataBank::build(&assets.maincpu, &art.catalogues));
+            Some((Arc::new(assets.maincpu), data))
+        })
+        .as_ref()
+}
+
+/// A whole match is deep in the translated program's calls.
+pub fn deep<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> T {
+    std::thread::Builder::new().stack_size(256 << 20).spawn(f).unwrap().join().unwrap()
+}
+
+/// One spar's machine: Player 2 the stronger Fair CPU, Player 1's pad the
+/// partner's.
+pub fn sparring(spars: &Spars, seed: u64) -> Option<PowerOnMachine> {
+    let (rom, data) = assets()?;
+    let spec = MeasureSpec {
+        fighters: [spars.opponent, spars.fighter],
+        styles: [(spars.revision, spars.loadout); 2],
+        difficulty: [spars.level; 2],
+        seed,
+        stronger: [false, true],
+    };
+    Some(sparring_machine(rom, Some(data.clone()), &spec).expect("the fight starts"))
+}
+
+fn toward(v: &Percept) -> u8 {
+    // `v` is the CPU's view: Player 1 is its `foe`.
+    if v.foe.x >= v.me.x { L } else { R }
+}
+
+fn away(v: &Percept) -> u8 {
+    R + L - toward(v)
+}
+
+/// The partner's pad: a few hundred frames each of walking in, standing,
+/// guarding low, sweeping, whiffing heavy punches, jumping in, a
+/// projectile motion and backing off (the SC tests' sparring pad).
+pub fn partner_pad(i: u32, v: &Percept) -> (u8, u8) {
+    let t = i % 300;
+    match (i / 300) % 8 {
+        0 => (toward(v), 0),
+        1 => (0, 0),
+        2 => (D | away(v), 0),
+        3 => if t % 40 < 3 { (D, HK) } else { (toward(v), 0) },
+        4 => if t % 45 < 3 { (0, HP) } else { (0, 0) },
+        5 => match t % 70 {
+            0..=2 => (U | toward(v), 0),
+            24..=26 => (0, HK),
+            _ => (0, 0),
+        },
+        6 => match t % 70 {
+            0..=2 => (D, 0),
+            3..=5 => (D | toward(v), 0),
+            6..=9 => (toward(v), HP),
+            _ => (0, 0),
+        },
+        _ => (away(v), 0),
+    }
+}
+
+fn step(m: &mut PowerOnMachine, (dirs, buttons): (u8, u8)) {
+    m.set_p1_direction(dirs & R != 0, dirs & L != 0, dirs & D != 0, dirs & U != 0);
+    m.set_p1_buttons(std::array::from_fn(|i| buttons & (1 << i) != 0));
+    m.step();
+}
+
+/// The counts over `spars`, with `setup` applied to each spar's machine
+/// before its first frame (to pick a style, say). `None` without the local
+/// ROM set and art pack. Call it on a deep stack ([`deep`]).
+pub fn fingerprint_with(spars: &Spars, setup: impl Fn(&mut PowerOnMachine)) -> Option<Fingerprint> {
+    let mut print = Fingerprint { digest: 0xcbf2_9ce4_8422_2325, ..Fingerprint::default() };
+    for n in 0..spars.spars {
+        let mut m = sparring(spars, spars.seed + u64::from(n) * 1_000)?;
+        setup(&mut m);
+        print.spars += 1;
+        let mut was: Option<Percept> = None;
+        // The attack being watched: whether it was blocked; and the frames
+        // since a blocked attack ended, while waiting for the next.
+        let mut blocked_now = false;
+        let mut since_blocked: Option<u32> = None;
+        let mut live = false;
+        let mut health = (0, 0);
+        for i in 0..spars.frames {
+            let v = perceive(m.state.frame, true, m.work_ram(), &m.state.objectram, Side::P2);
+            step(&mut m, partner_pad(i, &v));
+            if let Some((dirs, buttons)) = m.fair_cpu_pad() {
+                let bits = dirs.iter().chain(buttons.iter()).fold(0u64, |acc, &b| acc << 1 | u64::from(b));
+                print.digest = (print.digest ^ bits).wrapping_mul(0x100_0000_01b3);
+            }
+            let v = perceive(m.state.frame, true, m.work_ram(), &m.state.objectram, Side::P2);
+            if v.fighting != live {
+                if !v.fighting && live {
+                    print.rounds += 1;
+                    print.rounds_won += u32::from(health.0 > health.1);
+                }
+                live = v.fighting;
+                was = None;
+                blocked_now = false;
+                since_blocked = None;
+            }
+            if !v.fighting {
+                if m.match_over() {
+                    break;
+                }
+                continue;
+            }
+            health = (v.me.health, v.foe.health);
+            print.live_frames += 1;
+            print.distance += u64::from((v.foe.x - v.me.x).unsigned_abs());
+            print.guard_frames += u32::from(v.me.guarding());
+            let before = was.unwrap_or(v);
+            let new_move = was.is_none() || before.me.move_id != v.me.move_id;
+            let attack_began = v.me.attacking() && (!before.me.attacking() || new_move) && was.is_some();
+            if was.is_some() && matches!(v.me.move_id, 9..=0xb) && !before.me.jumping() {
+                print.jumps += 1;
+            }
+            if new_move && was.is_some() && v.me.move_id == THROW_MOVE {
+                print.throws += 1;
+            }
+            if was.is_some() && v.my_shot && !before.my_shot {
+                print.projectiles += 1;
+            }
+            if attack_began && v.me.normal() && !v.me.jumping() {
+                print.pokes += 1;
+            }
+            // Pressure after a blocked attack.
+            if attack_began {
+                if since_blocked.take().is_some() {
+                    print.pressed_on += 1;
+                }
+                blocked_now = false;
+            }
+            if v.me.attacking() && v.foe.guarding() && !blocked_now {
+                blocked_now = true;
+                print.blocked += 1;
+            }
+            if blocked_now && !v.me.attacking() {
+                blocked_now = false;
+                since_blocked = Some(0);
+            } else if let Some(n) = since_blocked.as_mut() {
+                *n += 1;
+                if *n > PRESS_WINDOW {
+                    since_blocked = None;
+                }
+            }
+            was = Some(v);
+        }
+    }
+    Some(print)
+}
+
+/// The counts over `spars` as the match settings stand.
+pub fn fingerprint(spars: &Spars) -> Option<Fingerprint> {
+    fingerprint_with(spars, |_| {})
+}
