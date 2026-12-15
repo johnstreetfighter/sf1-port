@@ -66,7 +66,7 @@ use crate::fighter::{P1_STRUCT, P2_STRUCT, WORK_BASE};
 use crate::front::cabinet::Players;
 use crate::front::fight::{Fight, FightDips, FightKind, FightSetup};
 use crate::roster::{PlayMode, RosterFighter, TournamentFighter};
-use crate::route_book::{self, bodies, health, tick, Action, Combo, Pad, Reach, Stance, RIGHT};
+use crate::route_book::{self, bodies, health, Action, Combo, Pad, Reach, Stance, RIGHT};
 use crate::run::PowerOnMachine;
 
 /// The distances a ground hit is searched from: touching, and the
@@ -93,11 +93,47 @@ pub struct Subject<'a> {
     /// Who is hit: Ryu by default ([`Subject::DEFENDER`]), in the attacker's
     /// style where he has it, otherwise in SF6.
     pub defender: TournamentFighter,
+    /// A fault a test plants in the engine: run after every frame the
+    /// searcher steps ([`plant_infinite`] is the infinite check's, CA4).
+    /// `None` for any real search.
+    pub plant: Option<Plant>,
 }
 
 impl Subject<'_> {
     /// The reference defender.
     pub const DEFENDER: TournamentFighter = TournamentFighter::Ryu;
+}
+
+/// A fault planted in the engine, run after each frame (see [`Subject::plant`]).
+pub type Plant = fn(&mut PowerOnMachine);
+
+thread_local! {
+    /// The plant of the search running on this thread.
+    static PLANT: std::cell::Cell<Option<Plant>> = const { std::cell::Cell::new(None) };
+}
+
+/// One frame with these pads, and any planted fault after it.
+fn tick(m: &mut PowerOnMachine, me: Pad, foe: Pad) {
+    route_book::tick(m, me, foe);
+    if let Some(plant) = PLANT.get() {
+        plant(m);
+    }
+}
+
+/// The infinite check's planted fault (CA4's test): while the defender is
+/// in hitstun, his hitstun never falls below 30 frames and the attacker is
+/// held 36 px from him, so a jab repeated in the corner combos forever.
+pub fn plant_infinite(m: &mut PowerOnMachine) {
+    if m.toggle_state().combo.hitstun[1] == 0 {
+        return;
+    }
+    let mut snapshot = m.save_snapshot();
+    let stun = &mut snapshot.toggle_state.combo.hitstun[1];
+    *stun = (*stun).max(30);
+    m.restore_snapshot(&snapshot);
+    let e = entity(m, P1_STRUCT);
+    let delta = (centre(m, P2_STRUCT) - 36) - centre(m, P1_STRUCT);
+    shift(m, e, delta);
 }
 
 /// The meters a moment starts with.
@@ -249,13 +285,7 @@ fn to_corner(m: &mut PowerOnMachine, foe: Pad) -> Result<(), String> {
 fn place(m: &mut PowerOnMachine, apart: i32, foe: Pad) -> Result<(), String> {
     let e = entity(m, P1_STRUCT);
     let delta = (centre(m, P2_STRUCT) - apart) - centre(m, P1_STRUCT);
-    let objects = &mut m.state.objectram;
-    let cells = (usize::from(objects[e + 0xc]) + 1) * (usize::from(objects[e + 0xd]) + 1);
-    for cell in 0..cells {
-        let at = e + cell * 0x40 + 6;
-        let raw = u16::from_be_bytes([objects[at], objects[at + 1]]);
-        objects[at..at + 2].copy_from_slice(&raw.wrapping_add_signed(delta as i16).to_be_bytes());
-    }
+    shift(m, e, delta);
     for _ in 0..8 {
         tick(m, (0, 0), foe);
     }
@@ -264,6 +294,17 @@ fn place(m: &mut PowerOnMachine, apart: i32, foe: Pad) -> Result<(), String> {
         return Err(format!("placed {apart} px apart, the fighters stood {now} apart"));
     }
     Ok(())
+}
+
+/// Every cell of the object at `e` moved `delta` px along x.
+fn shift(m: &mut PowerOnMachine, e: usize, delta: i32) {
+    let objects = &mut m.state.objectram;
+    let cells = (usize::from(objects[e + 0xc]) + 1) * (usize::from(objects[e + 0xd]) + 1);
+    for cell in 0..cells {
+        let at = e + cell * 0x40 + 6;
+        let raw = u16::from_be_bytes([objects[at], objects[at + 1]]);
+        objects[at..at + 2].copy_from_slice(&raw.wrapping_add_signed(delta as i16).to_be_bytes());
+    }
 }
 
 /// The object a fighter's structure at `fighter` draws.
@@ -529,10 +570,59 @@ fn what_it_does(base: &PowerOnMachine, action: &Action, stance: Stance) -> Optio
     (!moves.is_empty() || spent != [false; 2]).then_some((moves, spent, action.name.ends_with(" 1f")))
 }
 
+/// The camera's x in work RAM.
+const CAMERA: u32 = 0xffc00c;
+
+/// What makes two moments of a combo the same for the infinite check: each
+/// fighter's move, state, place on screen (so the wall is as near), pose
+/// (its boxes, relative to him) and facing; the defender's hitstun and
+/// the contact freeze; the projectiles out. Health, the combo count, the
+/// meters and the absolute position are left out.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct StateKey {
+    fighters: [Pose; 2],
+    hitstun: u8,
+    freeze: u8,
+    projectiles: usize,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Pose {
+    move_id: u8,
+    state: u8,
+    screen: (i32, i32),
+    facing_left: bool,
+    boxes: [(i32, i32, i32, i32); 4],
+}
+
+/// The state key of the frame `m` is at.
+pub fn state_key(m: &PowerOnMachine) -> StateKey {
+    let t = m.diagnostic_telemetry();
+    let ram = m.work_ram();
+    let at = (CAMERA - WORK_BASE) as usize;
+    let camera = i32::from(u16::from_be_bytes([ram[at], ram[at + 1]]));
+    let pose = |f: &crate::overlay::FighterTelemetry| {
+        let rel = |b: &crate::overlay::BoundingBox| (b.left - f.center_x, b.top - f.center_y, b.right - f.center_x, b.bottom - f.center_y);
+        let none = (0, 0, 0, 0);
+        Pose {
+            move_id: f.move_id,
+            state: f.state_byte,
+            screen: (f.center_x - camera, f.center_y),
+            facing_left: f.facing_left,
+            boxes: [rel(&f.pushbox), rel(&f.loose_hurtbox), rel(&f.tight_hurtbox), f.attack_hitbox.as_ref().map_or(none, rel)],
+        }
+    };
+    let combo = &m.toggle_state().combo;
+    StateKey { fighters: [pose(&t.p1), pose(&t.p2)], hitstun: combo.hitstun[1], freeze: combo.contact_freeze[1], projectiles: t.projectiles.len() }
+}
+
 /// A state of the search: the fight after some presses, at a hit.
 #[derive(Clone)]
 struct Node {
     after_pads: PowerOnMachine,
+    /// Each step's [`StateKey`] and the attacker's meters, on the frame its
+    /// hit landed.
+    keys: Vec<(StateKey, [u16; 2])>,
     since: usize,
     steps: Vec<FoundStep>,
     hits: u8,
@@ -578,6 +668,7 @@ fn expand(node: &Node, action: &Action, wait: usize, patience: usize, foe: Pad) 
     let mut combo = Combo::at(&m);
     let mut pads = Vec::new();
     let mut made = None;
+    let mut key = None;
     let script = std::iter::repeat_n((action.hold, 0), wait).map(|pad| (pad, false)).chain(action.pads.iter().map(|&pad| (pad, true)));
     for (pad, pressed) in script {
         tick(&mut m, pad, foe);
@@ -593,6 +684,7 @@ fn expand(node: &Node, action: &Action, wait: usize, patience: usize, foe: Pad) 
                 return None;
             }
             made = Some(produced(&m));
+            key = Some((state_key(&m), route_book::meters(&m)));
             break;
         }
     }
@@ -613,6 +705,7 @@ fn expand(node: &Node, action: &Action, wait: usize, patience: usize, foe: Pad) 
         }
         if combo.count > node.hits {
             made = Some(produced(&m));
+            key = Some((state_key(&m), route_book::meters(&m)));
         }
     }
     if combo.count != node.hits + 1 {
@@ -624,7 +717,9 @@ fn expand(node: &Node, action: &Action, wait: usize, patience: usize, foe: Pad) 
     let damage = node.health.saturating_sub(health(&m));
     let airborne = bodies(&m)[0].jumping();
     let ride = ride_out(&m, foe);
-    Some(Node { after_pads, since, steps, hits: combo.count, ride, health: node.health, damage, airborne })
+    let mut keys = node.keys.clone();
+    keys.push(key?);
+    Some(Node { after_pads, keys, since, steps, hits: combo.count, ride, health: node.health, damage, airborne })
 }
 
 /// How much searching to do.
@@ -634,12 +729,85 @@ pub struct Budget {
     pub nodes: usize,
     /// Prune by the frame-data pass (off only to check the pass).
     pub prune: bool,
+    /// Measure and keep the routes found (off: the infinite check, which
+    /// needs only the loops).
+    pub routes: bool,
 }
 
 impl Default for Budget {
     fn default() -> Budget {
-        Budget { nodes: 60, prune: true }
+        Budget { nodes: 60, prune: true, routes: true }
     }
+}
+
+/// How many more times a loop's cycle must combo, repeated, to be an
+/// infinite.
+pub const LOOP_REPEATS: usize = 10;
+
+/// An infinite: a route whose last steps (its cycle, from `from`) bring
+/// the fight back to the [`StateKey`] it had before them, with no meter
+/// spent, and which combo [`LOOP_REPEATS`] more times repeated.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Loop {
+    /// The moment it is found from, by [`Moment::name`].
+    pub moment: String,
+    pub steps: Vec<FoundStep>,
+    pub from: usize,
+}
+
+impl Loop {
+    /// The moves its cycle's hits come from, with their strengths, cut to
+    /// the shortest run that repeats to make it (a jab twice is a jab).
+    pub fn cycle(&self) -> Vec<(u8, u8)> {
+        let moves: Vec<(u8, u8)> = self.steps[self.from..].iter().map(|s| s.produced).collect();
+        let period = (1..=moves.len()).find(|&p| moves.len() % p == 0 && moves.chunks(p).all(|c| c == &moves[..p])).unwrap_or(moves.len());
+        moves[..period].to_vec()
+    }
+
+    /// Its presses, opener then cycle: `cr.LP, then repeat LP > LP (moment)`.
+    pub fn name(&self) -> String {
+        let names = |steps: &[FoundStep]| steps.iter().map(|s| s.name.as_str()).collect::<Vec<_>>().join(" > ");
+        let (opener, cycle) = self.steps.split_at(self.from);
+        let opener = if opener.is_empty() { String::new() } else { format!("{}, then ", names(opener)) };
+        format!("{opener}repeat {} ({})", names(cycle), self.moment)
+    }
+}
+
+/// The pads that play `steps` from the moment they start at.
+fn script(steps: &[FoundStep]) -> Vec<Pad> {
+    steps.iter().flat_map(|s| std::iter::repeat_n((s.hold, 0), usize::from(s.wait)).chain(s.pads.iter().copied())).collect()
+}
+
+/// Whether `steps`, played from `base` with their cycle (from `from`)
+/// repeated [`LOOP_REPEATS`] more times, combos every hit.
+fn loops_on(base: &PowerOnMachine, steps: &[FoundStep], from: usize, foe: Pad) -> bool {
+    let mut pads = script(steps);
+    for _ in 0..LOOP_REPEATS {
+        pads.extend(script(&steps[from..]));
+    }
+    let want = steps.len() + LOOP_REPEATS * (steps.len() - from);
+    let mut m = base.clone();
+    let mut combo = Combo::at(&m);
+    for pad in pads.into_iter().chain(std::iter::repeat_n((0, 0), 60)) {
+        tick(&mut m, pad, foe);
+        combo.follow(&m);
+        if combo.dropped {
+            return false;
+        }
+        if usize::from(combo.count) >= want {
+            return usize::from(combo.count) == want;
+        }
+    }
+    false
+}
+
+/// The infinite `node` ends, if its last hit came back to the state an
+/// earlier hit of its route had, with no meter spent since.
+fn infinite(base: &PowerOnMachine, moment: Moment, node: &Node, foe: Pad) -> Option<Loop> {
+    let (last, meters) = *node.keys.last()?;
+    let earlier = node.keys[..node.keys.len() - 1].iter().position(|(key, then)| *key == last && meters[0] >= then[0] && meters[1] >= then[1])?;
+    let from = earlier + 1;
+    loops_on(base, &node.steps, from, foe).then(|| Loop { moment: moment.name(), steps: node.steps.clone(), from })
 }
 
 /// What following up with one press did, over a whole search.
@@ -662,6 +830,8 @@ pub struct MomentSearch {
     /// Each press the search used, by name, with the moves it draws from
     /// the moment (and their strengths): what it does.
     pub draws: BTreeMap<String, Vec<(u8, u8)>>,
+    /// The infinites found (one per cycle of moves).
+    pub loops: Vec<Loop>,
     /// Waits the frame-data pass pruned, and branches the engine ran.
     pub pruned: u64,
     pub run: u64,
@@ -688,9 +858,20 @@ fn pads(node: &Node) -> usize {
     node.steps.iter().map(|s| s.pads.len()).sum()
 }
 
+/// Clears this thread's plant when a search ends.
+struct Unplant;
+
+impl Drop for Unplant {
+    fn drop(&mut self) {
+        PLANT.set(None);
+    }
+}
+
 /// Search one moment.
 pub fn search_moment(subject: &Subject, moment: Moment, actions: &[Action], budget: Budget, model: &HumanModel) -> MomentSearch {
-    let mut out = MomentSearch { moment, skipped: None, found: Vec::new(), tried: BTreeMap::new(), draws: BTreeMap::new(), pruned: 0, run: 0 };
+    let mut out = MomentSearch { moment, skipped: None, found: Vec::new(), tried: BTreeMap::new(), draws: BTreeMap::new(), loops: Vec::new(), pruned: 0, run: 0 };
+    PLANT.set(subject.plant);
+    let _unplant = Unplant;
     // Without meter a style with none plays as it does with: the
     // full-meter moment covers it.
     if moment.meter == Meter::Empty {
@@ -711,7 +892,7 @@ pub fn search_moment(subject: &Subject, moment: Moment, actions: &[Action], budg
     let stance = moment.stance;
     let foe = (stance.stick(), 0);
     let reach = moment.reach;
-    let root = Node { after_pads: base.clone(), since: 0, steps: Vec::new(), hits: 0, ride: 0, health: health(&base), damage: 0, airborne: false };
+    let root = Node { after_pads: base.clone(), keys: Vec::new(), since: 0, steps: Vec::new(), hits: 0, ride: 0, health: health(&base), damage: 0, airborne: false };
     let mut kinds = Vec::new();
     let live: Vec<&Action> = actions
         .iter()
@@ -782,6 +963,11 @@ pub fn search_moment(subject: &Subject, moment: Moment, actions: &[Action], budg
                     tried.run += 1;
                     let Some(child) = expand(node, action, wait, 45, foe) else { continue };
                     tried.carried += 1;
+                    if let Some(found) = infinite(&base, moment, &child, foe) {
+                        if !out.loops.iter().any(|l| l.cycle() == found.cycle()) {
+                            out.loops.push(found);
+                        }
+                    }
                     match next.iter_mut().find(|n| n.names() == child.names() && n.hits == child.hits) {
                         Some(same) if same.damage >= child.damage => {}
                         Some(same) => *same = child,
@@ -791,6 +977,9 @@ pub fn search_moment(subject: &Subject, moment: Moment, actions: &[Action], budg
             }
         }
         frontier = next;
+    }
+    if !budget.routes {
+        return out;
     }
     // One route per sequence of moves (the inputs that give the same moves
     // are one route to a player): the best ranked.
@@ -923,6 +1112,145 @@ pub fn search(subject: &Subject, actions: &[Action], budget: Budget, model: &Hum
         }
     });
     results.into_iter().map(|r| r.into_inner().unwrap().expect("every moment is searched")).collect()
+}
+
+/// Every fighter who can fight, in every style he can be picked in (the
+/// what-if styles too): the pairs the infinite check covers.
+pub fn styles() -> Vec<(RosterFighter, (Revision, Loadout))> {
+    let mut out = Vec::new();
+    for fighter in RosterFighter::ALL.into_iter().filter(|f| f.fight_host().is_some()) {
+        for family in crate::era::roster_listed_families(fighter, true) {
+            for revision in crate::era::roster_listed_revisions(fighter, family, true) {
+                for loadout in crate::era::loadouts(revision) {
+                    let fits = match fighter {
+                        RosterFighter::Tournament(t) => StylePick::for_revision(revision, loadout).available_for(t, true),
+                        RosterFighter::Bonus(_) => true,
+                    };
+                    if fits && !out.contains(&(fighter, (revision, loadout))) {
+                        out.push((fighter, (revision, loadout)));
+                    }
+                }
+            }
+        }
+    }
+    out
+}
+
+/// A fighter as the intended-loops list names him: `Ryu`, `EvilRyu`.
+pub fn fighter_name(fighter: RosterFighter) -> String {
+    match fighter {
+        RosterFighter::Tournament(t) => format!("{t:?}"),
+        RosterFighter::Bonus(b) => format!("{b:?}"),
+    }
+}
+
+/// A style as the intended-loops list names it: `Sf1Plus/Standard`.
+pub fn style_name((revision, loadout): (Revision, Loadout)) -> String {
+    format!("{revision:?}/{loadout:?}")
+}
+
+/// The loops the maintainer marks as intended
+/// (`tools/combo_search/intended-loops.json`): they pass the infinite
+/// check.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct IntendedLoops {
+    pub note: String,
+    pub loops: Vec<IntendedLoop>,
+}
+
+/// One intended loop: a fighter ([`fighter_name`]), a style ([`style_name`]), and
+/// the moves of its cycle with their strengths ([`Loop::cycle`]).
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct IntendedLoop {
+    pub fighter: String,
+    pub style: String,
+    pub cycle: Vec<(u8, u8)>,
+    /// Why it is intended, in the maintainer's words.
+    pub why: String,
+}
+
+/// Each loop found that the list does not mark as intended, named by
+/// fighter, style and route: the infinite check fails on any.
+pub fn unintended(found: &[(RosterFighter, (Revision, Loadout), Vec<Loop>)], intended: &IntendedLoops) -> Vec<String> {
+    let mut out = Vec::new();
+    for (fighter, style, loops) in found {
+        let mut named = Vec::new();
+        for l in loops {
+            // One failure per cycle for a fighter and style, from the first
+            // moment it was found in.
+            if named.contains(&l.cycle()) {
+                continue;
+            }
+            named.push(l.cycle());
+            let listed = intended.loops.iter().any(|i| i.fighter == fighter_name(*fighter) && i.style == style_name(*style) && i.cycle == l.cycle());
+            if !listed {
+                out.push(format!("{} in {}: {} loops on moves {:02x?}", fighter_name(*fighter), style_name(*style), l.name(), l.cycle()));
+            }
+        }
+    }
+    out
+}
+
+/// The loops found for each fighter and style, from each of `moments`,
+/// `threads` searches at a time; in the pairs' order, so a check repeats
+/// exactly. A search the engine panics in, or where no press draws a move
+/// (so nothing was searched), is named in the second list: the infinite
+/// check fails on those too. `plant` is [`Subject::plant`].
+#[allow(clippy::type_complexity)]
+pub fn find_loops(
+    rom: &[u8],
+    data: &Arc<DataBank>,
+    pairs: &[(RosterFighter, (Revision, Loadout))],
+    moments: &[Moment],
+    budget: Budget,
+    threads: usize,
+    plant: Option<Plant>,
+) -> (Vec<(RosterFighter, (Revision, Loadout), Vec<Loop>)>, Vec<String>) {
+    let work: Vec<(usize, Moment)> = (0..pairs.len()).flat_map(|p| moments.iter().map(move |&m| (p, m))).collect();
+    let next = std::sync::Mutex::new(0usize);
+    let results: Vec<std::sync::Mutex<Result<Vec<Loop>, String>>> = work.iter().map(|_| std::sync::Mutex::new(Ok(Vec::new()))).collect();
+    let actions = actions();
+    std::thread::scope(|scope| {
+        for _ in 0..threads.clamp(1, work.len().max(1)) {
+            // A whole fight is deep in the translated program's calls.
+            std::thread::Builder::new()
+                .stack_size(256 << 20)
+                .spawn_scoped(scope, || loop {
+                    let i = {
+                        let mut next = next.lock().unwrap();
+                        *next += 1;
+                        *next - 1
+                    };
+                    let Some(&(p, moment)) = work.get(i) else { break };
+                    let (fighter, style) = pairs[p];
+                    let subject = Subject { program_rom: rom, data: data.clone(), fighter, style, defender: Subject::DEFENDER, plant };
+                    let searched =
+                        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| search_moment(&subject, moment, &actions, budget, &HumanModel::elite())));
+                    let at = format!("{} in {} ({})", fighter_name(fighter), style_name(style), moment.name());
+                    *results[i].lock().unwrap() = match searched {
+                        // A fighter who draws no move was not searched at all.
+                        Ok(s) if s.draws.is_empty() => Err(format!("{at}: no press draws a move ({})", s.skipped.unwrap_or_default())),
+                        Ok(s) => Ok(s.loops),
+                        Err(e) => {
+                            let why = e.downcast_ref::<String>().cloned().or_else(|| e.downcast_ref::<&str>().map(|s| s.to_string())).unwrap_or_default();
+                            Err(format!("{at}: the engine panicked: {why}"))
+                        }
+                    };
+                })
+                .expect("a search thread starts");
+        }
+    });
+    let mut out: Vec<_> = pairs.iter().map(|&(f, s)| (f, s, Vec::new())).collect();
+    let mut problems = Vec::new();
+    for ((p, _), loops) in work.iter().zip(results) {
+        match loops.into_inner().unwrap() {
+            Ok(loops) => out[*p].2.extend(loops),
+            Err(why) => problems.push(why),
+        }
+    }
+    (out, problems)
 }
 
 /// The presses the searcher tries: every ground press of the route books

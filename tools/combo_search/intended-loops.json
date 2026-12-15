@@ -1,0 +1,4 @@
+{
+  "note": "Loops the maintainer marks as intended: they pass the infinite check (CA4, #373). Each names a fighter (as in the check's failures: Ryu, EvilRyu), a style (Revision/Loadout, such as Sf1Plus/Standard), the moves of its cycle with their strengths ([move id, strength], as the check prints them), and why it is intended. Add a loop only on the maintainer's word.",
+  "loops": []
+}

@@ -75,10 +75,10 @@ fn run() -> Result<(), String> {
     let art = sf_host::art::load_with_fallbacks(&assets, &[Path::new(ROMS)], &[Path::new("assets").to_path_buf()], &mut log)
         .ok_or("the art pack did not load")?;
     let data = Arc::new(DataBank::build_local(&assets.maincpu, &art.catalogues));
-    let subject = Subject { program_rom: &assets.maincpu, data, fighter: who, style, defender: Subject::DEFENDER };
+    let subject = Subject { program_rom: &assets.maincpu, data, fighter: who, style, defender: Subject::DEFENDER, plant: None };
 
     let started = Instant::now();
-    let searched = search(&subject, &actions(), Budget { nodes, prune: true }, &model, threads);
+    let searched = search(&subject, &actions(), Budget { nodes, ..Budget::default() }, &model, threads);
     let seconds = started.elapsed().as_secs_f64();
 
     let mut report = Vec::new();

@@ -3,8 +3,9 @@
 //!
 //! In SF1+ it re-finds every combo trial #355 gave Evil Ryu and M. Bison,
 //! from a ground hit, with no code that knows either fighter; and for
-//! Bison it shows what #346 asked: no special carries a combo on from his
-//! normals on his current table, though his specials do come out.
+//! Bison it settles what #346 asked: his charge specials come out but
+//! never combo, and his SF1+ Psycho Shot, Blast and Inferno cancel from
+//! his normals.
 
 use std::path::Path;
 use std::sync::Arc;
@@ -26,7 +27,7 @@ const MANIFEST: &str = "../../tools/reference/rom-manifest.json";
 /// The suite's budget: the trials are two presses, found before the
 /// budget cuts anything, so few states need going on from. The command
 /// searches with the default.
-const SUITE: Budget = Budget { nodes: 8, prune: true };
+const SUITE: Budget = Budget { nodes: 8, prune: true, routes: true };
 const RECIPES: [&str; 3] = [
     include_str!("../../../art/recipes/ryu.json"),
     include_str!("../../../art/recipes/evil-ryu.json"),
@@ -67,7 +68,7 @@ fn ground(challenger: BonusChallenger) -> Option<Vec<MomentSearch>> {
                 std::thread::Builder::new()
                     .stack_size(256 << 20)
                     .spawn_scoped(scope, move || {
-                        let subject = Subject { program_rom: rom, data, fighter: RosterFighter::Bonus(challenger), style: (Revision::Sf1Plus, Loadout::Standard), defender: Subject::DEFENDER };
+                        let subject = Subject { program_rom: rom, data, fighter: RosterFighter::Bonus(challenger), style: (Revision::Sf1Plus, Loadout::Standard), defender: Subject::DEFENDER, plant: None };
                         search_moment(&subject, moment, actions, SUITE, model)
                     })
                     .unwrap()
@@ -169,7 +170,7 @@ fn the_frame_data_pass_loses_no_route_and_a_search_repeats_exactly() {
             std::thread::Builder::new()
                 .stack_size(256 << 20)
                 .spawn_scoped(scope, move || {
-                    let subject = Subject { program_rom: rom, data, fighter: RosterFighter::Bonus(BonusChallenger::EvilRyu), style: (Revision::Sf1Plus, Loadout::Standard), defender: Subject::DEFENDER };
+                    let subject = Subject { program_rom: rom, data, fighter: RosterFighter::Bonus(BonusChallenger::EvilRyu), style: (Revision::Sf1Plus, Loadout::Standard), defender: Subject::DEFENDER, plant: None };
                     search_moment(&subject, moment, &sf_engine::combo_search::actions(), Budget { prune, ..SUITE }, &HumanModel::elite())
                 })
                 .unwrap()
@@ -205,7 +206,7 @@ fn bisons_charge_specials_come_out_after_a_charged_jab_but_never_combo() {
         .stack_size(256 << 20)
         .spawn(move || {
             use sf_engine::route_book::{replay, DOWN, LEFT, RIGHT, UP};
-            let subject = Subject { program_rom: &rom, data, fighter: RosterFighter::Bonus(BonusChallenger::Bison), style: (Revision::Sf1Plus, Loadout::Standard), defender: Subject::DEFENDER };
+            let subject = Subject { program_rom: &rom, data, fighter: RosterFighter::Bonus(BonusChallenger::Bison), style: (Revision::Sf1Plus, Loadout::Standard), defender: Subject::DEFENDER, plant: None };
             let charge = DOWN | LEFT;
             for (corner, stance) in [(false, Stance::Standing), (true, Stance::Standing), (true, Stance::Crouching)] {
                 let base = sf_engine::combo_search::start(&subject, Moment { reach: Reach::Ground, apart: Some(36), corner, stance, meter: Meter::Full }).unwrap();
