@@ -185,13 +185,6 @@ impl Level {
         }
     }
 
-    /// How close an opponent walking in must come for it to answer him as
-    /// a throw threat: a throw's range, the ground a walk covers while the
-    /// CPU's focused delay passes, and a little more.
-    const fn throw_engage(self) -> i16 {
-        46 + self.reaction() as i16 + 8
-    }
-
     /// Extra frames before a motion special given in answer to something
     /// seen (Infil: motions are the slowest answers).
     pub const fn special_cost(self) -> usize {
@@ -270,6 +263,53 @@ impl Level {
     /// own initiative (SC11, `#203`; [`Tuning::drive_kept`]).
     pub const fn drive_kept(self) -> u16 {
         Tuning::of(self).drive_kept
+    }
+}
+
+/// The frame of a forward jump (it lasts about 47, its peak near the 21st)
+/// at which an anti-air meets it low.
+const ANTI_AIR_MEET: u32 = 32;
+
+/// The CPU's reaction delays and the timings that follow from them, each
+/// formula in one place: what a CPU plays at is its level's
+/// ([`Delays::of`]) unless its [`Context`] is given others (the rating
+/// ladder's versions, CA1 `#370`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Delays {
+    /// Frames from a frame being shown to its inputs answering it
+    /// ([`Level::reaction`]).
+    pub reaction: u32,
+    /// The stronger play's slower delay, for anything but its focus
+    /// ([`Level::unfocused_reaction`]).
+    pub unfocused: u32,
+}
+
+impl Delays {
+    /// The delays `level` plays at.
+    pub const fn of(level: Level) -> Delays {
+        Delays { reaction: level.reaction(), unfocused: level.unfocused_reaction() }
+    }
+
+    /// How close an opponent walking in must come for it to answer him as
+    /// a throw threat: a throw's range, the ground a walk covers while the
+    /// CPU's focused delay passes, and a little more.
+    pub const fn throw_engage(self) -> i16 {
+        46 + self.reaction as i16 + 8
+    }
+
+    /// How close an opponent walking in keeps a guard held against a throw
+    /// (`throw_engage`'s reckoning from a step closer).
+    pub const fn guard_throw_range(self) -> i16 {
+        48 + self.reaction as i16 + 8
+    }
+
+    /// The frames to wait before an anti-air whose input and start-up take
+    /// `lead`, chosen `late` frames after the jump was first seen, so it
+    /// meets the jump low ([`ANTI_AIR_MEET`] frames in); `None` when there
+    /// is no time left for it.
+    pub const fn anti_air_wait(self, lead: u32, late: u32) -> Option<u16> {
+        let spent = lead + self.reaction + late;
+        if spent > ANTI_AIR_MEET { None } else { Some((ANTI_AIR_MEET - spent) as u16) }
     }
 }
 
@@ -789,6 +829,9 @@ pub struct Context {
     /// unless a tuner or the rating ladder gives another
     /// ([`Context::with_tuning`]).
     pub tune: Tuning,
+    /// The delays it reacts at: its level's unless it is given others
+    /// ([`Context::with_delays`]).
+    pub delays: Delays,
     pub kit: Kit,
     era: Option<Tactics>,
     /// Under `standard_high_low_block` the crouching guard stops standing
@@ -856,6 +899,7 @@ impl Context {
         Context {
             level,
             tune: Tuning::of(level),
+            delays: Delays::of(level),
             kit,
             era: None,
             standard_block: toggles.standard_high_low_block,
@@ -952,6 +996,12 @@ impl Context {
     /// [`Context::with_era_tuned`].
     pub fn with_tuning(mut self, tune: Tuning) -> Self {
         self.tune = tune;
+        self
+    }
+
+    /// The context reacting at `delays` instead of its level's.
+    pub fn with_delays(mut self, delays: Delays) -> Self {
+        self.delays = delays;
         self
     }
 
@@ -1682,7 +1732,7 @@ impl FairCpu {
     }
 
     /// The pad for step `step` (the machine's frame count once it has
-    /// stepped), decided from the percept `ctx.level.reaction()` frames old.
+    /// stepped), decided from the percept `ctx.delays.reaction` frames old.
     /// `in_fight` is whether a round is being fought now; outside one the
     /// CPU lets go of everything.
     pub fn press(&mut self, step: u32, in_fight: bool, ctx: &Context) -> u16 {
@@ -1720,8 +1770,8 @@ impl FairCpu {
         } else {
             ctx
         };
-        let delay = ctx.level.reaction();
-        let view = step.checked_sub(delay).and_then(|f| self.shown(f, step, ctx.level, stronger));
+        let delay = ctx.delays.reaction;
+        let view = step.checked_sub(delay).and_then(|f| self.shown(f, step, ctx.delays, stronger));
         let pad = match view {
             Some((view, action_frame)) if in_fight && view.fighting => {
                 // The first round's start is a new match, in every mode:
@@ -1733,7 +1783,7 @@ impl FairCpu {
                 let before = if stronger && self.last_view.frame == view.frame - 1 && self.last_view.frame != 0 {
                     Some(self.last_view)
                 } else {
-                    self.shown(view.frame - 1, step - 1, ctx.level, stronger).map(|(b, _)| b)
+                    self.shown(view.frame - 1, step - 1, ctx.delays, stronger).map(|(b, _)| b)
                 }
                 .filter(|b| b.fighting);
                 self.action_frame = action_frame;
@@ -1814,13 +1864,13 @@ impl FairCpu {
     /// focus is the one it holds as it decides: an action it comes to watch
     /// for, or one before its focus showing, can show before the slower
     /// delay.
-    fn shown(&self, frame: u32, step: u32, level: Level, stronger: bool) -> Option<(Percept, u32)> {
+    fn shown(&self, frame: u32, step: u32, delays: Delays, stronger: bool) -> Option<(Percept, u32)> {
         let mut view = self.seen(frame)?;
         if !stronger {
             return Some((view, frame));
         }
-        let engage = level.throw_engage();
-        let from = step.saturating_sub(level.unfocused_reaction()) + 1;
+        let engage = delays.throw_engage();
+        let from = step.saturating_sub(delays.unfocused) + 1;
         let mut hidden_from = None;
         for f in from.max(1)..=frame {
             let (Some(v), Some(b)) = (self.seen(f), self.seen(f - 1)) else { continue };
@@ -1887,7 +1937,7 @@ impl FairCpu {
         if !self.seeded {
             // Seeded from the fight itself: the same fight, the same seed.
             let mut seed = 0x9e37_79b9_7f4a_7c15u64 ^ u64::from(view.frame);
-            for v in [view.me.x, view.foe.x, view.me.health as i16, view.foe.health as i16, ctx.level.reaction() as i16] {
+            for v in [view.me.x, view.foe.x, view.me.health as i16, view.foe.health as i16, ctx.delays.reaction as i16] {
                 seed = seed.rotate_left(13) ^ (v as u16 as u64).wrapping_mul(0x100_0000_01b3);
             }
             self.rng = Rng(seed | 1);
@@ -3129,7 +3179,7 @@ impl FairCpu {
                 && !view.foe.reacting()
                 && (view.dist() <= 48
                     || (view.foe.move_id == 2
-                        && view.dist() <= 48 + (ctx.level.reaction() as i16) + 8));
+                        && view.dist() <= ctx.delays.guard_throw_range()));
             let clear = if threat.is_some() || throw_threat {
                 0
             } else {
@@ -3248,13 +3298,14 @@ impl FairCpu {
             // A jump answered late is met that much sooner after it is
             // chosen.
             let late = if missed { late } else { 0 };
-            if missed && lead + level.reaction() + late > 32 {
+            let wait = ctx.delays.anti_air_wait(lead, late);
+            if missed && wait.is_none() {
                 // Too late for that answer to meet him before he lands
                 // (a Shoryuken begun then comes out after he is down): it
                 // guards instead.
                 return Some(self.plan_for(Choice::Guard, step, view, ctx, true));
             }
-            let wait = 32u32.saturating_sub(lead + level.reaction() + late) as u16;
+            let wait = wait.unwrap_or(0);
             return Some(Plan { kind: PlanKind::Await { choice, wait }, ..Plan::default() });
         }
         // A projectile thrown.
@@ -3384,7 +3435,7 @@ impl FairCpu {
             && !foe.reacting()
             && foe.move_id == 2
         {
-            let engage = level.throw_engage();
+            let engage = ctx.delays.throw_engage();
             if dist <= engage
                 && (was.move_id != 2 || before.dist() > engage)
                 && self.rng.chance(t.guard)
@@ -5709,6 +5760,58 @@ mod tests {
                 assert!(f >= shown + level.reaction(), "{preset:?} {level:?}: answered on {f}, shown on {shown}");
             }
         }
+    }
+
+    /// CA1 (`#370`): a context's delays are its level's unless it is given
+    /// others, and each timing that follows from them keeps its formula.
+    #[test]
+    fn its_delays_are_its_levels_and_the_timings_follow_them() {
+        for level in [Level::Easy, Level::Normal, Level::Hard, Level::VeryHard] {
+            let d = Delays::of(level);
+            assert_eq!(ctx(level).delays, d);
+            assert_eq!((d.reaction, d.unfocused), (level.reaction(), level.unfocused_reaction()));
+            assert_eq!(d.throw_engage(), 46 + level.reaction() as i16 + 8);
+            assert_eq!(d.guard_throw_range(), 48 + level.reaction() as i16 + 8);
+            for lead in [7, 12, 16] {
+                for late in [0, 3, 9] {
+                    let spent = lead + level.reaction() + late;
+                    let wait = d.anti_air_wait(lead, late);
+                    assert_eq!(wait.is_none(), spent > 32, "{level:?} {lead} {late}");
+                    assert_eq!(wait.unwrap_or(0), 32u32.saturating_sub(spent) as u16);
+                }
+            }
+        }
+    }
+
+    /// The first frame two CPUs' pads differ when one is shown an attack
+    /// on frame 61 (as `nothing_seen_more_recently_than_the_delay_changes_the_pad`).
+    fn first_answer(c: &Context) -> u32 {
+        let mut a = FairCpu::new();
+        for f in 1..=40 {
+            a.observe(percept(f, body(360)));
+        }
+        for f in 41..=60 {
+            a.press(f, true, c);
+            a.observe(percept(f, body(360)));
+        }
+        let mut b = a;
+        let attack = Body { move_id: 0x10, state: 0xc2, ..body(360) };
+        for f in 61..61 + 120 {
+            if a.press(f, true, c) != b.press(f, true, c) {
+                return f;
+            }
+            a.observe(percept(f, body(360)));
+            b.observe(percept(f, attack));
+        }
+        panic!("the attack never changed the pad");
+    }
+
+    #[test]
+    fn a_context_given_slower_delays_answers_no_sooner_than_them() {
+        let normal = ctx(Level::Normal);
+        assert!(first_answer(&normal) < 61 + 33, "at its own delay it answers before 33 frames");
+        let slow = normal.with_delays(Delays { reaction: 33, unfocused: 40 });
+        assert!(first_answer(&slow) >= 61 + 33, "answered on {}", first_answer(&slow));
     }
 
     #[test]
