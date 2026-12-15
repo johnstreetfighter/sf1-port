@@ -2859,17 +2859,24 @@ fn a_route_is_cut_at_a_marked_point_into_a_throw_that_lands_as_he_comes_out_of_h
     let book = book(TournamentFighter::Ryu, Revision::Sf6, Loadout::Standard).unwrap();
     let mut all = Vec::new();
     let mut routes = 0;
-    // The first eight starts, and on through the rest of the twenty until
-    // four throw resets after a hit are in hand (#368: the first eight held
-    // three at the 15/24 delays).
+    // The first eight starts, and on through the rest of the twenty, and up
+    // to two more windows of twenty, until four throw resets after a hit
+    // are in hand (#368: the first eight held three at the 15/24 delays,
+    // and the twenty two once a reset walks in while it waits to see the
+    // hit).
     let hit_throws = |all: &[ResetSeen]| all.iter().filter(|r| r.kind == Some(ResetKind::Throw) && r.hit && r.run.pads.iter().any(|&(_, b)| b != 0)).count();
-    for (k, m) in starts_from(true, 4, &HOVER_STARTS).into_iter().enumerate() {
-        if k >= 8 && hit_throws(&all) >= 4 {
-            break;
+    let mut k = 0;
+    'windows: for window in 0..3 {
+        let idle: Vec<u32> = HOVER_STARTS.iter().map(|&i| i + window * 2251).collect();
+        for m in starts_from(true, 4, &idle) {
+            if k >= 8 && hit_throws(&all) >= 4 {
+                break 'windows;
+            }
+            k += 1;
+            let (seen, entered) = resets_seen(&mut m.clone(), 12_000, true, standing_in_reach());
+            all.extend(seen);
+            routes += entered;
         }
-        let (seen, entered) = resets_seen(&mut m.clone(), 12_000, true, standing_in_reach());
-        all.extend(seen);
-        routes += entered;
     }
     if !roms_present() {
         return;
