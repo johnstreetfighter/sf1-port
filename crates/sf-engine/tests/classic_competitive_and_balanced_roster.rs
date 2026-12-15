@@ -23,7 +23,7 @@ use sf_engine::config::{CoreToggles, MatchConfig, RulesetPreset};
 use sf_engine::fight_reader::LandedHit;
 use sf_engine::front::cabinet::flow_position;
 use sf_engine::front::pause::short_preset_name;
-use sf_engine::front::settings::{rows, Row, Settings, SettingsScreen, Tab};
+use sf_engine::front::settings::{rows, rows_for, Row, Settings, SettingsScreen, Tab};
 use sf_engine::front::{FrameInputs, GameSession, Transition};
 use sf_engine::netplay::config_hash;
 use sf_engine::roster::{BanFormat, MenuInput, PlayMode, TournamentFighter};
@@ -461,7 +461,9 @@ fn settings_shows_the_four_switches_beside_the_others_and_not_the_folded_two() {
         assert!(at("HIGH LOW BLOCK") < at(l) && at(l) < at("DIFFICULTY"), "{l}");
     }
     assert!(at("MODERN PENALTY") < at("DIFFICULTY"));
-    assert_eq!(labels.len(), 1 + 21 + 2 + 2 + 1, "PRESET, 21 switches, P1 and P2 CPU STYLE, DIFFICULTY, ROUND TIME, RESET TAB");
+    assert_eq!(labels.len(), 1 + 21 + 2 + 1, "PRESET, 21 switches, DIFFICULTY, ROUND TIME, RESET TAB");
+    // The stronger play's switch on adds P1 and P2 CPU STYLE (PS3, `#389`).
+    assert_eq!(rows_for(Tab::Gameplay, true).len(), labels.len() + 2);
 }
 
 #[test]

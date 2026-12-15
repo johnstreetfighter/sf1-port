@@ -938,13 +938,25 @@ impl Row {
     }
 }
 
-/// The rows of `tab`, top to bottom.
+/// The rows of `tab`, top to bottom, as they show with the stronger play's
+/// developer switch off ([`rows_for`]).
 pub fn rows(tab: Tab) -> Vec<Row> {
+    rows_for(tab, false)
+}
+
+/// The rows of `tab`, top to bottom. P1 CPU STYLE and P2 CPU STYLE (PS3,
+/// `#389`) show only with the stronger play's developer switch on
+/// (`stronger_cpu`): until the stronger play ships, the menus are as they
+/// were (spec `#386`). Hidden, their stored values are kept.
+pub fn rows_for(tab: Tab, stronger_cpu: bool) -> Vec<Row> {
     let mut rows = match tab {
         Tab::Gameplay => {
             let mut r = vec![Row::Preset];
             r.extend((0..TOGGLES.len()).map(Row::Toggle));
-            r.extend([Row::CpuStyle(0), Row::CpuStyle(1), Row::Difficulty, Row::RoundTime]);
+            if stronger_cpu {
+                r.extend([Row::CpuStyle(0), Row::CpuStyle(1)]);
+            }
+            r.extend([Row::Difficulty, Row::RoundTime]);
             r
         }
         Tab::Roster => vec![
@@ -1049,6 +1061,9 @@ pub struct SettingsScreen {
     auto_pads: [Option<usize>; 2],
     entry: Option<NetplayEntry>,
     value_motion: Vec<(Row, ValueMotion)>,
+    /// The stronger play's developer switch, as the session has it: the
+    /// CPU STYLE rows show only with it on ([`rows_for`]).
+    stronger_cpu: bool,
 }
 
 /// The look drawn this run: `chosen` (the settings' `crt_look`), or `OFF`
@@ -1075,7 +1090,20 @@ impl SettingsScreen {
             auto_pads: [None, None],
             entry: None,
             value_motion: Vec::new(),
+            stronger_cpu: false,
         }
+    }
+
+    /// Builder: the stronger play's developer switch, as the session has
+    /// it. On, the Gameplay tab shows P1 CPU STYLE and P2 CPU STYLE.
+    pub fn with_stronger_cpu(mut self, on: bool) -> Self {
+        self.stronger_cpu = on;
+        self
+    }
+
+    /// The rows of `tab` as this screen shows them.
+    pub fn rows(&self, tab: Tab) -> Vec<Row> {
+        rows_for(tab, self.stronger_cpu)
     }
 
     /// Builder: the look that failed to load this run, if any (the
@@ -1190,7 +1218,7 @@ impl SettingsScreen {
 
     /// The row under the cursor.
     pub fn row(&self) -> Row {
-        rows(self.tab())[self.cursor[self.tab]]
+        self.rows(self.tab())[self.cursor[self.tab]]
     }
 
     /// The row's name as drawn.
@@ -1468,10 +1496,13 @@ impl SettingsScreen {
         match self.tab() {
             Tab::Gameplay => {
                 let roster = self.config.roster;
+                // Hidden CPU STYLE rows keep what they hold.
+                let cpu_styles = if self.stronger_cpu { defaults.cpu_styles } else { self.config.cpu_styles };
                 self.config = MatchConfig {
                     roster,
                     p1_scheme: self.config.p1_scheme,
                     p2_scheme: self.config.p2_scheme,
+                    cpu_styles,
                     ..defaults
                 };
             }
@@ -1532,7 +1563,7 @@ impl SettingsScreen {
     }
 
     fn move_cursor(&mut self, delta: isize) -> bool {
-        let rows = rows(self.tab());
+        let rows = self.rows(self.tab());
         let n = rows.len() as isize;
         let mut at = self.cursor[self.tab] as isize;
         for _ in 0..n {
@@ -1728,7 +1759,7 @@ impl SettingsScreen {
         let row = self.row();
         let before = match (self.typing(), input) {
             (_, MenuInput::Confirm) | (false, MenuInput::Left | MenuInput::Right) => {
-                rows(self.tab()).into_iter()
+                self.rows(self.tab()).into_iter()
                     .map(|row| (row, super::draw::fit(&self.full_value(row), self.value_cells(row))))
                     .collect::<Vec<_>>()
             }
@@ -1797,7 +1828,7 @@ impl SettingsScreen {
             }
             col += name.len() + 1;
         }
-        let rows = rows(self.tab());
+        let rows = self.rows(self.tab());
         let cursor = self.cursor[self.tab];
         let top = cursor.saturating_sub(VISIBLE_ROWS - 1).min(rows.len().saturating_sub(VISIBLE_ROWS));
         for (line, (i, row)) in rows.iter().enumerate().skip(top).take(VISIBLE_ROWS).enumerate() {
@@ -1937,10 +1968,12 @@ mod cpu_style_tests {
     use super::*;
     use crate::fair_cpu::PlayStyle;
 
+    /// The Gameplay tab with the stronger play's switch on, the cursor on
+    /// `row`.
     fn at(row: Row) -> SettingsScreen {
-        let mut screen = SettingsScreen::open(MatchConfig::default(), Settings::default());
+        let mut screen = SettingsScreen::open(MatchConfig::default(), Settings::default()).with_stronger_cpu(true);
         screen.tab = 0;
-        screen.cursor[0] = rows(Tab::Gameplay).iter().position(|&candidate| candidate == row).unwrap();
+        screen.cursor[0] = rows_for(Tab::Gameplay, true).iter().position(|&candidate| candidate == row).unwrap();
         screen
     }
 
@@ -1948,7 +1981,7 @@ mod cpu_style_tests {
     /// tab and start at HOME.
     #[test]
     fn the_cpu_style_rows_sit_beside_difficulty_and_start_at_home() {
-        let gameplay = rows(Tab::Gameplay);
+        let gameplay = rows_for(Tab::Gameplay, true);
         let difficulty = gameplay.iter().position(|&row| row == Row::Difficulty).unwrap();
         assert_eq!(gameplay[difficulty - 2..difficulty], [Row::CpuStyle(0), Row::CpuStyle(1)]);
         let screen = at(Row::CpuStyle(0));
@@ -1970,14 +2003,35 @@ mod cpu_style_tests {
         assert_eq!(screen.config.cpu_styles, [PlayStyle::Home; 2], "it wraps, and P1's is untouched");
         screen.apply_at(MenuInput::Left, 10);
         assert_eq!(screen.value(Row::CpuStyle(1)), "GRAPPLER");
-        screen.cursor[0] = rows(Tab::Gameplay).iter().position(|&row| row == Row::CpuStyle(0)).unwrap();
+        screen.cursor[0] = rows_for(Tab::Gameplay, true).iter().position(|&row| row == Row::CpuStyle(0)).unwrap();
         screen.apply_at(MenuInput::Right, 11);
         assert_eq!(screen.config.cpu_styles, [PlayStyle::Rushdown, PlayStyle::Grappler]);
         screen.cursor[0] = 0;
         screen.apply_at(MenuInput::Right, 12);
         assert_eq!(screen.config.cpu_styles, [PlayStyle::Rushdown, PlayStyle::Grappler], "PRESET keeps them");
-        screen.cursor[0] = rows(Tab::Gameplay).iter().position(|&row| row == Row::ResetTab).unwrap();
+        screen.cursor[0] = rows_for(Tab::Gameplay, true).iter().position(|&row| row == Row::ResetTab).unwrap();
         screen.apply_at(MenuInput::Confirm, 13);
         assert_eq!(screen.config.cpu_styles, [PlayStyle::Home; 2]);
+    }
+
+    /// With the stronger play's switch off the menus are as they were
+    /// (spec `#386`): no CPU STYLE row shows, walking the tab never lands
+    /// on one, and the stored styles are kept, RESET TAB included.
+    #[test]
+    fn the_cpu_style_rows_are_hidden_with_the_switch_off_and_keep_their_values() {
+        let off = rows(Tab::Gameplay);
+        assert!(!off.iter().any(|row| matches!(row, Row::CpuStyle(_))), "{off:?}");
+        assert_eq!(off.len() + 2, rows_for(Tab::Gameplay, true).len());
+        let mut config = MatchConfig::default();
+        config.cpu_styles = [PlayStyle::Zoning, PlayStyle::Turtle];
+        let mut screen = SettingsScreen::open(config, Settings::default());
+        screen.tab = 0;
+        for frame in 0..off.len() as u32 * 2 {
+            assert!(!matches!(screen.row(), Row::CpuStyle(_)));
+            screen.apply_at(MenuInput::Down, frame);
+        }
+        screen.cursor[0] = off.iter().position(|&row| row == Row::ResetTab).unwrap();
+        screen.apply_at(MenuInput::Confirm, 100);
+        assert_eq!(screen.config.cpu_styles, [PlayStyle::Zoning, PlayStyle::Turtle]);
     }
 }

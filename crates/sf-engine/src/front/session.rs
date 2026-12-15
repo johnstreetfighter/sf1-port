@@ -2506,7 +2506,8 @@ impl GameSession {
                             {
                                 let mut screen = SettingsScreen::open(self.config, self.settings.clone())
                                     .with_looks(self.looks.clone())
-                                    .with_failed_look(self.failed_look.clone());
+                                    .with_failed_look(self.failed_look.clone())
+                                    .with_stronger_cpu(self.stronger_cpu);
                                 screen.set_display(self.display);
                                 screen.set_pad_names(self.pad_names.0.clone(), self.pad_names.1);
                                 screen
