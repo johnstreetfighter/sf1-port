@@ -18,8 +18,9 @@
 //! it is not.
 //!
 //! **Which focus.** A game plan step sets it from what the step does
-//! ([`step_focus`]); outside a game plan the situation sets it
-//! ([`situation_focus`]).
+//! ([`step_focus`]); outside a game plan its play style's default focus
+//! does, and with none (HOME) the situation ([`situation_focus`]; PS3,
+//! `#389`, [`super::style`]).
 
 use super::game::{knocked_down, Act, Step};
 use super::{Choice, Percept, Situation};
