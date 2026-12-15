@@ -148,7 +148,7 @@ At a guessing point, the CPU chooses between several good options on purpose. Ex
 - Every style's numbers are tunable data, held in the same tunable data the CA work sets up (CA5, #374).
 - *(Claude's call, after the builder check.)* Each style has one shared set of numbers, and a fighter may have his own adjustments to a style where the tuner needs them, as Birdie's zoning will. The strength band is per fighter: at a level, each of his styles rates within the band of his own HOME.
 - *(Claude's call.)* The motion-speed numbers are not tuner knobs. The maintainer sets them before any strength tuning, because every style's tuning, and the combo searcher's labels, depend on them.
-- The rating ladder (CA1) rates each style at each level. The tuner (CA4) tunes them until every style sits in its level's strength band.
+- The rating ladder (CA1) rates each style at each level. The tuner (CA6, #375) tunes them until every style sits in its level's strength band.
 - The SC win gates still hold for HOME at every level.
 - **The top levels** *(the maintainer, 2026-12-15)*:
   - Very Hard plays styles, mixes and drifts, with every style in one strength band, even if that holds HOME a little below the ceiling its delays allow.
@@ -169,7 +169,7 @@ At a guessing point, the CPU chooses between several good options on purpose. Ex
 ## Release *(the maintainer, 2026-12-15)*
 
 - The stronger play is still behind its developer switch, off by default. Everything here is built behind that same switch.
-- Mixing and round state can start now. Equal strength waits for the rating ladder (CA1, done) and the tuner (CA4).
+- Mixing and round state can start now. Equal strength waits for the rating ladder (CA1, done) and the tuner (CA6, #375).
 - It all ships in one CPU version bump (ADR-0025), when the stronger play is switched on for everyone. Until then, Arcade and the CPU STYLE row behave as today with the switch off.
 
 ## Constraints
