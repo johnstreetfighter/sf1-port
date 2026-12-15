@@ -297,6 +297,18 @@ _Avoid_: read, prediction, Focus Attack (the SF4 mechanic)
 What the Fair CPU has noted during a match about what its opponent does in recurring spots. It starts empty every match.
 _Avoid_: learning, profile, player model
 
+**Play style**:
+The lasting intent a Fair CPU plays with: the range it wants, how much it attacks, risks, throws and waits. One of HOME, RUSHDOWN, ZONING, FOOTSIES, TURTLE and GRAPPLER; a style is an intent, so any fighter can play any style with his own tools.
+_Avoid_: profile (see Habit memory), personality, AI mode, era style (a ruleset's)
+
+**Home style**:
+The play style a fighter plays when none is picked, from his kit and lore: every CPU in Arcade and Ranked plays it.
+_Avoid_: default style, main style
+
+**Round posture**:
+The stance the life lead, the time left and the round count set for a Fair CPU: protect a lead, chase a deficit, or neither. It outranks the play style.
+_Avoid_: mode, phase, situation (the moment's judgment), game plan
+
 **Preset line**:
 The edition name that every framed front-end screen showed at its foot, naming the active ruleset preset. The maintainer dropped it on 2026-11-07. Settings' `PRESET` row shows the active preset, and so does Training's pause box.
 _Avoid_: status bar, footer, version line

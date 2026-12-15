@@ -1,6 +1,6 @@
 # CPU play styles: a Fair CPU that plays like a person
 
-Status: draft for the maintainer's approval, 2026-12-15.
+Status: approved by the maintainer, 2026-12-15. Recorded in ADR-0035.
 
 Research: [Claude](../research/2026-12-15-fighting-game-ai-strategy-and-replays-claude.md), [Gemini](../research/2026-12-15-fighting-game-ai-strategy-and-replays-gemini.md), [Gemini follow-up on input speed and play styles](../research/2026-12-15-input-speed-and-play-styles-gemini.md).
 
@@ -38,7 +38,7 @@ These would make the project a failure even if it technically worked:
 - **Costumes, not people.** Styles that differ only on paper, so that a blind player can't tell them apart.
 - **Picking an easier CPU by picking a style.** Choosing TURTLE must not quietly make the CPU a pushover.
 - **Flip-flopping.** A CPU that changes style every few seconds reads as random, not as a person.
-- **Changing who a fighter is with the difficulty.** Easy rushdown Ken is still rushdown, only slower and sloppier.
+- **Changing who a fighter is with the difficulty.** Easy rushdown Ken is still rushdown, only slower and sloppier. Every level starts a match in the fighter's style; only the evidence of the match moves him off it, further at higher levels.
 
 ## How we'll know it worked
 
@@ -95,19 +95,19 @@ How the numbers weight the scorer and the game plans is left to the builder (see
 
 - Each tournament fighter, what-if fighter and bonus challenger has one home style.
 - It holds across every era style, unless an era style's kit clearly calls for another. That decision is made per fighter in the cast table.
-- Claude drafts the cast table from each fighter's kit and lore, and the maintainer approves it.
+- Claude drafts the cast table from each fighter's kit and lore, on a review page: each fighter's proposed home style, his era-style exceptions and a one-line reason. The maintainer approves or changes each, before any tuning *(grilled, 2026-12-15)*.
 - A fighter added later gets his home style in his own design.
 
 ### Where styles are chosen
 
 - **Arcade:** every CPU plays its home style. There's no menu.
-- **Local and Training:** a **CPU STYLE** row offers the six styles, defaulting to HOME. *(Claude's call: it sits beside DIFFICULTY on the Gameplay tab and applies to every CPU side in those modes.)*
+- **Local and Training:** **P1 CPU STYLE** and **P2 CPU STYLE** rows offer the six styles, each defaulting to HOME, so two CPUs can fight in different styles *(grilled, 2026-12-15)*. *(Claude's call: they sit beside DIFFICULTY on the Gameplay tab.)*
 - **Online CPU matches and Ranked (ADR-0025):** HOME only. *(Claude's call, after the builder check: no style choice there, so a CPU entry stays fighter × level, the matchmaking schema doesn't change, and a weak style can't farm Ranked wins.)* The style is still part of the recorded match settings, so the recording checker replays it.
 
 ### The order of authority
 
 From the top:
-1. **The round's state.** Life lead, time left and round count set a posture.
+1. **The round posture** (the round's state). Life lead, time left and round count set a posture.
    - When the CPU is well ahead late in a round, it protects the lead: more guarding, anti-airing and backing off, and fewer risks.
    - When it's behind with time running out, it must go in.
    - When it's level, its style rules.
@@ -116,7 +116,9 @@ From the top:
 2. **The style.** This is its home style, or the one the player picked.
 3. **Drift.** Within the style, the CPU leans toward what's been working against this opponent and away from what hasn't. It drifts back when that changes.
    - Drift has inertia: a change needs evidence over several exchanges and holds for a while.
-   - Higher difficulty levels notice sooner. No level changes the style itself.
+   - Drift lasts the whole match, carrying across its rounds, and starts fresh at the next match, like the habit memory *(grilled, 2026-12-15)*.
+   - Higher difficulty levels notice sooner. No level changes the style a fighter starts with.
+   - How far drift may go scales by level *(grilled, 2026-12-15)*. At Easy it's bounded: the fighter leans partway toward what works but always reads as his style. Each level up allows more. At Very Hard it's unbounded: a rushdown Ken who keeps getting stuffed may become a full zoner, as a strong human would adapt. Superhuman has no drift (ADR-0034, ADR-0035).
 
 The habit memory keeps doing its job inside all of this: it reads the opponent, not the CPU's style.
 
@@ -126,6 +128,7 @@ At a guessing point, the CPU chooses between several good options on purpose. Ex
 - It picks among its strong options with weights, not "best score plus a little noise".
 - It keeps a short memory of what it has done itself at each kind of guessing point, and leans away from repeating it, so a human can't learn one answer.
 - The style tilts the weights: GRAPPLER throws more at a guessing point, TURTLE guards more on its own wake-up.
+- Mixing scales by level *(grilled, 2026-12-15)*: Easy stays fairly readable, because learning a CPU's habits is how a newer player wins; each level up mixes more and tracks its own habits better.
 
 ### Input speed and mistakes by difficulty
 
@@ -160,7 +163,7 @@ At a guessing point, the CPU chooses between several good options on purpose. Ex
   - the zoner's projectile traps;
   - the turtle's wait-and-punish.
 - **The thresholds of the round-state posture and the drift's inertia,** within the rules above, tuned by the ladder.
-- **The exact fingerprint counts,** and how far apart the styles must be to pass the machine check.
+- **The exact fingerprint counts,** and how far apart the styles must be to pass the machine check. Because drift at the higher levels may carry a fighter out of his style, the counts should be taken where drift can't blur them, such as early in matches or with drift held off.
 - **The order of the work,** as long as each step keeps the suite and the SC gates green. A sensible order: mixing and round state first, then the style layer with HOME only, then the five other styles, then input speed.
 
 ## Release *(the maintainer, 2026-12-15)*
