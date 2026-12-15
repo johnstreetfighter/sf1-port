@@ -787,7 +787,8 @@ mod tests {
     /// Every value a built-in look's own file sets names a parameter of the
     /// shaders it reaches, and the look starts at that value: a misspelt
     /// name would be silently ignored (LK2, #381). Pass settings
-    /// (`shaders`, `scale_type0` and the like) are not parameters.
+    /// (`shaders`, `scale_type0` and the like) and textures (the names in
+    /// `textures`, with their `_linear` and such) are not parameters.
     #[test]
     fn every_value_a_built_in_look_sets_is_a_real_parameter() {
         let pass_key = |k: &str| {
@@ -799,10 +800,17 @@ mod tests {
             let path = repo_shaders().join(b.preset);
             let text = std::fs::read_to_string(&path).unwrap();
             let params = parameters(&path).unwrap_or_else(|e| panic!("{}: {e}", b.name));
-            for line in text.lines().map(str::trim).filter(|l| !l.starts_with('#') && l.contains('=')) {
-                let (key, value) = line.split_once('=').unwrap();
-                let (key, value) = (key.trim(), value.trim().trim_matches('"'));
-                if pass_key(key) {
+            let lines: Vec<(&str, &str)> = text
+                .lines()
+                .map(str::trim)
+                .filter(|l| !l.starts_with('#') && l.contains('='))
+                .map(|l| l.split_once('=').unwrap())
+                .map(|(k, v)| (k.trim(), v.trim().trim_matches('"')))
+                .collect();
+            let textures: Vec<&str> = lines.iter().filter(|(k, _)| *k == "textures").flat_map(|(_, v)| v.split(';')).map(str::trim).collect();
+            let texture_key = |k: &str| textures.iter().any(|t| k == *t || k.strip_prefix(t).is_some_and(|rest| rest.starts_with('_')));
+            for &(key, value) in &lines {
+                if pass_key(key) || texture_key(key) {
                     continue;
                 }
                 let param = params.iter().find(|p| p.id == key).unwrap_or_else(|| panic!("{}: {key} is not a parameter", b.name));

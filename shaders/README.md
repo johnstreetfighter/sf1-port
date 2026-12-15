@@ -5,7 +5,7 @@ These are the shader files behind the game's built-in looks (ticket #204, spec #
 - **Source:** https://github.com/libretro/slang-shaders
 - **Pinned commit:** `53deb2efcb79f4fc3e94e9602d5974b4b64e8f94` (2026-11-02, "Precompute one_x in Maister NTSC vertex stage (#979)")
 - **Layout:** the upstream paths are kept as they are (`crt/`, `blurs/`, `include/`), so every `#reference`, `shaderN`, texture and `#include` resolves exactly as it does upstream. Nothing is renamed or edited. Every file keeps its own header.
-- **Scope:** only the files the presets below reach, followed through `#reference`, `shaderN`, textures and LUTs, and `#include` (107 files, about 1.6 MB, plus the three Royale text files below). The Guest PAL preset's five files were added on 2026-12-15 for PAL TV (LK2, #381), from the same commit, each checked against upstream's git blob hash. LK4 (#383) added 18 more the same way: crt-beans RGB (16, with its `LICENSE`) for HOME COMPUTER and monoCRT (2) for GREEN MONITOR.
+- **Scope:** only the files the presets below reach, followed through `#reference`, `shaderN`, textures and LUTs, and `#include` (107 files, about 1.6 MB, plus the three Royale text files below). The Guest PAL preset's five files were added on 2026-12-15 for PAL TV (LK2, #381), from the same commit, each checked against upstream's git blob hash. LK4 (#383) added 18 more the same way: crt-beans RGB (16, with its `LICENSE`) for HOME COMPUTER and monoCRT (2) for GREEN MONITOR. LK5 (#384) added 7 for HANDHELD LCD: upstream's PSP preset (`presets/handheld-plus-color-mod/lcd-grid-v2-psp-color-motionblur.slangp`) and its closure.
 
 ## Presets
 
@@ -18,6 +18,7 @@ These are the shader files behind the game's built-in looks (ticket #204, spec #
 | `crt/crt-guest-advanced-pal.slangp` | Guest advanced with the PAL passes | 22 |
 | `crt/crt-beans-rgb.slangp` | crt-beans, clean RGB | 15 |
 | `crt/monoCRT.slangp` | monoCRT, one pass | 2 |
+| `presets/handheld-plus-color-mod/lcd-grid-v2-psp-color-motionblur.slangp` | PSP LCD: response time, colour LUTs, LCD grid, PSP colour | 7 |
 | `crt/crt-royale.slangp` | CRT-Royale, full (with `blurs/shaders/royale`) | 38 |
 | `crt/crt-royale-fast.slangp` | CRT-Royale, fast (with `blurs/shaders/royale`) | 19 |
 | `crt/crt-geom.slangp` | crt-geom | 2 |
@@ -40,8 +41,11 @@ The counts are each preset's own closure; the presets share files (`include/`, t
 | `looks/480i-tv.slangp` | `480i TV` | `#reference`s Guest advanced, blended interlacing (LK3, #382) |
 | `looks/home-computer.slangp` | `HOME COMPUTER` | `#reference`s crt-beans RGB (LK4, #383) |
 | `looks/green-monitor.slangp` | `GREEN MONITOR` | `#reference`s monoCRT, green (LK4, #383) |
+| `looks/handheld-lcd.slangp` | `HANDHELD LCD` | upstream's PSP preset pass for pass, its last pass our `looks/handheld-lcd/psp-color-lean.slang` (LK5, #384) |
 
-`looks/curved-tube/crt-geom-lean.slang` is the one modified shader here: a copy of `crt/shaders/crt-geom.slang` (GPL v2-or-later, header kept) with the mask patterns that build a lookup table per pixel cut out, because through librashader's wgpu runtime they made the whole shader run at about 3 fps. Its header says what changed and when. The vendored original is untouched.
+`looks/curved-tube/crt-geom-lean.slang` is one of the two modified shaders here: a copy of `crt/shaders/crt-geom.slang` (GPL v2-or-later, header kept) with the mask patterns that build a lookup table per pixel cut out, because through librashader's wgpu runtime they made the whole shader run at about 3 fps. Its header says what changed and when. The vendored original is untouched.
+
+`looks/handheld-lcd/psp-color-lean.slang` is the second: a copy of `handheld/shaders/color/psp-color.slang` (public domain) that picks its colour matrix in the fragment stage, because upstream passes a matrix between stages and sets a global from a uniform at file scope, both of which wgpu's shader validator rejects. The colours are the same; its header says what changed.
 
 ## Licenses
 
@@ -54,6 +58,9 @@ Read from the files' own headers on 2026-11-04.
 | crt-geom (`crt/shaders/crt-geom.slang`) | GPL v2-or-later (header: "version 2 of the License, or (at your option) any later version") |
 | crt-beans (`crt/shaders/crt-beans/`) | MIT, upstream's `LICENSE` kept beside it; its `blue_noise.png` is CC0 (credited in `crt/crt-beans-rgb.slangp`) |
 | monoCRT (`crt/shaders/monoCRT.slang`) | public domain (header: "license: public domain") |
+| PSP colour (`handheld/shaders/color/psp-color.slang`, its LUTs in `handheld/shaders/color/lut/`) | public domain (header: "License: Public domain") |
+| LCD response time (`motionblur/shaders/response-time.slang`) | GPL v2-or-later (header) |
+| cgwg's LCD grid (`handheld/shaders/lcd-cgwg/lcd-grid-v2.slang`) and the two-LUT pass (`reshade/shaders/LUT/multiLUT.slang`) | no licence header |
 | Shared `include/*.h` (blur-functions, gamma-management, quad-pixel-communication, special-functions) | MIT (header in each) |
 | Royale blur passes (`blurs/shaders/royale/`) and Royale's `src-fast/special-functions.h` | MIT (header in each) |
 
