@@ -967,7 +967,26 @@ fn smoke(args: &[String]) -> i32 {
     // `--sharp` runs the sweep with `CRT LOOK` off (the look is what costs
     // the headroom). Without the sweep, the delay is checked at the only
     // cap above 0, the sharp picture's (with a look the cap is 0).
-    smoke_window(&source, sweep, !sweep || args.iter().any(|a| a == "--sharp"), &mut report);
+    // `--look <id>` checks only that built-in look, beside ARCADE CABINET
+    // for comparison: the speed check for a new look (LK1, #380).
+    let looks = match args.iter().position(|a| a == "--look").map(|i| args.get(i + 1)) {
+        None => (0..shaders::BUILT_IN.len()).collect(),
+        Some(id) => {
+            let at = |id: &str| shaders::BUILT_IN.iter().position(|b| b.id == id);
+            match id.and_then(|id| at(id)) {
+                Some(look) => {
+                    let arcade = at(sf_engine::front::settings::DEFAULT_LOOK).expect("ARCADE CABINET is built in");
+                    if look == arcade { vec![arcade] } else { vec![arcade, look] }
+                }
+                None => {
+                    let ids: Vec<&str> = shaders::BUILT_IN.iter().map(|b| b.id).collect();
+                    eprintln!("--look takes a built-in look's id: {}", ids.join(", "));
+                    return 2;
+                }
+            }
+        }
+    };
+    smoke_window(&source, sweep, !sweep || args.iter().any(|a| a == "--sharp"), looks, &mut report);
 
     let scratch = std::env::temp_dir().join(format!("sf1-port-smoke-{}", std::process::id()));
     let app = scratch.join("app").join("sf1-port");
@@ -1106,6 +1125,9 @@ struct SmokeWindow {
     sweep: bool,
     /// The delay stage runs with the sharp picture.
     sharp: bool,
+    /// The built-in looks checked, as indexes into [`shaders::BUILT_IN`]:
+    /// all of them, or with `--look <id>` that look and ARCADE CABINET.
+    looks: Vec<usize>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -1137,7 +1159,7 @@ impl SmokeWindow {
     fn want(&mut self, index: Option<usize>) {
         self.event = None;
         self.look = index.and_then(|i| {
-            let b = &shaders::BUILT_IN[i];
+            let b = &shaders::BUILT_IN[self.looks[i]];
             look_request(&self.catalogue, b.id)
         });
     }
@@ -1145,13 +1167,13 @@ impl SmokeWindow {
     /// After the look at `index` in fullscreen: the next one's pacing, or
     /// back to windowed after the last.
     fn next_look(&mut self, index: usize, window: &WindowState) {
-        if index + 1 < shaders::BUILT_IN.len() {
+        if index + 1 < self.looks.len() {
             self.want(Some(index + 1));
             self.next(SmokeStage::LookLoad(index + 1), window);
         } else {
             // Then sharp at the largest frame delay, or each delay in turn
             // when sweeping (through `ARCADE CABINET` unless `--sharp`).
-            let arcade = shaders::BUILT_IN.iter().position(|b| b.id == sf_engine::front::settings::DEFAULT_LOOK);
+            let arcade = self.looks.iter().position(|&b| shaders::BUILT_IN[b].id == sf_engine::front::settings::DEFAULT_LOOK);
             self.want(if self.sharp { None } else { arcade });
             self.start = None;
             self.delay_ms = if self.sweep { 0 } else { u32::from(FRAME_DELAY_CAP_MS) };
@@ -1216,13 +1238,13 @@ impl Driver for SmokeWindow {
                 self.next(SmokeStage::Looks(0), window);
             }
             SmokeStage::Looks(i) if self.event.is_some() || waited >= LOOK_LOAD_LIMIT => {
-                let name = shaders::BUILT_IN[i].name;
+                let name = shaders::BUILT_IN[self.looks[i]].name;
                 self.checks.push(match self.event.take() {
                     Some(LookEvent::Loaded { took, .. }) => (true, format!("look {name} loads ({:.2} s)", took.as_secs_f64())),
                     Some(LookEvent::Failed { error, .. }) => (false, format!("look {name} loads: {error}")),
                     None => (false, format!("look {name} loads within {} s", LOOK_LOAD_LIMIT.as_secs())),
                 });
-                if i + 1 < shaders::BUILT_IN.len() {
+                if i + 1 < self.looks.len() {
                     self.want(Some(i + 1));
                     self.next(SmokeStage::Looks(i + 1), window);
                 } else {
@@ -1262,12 +1284,12 @@ impl Driver for SmokeWindow {
                 self.next(SmokeStage::LookPacing(i), window);
             }
             SmokeStage::LookLoad(i) if matches!(self.event, Some(LookEvent::Failed { .. })) || waited >= LOOK_LOAD_LIMIT => {
-                let name = shaders::BUILT_IN[i].name;
+                let name = shaders::BUILT_IN[self.looks[i]].name;
                 self.checks.push((false, format!("{name} loads in fullscreen for its pacing")));
                 self.next_look(i, window);
             }
             SmokeStage::LookPacing(i) if waited >= PACING_RUN => {
-                let name = shaders::BUILT_IN[i].name;
+                let name = shaders::BUILT_IN[self.looks[i]].name;
                 // A draw error during the run shows as a failure event.
                 let ok = self.pacing(&format!("through {name} at true 4:3"), window) && !matches!(self.event, Some(LookEvent::Failed { .. }));
                 self.checks.push((
@@ -1345,7 +1367,7 @@ impl Driver for SmokeWindow {
 
 /// Open the smoke check's window and run it; the attract runs behind it
 /// when the ROM set at `source` loads.
-fn smoke_window(source: &Path, sweep: bool, sharp: bool, report: &mut dyn FnMut(bool, &str)) {
+fn smoke_window(source: &Path, sweep: bool, sharp: bool, looks: Vec<usize>, report: &mut dyn FnMut(bool, &str)) {
     let session = roms::find(&[Candidate { label: String::new(), path: Some(source.to_path_buf()) }])
         .ok()
         .map(|set| GameSession::new(set.assets, MatchConfig::from_preset(RulesetPreset::DefinitiveOverhaul)));
@@ -1370,10 +1392,11 @@ fn smoke_window(source: &Path, sweep: bool, sharp: bool, report: &mut dyn FnMut(
         delay_ms: u32::from(FRAME_DELAY_CAP_MS),
         sweep,
         sharp,
+        looks,
     };
     let video = smoke.video();
     let delays = if sweep { SWEEP_TO_MS + 1 } else { 1 };
-    let looks = shaders::BUILT_IN.len() as u32;
+    let looks = smoke.looks.len() as u32;
     let limit = (PACING_RUN + Duration::from_secs(1)) * (2 + looks)
         + (SWEEP_RUN + Duration::from_secs(2)) * delays
         + LOOK_LOAD_LIMIT * (2 * looks + 1)
@@ -1386,7 +1409,7 @@ fn smoke_window(source: &Path, sweep: bool, sharp: bool, report: &mut dyn FnMut(
         report(false, &format!("the GPU window: {e}"));
         return;
     }
-    let finished = smoke.stage == SmokeStage::Back && smoke.checks.len() >= 6 + 2 * shaders::BUILT_IN.len();
+    let finished = smoke.stage == SmokeStage::Back && smoke.checks.len() >= 6 + 2 * smoke.looks.len();
     for (ok, what) in smoke.checks {
         report(ok, &what);
     }

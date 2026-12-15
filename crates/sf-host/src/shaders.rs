@@ -26,11 +26,16 @@ pub struct BuiltIn {
 /// The built-in looks, in list order after `OFF` (ticket #208: names,
 /// tuning and order proposed, for the user's eye). Each holds the ship
 /// bar in spec #203 when measured offscreen at true 4:3 on the 780M.
-pub const BUILT_IN: [BuiltIn; 4] = [
+pub const BUILT_IN: [BuiltIn; 5] = [
     BuiltIn {
         id: DEFAULT_LOOK,
         name: "ARCADE CABINET",
         preset: "looks/arcade-cabinet.slangp",
+    },
+    BuiltIn {
+        id: "arcade_cabinet_curved",
+        name: "ARCADE CABINET (CURVED)",
+        preset: "looks/arcade-cabinet-curved.slangp",
     },
     BuiltIn {
         id: "consumer_tv",
@@ -448,6 +453,7 @@ mod tests {
         let expected = [
             ("off", "OFF"),
             ("arcade_cabinet", "ARCADE CABINET"),
+            ("arcade_cabinet_curved", "ARCADE CABINET (CURVED)"),
             ("consumer_tv", "CONSUMER TV"),
             ("pro_monitor", "PRO MONITOR"),
             ("curved_tube", "CURVED TUBE"),

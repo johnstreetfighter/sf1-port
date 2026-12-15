@@ -784,6 +784,24 @@ mod tests {
         assert_eq!(ids.len(), params.len(), "each parameter once");
     }
 
+    /// ARCADE CABINET (CURVED) is ARCADE CABINET with a warp (LK1, #380):
+    /// every value comes through its `#reference`, and only the curve and
+    /// the corners differ. The flat look stays flat.
+    #[test]
+    fn the_curved_arcade_cabinet_is_the_flat_one_with_a_warp() {
+        let flat = parameters(&repo_shaders().join("looks/arcade-cabinet.slangp")).expect("the flat look's parameters");
+        let curved = parameters(&repo_shaders().join("looks/arcade-cabinet-curved.slangp")).expect("the curved look's parameters");
+        let value = |params: &[LookParam], id: &str| params.iter().find(|p| p.id == id).unwrap_or_else(|| panic!("{id} listed")).initial;
+        assert_eq!((value(&flat, "warpX"), value(&flat, "warpY")), (0.0, 0.0), "the flat look stays flat");
+        assert!(value(&curved, "warpX") > 0.0 && value(&curved, "warpY") > 0.0, "the curved look curves");
+        let differ: Vec<&str> = flat
+            .iter()
+            .filter(|p| value(&curved, &p.id) != p.initial)
+            .map(|p| p.id.as_str())
+            .collect();
+        assert_eq!(differ, ["warpX", "warpY", "csize"], "only the curve and the corners differ");
+    }
+
     /// A tuning reaches the running chain: the parameter's value changes,
     /// the next draw shows it, and an empty tuning puts the look's own
     /// values back. Skips without a graphics adapter.
@@ -905,7 +923,8 @@ mod tests {
     /// alone): GPU time from timestamps where the adapter has them, and
     /// wall time waited on, as median / p95 / max ms. The looks take turns
     /// in rounds (`SF_ROUNDS`, 6 by default), so a GPU busy with other
-    /// programs weighs on all of them alike. Run it with
+    /// programs weighs on all of them alike. `tools/looks/speed.py` runs it
+    /// for one look beside ARCADE CABINET. Run it by hand with
     /// `cargo test -p sf-host --release time_looks -- --ignored --nocapture`.
     #[test]
     #[ignore = "a GPU measurement, run by hand"]
@@ -914,8 +933,11 @@ mod tests {
         let Some((device, queue, info)) = gpu_with(stamps) else { return };
         let stamps = device.features().contains(stamps);
         eprintln!("adapter: {} ({:?}), timestamps: {stamps}", info.name, info.backend);
+        // `SF_LOOK_IDS` (`,`-separated ids) times only those built-ins.
+        let only: Option<Vec<String>> = std::env::var("SF_LOOK_IDS").ok().map(|ids| ids.split(',').map(str::to_owned).collect());
         let mut presets: Vec<(String, PathBuf)> = crate::shaders::BUILT_IN
             .iter()
+            .filter(|b| only.as_ref().is_none_or(|ids| ids.iter().any(|id| id == b.id)))
             .map(|b| (b.name.to_owned(), repo_shaders().join(b.preset)))
             .collect();
         if let Ok(more) = std::env::var("SF_LOOKS") {

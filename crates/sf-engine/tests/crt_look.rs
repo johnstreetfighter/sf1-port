@@ -107,6 +107,12 @@ fn a_long_look_name_or_unknown_id_is_cut_to_fit_and_draws() {
     // A name that fits is as it is.
     let s = SettingsScreen::open(MatchConfig::default(), Settings::default()).with_looks(looks());
     assert_eq!(s.value(Row::CrtLook), "ARCADE CABINET");
+    // The longest built-in name, the curved cabinet's (LK1, #380), fits uncut.
+    let mut list = looks();
+    list.push(LookName { id: "arcade_cabinet_curved".into(), name: "ARCADE CABINET (CURVED)".into() });
+    let s = SettingsScreen::open(MatchConfig::default(), Settings { crt_look: "arcade_cabinet_curved".into(), ..Settings::default() })
+        .with_looks(list);
+    assert_eq!(s.value(Row::CrtLook), "ARCADE CABINET (CURVED)", "in {} cells", s.value_cells(Row::CrtLook));
 }
 
 #[test]

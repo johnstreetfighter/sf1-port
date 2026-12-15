@@ -1,0 +1,14 @@
+#reference "arcade-cabinet.slangp"
+
+# ARCADE CABINET (CURVED) (LK1 #380, spec #379): the 25" curved 15 kHz tube
+# of the 1987 deluxe cabinets. Written for this game, not upstream. It takes
+# every ARCADE CABINET value (Guest advanced, slot mask, clean RGB) and adds
+# only Guest's own warp, so the two looks differ in the curve alone.
+# Proposed values, for the maintainer to approve by eye on the 3200x2000
+# screen.
+#
+# A mild curve: the deluxe cabinets' tubes bulged less than a home TV's.
+warpX = "0.030000"
+warpY = "0.040000"
+# Corners a little rounder than the flat look's, as a curved tube's bezel.
+csize = "0.040000"
