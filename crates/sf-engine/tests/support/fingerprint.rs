@@ -36,7 +36,7 @@ use std::sync::{Arc, OnceLock};
 use sf_engine::combo::throw::THROW_MOVE;
 use sf_engine::data_bank::DataBank;
 use sf_engine::era::{Loadout, Revision};
-use sf_engine::fair_cpu::{perceive, Percept, PlayStyle};
+use sf_engine::fair_cpu::{perceive, GuessPoint, MixKind, Percept, PlayStyle};
 use sf_engine::measure::{sparring_machine, MeasureSpec};
 use sf_engine::roster::TournamentFighter;
 use sf_engine::run::PowerOnMachine;
@@ -372,4 +372,85 @@ pub fn fingerprint_with(spars: &Spars, setup: impl Fn(&mut PowerOnMachine)) -> O
 /// The counts over `spars` as the match settings stand.
 pub fn fingerprint(spars: &Spars) -> Option<Fingerprint> {
     fingerprint_with(spars, |_| {})
+}
+
+/// What the CPU chose at its guessing points over some spars (PS1,
+/// `#387`): for each kind of guessing point ([`GuessPoint::ALL`]'s order),
+/// each spar's choices in order, read from its own-choice memory as it
+/// grows.
+#[derive(Clone, Debug, Default)]
+pub struct Guesses {
+    pub choices: [Vec<Vec<MixKind>>; 3],
+}
+
+impl Guesses {
+    fn at(&self, point: GuessPoint) -> &[Vec<MixKind>] {
+        &self.choices[GuessPoint::ALL.iter().position(|&p| p == point).unwrap()]
+    }
+
+    /// Choices made at `point`, all spars together.
+    pub fn made(&self, point: GuessPoint) -> usize {
+        self.at(point).iter().map(Vec::len).sum()
+    }
+
+    /// Percent of the choices at `point` that were `kind`.
+    pub fn share(&self, point: GuessPoint, kind: MixKind) -> f64 {
+        let of_kind: usize = self.at(point).iter().map(|spar| spar.iter().filter(|&&k| k == kind).count()).sum();
+        of_kind as f64 * 100.0 / self.made(point).max(1) as f64
+    }
+
+    /// Percent of the choices at `point` that repeated the one before it
+    /// in the same spar.
+    pub fn repeats(&self, point: GuessPoint) -> f64 {
+        let (same, pairs) = self.at(point).iter().fold((0, 0), |(same, pairs), spar| {
+            (same + spar.windows(2).filter(|w| w[0] == w[1]).count(), pairs + spar.len().saturating_sub(1))
+        });
+        same as f64 * 100.0 / pairs.max(1) as f64
+    }
+}
+
+impl std::fmt::Display for Guesses {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        for point in GuessPoint::ALL {
+            write!(f, "{point:?}: {} made, repeats {:.1}%,", self.made(point), self.repeats(point))?;
+            for kind in MixKind::ALL {
+                write!(f, " {kind:?} {:.1}%", self.share(point, kind))?;
+            }
+            write!(f, "; ")?;
+        }
+        Ok(())
+    }
+}
+
+/// What the CPU chose at its guessing points over `spars`. `None` without
+/// the local ROM set and art pack. Call it on a deep stack ([`deep`]).
+pub fn guesses(spars: &Spars) -> Option<Guesses> {
+    let mut guesses = Guesses::default();
+    for n in 0..spars.spars {
+        let mut m = sparring(spars, spars.seed + u64::from(n) * 1_000)?;
+        let mut made = [0u16; 3];
+        for list in guesses.choices.iter_mut() {
+            list.push(Vec::new());
+        }
+        for i in 0..spars.frames {
+            let v = perceive(m.state.frame, true, m.work_ram(), &m.state.objectram, Side::P2);
+            step(&mut m, partner_pad(i, &v));
+            let own = m.fair_cpu().map(|cpu| cpu.own_choices()).unwrap_or_default();
+            for (at, point) in GuessPoint::ALL.into_iter().enumerate() {
+                let now = own.made(point);
+                if now < made[at] {
+                    // A new match: the memory starts again.
+                    made[at] = 0;
+                }
+                if now > made[at] {
+                    guesses.choices[at].last_mut().unwrap().push(own.last(point).expect("a choice made"));
+                    made[at] = now;
+                }
+            }
+            if m.match_over() {
+                break;
+            }
+        }
+    }
+    Some(guesses)
 }

@@ -10,10 +10,10 @@
 #[path = "support/fingerprint.rs"]
 mod fingerprint;
 
-use fingerprint::{data, deep, fingerprint, partner_pad, Spars};
+use fingerprint::{data, deep, fingerprint, guesses, partner_pad, Spars};
 use sf_engine::config::{MatchConfig, RulesetPreset};
 use sf_engine::era::{Loadout, Revision, StylePick};
-use sf_engine::fair_cpu::{perceive, Level, PlayStyle};
+use sf_engine::fair_cpu::{perceive, GuessPoint, Level, MixKind, PlayStyle};
 use sf_engine::front::cabinet::Players;
 use sf_engine::front::fight::{Fight, FightDips, FightKind, FightSetup};
 use sf_engine::front::PlayerInputs;
@@ -173,8 +173,9 @@ fn arcade_and_faithful_1987_play_the_same_whatever_the_rows_say() {
     });
 }
 
-/// A recorded Training fight against a CPU playing a picked style replays
-/// identically, checksum for checksum; the same pads played back as HOME
+/// A recorded Training fight against a CPU playing a picked style, mixing
+/// at its guessing points (PS1, `#387`), replays identically, checksum for
+/// checksum; the same pads played back as HOME
 /// play another fight (its memory differs), so it is the style that
 /// replays.
 #[test]
@@ -183,6 +184,10 @@ fn a_recorded_cpu_match_with_a_picked_style_replays_identically() {
         let styles = [PlayStyle::Home, PlayStyle::Zoning];
         let Some(mut fight) = front_end_fight(FightKind::TrainingCpu, RulesetPreset::DefinitiveOverhaul, styles, true) else { return };
         let (memory, checksums, pads) = play(&mut fight, 1_800);
+        // It mixed at guessing points on the way (PS1, `#387`), so the
+        // replay below replays its mixing too.
+        let own = fight.machine().fair_cpu().expect("the Fair CPU plays").own_choices();
+        assert!(!own.is_empty(), "{own:?}");
         let d = data().unwrap();
         let replay = |styles: [PlayStyle; 2]| {
             let fight = front_end_fight(FightKind::TrainingCpu, RulesetPreset::DefinitiveOverhaul, styles, true).unwrap();
@@ -222,5 +227,68 @@ fn a_recorded_cpu_match_with_a_picked_style_replays_identically() {
         assert_eq!(replayed, checksums, "the replay plays the recorded fight");
         assert_eq!(replayed_memory, memory);
         assert_ne!(replay([PlayStyle::Home; 2]).1, memory, "played back as HOME it is another fight");
+    });
+}
+
+/// Ticket #387 (`PS1`): with the stronger play's switch off, play is
+/// unchanged. The switch-off spars of [`PROBES`], two each, take the very
+/// pads they took before mixing came in.
+#[test]
+fn the_switch_off_play_is_unchanged_by_mixing() {
+    deep(|| {
+        let mut digests = Vec::new();
+        for (fighter, revision, level) in PROBES {
+            let spars = Spars { stronger: false, frames: 2_000, ..Spars::mirror(fighter, revision, level, 2) };
+            let Some(print) = fingerprint(&spars) else { return };
+            digests.push(print.digest);
+        }
+        assert_eq!(digests, SWITCH_OFF_DIGESTS, "{digests:#018x?}");
+    });
+}
+
+/// The switch-off digests of [`PROBES`] as played before mixing (PS1).
+const SWITCH_OFF_DIGESTS: [u64; 8] = [
+    0x627f_28e6_b2be_3ad0,
+    0x1949_f2eb_93ae_b049,
+    0x1d0b_7fe5_fa7c_0db5,
+    0xfba8_3f82_0808_7317,
+    0xa466_e60e_2194_f052,
+    0xc456_023e_1db7_786e,
+    0x893d_03c4_9476_db87,
+    0x7ca6_01c2_6bdb_7686,
+];
+
+/// Ticket #387 (`PS1`): at a guessing point the stronger play mixes on
+/// purpose. Over many spars, strike or throw at close range, Very
+/// Difficult's choices spread across its strong options (a strike and a
+/// throw each a good share), and it repeats its last choice there less
+/// often than Easy does.
+#[test]
+fn very_difficult_mixes_strike_and_throw_up_close_and_repeats_less_than_easy() {
+    deep(|| {
+        let at = |level| Spars { frames: 3_000, ..Spars::mirror(TournamentFighter::Ryu, (Revision::Sf6, Loadout::Standard), level, 60) };
+        let Some(easy) = guesses(&at(1)) else { return };
+        let very = guesses(&at(4)).unwrap();
+        eprintln!("Easy: {easy}
+Very Difficult: {very}");
+        let point = GuessPoint::Close;
+        assert!(easy.made(point) >= 50 && very.made(point) >= 50, "enough choices to read: {easy} / {very}");
+        for kind in [MixKind::Strike, MixKind::Throw] {
+            assert!(very.share(point, kind) >= 20.0, "Very Difficult mixes in {kind:?}: {very}");
+        }
+        assert!(very.repeats(point) < easy.repeats(point), "Very Difficult {very} repeats less than Easy {easy}");
+    });
+}
+
+/// With the switch off there is no mixing: the old play keeps no memory of
+/// its own choices.
+#[test]
+fn the_switch_off_play_keeps_no_own_choices() {
+    deep(|| {
+        let spars = Spars { stronger: false, frames: 2_000, ..Spars::mirror(TournamentFighter::Ryu, (Revision::Sf6, Loadout::Standard), 4, 2) };
+        let Some(off) = guesses(&spars) else { return };
+        for point in GuessPoint::ALL {
+            assert_eq!(off.made(point), 0, "{off}");
+        }
     });
 }
