@@ -1995,6 +1995,7 @@ impl PowerOnMachine {
                         && (matches!(move_id, 0x19..=0x1b) || era.sf4_special_active(move_id)),
                     sf5_special_cancel: era.sf5_special_cancel(move_id, posture, obj[0x14]),
                     waking: matches!(move_id, 0x28 | 0x35..=0x3f),
+                    walking: combo.blockstun[slot] == 0 && matches!(move_id, 2 | 3),
                 }
             }).unwrap_or_default();
             Context::with_era_tuned(level, tune, fighter, slots, cfg, era, control)

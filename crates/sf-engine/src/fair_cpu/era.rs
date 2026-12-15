@@ -71,6 +71,9 @@ pub(crate) struct EraControl {
     /// SF5's own native grounded-special cancel gate, including EX slots.
     pub sf5_special_cancel: bool,
     pub waking: bool,
+    /// Walking (moves 2 and 3), its walk cycle locked or not, whatever its
+    /// posture's airborne bit says: a button pressed in it is read (#368).
+    pub walking: bool,
 }
 
 /// The SF6 cast's deliberate paid commands. Ryu keeps the kit and choices
@@ -897,8 +900,11 @@ impl Tactics {
     /// the CA's button family on a direction that would fire that command.
     /// This uses its own input bookkeeping, never the opponent's input.
     pub(super) fn sf5_keep_meter(self, pad: u16, facing_left: bool) -> u16 {
-        if self.control.airborne || self.control.blockstun
-            || !(self.control.free || self.control.cancel || self.control.special || self.control.sf5_special_cancel)
+        // A walk's posture can carry the airborne bit (0x91 alternates with
+        // 0x92 through its cycle): a walk is on the ground, and a button
+        // pressed in it is read (#368).
+        if (self.control.airborne && !self.control.walking) || self.control.blockstun
+            || !(self.control.free || self.control.walking || self.control.cancel || self.control.special || self.control.sf5_special_cancel)
         {
             return pad;
         }
