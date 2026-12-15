@@ -35,6 +35,16 @@
 //!   the band's edge [`Tuning::mix_even`]; those between, in proportion.
 //!   The play style tilts each ([`StyleNumbers::mix_tilt`]: 100, HOME's
 //!   everywhere, tilts nothing). One is drawn by weight ([`kind_weights`]).
+//! - **Strikes lead up close** (the maintainer's ruling): at close range,
+//!   with a strike and a throw to choose between, a throw weighs as a
+//!   strike scored alike times [`Tuning::mix_close_throw`] percent against
+//!   the strike's rest (about a quarter at the top level), and each leans
+//!   away from its repeats there beyond its share, or toward it when short
+//!   ([`share_lean`]), so it mixes at its share and not at even odds. Where
+//!   his habits say he keeps losing to throws, the share is
+//!   [`Tuning::mix_close_exploit`]'s, and throws are not leaned away from.
+//!   A style's throw number tilts it after. Easy's share of 0 weighs them
+//!   as they score.
 //! - Within the kind drawn, its options within the band of its best are
 //!   weighed the same way, untilted, and one is drawn.
 //!
@@ -251,8 +261,43 @@ pub(super) fn kind_weights(options: &[(MixKind, i32)], point: GuessPoint, tune: 
     if !hold_strong {
         best[hold] = 0;
     }
+    let share = close_share(options, point, tune, beaten);
+    if let Some(share) = share {
+        let (strike, throw) = (MixKind::Strike as usize, MixKind::Throw as usize);
+        let base = raw_best(options)[strike];
+        best[strike] = base - share_lean(own, point, MixKind::Strike, 100 - share, tune, false);
+        best[throw] = base - share_lean(own, point, MixKind::Throw, share, tune, beaten[throw]);
+    }
     let top = best.iter().copied().max().unwrap_or(0);
-    std::array::from_fn(|at| weight(best[at], top, tune) * u64::from(style.mix_tilt(point, MixKind::ALL[at])) / 100)
+    std::array::from_fn(|at| {
+        let mut weight = weight(best[at], top, tune);
+        if let Some(share) = share.filter(|_| MixKind::ALL[at] == MixKind::Throw) {
+            weight = weight * u64::from(share) / u64::from(100 - share);
+        }
+        weight * u64::from(style.mix_tilt(point, MixKind::ALL[at])) / 100
+    })
+}
+
+/// The share of strike-or-throw choices throws take up close (the
+/// maintainer's ruling, strikes lead): [`Tuning::mix_close_throw`], or
+/// [`Tuning::mix_close_exploit`] where his habits say he keeps losing to
+/// throws. `None` elsewhere, at a level that weighs them as they score (a
+/// share of 0), or without both a strike and a throw to choose between.
+fn close_share(options: &[(MixKind, i32)], point: GuessPoint, tune: &Tuning, beaten: [bool; 3]) -> Option<u32> {
+    let share = if beaten[MixKind::Throw as usize] { tune.mix_close_exploit } else { tune.mix_close_throw };
+    let raw = raw_best(options);
+    (point == GuessPoint::Close && share > 0 && raw[MixKind::Strike as usize] > 0 && raw[MixKind::Throw as usize] > 0).then_some(share.min(99))
+}
+
+/// Up close, what a kind of `share` percent leans away from: its repeats
+/// among its remembered choices there beyond its share of them, or toward
+/// it, as many short ([`Tuning::mix_avoid`] points each). A kind he keeps
+/// losing to (`beaten`) is never leaned away from.
+fn share_lean(own: &OwnChoices, point: GuessPoint, kind: MixKind, share: u32, tune: &Tuning, beaten: bool) -> i32 {
+    let memory = usize::from(tune.mix_memory).min(MIX_KEPT).min(usize::from(own.made(point)));
+    let over = own.remembered(point, kind, memory as u8) as i32 * 100 - memory as i32 * share as i32;
+    let lean = tune.mix_avoid.max(0) * over / 100;
+    if beaten { lean.min(0) } else { lean }
 }
 
 /// Draw one of `weights` by weight: its place, or `None` when all are
@@ -380,6 +425,56 @@ mod tests {
         assert!(best[2] > 0, "{best:?}");
     }
 
+    /// The maintainer's ruling, strikes lead up close: a throw weighs its
+    /// level's share against a strike, however each scores, and its exploit
+    /// share where he keeps losing to throws; Easy and the other guessing
+    /// points weigh them as they score.
+    #[test]
+    fn up_close_throws_take_the_levels_share_unless_he_keeps_losing_to_them() {
+        let home = StyleNumbers::of(PlayStyle::Home);
+        let own = OwnChoices::default();
+        let share = |w: [u64; 3]| w[1] * 1000 / (w[0] + w[1]);
+        for options in [[(MixKind::Strike, 60), (MixKind::Throw, 60)], [(MixKind::Strike, 60), (MixKind::Throw, 90)], [(MixKind::Strike, 60), (MixKind::Throw, 44)]] {
+            for level in [Level::Normal, Level::Hard, Level::VeryHard] {
+                let tune = Tuning::of(level);
+                let w = kind_weights(&options, GuessPoint::Close, &tune, &home, &own, [false; 3]);
+                assert!(share(w).abs_diff(u64::from(tune.mix_close_throw) * 10) <= 1, "{level:?} {options:?} {w:?}");
+                let beaten = kind_weights(&options, GuessPoint::Close, &tune, &home, &own, [false, true, false]);
+                assert!(share(beaten).abs_diff(u64::from(tune.mix_close_exploit) * 10) <= 1, "{level:?} {options:?} {beaten:?}");
+                assert!(tune.mix_close_exploit > tune.mix_close_throw);
+            }
+        }
+        let options = [(MixKind::Strike, 60), (MixKind::Throw, 60)];
+        let easy = kind_weights(&options, GuessPoint::Close, &Tuning::of(Level::Easy), &home, &own, [false; 3]);
+        assert_eq!(easy[0], easy[1]);
+        let wakeup = kind_weights(&options, GuessPoint::Wakeup, &Tuning::of(Level::VeryHard), &home, &own, [false; 3]);
+        assert_eq!(wakeup[0], wakeup[1]);
+        assert!((20..=30).contains(&Tuning::of(Level::VeryHard).mix_close_throw));
+    }
+
+    /// Up close each kind leans away from its repeats beyond its share:
+    /// strikes as often as their share lean nothing, a run of strikes
+    /// leans toward the throw.
+    #[test]
+    fn up_close_each_kind_leans_away_only_from_repeats_beyond_its_share() {
+        let tune = Tuning::of(Level::VeryHard);
+        let mut own = OwnChoices::default();
+        for kind in [MixKind::Strike, MixKind::Throw, MixKind::Strike, MixKind::Strike] {
+            own.record(GuessPoint::Close, kind);
+        }
+        assert_eq!(share_lean(&own, GuessPoint::Close, MixKind::Strike, 75, &tune, false), 0);
+        assert_eq!(share_lean(&own, GuessPoint::Close, MixKind::Throw, 25, &tune, false), 0);
+        own.record(GuessPoint::Close, MixKind::Strike);
+        own.record(GuessPoint::Close, MixKind::Strike);
+        assert_eq!(share_lean(&own, GuessPoint::Close, MixKind::Strike, 75, &tune, false), 12);
+        assert_eq!(share_lean(&own, GuessPoint::Close, MixKind::Throw, 25, &tune, false), -12);
+        for _ in 0..MIX_KEPT {
+            own.record(GuessPoint::Close, MixKind::Throw);
+        }
+        assert!(share_lean(&own, GuessPoint::Close, MixKind::Throw, 25, &tune, false) > 0);
+        assert_eq!(share_lean(&own, GuessPoint::Close, MixKind::Throw, 25, &tune, true), 0);
+    }
+
     /// A style's throw number tilts the throws at a guessing point, its
     /// patience the holding back (PS5 to PS7 set them).
     #[test]
@@ -388,7 +483,9 @@ mod tests {
         let options = [(MixKind::Strike, 60), (MixKind::Throw, 60), (MixKind::Hold, 60)];
         let own = OwnChoices::default();
         let home = kind_weights(&options, GuessPoint::Close, &tune, &StyleNumbers::of(PlayStyle::Home), &own, [false; 3]);
-        assert_eq!(home[0], home[1]);
+        // Strikes lead up close: a throw weighs a third of a strike scored
+        // alike at Very Hard (a quarter of the two).
+        assert!(home[0].abs_diff(3 * home[1]) <= 3, "{home:?}");
         let mut grappler = StyleNumbers::of(PlayStyle::Home);
         grappler.throw = 150;
         let tilted = kind_weights(&options, GuessPoint::Close, &tune, &grappler, &own, [false; 3]);

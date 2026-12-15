@@ -192,6 +192,16 @@ table! {
     /// was of its kind, before the strong options are found: it leans away
     /// from repeating itself, against what has worked.
     mix_avoid: i32 = [2, 5, 8, 12] in 0..=40;
+    /// Percent of strike-or-throw choices up close that are throws (the
+    /// maintainer's ruling: strikes lead, throws about a quarter): a throw
+    /// weighs as a strike scored alike, times this share, and each leans
+    /// away from its repeats beyond its share. 0 weighs them as they score:
+    /// Easy keeps its readable pattern.
+    mix_close_throw: u32 = [0, 35, 30, 25] in 0..=99;
+    /// The same share where his habits say he keeps losing to throws up
+    /// close (he never techs): the habit memory pushes throws up, and
+    /// strikes still lead his routes.
+    mix_close_exploit: u32 = [0, 40, 35, 30] in 0..=99;
 
     // ---- Habit memory ----
     /// Percent of the habit memory it leans on (0: notes but never uses).
