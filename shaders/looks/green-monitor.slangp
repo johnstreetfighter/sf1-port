@@ -1,0 +1,10 @@
+#reference "../crt/monoCRT.slangp"
+
+# GREEN MONITOR (LK4 #383, spec #379): a green monochrome monitor of the
+# Amstrad GT65 class. Written for this game, not upstream; the shader it
+# reaches is the vendored monoCRT (public domain). Proposed values, for the
+# maintainer to approve by eye on the 3200x2000 screen.
+#
+# monoCRT's palette 3 is its yellow-green P1-style phosphor; palette 4 is a
+# bluer green.
+monoColParam = "3.000000"

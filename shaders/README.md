@@ -5,7 +5,7 @@ These are the shader files behind the game's built-in looks (ticket #204, spec #
 - **Source:** https://github.com/libretro/slang-shaders
 - **Pinned commit:** `53deb2efcb79f4fc3e94e9602d5974b4b64e8f94` (2026-11-02, "Precompute one_x in Maister NTSC vertex stage (#979)")
 - **Layout:** the upstream paths are kept as they are (`crt/`, `blurs/`, `include/`), so every `#reference`, `shaderN`, texture and `#include` resolves exactly as it does upstream. Nothing is renamed or edited. Every file keeps its own header.
-- **Scope:** only the files the presets below reach, followed through `#reference`, `shaderN`, textures and LUTs, and `#include` (107 files, about 1.6 MB, plus the three Royale text files below). The Guest PAL preset's five files were added on 2026-12-15 for PAL TV (LK2, #381), from the same commit, each checked against upstream's git blob hash.
+- **Scope:** only the files the presets below reach, followed through `#reference`, `shaderN`, textures and LUTs, and `#include` (107 files, about 1.6 MB, plus the three Royale text files below). The Guest PAL preset's five files were added on 2026-12-15 for PAL TV (LK2, #381), from the same commit, each checked against upstream's git blob hash. LK4 (#383) added 18 more the same way: crt-beans RGB (16, with its `LICENSE`) for HOME COMPUTER and monoCRT (2) for GREEN MONITOR.
 
 ## Presets
 
@@ -16,6 +16,8 @@ These are the shader files behind the game's built-in looks (ticket #204, spec #
 | `crt/crt-guest-advanced-fastest.slangp` | Guest advanced, fastest variant | 10 |
 | `crt/crt-guest-advanced-ntsc.slangp` | Guest advanced with the NTSC passes | 22 |
 | `crt/crt-guest-advanced-pal.slangp` | Guest advanced with the PAL passes | 22 |
+| `crt/crt-beans-rgb.slangp` | crt-beans, clean RGB | 15 |
+| `crt/monoCRT.slangp` | monoCRT, one pass | 2 |
 | `crt/crt-royale.slangp` | CRT-Royale, full (with `blurs/shaders/royale`) | 38 |
 | `crt/crt-royale-fast.slangp` | CRT-Royale, fast (with `blurs/shaders/royale`) | 19 |
 | `crt/crt-geom.slangp` | crt-geom | 2 |
@@ -35,6 +37,9 @@ The counts are each preset's own closure; the presets share files (`include/`, t
 | `looks/curved-tube.slangp` | `CURVED TUBE` | one pass, `looks/curved-tube/crt-geom-lean.slang` |
 | `looks/ntsc-rf.slangp` | `NTSC RF` | `#reference`s Guest advanced NTSC with upstream's RF signal settings (LK2, #381) |
 | `looks/pal-tv.slangp` | `PAL TV` | `#reference`s Guest advanced PAL, PAL over RF (LK2, #381) |
+| `looks/480i-tv.slangp` | `480i TV` | `#reference`s Guest advanced, blended interlacing (LK3, #382) |
+| `looks/home-computer.slangp` | `HOME COMPUTER` | `#reference`s crt-beans RGB (LK4, #383) |
+| `looks/green-monitor.slangp` | `GREEN MONITOR` | `#reference`s monoCRT, green (LK4, #383) |
 
 `looks/curved-tube/crt-geom-lean.slang` is the one modified shader here: a copy of `crt/shaders/crt-geom.slang` (GPL v2-or-later, header kept) with the mask patterns that build a lookup table per pixel cut out, because through librashader's wgpu runtime they made the whole shader run at about 3 fps. Its header says what changed and when. The vendored original is untouched.
 
@@ -47,6 +52,8 @@ Read from the files' own headers on 2026-11-04.
 | Guest advanced and fast (`crt/shaders/guest/`) | GPL v2-or-later (header in each pass, except the helpers listed below) |
 | CRT-Royale (`crt/shaders/crt-royale/`) | GPL v2-or-later; upstream's `LICENSE.TXT` (GPL version 2) is kept beside it, with its `README.TXT` and `THANKS.TXT` |
 | crt-geom (`crt/shaders/crt-geom.slang`) | GPL v2-or-later (header: "version 2 of the License, or (at your option) any later version") |
+| crt-beans (`crt/shaders/crt-beans/`) | MIT, upstream's `LICENSE` kept beside it; its `blue_noise.png` is CC0 (credited in `crt/crt-beans-rgb.slangp`) |
+| monoCRT (`crt/shaders/monoCRT.slang`) | public domain (header: "license: public domain") |
 | Shared `include/*.h` (blur-functions, gamma-management, quad-pixel-communication, special-functions) | MIT (header in each) |
 | Royale blur passes (`blurs/shaders/royale/`) and Royale's `src-fast/special-functions.h` | MIT (header in each) |
 

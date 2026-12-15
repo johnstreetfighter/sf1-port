@@ -26,7 +26,7 @@ pub struct BuiltIn {
 /// The built-in looks, in list order after `OFF` (ticket #208: names,
 /// tuning and order proposed, for the user's eye). Each holds the ship
 /// bar in spec #203 when measured offscreen at true 4:3 on the 780M.
-pub const BUILT_IN: [BuiltIn; 8] = [
+pub const BUILT_IN: [BuiltIn; 10] = [
     BuiltIn {
         id: DEFAULT_LOOK,
         name: "ARCADE CABINET",
@@ -66,6 +66,16 @@ pub const BUILT_IN: [BuiltIn; 8] = [
         id: "pal_tv",
         name: "PAL TV",
         preset: "looks/pal-tv.slangp",
+    },
+    BuiltIn {
+        id: "home_computer",
+        name: "HOME COMPUTER",
+        preset: "looks/home-computer.slangp",
+    },
+    BuiltIn {
+        id: "green_monitor",
+        name: "GREEN MONITOR",
+        preset: "looks/green-monitor.slangp",
     },
 ];
 
@@ -475,6 +485,8 @@ mod tests {
             ("ntsc_rf", "NTSC RF"),
             ("tv_480i", "480i TV"),
             ("pal_tv", "PAL TV"),
+            ("home_computer", "HOME COMPUTER"),
+            ("green_monitor", "GREEN MONITOR"),
         ]
         .map(|(id, name)| (id.to_owned(), name.to_owned()));
         assert_eq!(names, expected);

@@ -1,0 +1,13 @@
+#reference "../crt/crt-beans-rgb.slangp"
+
+# HOME COMPUTER (LK4 #383, spec #379): a Commodore 1084S-class RGB monitor,
+# the 14-inch screen the home computer ports of the late 1980s were played
+# on over RGB. Written for this game, not upstream; the shaders it reaches
+# are the vendored crt-beans passes (MIT). Proposed values, for the
+# maintainer to approve by eye on the 3200x2000 screen.
+#
+# Clean RGB, as crt-beans-rgb draws it, with a fine dot mask and a little
+# more glow than the default for the small tube's bloom.
+MaskType = "2.000000"
+DynamicMaskTriads = "500.000000"
+GlowAmount = "0.050000"
