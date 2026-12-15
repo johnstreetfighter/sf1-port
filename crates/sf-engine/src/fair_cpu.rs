@@ -1270,6 +1270,14 @@ impl Plan {
 
     /// An action whose first button is still to come: nothing it does has
     /// begun yet (a crouching normal holds the stick down a frame first).
+    /// Every button the plan holds is behind it: what is left is the
+    /// stick alone.
+    fn pressed_all(&self) -> bool {
+        self.kind == PlanKind::Act
+            && self.pads[..usize::from(self.at.min(self.len))].iter().any(|&pad| pad & BUTTONS != 0)
+            && self.pads[usize::from(self.at.min(self.len))..usize::from(self.len)].iter().all(|&pad| pad & BUTTONS == 0)
+    }
+
     fn press_to_come(&self) -> bool {
         self.kind == PlanKind::Act
             && self.pads[..usize::from(self.len)].iter().any(|&pad| pad & BUTTONS != 0)
@@ -2954,12 +2962,14 @@ impl FairCpu {
     }
 
     /// The plan's next pad walks toward the opponent: the stick forward
-    /// alone, in a walk or before an attack's first button.
+    /// alone, in a walk or before an attack's first button, or after its
+    /// last: a special's last direction held on walks him in once the move
+    /// is over, which can be the very frame it comes to (#368).
     fn walking_in_next(&self, view: Percept) -> bool {
         let forward = if view.toward() > 0 { RIGHT } else { LEFT };
         let walk = match self.plan.kind {
             PlanKind::Walk => true,
-            PlanKind::Act => self.plan.press_to_come() && !self.plan.answer,
+            PlanKind::Act => !self.plan.answer && (self.plan.press_to_come() || self.plan.pressed_all()),
             _ => false,
         };
         walk && !self.plan.done() && self.plan.pads[usize::from(self.plan.at)] == forward
