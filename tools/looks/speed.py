@@ -55,7 +55,7 @@ def main():
         code, out = run(["cargo", "test", "-p", "sf-host", "--release", "--lib", "time_looks",
                          "--", "--ignored", "--nocapture"], env)
         lines = [l for l in out.splitlines()
-                 if l.startswith(("adapter:", "  game frame", "  plain present")) or re.match(r"^[A-Z].*: load ", l)]
+                 if l.startswith(("adapter:", "  game frame", "  plain present")) or re.match(r"^\S.*: load ", l)]
         timed = sum(1 for l in lines if ": load " in l)
         if code or timed != len(ids):
             failed = True

@@ -64,3 +64,23 @@ ARCADE CABINET (CURVED): warpX 0.03, warpY 0.04, corner size 0.04, all else
 ARCADE CABINET's. In the same minute on the quiet laptop: 120.0 presents a
 second, 60.00 game fps, 1 late refresh (ARCADE CABINET 120.0, 60.00, 2); GPU
 4.43 ms per game frame median (ARCADE CABINET 4.45 ms). It holds the bar.
+
+## LK2 results (2026-12-15)
+
+NTSC RF: Guest NTSC with the RF signal of upstream's
+`decoupled-guest-advanced-ntsc 2-RF` and CONSUMER TV's tube. Fullscreen on
+the quiet laptop: 119.6 presents a second, 59.80 game fps, 0 late refreshes
+(ARCADE CABINET 119.8, 59.90, 0); GPU 7.54 ms per game frame median. It holds
+the bar.
+
+PAL TV: Guest PAL over RF, the same tube. 120.0 presents a second, 60.00
+game fps, 0 late refreshes (ARCADE CABINET 120.0, 60.00, 1); GPU 5.64 ms
+(ARCADE CABINET 4.44 ms). It holds the bar.
+
+## LK3 results (2026-12-15)
+
+480i TV: Guest with the interlace trigger at 0 and blended interlacing
+(interm 5), the maintainer's pick over full interlacing (which twitters at
+30 Hz on a modern screen) and none. 120.0 presents a second, 60.00 game fps,
+0 late refreshes (ARCADE CABINET 119.9, 59.97, 1); GPU 3.97 ms per game frame
+median (ARCADE CABINET 4.46 ms). It holds the bar.
