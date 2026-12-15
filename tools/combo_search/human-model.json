@@ -1,0 +1,7 @@
+{
+  "min_window": 1,
+  "min_frames_per_direction": 1,
+  "min_press_gap": 0,
+  "min_same_button_gap": 2,
+  "note": "Elite human (the maintainer, 2026-12-15): a route is machine-only only at the physical floor. 1-frame windows count as human; a motion needs at least 1 frame per direction after the first; different buttons may go in on the same frame; the same button needs a frame released between presses."
+}

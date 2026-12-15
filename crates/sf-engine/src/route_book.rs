@@ -85,7 +85,7 @@ const DEFENDER: TournamentFighter = TournamentFighter::Ryu;
 /// An era style's health units in one health bar point.
 const UNITS_PER_POINT: u16 = 20;
 /// Frames with no new hit after which a combo is over.
-const QUIET: usize = 50;
+pub(crate) const QUIET: usize = 50;
 /// The most steps a searched route has.
 const MAX_STEPS: usize = 5;
 
@@ -113,7 +113,7 @@ impl Reach {
         (Reach::DriveRush, "drive-rush"),
     ];
 
-    fn name(self) -> &'static str {
+    pub(crate) fn name(self) -> &'static str {
         Self::ALL.iter().find(|(r, _)| *r == self).unwrap().1
     }
 }
@@ -134,7 +134,7 @@ impl Stance {
     }
 
     /// The stick the defender holds.
-    fn stick(self) -> u8 {
+    pub(crate) fn stick(self) -> u8 {
         match self {
             Stance::Standing => 0,
             Stance::Crouching => DOWN,
@@ -565,7 +565,7 @@ pub fn book(fighter: TournamentFighter, revision: Revision, loadout: Loadout) ->
 }
 
 /// One frame with the attacker's pad and the defender's.
-fn tick(m: &mut PowerOnMachine, (stick, buttons): Pad, (foe_stick, foe_buttons): Pad) {
+pub(crate) fn tick(m: &mut PowerOnMachine, (stick, buttons): Pad, (foe_stick, foe_buttons): Pad) {
     m.set_p1_direction(stick & RIGHT != 0, stick & LEFT != 0, stick & DOWN != 0, stick & UP != 0);
     m.set_p1_buttons(std::array::from_fn(|i| buttons & (1 << i) != 0));
     m.set_p2_direction(foe_stick & RIGHT != 0, foe_stick & LEFT != 0, foe_stick & DOWN != 0, foe_stick & UP != 0);
@@ -575,7 +575,7 @@ fn tick(m: &mut PowerOnMachine, (stick, buttons): Pad, (foe_stick, foe_buttons):
 }
 
 /// The two fighters as the frame shows them: the attacker, then the defender.
-fn bodies(m: &PowerOnMachine) -> [Body; 2] {
+pub(crate) fn bodies(m: &PowerOnMachine) -> [Body; 2] {
     let view = perceive(m.state.frame, true, m.work_ram(), &m.state.objectram, Side::P1);
     [view.me, view.foe]
 }
@@ -587,18 +587,18 @@ fn gap(m: &PowerOnMachine) -> i16 {
 }
 
 /// The engine's count of hits in the combo on the defender.
-fn hits(m: &PowerOnMachine) -> u8 {
+pub(crate) fn hits(m: &PowerOnMachine) -> u8 {
     m.toggle_state().combo.hits[1]
 }
 
 /// The defender's health in an era style's units.
-fn health(m: &PowerOnMachine) -> u16 {
+pub(crate) fn health(m: &PowerOnMachine) -> u16 {
     let era = &m.era_fighters()[1];
     if era.max_sub_hp != 0 { era.sub_hp } else { bodies(m)[1].health * UNITS_PER_POINT }
 }
 
 /// The attacker's Super meter and Drive gauge.
-fn meters(m: &PowerOnMachine) -> [u16; 2] {
+pub(crate) fn meters(m: &PowerOnMachine) -> [u16; 2] {
     let era = &m.era_fighters()[0];
     [u16::from(era.super_meter), era.sf6_drive_points().unwrap_or(0)]
 }
@@ -609,20 +609,20 @@ fn meters(m: &PowerOnMachine) -> [u16; 2] {
 /// So a hit (the defender's health falls) that does not raise the count by
 /// one is a new combo: the old one dropped.
 #[derive(Clone, Copy)]
-struct Combo {
-    count: u8,
-    health: u16,
-    dropped: bool,
+pub(crate) struct Combo {
+    pub(crate) count: u8,
+    pub(crate) health: u16,
+    pub(crate) dropped: bool,
 }
 
 impl Combo {
-    fn at(m: &PowerOnMachine) -> Combo {
+    pub(crate) fn at(m: &PowerOnMachine) -> Combo {
         Combo { count: hits(m), health: health(m), dropped: false }
     }
 
     /// Take in the frame just stepped. True when a hit landed that carries
     /// the combo on.
-    fn follow(&mut self, m: &PowerOnMachine) -> bool {
+    pub(crate) fn follow(&mut self, m: &PowerOnMachine) -> bool {
         let (count, now) = (hits(m), health(m));
         let hit = now < self.health || count != self.count;
         let carried = hit && !self.dropped && count == self.count.wrapping_add(1);
@@ -975,7 +975,7 @@ pub fn does_something(base: &PowerOnMachine, action: &Action, stance: Stance) ->
 /// which meters it spent. `None` when he is drawn in nothing new and no
 /// meter is spent. Two presses that give the same answer are the same
 /// press to the search.
-fn what_it_does(base: &PowerOnMachine, action: &Action, stance: Stance) -> Option<(Vec<u8>, [bool; 2])> {
+pub(crate) fn what_it_does(base: &PowerOnMachine, action: &Action, stance: Stance) -> Option<(Vec<u8>, [bool; 2])> {
     let mut m = base.clone();
     let before = meters(&m);
     let lead = std::iter::repeat_n((action.hold, 0), if action.hold != 0 { 60 } else { 0 });

@@ -46,6 +46,7 @@ pub mod era_preview;
 pub mod capture;
 mod canonical;
 pub mod combo;
+pub mod combo_search;
 pub mod config;
 pub mod cpu;
 pub mod data_bank;

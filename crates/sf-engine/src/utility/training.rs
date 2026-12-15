@@ -323,6 +323,20 @@ pub struct ComboTrialSpec {
 }
 
 impl ComboTrialSpec {
+    /// Whether a combo hit from the attacker drawn in `move_id` at
+    /// `strength` meets step `step`, as the trial controller judges one
+    /// (the combo searcher's proof, CA2 `#371`). Steps that are not a hit
+    /// of a move never match.
+    pub fn hit_matches(&self, step: usize, move_id: u8, strength: u8) -> bool {
+        match self.steps.get(step).map(|s| s.action) {
+            Some(Action::Hit(id)) => move_id == id,
+            Some(Action::CrouchMediumKick) => move_id == 0x17 && strength == 2,
+            Some(Action::JumpHeavyKick) => matches!(move_id, 0x23..=0x26) && strength == 3,
+            Some(Action::SpecialAt(id, level)) => move_id == id && strength == level,
+            _ => false,
+        }
+    }
+
     pub fn for_fighter_era(
         fighter: impl Into<RosterFighter>,
         family: EraFamily,
