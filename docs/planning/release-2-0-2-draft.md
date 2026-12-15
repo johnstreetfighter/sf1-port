@@ -1,6 +1,6 @@
 # Release 2.0.2: draft plan and notes
 
-Status: **cut and tested; not tagged.** `release/2.0.2` at `37caa14` (20 commits on `v2.0.1`), full suite at baseline on 2026-12-14: 2,555 parallel and 171 serial, with no capture test skipped. `c2b699a`'s test part is left out because it depends on 3.0 code. Like 2.0.1, it's a patch branch, `release/2.0.2`, cut from `v2.0.1` with only these fixes cherry-picked. Main also carries unreleased 3.0 work that a patch must not include.
+Status: **published 2026-12-14.** Tag `v2.0.2` on `9b821e1`: `37caa14` (20 commits on `v2.0.1`) plus a comment-only commit that names the maintainer as main does. The Windows ZIP was published by the workflow; the Linux archive came from a manual Linux release run on the tag and was attached by hand. As with 2.0.1, the version bump stays on the release branch, not main. Full suite at baseline on 2026-12-14: 2,555 parallel and 171 serial, with no capture test skipped. `c2b699a`'s test part is left out because it depends on 3.0 code. Like 2.0.1, it's a patch branch, `release/2.0.2`, cut from `v2.0.1` with only these fixes cherry-picked. Main also carries unreleased 3.0 work that a patch must not include.
 
 ## What's in it
 
