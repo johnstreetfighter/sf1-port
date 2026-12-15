@@ -66,6 +66,7 @@ mod era;
 mod focus;
 mod game;
 mod habit;
+mod mix;
 mod style;
 mod tuning;
 pub(crate) use era::EraControl;
@@ -73,6 +74,7 @@ pub use cast::Tool;
 pub use focus::Focus;
 pub use game::{EraAct, Judged, ResetKind, Situation};
 pub use habit::{GrabAnswer, GuardAnswer, Habits, JumpFrom, RiseAnswer, ShotAnswer, Spot};
+pub use mix::{GuessPoint, MixKind, OwnChoices, MIX_KEPT};
 use era::Tactics;
 pub use style::{Adjustment, PlayStyle, StyleKnob, StyleNumbers, ADJUSTMENTS, PLAN_SWING, STYLE_KNOBS};
 pub use tuning::{Knob, KnobValue, Tuning, KNOBS};
@@ -219,6 +221,15 @@ impl Level {
     /// (ADR-0034), plays no style and answers `false` here, so its CPU
     /// plays HOME whatever the CPU STYLE rows say.
     pub const fn plays_styles(self) -> bool {
+        match self {
+            Level::Easy | Level::Normal | Level::Hard | Level::VeryHard => true,
+        }
+    }
+
+    /// The level mixes on purpose at guessing points (PS1, `#387`;
+    /// [`mix`]). Every level up to Very Difficult does; Superhuman, when it
+    /// comes (ADR-0034), takes its best option and answers `false` here.
+    pub const fn mixes(self) -> bool {
         match self {
             Level::Easy | Level::Normal | Level::Hard | Level::VeryHard => true,
         }
@@ -384,11 +395,11 @@ crate::canonical::canonical_struct!(Normal, "Normal.v1", {
     crouch, button, pressed, from, best,
 });
 
-crate::canonical::canonical_struct!(FairCpu, "FairCpu.v9", {
+crate::canonical::canonical_struct!(FairCpu, "FairCpu.v10", {
     seen, rng, seeded, plan, settle, reach, reach_seen, last_normal, shot_range, shot_far, fighter, pad,
     forced_stronger, judge, judged, game, route, recent_routes, route_outcome, route_drops, route_check,
     focus, action_frame, last_view, habits, plan_worked, last_plan, route_landed, out_of_fight, jump_began, jump_met, answered_plan,
-    bait_until, reset_wait, pressure_run, forced_level,
+    bait_until, reset_wait, pressure_run, forced_level, own_choices,
 });
 
 crate::canonical::canonical_enum!(Role, "Role.v1";
@@ -1498,6 +1509,9 @@ pub struct FairCpu {
     bait_until: u32,
     /// A combo reset whose route is cut, until its fighter is free.
     reset_wait: Option<game::ResetWait>,
+    /// Its own choices at each kind of guessing point this match (PS1,
+    /// `#387`): what its mixing leans away from repeating.
+    own_choices: OwnChoices,
 }
 
 /// What the Fair CPU watches for, and the frame its last view of the
@@ -1522,6 +1536,18 @@ struct RouteCheck {
 }
 
 crate::canonical::canonical_struct!(RouteCheck, "FairCpuRouteCheck.v1", { index, at, hit });
+
+/// What [`FairCpu::start`] took up: nothing, a game plan, or a single
+/// choice mixed with the plans (PS1, `#387`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Started {
+    Nothing,
+    Plan,
+    Single(Choice),
+}
+
+/// The throw among a guessing point's plans, in their index's place.
+const THROW_NOT_PLAN: u8 = u8::MAX;
 
 /// Routes of one book whose drops the CPU remembers.
 const ROUTE_SLOTS: usize = 32;
@@ -1565,6 +1591,7 @@ impl Default for FairCpu {
             answered_plan: None,
             bait_until: 0,
             reset_wait: None,
+            own_choices: OwnChoices::default(),
         }
     }
 }
@@ -1638,9 +1665,23 @@ impl FairCpu {
         self.habits = Habits::default();
     }
 
-    /// Forget this match: the habit memory, and what has worked.
+    /// Its own choices at each kind of guessing point this match (PS1,
+    /// `#387`).
+    pub fn own_choices(&self) -> OwnChoices {
+        self.own_choices
+    }
+
+    /// The stronger play mixes on purpose at guessing points at its level
+    /// (PS1, `#387`).
+    fn mixes(&self, ctx: &Context) -> bool {
+        self.stronger(ctx) && ctx.level.mixes()
+    }
+
+    /// Forget this match: the habit memory, its own choices at guessing
+    /// points, and what has worked.
     fn new_match(&mut self) {
         self.habits = Habits::default();
+        self.own_choices = OwnChoices::default();
         self.pressure_run = 0;
         self.answered_plan = None;
         self.plan_worked = [0; game::PLAN_SLOTS];
@@ -2190,7 +2231,12 @@ impl FairCpu {
             }
             // The stronger play takes up a game plan first; the era kit's
             // own neutral choices come where none is taken (SC8, `#200`).
-            if stronger && self.start_game_plan(step, view, ctx) {
+            let started = if stronger { self.start(step, view, ctx) } else { Started::Nothing };
+            if let Started::Single(choice) = started {
+                // Strike or throw up close, mixed with its plans (PS1,
+                // `#387`): the throw.
+                self.plan = self.plan_for(choice, step, view, ctx, false);
+            } else if started == Started::Plan {
                 self.plan = self.follow_game_plan(step, view, ctx).unwrap_or_else(|| self.choose(step, view, ctx));
             } else if stronger && self.backs_off(ctx) {
                 self.plan = self.plan_for(Choice::Retreat, step, view, ctx, false);
@@ -2460,6 +2506,13 @@ impl FairCpu {
     /// taken ([`Level::pressure_plans`]): it backs off instead
     /// ([`Self::backs_off`]).
     fn start_game_plan(&mut self, step: u32, view: Percept, ctx: &Context) -> bool {
+        self.start(step, view, ctx) == Started::Plan
+    }
+
+    /// Take up a game plan ([`FairCpu::start_game_plan`]), or, strike or
+    /// throw at close range, the throw its mixing chose over its plans
+    /// there (PS1, `#387`).
+    fn start(&mut self, step: u32, view: Percept, ctx: &Context) -> Started {
         let table = game::plans(ctx.kit.fighter, ctx.family);
         let baseline = self.stronger(ctx) && ctx.baseline_rules();
         let pressure = |plan: &game::GamePlan| plan.pressure() || (baseline && plan.situation == Situation::ItHit);
@@ -2467,6 +2520,13 @@ impl FairCpu {
         let gap = view.gap();
         let felt = self.felt(step, view);
         let pressed_enough = self.pressed_enough(&ctx.tune);
+        // At a guessing point it mixes among its strong plans on purpose
+        // (PS1, `#387`), weighing each without noise.
+        let point = if self.mixes(ctx) { mix::GuessPoint::of(self.judged.situation, view.dist() <= ctx.tune.throw_range) } else { None };
+        let mut weighed: Vec<(u8, mix::MixKind, i32)> = Vec::new();
+        // Up close the throw is one of its options there, scored as its
+        // single choices score it.
+        let throw = if point == Some(mix::GuessPoint::Close) { self.throw_score(view, ctx, true) } else { None };
         for (index, plan) in table.iter().enumerate() {
             if plan.situation == self.judged.situation
                 && (!plan.cornered_only || self.judged.foe_cornered)
@@ -2512,22 +2572,40 @@ impl FairCpu {
                 let repeat = game::repeat_score(ctx.tune, worked, usize::from(self.last_plan) == index + 1);
                 // Its play style's weight (PS3, `#389`): nothing for HOME.
                 let style = ctx.style_numbers.plan_bonus(plan);
+                if point.is_some() {
+                    weighed.push((index as u8, mix::plan_kind(plan), plan.score + corner + habit + repeat + style));
+                    continue;
+                }
                 let score = plan.score + corner + habit + repeat + style + self.rng.below(12) as i32;
                 if best.is_none_or(|(_, top)| score > top) {
                     best = Some((index as u8, score));
                 }
             }
         }
-        let Some((plan, _)) = best else { return false };
+        if let Some(point) = point.filter(|_| !weighed.is_empty()) {
+            if let Some(score) = throw {
+                weighed.push((THROW_NOT_PLAN, mix::MixKind::Throw, score));
+            }
+            let options: Vec<_> = weighed.iter().map(|&(_, kind, score)| (kind, score)).collect();
+            let at = mix::pick(&mut self.rng, &options, point, &ctx.tune, &ctx.style_numbers, &self.own_choices);
+            best = Some((weighed[at].0, weighed[at].2));
+        }
+        let Some((plan, _)) = best else { return Started::Nothing };
         if !self.rng.chance(ctx.tune.quality) {
-            return false;
+            return Started::Nothing;
+        }
+        if plan == THROW_NOT_PLAN {
+            if let Some(point) = point {
+                self.own_choices.record(point, mix::MixKind::Throw);
+            }
+            return Started::Single(Choice::Throw);
         }
         // How often its fighter takes a plan at all in this style (SC15,
         // `#207`): a fighter whose game is its specials leaves more to its
         // single choices.
         let rate = game::plan_rate(ctx.kit.fighter, ctx.family);
         if rate < 100 && !self.rng.chance(rate) {
-            return false;
+            return Started::Nothing;
         }
         let selected = &table[usize::from(plan)];
         // Joe SF1+ Normal uses its ordinary fallback after a dedicated rise
@@ -2538,11 +2616,14 @@ impl FairCpu {
             && ctx.level == Level::Normal
             && selected.situation == Situation::OpponentKnockedDown
             && selected.steps.first().is_some_and(|step| matches!(step.act, game::Act::Meaty { .. })) {
-            return false;
+            return Started::Nothing;
         }
         self.pressure_run = if pressure(&table[usize::from(plan)]) { self.pressure_run.saturating_add(1) } else { 0 };
+        if let Some(point) = point {
+            self.own_choices.record(point, mix::plan_kind(selected));
+        }
         self.game = Some(game::Running { plan, step: 0, acted: false, pressed: 0, began: step, hit: false });
-        true
+        Started::Plan
     }
 
     /// The stronger play has stayed on the opponent for as many pressure
@@ -3621,12 +3702,8 @@ impl FairCpu {
                 }
             }
         }
-        if ctx.throws && open && view.dist() <= t.throw_range {
-            let close = if view.dist() <= t.throw_close_range { t.throw_close } else { 0 };
-            let vs_guard = if view.foe.guarding() { t.throw_vs_guard } else { 0 };
-            // More against an opponent its memory says does not tech.
-            let habit = if stronger { self.habits.throw_bonus(ctx.tune) } else { 0 };
-            options.push((Choice::Throw, t.throw + close + vs_guard + habit));
+        if let Some(score) = self.throw_score(view, ctx, stronger) {
+            options.push((Choice::Throw, score));
         }
         if ctx.kit.projectile.is_some() && !view.my_shot && open {
             if ctx.kit.projectile_alt.is_some() {
@@ -3664,8 +3741,61 @@ impl FairCpu {
         if gap < t.jump_back_gap && open && !cornering {
             options.push((Choice::JumpBack, t.jump_back));
         }
-        let choice = self.pick(&mut options, t);
+        // At a guessing point the stronger play mixes on purpose (PS1,
+        // `#387`): strike or throw where a throw reaches, and what it does
+        // on his wake-up or after a guarded attack.
+        let close = options.iter().any(|o| o.0 == Choice::Throw);
+        let point = if self.mixes(ctx) { mix::GuessPoint::of(self.judged.situation, close) } else { None };
+        let choice = match point {
+            Some(point) => {
+                let choice = self.pick_mixed(&mut options, t, point, ctx);
+                // Its commitments are what he has to guess; a wait or a
+                // walk until one is not.
+                let kind = mix::choice_kind(choice);
+                if kind != mix::MixKind::Hold {
+                    self.own_choices.record(point, kind);
+                }
+                choice
+            }
+            None => self.pick(&mut options, t),
+        };
         self.plan_for(choice, step, view, ctx, false)
+    }
+
+    /// The score of a throw in neutral, where one reaches an opponent open
+    /// to it.
+    fn throw_score(&self, view: Percept, ctx: &Context, stronger: bool) -> Option<i32> {
+        let t = &ctx.tune;
+        let open = !view.foe.attacking() && !view.foe.reacting();
+        if !(ctx.throws && open && view.dist() <= t.throw_range) {
+            return None;
+        }
+        let close = if view.dist() <= t.throw_close_range { t.throw_close } else { 0 };
+        let vs_guard = if view.foe.guarding() { t.throw_vs_guard } else { 0 };
+        // More against an opponent its memory says does not tech.
+        let habit = if stronger { self.habits.throw_bonus(ctx.tune) } else { 0 };
+        Some(t.throw + close + vs_guard + habit)
+    }
+
+    /// Pick from `options` (choice, score) at a guessing point (PS1,
+    /// `#387`): with the level's quality, one of the strong options by
+    /// [`mix::pick`]; else one of the rest, as [`FairCpu::pick`] misses.
+    fn pick_mixed(&mut self, options: &mut [(Choice, i32)], tune: &Tuning, point: mix::GuessPoint, ctx: &Context) -> Choice {
+        let live = options.iter().filter(|o| o.1 > 0).count().max(1);
+        if live == 1 || self.rng.chance(tune.quality) {
+            let kinds: Vec<_> = options.iter().map(|o| (mix::choice_kind(o.0), o.1)).collect();
+            return options[mix::pick(&mut self.rng, &kinds, point, tune, &ctx.style_numbers, &self.own_choices)].0;
+        }
+        for o in options.iter_mut() {
+            o.1 += self.rng.below(tune.pick_noise) as i32;
+        }
+        options.sort_by_key(|o| std::cmp::Reverse(o.1));
+        let live = options.iter().filter(|o| o.1 > 0).count().max(1);
+        if live == 1 {
+            return options[0].0;
+        }
+        let rest = (live - 1).min(tune.pick_spread as usize) as u32;
+        options[1 + self.rng.below(rest) as usize].0
     }
 
     /// The pad frames for `choice`, facing as last seen. `answer` is a
@@ -5669,6 +5799,41 @@ mod tests {
             cpu.observe(percept(f, body(200)));
             cpu.press(f + 1, true, c);
         }
+    }
+
+    /// PS1 (`#387`): its memory of its own choices at guessing points
+    /// starts empty every match and lasts all its rounds, as the habit
+    /// memory does.
+    #[test]
+    fn the_own_choice_memory_starts_empty_every_match_and_lasts_all_its_rounds() {
+        let mut c = sf6_ctx(Level::VeryHard);
+        c.stronger = true;
+        let mut cpu = FairCpu::new();
+        let mut at = 1;
+        let pause = |cpu: &mut FairCpu, c: &Context, at: &mut u32, frames: u32| {
+            for f in *at..*at + frames {
+                cpu.press(f + 1, false, c);
+            }
+            *at += frames;
+        };
+        fight_frames(&mut cpu, &mut c, 0, at, at + 60);
+        at += 60;
+        cpu.own_choices.record(GuessPoint::Close, MixKind::Throw);
+        cpu.own_choices.record(GuessPoint::Wakeup, MixKind::Strike);
+        let noted = cpu.own_choices();
+        // Between rounds, then the second round: kept.
+        pause(&mut cpu, &c, &mut at, BETWEEN_FIGHTS as u32 + 30);
+        fight_frames(&mut cpu, &mut c, 1, at, at + 60);
+        at += 60;
+        assert_eq!(cpu.own_choices().made(GuessPoint::Close), noted.made(GuessPoint::Close), "kept into the second round");
+        assert_eq!(cpu.own_choices().last(GuessPoint::Wakeup), Some(MixKind::Strike));
+        // Between matches, then the next match's first round: empty.
+        pause(&mut cpu, &c, &mut at, BETWEEN_FIGHTS as u32 + 30);
+        cpu.own_choices.record(GuessPoint::Blocked, MixKind::Hold);
+        fight_frames(&mut cpu, &mut c, 0, at, at + 60);
+        // (Nothing it meets there is a knockdown or a guarded attack.)
+        assert_eq!(cpu.own_choices().made(GuessPoint::Blocked), 0, "the next match starts with none of its own choices");
+        assert_eq!(cpu.own_choices().last(GuessPoint::Wakeup), None);
     }
 
     #[test]

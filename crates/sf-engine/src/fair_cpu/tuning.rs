@@ -178,6 +178,21 @@ table! {
     /// Score taken from the plan taken last, when it puts variety first.
     variety: i32 = [12, 12, 12, 12] in 0..=40;
 
+    // ---- Mixing at guessing points (PS1, `#387`; [`super::mix`]) ----
+    /// Score points below the best within which an option is a strong one
+    /// it mixes among.
+    mix_band: i32 = [4, 10, 14, 18] in 0..=40;
+    /// Percent weight the weakest strong option keeps against the best's
+    /// 100 (100: every strong option alike).
+    mix_even: u32 = [10, 40, 60, 80] in 0..=100;
+    /// How many of its own last choices at a kind of guessing point it
+    /// remembers ([`super::mix::MIX_KEPT`] at most).
+    mix_memory: u8 = [1, 2, 3, 4] in 0..=4;
+    /// Score points taken from an option for each of those choices that
+    /// was of its kind, before the strong options are found: it leans away
+    /// from repeating itself, against what has worked.
+    mix_avoid: i32 = [2, 5, 8, 12] in 0..=40;
+
     // ---- Habit memory ----
     /// Percent of the habit memory it leans on (0: notes but never uses).
     habit_uses: u16 = [0, 50, 75, 100] in 0..=100;

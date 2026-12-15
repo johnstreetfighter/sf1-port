@@ -1,0 +1,314 @@
+//! Mixing at guessing points (PS1, `#387`; spec `#386`, ADR-0035): where
+//! the opponent has to guess what the stronger play does next, it chooses
+//! among its strong options on purpose, instead of taking the best score
+//! plus a little noise, and leans away from what it chose there before.
+//!
+//! **The guessing points** ([`GuessPoint`]): the opponent's wake-up (he is
+//! knocked down or rising), its own attack just guarded, and strike or
+//! throw at close range (in throw range in close neutral).
+//!
+//! **What it chooses between** ([`MixKind`]): a strike, a throw, or
+//! holding back (a guard, a wait, a walk). A game plan is the kind of the
+//! first step that strikes, throws or guards over his rise
+//! ([`plan_kind`]).
+//!
+//! **The choice** ([`pick`]) is the opponent's guess, then the move: it
+//! chooses a kind first, then one of that kind's options.
+//! - First each option loses [`Tuning::mix_avoid`] score points for each
+//!   of its own last [`Tuning::mix_memory`] choices at that kind of
+//!   guessing point that was of its kind: what has worked still scores up
+//!   (the stronger play's `leans_on_what_works`), and repeating itself
+//!   scores down, in the same points.
+//! - A kind scores as its best option. The strong kinds are those within
+//!   [`Tuning::mix_band`] of the best kind. The best weighs 100 and one at
+//!   the band's edge [`Tuning::mix_even`]; those between, in proportion.
+//!   The play style tilts each ([`StyleNumbers::mix_tilt`]: 100, HOME's
+//!   everywhere, tilts nothing). One is drawn by weight ([`kind_weights`]).
+//! - Within the kind drawn, its options within the band of its best are
+//!   weighed the same way, untilted, and one is drawn.
+//!
+//! **By level**, in the tuning table: Easy's band is narrow, its weights
+//! steep, and it remembers only its last choice and leans little away from
+//! it, so it stays readable; each level up mixes among more, more evenly,
+//! and tracks more of its own choices harder. A level that does not mix on
+//! purpose ([`super::Level::mixes`]: Superhuman, when it comes) takes its
+//! best option as before.
+//!
+//! **The memory** ([`OwnChoices`]) is this match's: it starts empty with
+//! every match, like the habit memory of the opponent. Only the stronger
+//! play keeps or reads it; with the switch off the play is unchanged.
+
+use super::cast::Tool;
+use super::game::{Act, GamePlan, Situation};
+use super::style::StyleNumbers;
+use super::tuning::Tuning;
+use super::{Choice, Rng};
+
+/// A kind of guessing point.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum GuessPoint {
+    /// The opponent is knocked down or rising.
+    Wakeup,
+    /// Its own attack was just guarded.
+    Blocked,
+    /// Strike or throw, in throw range in close neutral.
+    Close,
+}
+
+impl GuessPoint {
+    pub const ALL: [GuessPoint; 3] = [GuessPoint::Wakeup, GuessPoint::Blocked, GuessPoint::Close];
+
+    /// The guessing point the judged `situation` is, if any; `close` says
+    /// a throw is in reach there.
+    pub(super) fn of(situation: Situation, close: bool) -> Option<GuessPoint> {
+        match situation {
+            Situation::OpponentKnockedDown => Some(GuessPoint::Wakeup),
+            Situation::ItWasBlocked => Some(GuessPoint::Blocked),
+            Situation::NeutralClose if close => Some(GuessPoint::Close),
+            _ => None,
+        }
+    }
+
+    fn index(self) -> usize {
+        self as usize
+    }
+}
+
+/// What it does at a guessing point, as the opponent has to guess it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum MixKind {
+    /// An attack: a normal, a special, a route, a meaty, a jump in.
+    Strike,
+    /// A throw, or a command throw.
+    Throw,
+    /// Holding back: a guard (over his rise, too), a wait or a walk.
+    Hold,
+}
+
+impl MixKind {
+    pub const ALL: [MixKind; 3] = [MixKind::Strike, MixKind::Throw, MixKind::Hold];
+
+    fn code(self) -> u8 {
+        self as u8 + 1
+    }
+
+    fn from_code(code: u8) -> Option<MixKind> {
+        MixKind::ALL.get(usize::from(code).checked_sub(1)?).copied()
+    }
+}
+
+/// The kind of one of its single choices.
+pub(super) fn choice_kind(choice: Choice) -> MixKind {
+    match choice {
+        Choice::Throw => MixKind::Throw,
+        Choice::Wait | Choice::Guard | Choice::Retreat | Choice::Approach | Choice::JumpBack => MixKind::Hold,
+        Choice::Normal { .. } | Choice::Combo | Choice::Cancel { .. } | Choice::Special(_) | Choice::JumpIn => MixKind::Strike,
+    }
+}
+
+/// The kind of a game plan: that of its first step that strikes, throws
+/// or guards over his rise. Walks and waits before it are its set-up; a
+/// plan of nothing else holds back.
+pub(super) fn plan_kind(plan: &GamePlan) -> MixKind {
+    for step in plan.steps {
+        match step.act {
+            Act::GuardRise => return MixKind::Hold,
+            Act::Do(Choice::Throw) | Act::Tool(Tool::CommandThrow) => return MixKind::Throw,
+            Act::Do(choice) => {
+                let kind = choice_kind(choice);
+                if kind != MixKind::Hold {
+                    return kind;
+                }
+            }
+            Act::Reach { .. }
+            | Act::JumpIn { .. }
+            | Act::Route(_)
+            | Act::Meaty { .. }
+            | Act::Shot
+            | Act::Tool(_)
+            | Act::Era(_) => return MixKind::Strike,
+            Act::Edge | Act::Step { .. } | Act::Space(_) | Act::Rush => {}
+        }
+    }
+    MixKind::Hold
+}
+
+/// The most of its own last choices it can remember at each kind of
+/// guessing point ([`Tuning::mix_memory`]'s ceiling).
+pub const MIX_KEPT: usize = 4;
+
+/// Its own choices at each kind of guessing point this match: the last
+/// [`MIX_KEPT`], newest first, and how many it has made.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct OwnChoices {
+    recent: [[u8; MIX_KEPT]; 3],
+    made: [u16; 3],
+}
+
+crate::canonical::canonical_struct!(OwnChoices, "FairCpuOwnChoices.v1", { recent, made });
+
+impl OwnChoices {
+    /// Nothing chosen yet this match.
+    pub fn is_empty(&self) -> bool {
+        self.made == [0; 3]
+    }
+
+    /// How many choices it has made at `point` this match (to `u16::MAX`).
+    pub fn made(&self, point: GuessPoint) -> u16 {
+        self.made[point.index()]
+    }
+
+    /// Its last choice at `point`.
+    pub fn last(&self, point: GuessPoint) -> Option<MixKind> {
+        MixKind::from_code(self.recent[point.index()][0])
+    }
+
+    /// Note a choice of `kind` at `point`.
+    pub(super) fn record(&mut self, point: GuessPoint, kind: MixKind) {
+        let recent = &mut self.recent[point.index()];
+        recent.copy_within(..MIX_KEPT - 1, 1);
+        recent[0] = kind.code();
+        self.made[point.index()] = self.made[point.index()].saturating_add(1);
+    }
+
+    /// How many of its last `memory` choices at `point` were of `kind`.
+    fn remembered(&self, point: GuessPoint, kind: MixKind, memory: u8) -> usize {
+        let memory = usize::from(memory).min(MIX_KEPT);
+        self.recent[point.index()][..memory].iter().filter(|&&code| code == kind.code()).count()
+    }
+}
+
+/// Each option's score less what it leans away from: [`Tuning::mix_avoid`]
+/// for each of its own last [`Tuning::mix_memory`] choices at `point` of
+/// the option's kind. An option scored at nothing or below stays out.
+fn avoided(options: &[(MixKind, i32)], point: GuessPoint, tune: &Tuning, own: &OwnChoices) -> Vec<i32> {
+    options
+        .iter()
+        .map(|&(kind, score)| {
+            if score <= 0 {
+                return score;
+            }
+            let repeats = own.remembered(point, kind, tune.mix_memory) as i32;
+            (score - tune.mix_avoid.max(0) * repeats).max(1)
+        })
+        .collect()
+}
+
+/// The weight of a score `score` against the best `top`: 100 times 100 for
+/// the best, [`Tuning::mix_even`] times 100 at the band's edge, nothing
+/// outside it.
+fn weight(score: i32, top: i32, tune: &Tuning) -> u64 {
+    let band = tune.mix_band.max(0);
+    if score <= 0 || score < top - band {
+        return 0;
+    }
+    let even = u64::from(tune.mix_even.min(100));
+    let (above, span) = if band == 0 { (1, 1) } else { (u64::try_from(score - (top - band)).unwrap_or(0), band as u64) };
+    even * 100 + (100 - even) * 100 * above / span
+}
+
+/// The weight of each kind ([`MixKind::ALL`]'s order) among `options`
+/// (its kind and score) at `point`: 0 for a kind with no option, or none
+/// strong. See the module docs.
+pub(super) fn kind_weights(options: &[(MixKind, i32)], point: GuessPoint, tune: &Tuning, style: &StyleNumbers, own: &OwnChoices) -> [u64; 3] {
+    let scores = avoided(options, point, tune, own);
+    let best = MixKind::ALL.map(|kind| {
+        options.iter().zip(&scores).filter(|(o, _)| o.0 == kind).map(|(_, &score)| score).max().unwrap_or(0)
+    });
+    let top = best.iter().copied().max().unwrap_or(0);
+    std::array::from_fn(|at| weight(best[at], top, tune) * u64::from(style.mix_tilt(point, MixKind::ALL[at])) / 100)
+}
+
+/// Draw one of `weights` by weight: its place, or `None` when all are
+/// nothing.
+fn draw(rng: &mut Rng, weights: &[u64]) -> Option<usize> {
+    let total: u64 = weights.iter().sum();
+    if total == 0 {
+        return None;
+    }
+    let mut roll = u64::from(rng.below(u32::try_from(total).unwrap_or(u32::MAX)));
+    for (at, &weight) in weights.iter().enumerate() {
+        if roll < weight {
+            return Some(at);
+        }
+        roll -= weight;
+    }
+    weights.iter().rposition(|&weight| weight > 0)
+}
+
+/// Which of `options` (its kind and score) it takes at `point`: a kind
+/// by [`kind_weights`], then one of its options. With none scored above
+/// nothing, the first best.
+pub(super) fn pick(rng: &mut Rng, options: &[(MixKind, i32)], point: GuessPoint, tune: &Tuning, style: &StyleNumbers, own: &OwnChoices) -> usize {
+    let first_best = || options.iter().enumerate().max_by_key(|&(at, o)| (o.1, std::cmp::Reverse(at))).map_or(0, |(at, _)| at);
+    let Some(kind) = draw(rng, &kind_weights(options, point, tune, style, own)).map(|at| MixKind::ALL[at]) else {
+        return first_best();
+    };
+    let scores = avoided(options, point, tune, own);
+    let top = options.iter().zip(&scores).filter(|(o, _)| o.0 == kind).map(|(_, &score)| score).max().unwrap_or(0);
+    let weights: Vec<u64> = options.iter().zip(&scores).map(|(o, &score)| if o.0 == kind { weight(score, top, tune) } else { 0 }).collect();
+    draw(rng, &weights).unwrap_or_else(first_best)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::fair_cpu::{Level, PlayStyle};
+
+    #[test]
+    fn a_kind_reads_back_from_its_code_and_none_from_zero() {
+        for kind in MixKind::ALL {
+            assert_eq!(MixKind::from_code(kind.code()), Some(kind));
+        }
+        assert_eq!(MixKind::from_code(0), None);
+    }
+
+    #[test]
+    fn the_memory_keeps_its_last_choices_newest_first_per_point() {
+        let mut own = OwnChoices::default();
+        assert!(own.is_empty());
+        own.record(GuessPoint::Close, MixKind::Throw);
+        own.record(GuessPoint::Close, MixKind::Strike);
+        own.record(GuessPoint::Wakeup, MixKind::Hold);
+        assert_eq!(own.last(GuessPoint::Close), Some(MixKind::Strike));
+        assert_eq!(own.last(GuessPoint::Blocked), None);
+        assert_eq!((own.made(GuessPoint::Close), own.made(GuessPoint::Wakeup)), (2, 1));
+        assert_eq!(own.remembered(GuessPoint::Close, MixKind::Throw, 1), 0);
+        assert_eq!(own.remembered(GuessPoint::Close, MixKind::Throw, 2), 1);
+        for _ in 0..10 {
+            own.record(GuessPoint::Close, MixKind::Hold);
+        }
+        assert_eq!(own.remembered(GuessPoint::Close, MixKind::Hold, 4), MIX_KEPT);
+        assert!(!own.is_empty());
+    }
+
+    /// HOME tilts nothing: its weights are the level's own.
+    #[test]
+    fn homes_tilt_is_neutral_at_every_point_and_kind() {
+        let home = StyleNumbers::of(PlayStyle::Home);
+        for point in GuessPoint::ALL {
+            for kind in MixKind::ALL {
+                assert_eq!(home.mix_tilt(point, kind), 100, "{point:?} {kind:?}");
+            }
+        }
+    }
+
+    /// A style's throw number tilts the throws at a guessing point, its
+    /// patience the holding back (PS5 to PS7 set them).
+    #[test]
+    fn a_style_number_tilts_its_kind_at_a_guessing_point() {
+        let tune = Tuning::of(Level::VeryHard);
+        let options = [(MixKind::Strike, 60), (MixKind::Throw, 60), (MixKind::Hold, 60)];
+        let own = OwnChoices::default();
+        let home = kind_weights(&options, GuessPoint::Close, &tune, &StyleNumbers::of(PlayStyle::Home), &own);
+        assert_eq!(home[0], home[1]);
+        let mut grappler = StyleNumbers::of(PlayStyle::Home);
+        grappler.throw = 150;
+        let tilted = kind_weights(&options, GuessPoint::Close, &tune, &grappler, &own);
+        assert!(tilted[1] > home[1] && tilted[0] == home[0]);
+        let mut turtle = StyleNumbers::of(PlayStyle::Home);
+        turtle.patience = 150;
+        let tilted = kind_weights(&options, GuessPoint::Wakeup, &tune, &turtle, &own);
+        assert!(tilted[2] > home[2]);
+    }
+}

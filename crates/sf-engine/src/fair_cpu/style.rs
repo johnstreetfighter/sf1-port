@@ -45,6 +45,7 @@
 
 use super::focus::Focus;
 use super::game::{Act, GamePlan};
+use super::mix::{GuessPoint, MixKind};
 use super::tuning::{KnobValue, Tuning, KNOBS};
 use super::{Choice, Role};
 use crate::roster::TournamentFighter;
@@ -312,6 +313,20 @@ impl StyleNumbers {
             bonus += lean(self.risk);
         }
         bonus
+    }
+
+    /// The percent its mixing at a guessing point tilts an option of
+    /// `kind` by (PS1, `#387`; [`super::mix`]): its throw number for a
+    /// throw, its patience for holding back, and for a strike its pressure
+    /// (on his wake-up and after a guarded attack) or its aggression (at
+    /// close range). 100, HOME's, tilts nothing.
+    pub fn mix_tilt(&self, point: GuessPoint, kind: MixKind) -> u16 {
+        match (kind, point) {
+            (MixKind::Throw, _) => self.throw,
+            (MixKind::Hold, _) => self.patience,
+            (MixKind::Strike, GuessPoint::Close) => self.aggression,
+            (MixKind::Strike, GuessPoint::Wakeup | GuessPoint::Blocked) => self.pressure,
+        }
     }
 
     /// The focus it watches for when no game plan step names one: its own,
