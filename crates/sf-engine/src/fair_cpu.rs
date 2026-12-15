@@ -465,6 +465,27 @@ impl Body {
     }
 }
 
+/// The reach of a throw, between the fighters' centres.
+pub const THROW_REACH: i16 = 46;
+
+/// The frames a walk is measured over, for [`project_dist`].
+pub const WALK_SEEN: u32 = 4;
+
+/// The fighters' distance by step `step` as `view` and `before`, the frame
+/// [`WALK_SEEN`] earlier, show it: an opponent seen walking in on both is
+/// carried on at the pace they show over the frames since `view`. Public so
+/// that a test can hold the CPU to the same reckoning (#368).
+pub fn project_dist(view: Percept, before: Option<Percept>, step: u32) -> i16 {
+    let dist = view.dist();
+    let Some(before) = before.filter(|b| b.fighting && b.foe.move_id == 2 && view.foe.move_id == 2) else { return dist };
+    let closed = i32::from(before.dist() - dist);
+    if closed <= 0 {
+        return dist;
+    }
+    let since = i32::try_from(step.saturating_sub(view.frame)).unwrap_or(i32::MAX / 64);
+    (i32::from(dist) - closed * since / WALK_SEEN as i32).max(0) as i16
+}
+
 /// One frame as the CPU saw it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Percept {
@@ -3018,6 +3039,15 @@ impl FairCpu {
         (view.foe.x - from.foe.x) * view.toward()
     }
 
+    /// How far apart the fighters are by now, as far as `view` and the
+    /// frames before it show: the distance `view` shows, less the walk in
+    /// those frames show him making, carried on over the frames since
+    /// `view` (the CPU's delay). Only a walk (move 2) toward it is carried
+    /// on; anything else stays where it was seen (#368).
+    pub(crate) fn projected_dist(&self, step: u32, view: Percept) -> i16 {
+        project_dist(view, self.seen(view.frame.saturating_sub(WALK_SEEN)), step)
+    }
+
     /// The opponent has stood in one place over the last few frames `view`
     /// and those before it show.
     fn foe_settled(&self, view: Percept) -> bool {
@@ -3253,8 +3283,8 @@ impl FairCpu {
                 && !view.foe.jumping()
                 && !view.foe.reacting()
                 // Through its delay a walk-in shows further off than he is:
-                // the reckoning the guard's throw threat uses (#368).
-                && (view.dist() <= 46 || (view.foe.move_id == 2 && view.dist() <= ctx.delays.guard_throw_range()))
+                // where his seen walk has carried him by now (#368).
+                && self.projected_dist(step, view) <= THROW_REACH
                 && held >= 3
                 && held % 3 == 0
                 && self.rng.chance(ctx.tune.guard)

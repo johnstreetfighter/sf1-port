@@ -12,7 +12,7 @@ use std::path::Path;
 
 use sf_engine::config::MatchConfig;
 use sf_engine::era::{listed_families, listed_revisions, loadouts, EraFamily, Loadout, Revision};
-use sf_engine::fair_cpu::{perceive, Attention, Body, Focus, Judged, Level, Percept, ResetKind, Situation, LONG_ROUTE};
+use sf_engine::fair_cpu::{perceive, project_dist, Attention, Body, Focus, Judged, Level, Percept, ResetKind, Situation, LONG_ROUTE, THROW_REACH, WALK_SEEN};
 use sf_engine::front::cabinet::flow_position;
 use sf_engine::front::fight::FightDips;
 use sf_engine::front::menu::MenuItem;
@@ -80,8 +80,6 @@ const RUSHED_NORMAL_REACH: i16 = 50;
 const FULL_SUPER_METER: u8 = 3 * 48;
 /// Health left that Ryu's longest SF6 punish takes (640 twentieths).
 const LONGEST_PUNISH: i16 = 32;
-/// How near, centre to centre, the CPU's guard techs a throw.
-const TECH_REACH: i16 = 46;
 
 /// Player 1's pad: direction bits and button bits.
 fn p1(dirs: u8, buttons: u8) -> FrameInputs {
@@ -2254,7 +2252,9 @@ fn it_techs_a_throw_only_from_what_it_has_seen() {
     // one-frame pulse of back and heavy punch (its own throw holds them two
     // frames). Every such pulse comes on a step whose view, as the CPU saw
     // it, showed him within a throw's reach: never from the engine's own
-    // tech window, which the Utility AI read.
+    // tech window, which the Utility AI read. Within reach as it saw him:
+    // where the view put him, or, walking in, where the walk that view and
+    // the frames before it showed has carried him over its delay (#368).
     let mut techs = 0u32;
     let mut unseen = Vec::new();
     // Pulses with the CPU on Player 1's left and on his right, and any
@@ -2295,7 +2295,7 @@ fn it_techs_a_throw_only_from_what_it_has_seen() {
                     } else {
                         techs += 1;
                         sides[usize::from(right)] += 1;
-                        if dist > TECH_REACH {
+                        if dist > THROW_REACH {
                             unseen.push((at, dist));
                         }
                     }
@@ -2311,7 +2311,8 @@ fn it_techs_a_throw_only_from_what_it_has_seen() {
                 let view = as_seen(&shown, frame, m.fair_cpu_attention().unwrap());
                 pressed = view.map(|view| {
                     let back = if view.foe.x >= view.me.x { L } else { R };
-                    (frame, (view.foe.x - view.me.x).abs(), dirs == back, view.me.x > view.foe.x)
+                    let before = shown.get(&(view.frame - WALK_SEEN)).copied();
+                    (frame, project_dist(view, before, frame), dirs == back, view.me.x > view.foe.x)
                 });
             }
             last_buttons = buttons;
