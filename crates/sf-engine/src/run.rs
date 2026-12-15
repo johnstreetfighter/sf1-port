@@ -2022,6 +2022,9 @@ impl PowerOnMachine {
         context.delays = numbers.delays;
         // Dramatic Battle's boss and ally play it too (SC23, `#215`).
         context.stronger = cfg.stronger_cpu;
+        // Its play style (PS3, `#389`): its side's CPU STYLE row in Local
+        // and Training, HOME elsewhere. Only the stronger play reads it.
+        let mut context = context.with_play_style(cfg.cpu_style(era_side, level));
         // A World Tour mission that allows only normals and throws, read as
         // the engine reads it (`Bus::world_tour_pure_footsies`): the
         // stronger play keeps to it (SC23).

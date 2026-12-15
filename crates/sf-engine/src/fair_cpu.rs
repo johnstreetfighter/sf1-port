@@ -66,6 +66,7 @@ mod era;
 mod focus;
 mod game;
 mod habit;
+mod style;
 mod tuning;
 pub(crate) use era::EraControl;
 pub use cast::Tool;
@@ -73,6 +74,7 @@ pub use focus::Focus;
 pub use game::{EraAct, Judged, ResetKind, Situation};
 pub use habit::{GrabAnswer, GuardAnswer, Habits, JumpFrom, RiseAnswer, ShotAnswer, Spot};
 use era::Tactics;
+pub use style::{Adjustment, PlayStyle, StyleKnob, StyleNumbers, ADJUSTMENTS, PLAN_SWING, STYLE_KNOBS};
 pub use tuning::{Knob, KnobValue, Tuning, KNOBS};
 
 use crate::config::{CoreToggles, RulesetPreset};
@@ -209,6 +211,16 @@ impl Level {
             Level::Normal => 1,
             Level::Hard => 2,
             Level::VeryHard => 3,
+        }
+    }
+
+    /// The level plays the style it is given (PS3, `#389`; ADR-0035). Every
+    /// level up to Very Difficult does; Superhuman, when it comes
+    /// (ADR-0034), plays no style and answers `false` here, so its CPU
+    /// plays HOME whatever the CPU STYLE rows say.
+    pub const fn plays_styles(self) -> bool {
+        match self {
+            Level::Easy | Level::Normal | Level::Hard | Level::VeryHard => true,
         }
     }
 
@@ -870,6 +882,11 @@ pub struct Context {
     /// The developer-only switch for the stronger play (spec `#192`):
     /// situations and game plans ([`game`]).
     pub stronger: bool,
+    /// The play style it plays (PS3, `#389`) and that style's numbers for
+    /// its fighter ([`Context::with_play_style`]). Only the stronger play
+    /// reads them; HOME changes nothing.
+    pub play_style: PlayStyle,
+    style_numbers: StyleNumbers,
     /// The era style its fighter plays in, where one is in force: game
     /// plans and route books are looked up by fighter and era style.
     family: Option<crate::era::EraFamily>,
@@ -928,6 +945,8 @@ impl Context {
             cancels: toggles.cancels,
             throws: toggles.throws,
             stronger: false,
+            play_style: PlayStyle::Home,
+            style_numbers: StyleNumbers::of(PlayStyle::Home),
             family: None,
             style: None,
             meters: [0; 2],
@@ -965,7 +984,17 @@ impl Context {
         if let Some(kit) = self.strong_kit {
             context.kit = kit;
         }
+        // Its play style weights its numbers (PS3, `#389`).
+        context.tune = self.style_numbers.tune(context.tune);
         context.normals_and_throws()
+    }
+
+    /// The context playing `style`, with its fighter's numbers for it
+    /// (PS3, `#389`). Only the stronger play reads it.
+    pub fn with_play_style(mut self, style: PlayStyle) -> Self {
+        self.play_style = style;
+        self.style_numbers = StyleNumbers::for_fighter(style, self.kit.fighter);
+        self
     }
 
     /// What the stronger play may use under a mission that allows only
@@ -1794,7 +1823,9 @@ impl FairCpu {
         // Its fighter's specials as the stronger play reads them (SC15,
         // `#207`).
         let limited;
-        let ctx = if stronger && (ctx.pure_footsies || ctx.strong_kit.is_some() || ctx.baseline.is_some()) {
+        let ctx = if stronger
+            && (ctx.pure_footsies || ctx.strong_kit.is_some() || ctx.baseline.is_some() || ctx.play_style != PlayStyle::Home)
+        {
             limited = ctx.for_stronger();
             &limited
         } else {
@@ -1834,7 +1865,12 @@ impl FairCpu {
                                     .steps
                                     .get(usize::from(run.step))
                             })
-                            .map_or_else(|| focus::situation_focus(self.judged.situation), focus::step_focus)
+                            // No step names one: its style's, or the
+                            // situation's (PS3, `#389`).
+                            .map_or_else(
+                                || ctx.style_numbers.default_focus(focus::situation_focus(self.judged.situation)),
+                                focus::step_focus,
+                            )
                     };
                     // A jump its memory expects is what it watches for.
                     if let Some(focus) = self.habits.focus(view.frame, self.judged.situation, view.gap(), ctx.tune) {
@@ -2474,7 +2510,9 @@ impl FairCpu {
                 }
                 let worked = self.plan_worked.get(index).copied().unwrap_or(0);
                 let repeat = game::repeat_score(ctx.tune, worked, usize::from(self.last_plan) == index + 1);
-                let score = plan.score + corner + habit + repeat + self.rng.below(12) as i32;
+                // Its play style's weight (PS3, `#389`): nothing for HOME.
+                let style = ctx.style_numbers.plan_bonus(plan);
+                let score = plan.score + corner + habit + repeat + style + self.rng.below(12) as i32;
                 if best.is_none_or(|(_, top)| score > top) {
                     best = Some((index as u8, score));
                 }

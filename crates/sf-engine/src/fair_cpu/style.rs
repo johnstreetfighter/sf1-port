@@ -1,0 +1,446 @@
+//! Play styles (PS3, `#389`; spec `#386`, ADR-0035): the lasting intent a
+//! stronger Fair CPU plays with, as a few readable numbers that weight the
+//! numbers it already plays ([`super::Tuning`]) and the game plans it
+//! already has.
+//!
+//! **The numbers.** One row per number, one column per style, in the
+//! tuning table's pattern ([`super::tuning`]): a maintainer reads and
+//! adjusts them here, and a tuner reaches them through [`STYLE_KNOBS`] or
+//! serde. Percents are against the level's own play: 100 changes nothing.
+//! - **range:** pixels it holds off from where its level fights (negative:
+//!   closer in);
+//! - **aggression:** walking in, against walking back and holding ground;
+//! - **risk:** jump-ins and advancing specials, against guarding before it
+//!   sees anything;
+//! - **projectile:** its projectiles, in neutral and in answer;
+//! - **throw:** its throws, and throws as a combo reset;
+//! - **patience:** waiting, and its anti-air answers to a jump;
+//! - **pressure:** how many pressure plans it takes in a row, and how much
+//!   a pressure plan scores;
+//! - **focus:** the event it watches for at its fast delay when no game
+//!   plan step names one ([`super::focus`]); `None` keeps the situation's.
+//!
+//! **How they enter.** [`StyleNumbers::tune`] scales the level's numbers:
+//! each knob a style touches is multiplied by its percent (or by 200 minus
+//! it, for the knobs that pull the other way) and divided by 100, so 100 is
+//! exactly the number it was. [`StyleNumbers::plan_bonus`] adds to a game
+//! plan's score a point for every [`PLAN_SWING`] percent a number is above
+//! 100 (and takes one away below), for each kind of thing the plan does.
+//!
+//! **HOME** is every number at 100, range 0 and no focus of its own: the
+//! stronger play's choices, and the random numbers it draws, are those it
+//! made before styles. Until each fighter's home style is wired (PS8,
+//! `#394`, from `home-styles.json`) HOME plays as the stronger play did.
+//! The five other styles have their default focus and HOME's numbers until
+//! PS5 to PS7 give them their own.
+//!
+//! **A fighter's own adjustments** to a style sit in [`ADJUSTMENTS`], one
+//! row per knob changed, for where tuning needs one (Birdie's zoning, say).
+//! None is set yet.
+//!
+//! Only the stronger play reads a style: with its switch off the play is
+//! unchanged. Arcade, Ranked and online CPU matches play HOME
+//! ([`crate::config::MatchConfig::cpu_style`]), and so does any level that
+//! plays no style ([`super::Level::plays_styles`]).
+
+use super::focus::Focus;
+use super::game::{Act, GamePlan};
+use super::tuning::{KnobValue, Tuning, KNOBS};
+use super::{Choice, Role};
+use crate::roster::TournamentFighter;
+use serde::{Deserialize, Serialize};
+
+/// The six play styles: HOME (the fighter's own) and the five a player may
+/// pick for a CPU in Local and Training.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum PlayStyle {
+    #[default]
+    Home,
+    Rushdown,
+    Zoning,
+    Footsies,
+    Turtle,
+    Grappler,
+}
+
+impl PlayStyle {
+    /// Every style, in the menu's order.
+    pub const ALL: [PlayStyle; 6] =
+        [PlayStyle::Home, PlayStyle::Rushdown, PlayStyle::Zoning, PlayStyle::Footsies, PlayStyle::Turtle, PlayStyle::Grappler];
+
+    /// Its name as the menu draws it.
+    pub const fn label(self) -> &'static str {
+        match self {
+            PlayStyle::Home => "HOME",
+            PlayStyle::Rushdown => "RUSHDOWN",
+            PlayStyle::Zoning => "ZONING",
+            PlayStyle::Footsies => "FOOTSIES",
+            PlayStyle::Turtle => "TURTLE",
+            PlayStyle::Grappler => "GRAPPLER",
+        }
+    }
+
+    /// Its name in the match-config file.
+    pub const fn slug(self) -> &'static str {
+        match self {
+            PlayStyle::Home => "home",
+            PlayStyle::Rushdown => "rushdown",
+            PlayStyle::Zoning => "zoning",
+            PlayStyle::Footsies => "footsies",
+            PlayStyle::Turtle => "turtle",
+            PlayStyle::Grappler => "grappler",
+        }
+    }
+
+    pub fn from_slug(slug: &str) -> Option<PlayStyle> {
+        PlayStyle::ALL.into_iter().find(|style| style.slug() == slug)
+    }
+}
+
+crate::canonical::canonical_enum!(PlayStyle, "PlayStyle.v1";
+    Home => 0,
+    Rushdown => 1,
+    Zoning => 2,
+    Footsies => 3,
+    Turtle => 4,
+    Grappler => 5,
+);
+
+/// A default focus as a knob: 0 the situation's, else one of
+/// [`Focus::ALL`] counted from 1.
+impl KnobValue for Option<Focus> {
+    fn to_knob(self) -> i64 {
+        self.and_then(|focus| Focus::ALL.iter().position(|&f| f == focus)).map_or(0, |at| at as i64 + 1)
+    }
+    fn from_knob(value: i64) -> Self {
+        usize::try_from(value).ok().and_then(|at| at.checked_sub(1)).and_then(|at| Focus::ALL.get(at).copied())
+    }
+}
+
+/// One style number: its name, the range a tuner may search (inclusive),
+/// and how to read and write it in a [`StyleNumbers`].
+#[derive(Clone, Copy)]
+pub struct StyleKnob {
+    pub name: &'static str,
+    pub min: i64,
+    pub max: i64,
+    pub get: fn(&StyleNumbers) -> i64,
+    pub set: fn(&mut StyleNumbers, i64),
+}
+
+impl std::fmt::Debug for StyleKnob {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{} in {}..={}", self.name, self.min, self.max)
+    }
+}
+
+macro_rules! styles {
+    ($(
+        $(#[doc = $doc:literal])*
+        $field:ident: $ty:ty = [$home:expr, $rushdown:expr, $zoning:expr, $footsies:expr, $turtle:expr, $grappler:expr] in $min:literal ..= $max:literal;
+    )*) => {
+        /// A play style's numbers ([`StyleNumbers::of`]).
+        #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+        #[serde(deny_unknown_fields)]
+        pub struct StyleNumbers {
+            $( $(#[doc = $doc])* pub $field: $ty, )*
+        }
+
+        impl StyleNumbers {
+            /// The shared numbers of `style`, before any fighter's own
+            /// adjustment ([`StyleNumbers::for_fighter`]).
+            pub const fn of(style: PlayStyle) -> StyleNumbers {
+                match style {
+                    PlayStyle::Home => StyleNumbers { $( $field: $home, )* },
+                    PlayStyle::Rushdown => StyleNumbers { $( $field: $rushdown, )* },
+                    PlayStyle::Zoning => StyleNumbers { $( $field: $zoning, )* },
+                    PlayStyle::Footsies => StyleNumbers { $( $field: $footsies, )* },
+                    PlayStyle::Turtle => StyleNumbers { $( $field: $turtle, )* },
+                    PlayStyle::Grappler => StyleNumbers { $( $field: $grappler, )* },
+                }
+            }
+        }
+
+        /// Every style number, in the table's order, with its range.
+        pub const STYLE_KNOBS: &[StyleKnob] = &[$(
+            StyleKnob {
+                name: stringify!($field),
+                min: $min,
+                max: $max,
+                get: |s| KnobValue::to_knob(s.$field),
+                set: |s, v| s.$field = KnobValue::from_knob(v),
+            },
+        )*];
+    };
+}
+
+const JUMP: Option<Focus> = Some(Focus::Jump);
+const ATTACK: Option<Focus> = Some(Focus::Attack);
+const WHIFF: Option<Focus> = Some(Focus::Whiff);
+const WALK_IN: Option<Focus> = Some(Focus::WalkIn);
+
+styles! {
+    //                          HOME  RUSH  ZONE  FOOT  TURT  GRAP
+    /// Pixels it holds off from where its level fights (negative: closer).
+    range: i16 =               [   0,    0,    0,    0,    0,    0] in -60..=60;
+    /// Percent: walking in, against walking back and holding ground.
+    aggression: u16 =          [ 100,  100,  100,  100,  100,  100] in 0..=200;
+    /// Percent: jump-ins and advancing specials, against guarding before
+    /// it sees anything.
+    risk: u16 =                [ 100,  100,  100,  100,  100,  100] in 0..=200;
+    /// Percent: its projectiles.
+    projectile: u16 =          [ 100,  100,  100,  100,  100,  100] in 0..=200;
+    /// Percent: its throws.
+    throw: u16 =               [ 100,  100,  100,  100,  100,  100] in 0..=200;
+    /// Percent: waiting, and its anti-air answers.
+    patience: u16 =            [ 100,  100,  100,  100,  100,  100] in 0..=200;
+    /// Percent: staying on him after a guarded attack.
+    pressure: u16 =            [ 100,  100,  100,  100,  100,  100] in 0..=200;
+    /// What it watches for when no game plan step names a focus.
+    focus: Option<Focus> =     [None, ATTACK, JUMP, WHIFF, JUMP, WALK_IN] in 0..=6;
+}
+
+/// Percent of a style number above 100 that adds one point to a game
+/// plan's score, for each kind of thing the plan does.
+pub const PLAN_SWING: i32 = 4;
+
+/// A fighter's own adjustment to one number of one style: where tuning
+/// needs it, `knob` (a [`STYLE_KNOBS`] name) takes `value` for `fighter`
+/// playing `style`, in every era style.
+#[derive(Clone, Copy, Debug)]
+pub struct Adjustment {
+    pub fighter: TournamentFighter,
+    pub style: PlayStyle,
+    pub knob: &'static str,
+    pub value: i64,
+}
+
+/// Every fighter's own adjustments. None yet: PS5 to PS7 and the tuner
+/// (CA6, `#375`) add them.
+pub const ADJUSTMENTS: &[Adjustment] = &[];
+
+impl StyleNumbers {
+    /// `style`'s numbers for `fighter`, with his own adjustments.
+    pub fn for_fighter(style: PlayStyle, fighter: Option<TournamentFighter>) -> StyleNumbers {
+        let mut numbers = StyleNumbers::of(style);
+        for adjustment in ADJUSTMENTS.iter().filter(|a| Some(a.fighter) == fighter && a.style == style) {
+            if let Some(knob) = StyleNumbers::knob(adjustment.knob) {
+                (knob.set)(&mut numbers, adjustment.value);
+            }
+        }
+        numbers
+    }
+
+    /// The knob called `name`.
+    pub fn knob(name: &str) -> Option<&'static StyleKnob> {
+        STYLE_KNOBS.iter().find(|knob| knob.name == name)
+    }
+
+    /// The knobs that lie outside their ranges, by name.
+    pub fn out_of_range(&self) -> Vec<&'static str> {
+        STYLE_KNOBS.iter().filter(|k| !(k.min..=k.max).contains(&(k.get)(self))).map(|k| k.name).collect()
+    }
+
+    /// The level's numbers `tune` as this style plays them. At 100 percent
+    /// and range 0 every number is the one given.
+    pub fn tune(&self, tune: Tuning) -> Tuning {
+        let mut t = tune;
+        let more = |value: i32, percent: u16| value * i32::from(percent) / 100;
+        let less = |value: i32, percent: u16| value * (200 - i32::from(percent.min(200))) / 100;
+        // Aggression: walking in, against walking back and waiting.
+        t.approach_far = more(t.approach_far, self.aggression);
+        t.approach_near = more(t.approach_near, self.aggression);
+        t.approach_threatened = more(t.approach_threatened, self.aggression);
+        t.retreat = less(t.retreat, self.aggression);
+        t.retreat_close = less(t.retreat_close, self.aggression);
+        // Risk: committing in neutral, against guarding on spec.
+        t.jump_in = more(t.jump_in, self.risk);
+        t.advance = more(t.advance, self.risk);
+        t.advance_alt = more(t.advance_alt, self.risk);
+        t.anticipate = less(t.anticipate, self.risk);
+        // Projectiles, in neutral and in answer to his.
+        t.shot_alt = more(t.shot_alt, self.projectile);
+        t.shot_alt_far = more(t.shot_alt_far, self.projectile);
+        t.shot_short = more(t.shot_short, self.projectile);
+        t.shot_far = more(t.shot_far, self.projectile);
+        t.shot_very_far = more(t.shot_very_far, self.projectile);
+        t.shot_answer = more(t.shot_answer, self.projectile);
+        // Throws, and throws as a combo reset.
+        t.throw = more(t.throw, self.throw);
+        t.throw_close = more(t.throw_close, self.throw);
+        t.throw_vs_guard = more(t.throw_vs_guard, self.throw);
+        t.reset_throw = more(t.reset_throw, self.throw);
+        // Patience: waiting, and the answers to a jump.
+        t.wait = more(t.wait, self.patience);
+        t.jump_anti_air = more(t.jump_anti_air, self.patience);
+        t.jump_normal = more(t.jump_normal, self.patience);
+        // Pressure plans in a row (no limit stays none).
+        if t.pressure_plans != u8::MAX {
+            t.pressure_plans = (u32::from(t.pressure_plans) * u32::from(self.pressure) / 100).min(254) as u8;
+        }
+        // Range: out of reach starts nearer its longest normal, and close
+        // in reaches farther, the more it holds off.
+        let clamp = |value: i16, name: &str| {
+            let knob = KNOBS.iter().find(|k| k.name == name).expect("a tuning knob");
+            i64::from(value).clamp(knob.min, knob.max) as i16
+        };
+        if self.range != 0 {
+            t.approach_slack = clamp(t.approach_slack.saturating_sub(self.range), "approach_slack");
+            t.retreat_close_gap = clamp(t.retreat_close_gap.saturating_add(self.range), "retreat_close_gap");
+        }
+        t
+    }
+
+    /// What this style adds to `plan`'s score: for a plan that presses
+    /// (after a guarded attack, on a knocked-down or cornered opponent),
+    /// throws, fires a projectile or jumps in, a point for each
+    /// [`PLAN_SWING`] percent its number for that is above 100.
+    pub(super) fn plan_bonus(&self, plan: &GamePlan) -> i32 {
+        let lean = |percent: u16| (i32::from(percent) - 100) / PLAN_SWING;
+        let does = |f: fn(Act) -> bool| plan.steps.iter().any(|step| f(step.act));
+        let mut bonus = 0;
+        if plan.pressure() {
+            bonus += lean(self.pressure);
+        }
+        if does(|act| matches!(act, Act::Do(Choice::Throw))) {
+            bonus += lean(self.throw);
+        }
+        if does(|act| matches!(act, Act::Shot | Act::Do(Choice::Special(Role::Projectile)))) {
+            bonus += lean(self.projectile);
+        }
+        if does(|act| matches!(act, Act::JumpIn { .. } | Act::Do(Choice::JumpIn))) {
+            bonus += lean(self.risk);
+        }
+        bonus
+    }
+
+    /// The focus it watches for when no game plan step names one: its own,
+    /// or `situation`'s.
+    pub(super) fn default_focus(&self, situation: Focus) -> Focus {
+        self.focus.unwrap_or(situation)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::fair_cpu::Level;
+
+    const LEVELS: [Level; 4] = [Level::Easy, Level::Normal, Level::Hard, Level::VeryHard];
+
+    #[test]
+    fn every_style_knob_has_a_name_of_its_own_and_a_range_holding_every_style() {
+        let mut names: Vec<_> = STYLE_KNOBS.iter().map(|k| k.name).collect();
+        names.sort_unstable();
+        names.dedup();
+        assert_eq!(names.len(), STYLE_KNOBS.len());
+        for style in PlayStyle::ALL {
+            assert_eq!(StyleNumbers::of(style).out_of_range(), Vec::<&str>::new(), "{style:?}");
+        }
+        for adjustment in ADJUSTMENTS {
+            assert!(StyleNumbers::knob(adjustment.knob).is_some(), "{adjustment:?}");
+            assert_eq!(StyleNumbers::for_fighter(adjustment.style, Some(adjustment.fighter)).out_of_range(), Vec::<&str>::new());
+        }
+    }
+
+    #[test]
+    fn a_style_knob_reads_back_what_is_written_and_touches_nothing_else() {
+        for knob in STYLE_KNOBS {
+            let shipped = StyleNumbers::of(PlayStyle::Zoning);
+            let mut s = shipped;
+            let other = if (knob.get)(&s) == knob.min { knob.max } else { knob.min };
+            (knob.set)(&mut s, other);
+            assert_eq!((knob.get)(&s), other, "{knob:?}");
+            for rest in STYLE_KNOBS.iter().filter(|k| k.name != knob.name) {
+                assert_eq!((rest.get)(&s), (rest.get)(&shipped), "{} moved {}", knob.name, rest.name);
+            }
+        }
+    }
+
+    #[test]
+    fn style_numbers_round_trip_through_json() {
+        for style in PlayStyle::ALL {
+            let numbers = StyleNumbers::of(style);
+            let json = serde_json::to_string(&numbers).unwrap();
+            assert_eq!(serde_json::from_str::<StyleNumbers>(&json).unwrap(), numbers);
+        }
+    }
+
+    #[test]
+    fn a_style_names_itself_by_its_slug_and_label() {
+        for style in PlayStyle::ALL {
+            assert_eq!(PlayStyle::from_slug(style.slug()), Some(style));
+            assert_eq!(style.label(), style.slug().to_ascii_uppercase());
+        }
+        assert_eq!(PlayStyle::default(), PlayStyle::Home);
+        assert_eq!(PlayStyle::from_slug("brawler"), None);
+    }
+
+    /// HOME is the identity: every level's numbers, and any numbers a
+    /// tuner gives, come back as they were; no game plan scores
+    /// differently; and the focus is the situation's.
+    #[test]
+    fn home_leaves_every_number_plan_score_and_focus_as_it_was() {
+        let home = StyleNumbers::of(PlayStyle::Home);
+        for level in LEVELS {
+            assert_eq!(home.tune(Tuning::of(level)), Tuning::of(level), "{level:?}");
+            // Each knob at each end of its range, too.
+            for knob in KNOBS {
+                for value in [knob.min, knob.max] {
+                    let mut t = Tuning::of(level);
+                    (knob.set)(&mut t, value);
+                    assert_eq!(home.tune(t), t, "{level:?} {knob:?} = {value}");
+                }
+            }
+        }
+        use crate::era::EraFamily;
+        let families = [None, Some(EraFamily::Sf1987), Some(EraFamily::Sf1Plus), Some(EraFamily::Sf2), Some(EraFamily::SfZ),
+            Some(EraFamily::Sf3), Some(EraFamily::Sf4), Some(EraFamily::Sf5), Some(EraFamily::Sf6), Some(EraFamily::Kessen)];
+        for fighter in TournamentFighter::ALL {
+            assert_eq!(StyleNumbers::for_fighter(PlayStyle::Home, Some(fighter)), home);
+            for family in families {
+                for plan in super::super::game::plans(Some(fighter), family) {
+                    assert_eq!(home.plan_bonus(plan), 0);
+                }
+            }
+        }
+        for focus in Focus::ALL {
+            assert_eq!(home.default_focus(focus), focus);
+        }
+    }
+
+    /// The five other styles watch for the event the spec gives them when
+    /// no game plan step names one.
+    #[test]
+    fn each_style_watches_for_its_own_event_by_default() {
+        let focus = |style| StyleNumbers::of(style).default_focus(Focus::Reversal);
+        assert_eq!(focus(PlayStyle::Rushdown), Focus::Attack);
+        assert_eq!(focus(PlayStyle::Zoning), Focus::Jump);
+        assert_eq!(focus(PlayStyle::Footsies), Focus::Whiff);
+        assert_eq!(focus(PlayStyle::Turtle), Focus::Jump);
+        assert_eq!(focus(PlayStyle::Grappler), Focus::WalkIn);
+    }
+
+    /// The weights reach the numbers and the plans they name, so PS5 to
+    /// PS7 have only to set them.
+    #[test]
+    fn a_style_number_above_100_weights_its_knobs_and_plans() {
+        let mut rush = StyleNumbers::of(PlayStyle::Home);
+        rush.aggression = 150;
+        rush.pressure = 140;
+        rush.range = -10;
+        let base = Tuning::of(Level::Hard);
+        let t = rush.tune(base);
+        assert!(t.approach_far > base.approach_far && t.retreat < base.retreat);
+        assert!(t.pressure_plans > base.pressure_plans);
+        assert!(t.approach_slack > base.approach_slack && t.retreat_close_gap < base.retreat_close_gap);
+        assert_eq!(t.throw, base.throw, "a number left at 100 leaves its knobs");
+        let plans = super::super::game::plans(Some(TournamentFighter::Ryu), Some(crate::era::EraFamily::Sf6));
+        let pressing = plans.iter().find(|p| p.pressure()).expect("a pressure plan");
+        assert_eq!(rush.plan_bonus(pressing), 40 / PLAN_SWING);
+        let mut zoning = StyleNumbers::of(PlayStyle::Home);
+        zoning.projectile = 60;
+        let shooting = plans.iter().find(|p| p.steps.iter().any(|s| matches!(s.act, Act::Shot))).expect("a projectile plan");
+        assert!(zoning.plan_bonus(shooting) < 0);
+    }
+}

@@ -25,7 +25,7 @@ use super::game::{knocked_down, Act, Step};
 use super::{Choice, Percept, Situation};
 
 /// The one event the Fair CPU is watching for.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum Focus {
     /// The opponent's jump, from the pre-jump crouch.
     #[default]

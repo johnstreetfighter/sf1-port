@@ -258,7 +258,7 @@ impl crate::canonical::Canonical for MatchConfig {
             preset, toggles, roster, fill_meters, p2_fair_cpu,
             p1_scheme: _, p2_scheme: _, modern_control_damage_penalty,
             sf1plus, gauge_mode, disable_comeback_scaling, disable_raw_drive_rush,
-            tour, dramatic, world_tour, difficulty, round_time, evil_ryu_playtest, stronger_cpu,
+            tour, dramatic, world_tour, difficulty, round_time, evil_ryu_playtest, stronger_cpu, cpu_styles,
         } = self;
         out.tag("MatchConfig.v4");
         preset.encode(out);
@@ -280,6 +280,12 @@ impl crate::canonical::Canonical for MatchConfig {
         // Only when on, so every fight without the switch hashes as before.
         if *stronger_cpu {
             out.tag("StrongerCpu");
+        }
+        // Likewise only when a side has a style other than HOME (PS3, `#389`).
+        if cpu_styles.iter().any(|&style| style != crate::fair_cpu::PlayStyle::Home) {
+            out.tag("CpuStyles");
+            cpu_styles[0].encode(out);
+            cpu_styles[1].encode(out);
         }
         match evil_ryu_playtest {
             Some(EvilRyuPlaytest::UltraSf2) => out.tag("EvilRyuUltraSf2"),
@@ -620,6 +626,14 @@ pub struct MatchConfig {
     /// it off in online fights until the route books are part of what a
     /// session agrees on (SC14, `#206`).
     pub stronger_cpu: bool,
+    /// The Gameplay tab's `P1 CPU STYLE` and `P2 CPU STYLE` (PS3, `#389`;
+    /// ADR-0035): the play style a Fair CPU on that side plays in Local and
+    /// Training. HOME by default; the match-config file keeps them
+    /// (`[cpu]`), and no preset changes them. Only the stronger play reads
+    /// them, through [`MatchConfig::cpu_style`], which gives HOME in every
+    /// other mode. Like `stronger_cpu` they are not sent to a netplay peer:
+    /// an online fight plays HOME.
+    pub cpu_styles: [crate::fair_cpu::PlayStyle; 2],
 }
 
 /// Settings used by the original standalone World Tour prototype (`#111`, `O20`).
@@ -737,6 +751,24 @@ impl MatchConfig {
     /// only when this overhaul fight gives it the CPU pad (SC21, `#213`).
     /// Kept separate from era selection: the classic overhaul presets
     /// still play through the original player's move tables.
+    /// The play style the Fair CPU on `side` (0 Player 1, 1 Player 2)
+    /// plays at `level` (PS3, `#389`; ADR-0035): its CPU STYLE row in a
+    /// Local or Training fight under an overhaul preset, at a level that
+    /// plays styles ([`crate::fair_cpu::Level::plays_styles`]); HOME in
+    /// Arcade, in Dramatic Battle and World Tour, for any other side (a
+    /// Dramatic ally) and under Faithful 1987, whatever the rows say.
+    pub fn cpu_style(&self, side: usize, level: crate::fair_cpu::Level) -> crate::fair_cpu::PlayStyle {
+        use crate::roster::PlayMode;
+        let local = matches!(self.roster.mode, PlayMode::Versus | PlayMode::Training)
+            && self.dramatic.is_none()
+            && self.world_tour.is_none()
+            && self.preset != RulesetPreset::Faithful1987;
+        match self.cpu_styles.get(side) {
+            Some(&style) if local && level.plays_styles() => style,
+            _ => crate::fair_cpu::PlayStyle::Home,
+        }
+    }
+
     pub(crate) const fn stronger_arcade_cpu(&self) -> bool {
         self.stronger_cpu && self.p2_fair_cpu && !matches!(self.preset, RulesetPreset::Faithful1987)
     }
@@ -753,6 +785,7 @@ impl MatchConfig {
             preset,
             evil_ryu_playtest: None,
             stronger_cpu: false,
+            cpu_styles: [crate::fair_cpu::PlayStyle::Home; 2],
             toggles: CoreToggles::for_preset(preset),
             roster: crate::roster::RosterSettings::for_preset(preset),
             fill_meters: false,
@@ -1415,6 +1448,11 @@ impl MatchConfig {
             "\n[dips]\ndifficulty = {}\nround_time = {}\n",
             self.difficulty, self.round_time
         ));
+        text.push_str(&format!(
+            "\n[cpu]\np1_style = \"{}\"\np2_style = \"{}\"\n",
+            self.cpu_styles[0].slug(),
+            self.cpu_styles[1].slug()
+        ));
         text
     }
 
@@ -1436,6 +1474,7 @@ impl MatchConfig {
         let mut era_entries: Vec<(usize, String, String)> = Vec::new();
         let mut tour_entries: Vec<(usize, String, String)> = Vec::new();
         let mut dip_entries: Vec<(usize, String, String)> = Vec::new();
+        let mut cpu_entries: Vec<(usize, String, String)> = Vec::new();
         let mut seen_keys = BTreeMap::new();
 
         for (idx, raw_line) in text.lines().enumerate() {
@@ -1458,6 +1497,7 @@ impl MatchConfig {
                     && sec != "era"
                     && sec != "tour"
                     && sec != "dips"
+                    && sec != "cpu"
                 {
                     return Err(format!("line {line_num}: unknown section '[{sec}]'"));
                 }
@@ -1489,6 +1529,8 @@ impl MatchConfig {
                 tour_entries.push((line_num, lhs.to_string(), rhs.to_string()));
             } else if section.as_deref() == Some("dips") {
                 dip_entries.push((line_num, lhs.to_string(), rhs.to_string()));
+            } else if section.as_deref() == Some("cpu") {
+                cpu_entries.push((line_num, lhs.to_string(), rhs.to_string()));
             } else if lhs == "preset" && section.as_deref() != Some("toggles") {
                 let unquoted = if (rhs.starts_with('"') && rhs.ends_with('"') && rhs.len() >= 2)
                     || (rhs.starts_with('\'') && rhs.ends_with('\'') && rhs.len() >= 2)
@@ -1597,6 +1639,16 @@ impl MatchConfig {
                 ("round_time", Ok(t)) if [100, 150, 200, 250].contains(&t) => config.round_time = t,
                 _ => return Err(format!("line {line_num}: bad dips entry '{k} = {v}'")),
             }
+        }
+        // The CPU STYLE rows (PS3, `#389`); a file from before them plays HOME.
+        for (line_num, k, v) in cpu_entries {
+            let side = match k.as_str() {
+                "p1_style" => 0,
+                "p2_style" => 1,
+                _ => return Err(format!("line {line_num}: unknown cpu key '{k}'")),
+            };
+            config.cpu_styles[side] = crate::fair_cpu::PlayStyle::from_slug(v.trim_matches('"'))
+                .ok_or_else(|| format!("line {line_num}: bad cpu style '{v}'"))?;
         }
         if base_preset == RulesetPreset::Custom {
             config.preset = RulesetPreset::Custom;
