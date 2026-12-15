@@ -78,10 +78,6 @@ const RISE_STEP: i64 = 3;
 /// after he rises. (This engine lets a hit land on a knockdown's last
 /// frame and knock him down again; six frames' lead met that frame.)
 pub(super) const MEATY_LEAD: u32 = 4;
-/// How far inside a timed attack's reach the SF2 era style's shimmy over
-/// a knocked-down opponent steps back to before walking in again (SC15,
-/// `#207`).
-pub(super) const SHIMMY: i16 = 10;
 /// Frames a guard held over a rise lasts past it, for a reversal to show.
 pub(super) const BAIT_FRAMES: u32 = 24;
 /// Frames before a rising opponent is free at which the guard over his
@@ -1098,27 +1094,19 @@ pub(super) fn plan_rate(fighter: Option<TournamentFighter>, family: Option<EraFa
 pub(super) const PLAN_SLOTS: usize = 16;
 /// The most times in a row a plan's working is counted.
 pub(super) const WORKED_KEPT: u8 = 3;
-/// What each time in a row a plan has worked adds to its score where the
-/// level leans on what works, and what having just been taken costs a plan
-/// where the level puts variety first.
-const WORKED: i32 = 8;
-const VARIETY: i32 = 12;
-
-/// Very Difficult and Difficult may repeat a winning option for as long as
-/// it keeps working; Normal and Easy put variety first (the maintainer,
-/// 2026-11-18).
-pub(super) fn leans_on_what_works(level: Level) -> bool {
-    matches!(level, Level::Hard | Level::VeryHard)
-}
-
 /// What a game plan's record in this match adds to its score: `worked` is
 /// how many times in a row it has worked lately, `last` whether it was the
-/// plan taken last.
-pub(super) fn repeat_score(level: Level, worked: u8, last: bool) -> i32 {
-    if leans_on_what_works(level) {
-        WORKED * i32::from(worked.min(WORKED_KEPT))
+/// plan taken last. Very Difficult and Difficult may repeat a winning
+/// option for as long as it keeps working; Normal and Easy put variety
+/// first (the maintainer, 2026-11-18): [`super::Tuning::leans_on_what_works`],
+/// with [`super::Tuning::worked`] and [`super::Tuning::variety`] for the
+/// scores (CA5, `#374`).
+pub(super) fn repeat_score(tune: impl Into<super::Tuning>, worked: u8, last: bool) -> i32 {
+    let tune: super::Tuning = tune.into();
+    if tune.leans_on_what_works {
+        tune.worked * i32::from(worked.min(WORKED_KEPT))
     } else if last {
-        -VARIETY
+        -tune.variety
     } else {
         0
     }

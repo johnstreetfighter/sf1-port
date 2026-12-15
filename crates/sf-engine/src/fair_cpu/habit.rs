@@ -25,7 +25,7 @@
 //! the throw's score in neutral ([`Habits::throw_bonus`]), the anti-air's
 //! score against a jump it expects, and its focus: an opponent who jumps its
 //! projectile gets a CPU that throws one and watches for the jump. How much
-//! is a level value ([`uses`]): all of it at Very Difficult, less below, and
+//! is a level value ([`Tuning::habit_uses`]): all of it at Very Difficult, less below, and
 //! none at Easy, which keeps noting but never leans on it.
 //!
 //! **One match.** The memory lasts a match, all its rounds, and starts empty
@@ -33,17 +33,17 @@
 //! [`super::FairCpu`], so snapshots and rollback carry it.
 
 use super::game::knocked_down;
-use super::{Focus, Level, Percept, Situation};
+use super::{Focus, Percept, Situation, Tuning};
 use crate::combo::throw::{THROWN_MOVE, THROW_MOVE};
 
 /// What one sighting adds to its answer's count.
 pub const SIGHTING: u16 = 64;
-/// The weight a spot's counts must reach before anything is expected there:
-/// two sightings at least (64, then 48 + 64).
-const SURE: u16 = 100;
-/// The share of a spot's weight, in percent, one answer needs to be
-/// expected at Very Difficult; lower levels need more ([`expected`]).
-const MOST: u16 = 60;
+// The weight a spot's counts must reach before anything is expected there:
+// two sightings at least (64, then 48 + 64).
+// Data since CA5 (`#374`): `Tuning::habit_sure`.
+// The share of a spot's weight, in percent, one answer needs to be
+// expected at Very Difficult; lower levels need more ([`expected`]).
+// Data since CA5 (`#374`): `Tuning::habit_most`.
 /// View frames after its projectile starts within which his answer to it
 /// is looked for, and in which an expected jump over it is watched for.
 pub const SHOT_WATCH: u32 = 60;
@@ -162,17 +162,6 @@ pub struct ResetLean {
     pub bait: i32,
 }
 
-/// The share of the memory a level leans on, in percent: Easy notes but
-/// never uses it.
-pub fn uses(level: Level) -> u16 {
-    match level {
-        Level::Easy => 0,
-        Level::Normal => 50,
-        Level::Hard => 75,
-        Level::VeryHard => 100,
-    }
-}
-
 /// The stronger CPU's notes on its opponent for this match.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Habits {
@@ -226,9 +215,9 @@ fn share(tally: &[u16], answer: usize) -> u16 {
 /// The level leans on `answer` being what he does in this spot: enough
 /// sightings, and a share of them that the level finds sure enough (60% at
 /// Very Difficult, 72% at Difficult, 85% at Normal; never at Easy).
-fn expected(tally: &[u16], answer: usize, level: Level) -> bool {
-    let using = uses(level);
-    using > 0 && total(tally) >= SURE && share(tally, answer) >= MOST + (100 - using) / 2
+fn expected(tally: &[u16], answer: usize, tune: Tuning) -> bool {
+    let using = tune.habit_uses;
+    using > 0 && total(tally) >= tune.habit_sure && share(tally, answer) >= tune.habit_most + (100 - using) / 2
 }
 
 /// A spot of the memory, for reading it from outside.
@@ -432,13 +421,15 @@ impl Habits {
     /// It expects a jump at it now, as far as the level uses the memory:
     /// over its projectile thrown lately, if that is what he does, or from
     /// this far off, if he jumps in often from here.
-    pub(super) fn jump_expected(&self, frame: u32, gap: i16, level: Level) -> bool {
+    pub(super) fn jump_expected(&self, frame: u32, gap: i16, tune: impl Into<Tuning>) -> bool {
+        let tune: Tuning = tune.into();
         let after_shot = self.last_shot != 0 && frame <= self.last_shot + SHOT_WATCH;
-        (after_shot && expected(&self.after_shot, ShotAnswer::Jumped as usize, level)) || self.jumps_in_often(gap, level)
+        (after_shot && expected(&self.after_shot, ShotAnswer::Jumped as usize, tune)) || self.jumps_in_often(gap, tune)
     }
 
-    fn jumps_in_often(&self, gap: i16, level: Level) -> bool {
-        let using = u32::from(uses(level));
+    fn jumps_in_often(&self, gap: i16, tune: impl Into<Tuning>) -> bool {
+        let tune: Tuning = tune.into();
+        let using = u32::from(tune.habit_uses);
         using > 0
             && u32::from(total(&self.jump_in)) * using / 100 >= u32::from(OFTEN)
             && share(&self.jump_in, JumpFrom::of(gap) as usize) >= JUMP_FROM
@@ -446,15 +437,17 @@ impl Habits {
 
     /// The focus it holds instead of its usual one, where the memory says a
     /// jump is coming and the fight is in neutral.
-    pub(super) fn focus(&self, frame: u32, situation: Situation, gap: i16, level: Level) -> Option<Focus> {
+    pub(super) fn focus(&self, frame: u32, situation: Situation, gap: i16, tune: impl Into<Tuning>) -> Option<Focus> {
+        let tune: Tuning = tune.into();
         let neutral = matches!(situation, Situation::NeutralFar | Situation::NeutralClose);
-        (neutral && self.jump_expected(frame, gap, level)).then_some(Focus::Jump)
+        (neutral && self.jump_expected(frame, gap, tune)).then_some(Focus::Jump)
     }
 
     /// What the memory adds to a game plan's score, as far as the level
     /// uses it.
-    pub(super) fn plan_bonus(&self, lean: Lean, level: Level) -> i32 {
-        let is = |tally: &[u16], answer: usize| expected(tally, answer, level);
+    pub(super) fn plan_bonus(&self, lean: Lean, tune: impl Into<Tuning>) -> i32 {
+        let tune: Tuning = tune.into();
+        let is = |tally: &[u16], answer: usize| expected(tally, answer, tune);
         let jumps_shot = is(&self.after_shot, ShotAnswer::Jumped as usize);
         let bonus = match lean {
             Lean::None => 0,
@@ -508,10 +501,10 @@ impl Habits {
                 } else {
                     0
                 };
-                guards + self.grab_lean(level)
+                guards + self.grab_lean(tune)
             }
         };
-        bonus * i32::from(uses(level)) / 100
+        bonus * i32::from(tune.habit_uses) / 100
     }
 
     /// What the memory adds to a throw's score: more against an opponent who
@@ -520,10 +513,11 @@ impl Habits {
     /// game plan) from `gap`: against an opponent who jumps it, one thrown
     /// from outside `watched` (the gaps his jump over it can be met from)
     /// is worth much less.
-    pub(super) fn shot_bonus(&self, gap: i16, watched: (i16, i16), level: Level) -> i32 {
-        let jumps = expected(&self.after_shot, ShotAnswer::Jumped as usize, level);
+    pub(super) fn shot_bonus(&self, gap: i16, watched: (i16, i16), tune: impl Into<Tuning>) -> i32 {
+        let tune: Tuning = tune.into();
+        let jumps = expected(&self.after_shot, ShotAnswer::Jumped as usize, tune);
         let bonus = if jumps && !(watched.0..=watched.1).contains(&gap) { -40 } else { 0 };
-        bonus * i32::from(uses(level)) / 100
+        bonus * i32::from(tune.habit_uses) / 100
     }
 
     /// What the memory does to its combo resets (SC10, `#202`), as far as
@@ -532,8 +526,9 @@ impl Habits {
     /// One who does not tech, or keeps guarding after its pressure, is
     /// thrown or hit low; one who presses a button or a reversal out of a
     /// spot is baited; one who throws out of one is baited less.
-    pub(super) fn reset_lean(&self, level: Level) -> ResetLean {
-        let is = |tally: &[u16], answer: usize| expected(tally, answer, level);
+    pub(super) fn reset_lean(&self, tune: impl Into<Tuning>) -> ResetLean {
+        let tune: Tuning = tune.into();
+        let is = |tally: &[u16], answer: usize| expected(tally, answer, tune);
         let mut lean = ResetLean::default();
         if is(&self.grabbed, GrabAnswer::NotTeched as usize) {
             lean.chance += 8;
@@ -556,18 +551,20 @@ impl Habits {
         if is(&self.after_guard, GuardAnswer::Throw as usize) || is(&self.rising, RiseAnswer::Throw as usize) {
             lean.bait -= 25;
         }
-        let used = i32::from(uses(level));
+        let used = i32::from(tune.habit_uses);
         ResetLean { chance: lean.chance * used / 100, throw: lean.throw * used / 100, low: lean.low * used / 100, bait: lean.bait * used / 100 }
     }
 
-    pub(super) fn throw_bonus(&self, level: Level) -> i32 {
-        self.grab_lean(level) * i32::from(uses(level)) / 100
+    pub(super) fn throw_bonus(&self, tune: impl Into<Tuning>) -> i32 {
+        let tune: Tuning = tune.into();
+        self.grab_lean(tune) * i32::from(tune.habit_uses) / 100
     }
 
-    fn grab_lean(&self, level: Level) -> i32 {
-        if expected(&self.grabbed, GrabAnswer::NotTeched as usize, level) {
+    fn grab_lean(&self, tune: impl Into<Tuning>) -> i32 {
+        let tune: Tuning = tune.into();
+        if expected(&self.grabbed, GrabAnswer::NotTeched as usize, tune) {
             20
-        } else if expected(&self.grabbed, GrabAnswer::Teched as usize, level) {
+        } else if expected(&self.grabbed, GrabAnswer::Teched as usize, tune) {
             -20
         } else {
             0
@@ -576,15 +573,16 @@ impl Habits {
 
     /// What the memory adds to the anti-air's score against a jump it
     /// expects.
-    pub(super) fn anti_air_bonus(&self, frame: u32, gap: i16, level: Level) -> i32 {
-        if self.jump_expected(frame, gap, level) { 30 * i32::from(uses(level)) / 100 } else { 0 }
+    pub(super) fn anti_air_bonus(&self, frame: u32, gap: i16, tune: impl Into<Tuning>) -> i32 {
+        let tune: Tuning = tune.into();
+        if self.jump_expected(frame, gap, tune) { tune.habit_anti_air * i32::from(tune.habit_uses) / 100 } else { 0 }
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::fair_cpu::Body;
+    use crate::fair_cpu::{Body, Level};
 
     const LEVELS: [Level; 4] = [Level::Easy, Level::Normal, Level::Hard, Level::VeryHard];
 
@@ -603,7 +601,7 @@ mod tests {
         let guarded = ShotAnswer::Guarded as usize;
         let mut answers = vec![jumped; 10];
         let mut habits = noted(Spot::AfterShot, &answers);
-        assert!(expected(&habits.after_shot, jumped, Level::VeryHard));
+        assert!(expected(&habits.after_shot, jumped, Level::VeryHard.into()));
         // Within four guards the jump is no longer expected, and the guard
         // is; it was never forgotten that he jumped.
         for n in 1..=4 {
@@ -611,8 +609,8 @@ mod tests {
             habits = noted(Spot::AfterShot, &answers);
             eprintln!("after {n} guards: jumped {}%, guarded {}%", habits.share(Spot::AfterShot, jumped), habits.share(Spot::AfterShot, guarded));
         }
-        assert!(!expected(&habits.after_shot, jumped, Level::VeryHard), "the old habit still expected");
-        assert!(expected(&habits.after_shot, guarded, Level::VeryHard), "the new habit not noticed");
+        assert!(!expected(&habits.after_shot, jumped, Level::VeryHard.into()), "the old habit still expected");
+        assert!(expected(&habits.after_shot, guarded, Level::VeryHard.into()), "the new habit not noticed");
         assert!(habits.share(Spot::AfterShot, jumped) > 0);
         // Without fading, ten old sightings would outweigh four new ones.
         assert!(habits.share(Spot::AfterShot, guarded) > 50);

@@ -66,12 +66,14 @@ mod era;
 mod focus;
 mod game;
 mod habit;
+mod tuning;
 pub(crate) use era::EraControl;
 pub use cast::Tool;
 pub use focus::Focus;
 pub use game::{EraAct, Judged, ResetKind, Situation};
 pub use habit::{GrabAnswer, GuardAnswer, Habits, JumpFrom, RiseAnswer, ShotAnswer, Spot};
 use era::Tactics;
+pub use tuning::{Knob, KnobValue, Tuning, KNOBS};
 
 use crate::config::{CoreToggles, RulesetPreset};
 use crate::data_bank::SpecialSlot;
@@ -95,29 +97,20 @@ const PLAN_CAP: usize = 48;
 /// How far inside its catch range, centre to centre, a command throw is
 /// entered from (SC15, `#207`): he may drift a little as it starts.
 const CATCH_MARGIN: i16 = 4;
-/// The SF2 era style's shimmy over a knocked-down opponent (SC15, `#207`):
-/// how far past a timed attack's reach a walk in that has stopped against
-/// his body still counts as there, the frames it must have stood still to
-/// count as stopped, and the frames of each walk back out.
-const SHIMMY_BODY: i16 = 12;
-const SHIMMY_STUCK: u32 = 4;
-const SHIMMY_OUT: usize = 6;
+// The SF2 era style's shimmy over a knocked-down opponent (SC15, `#207`)
+// plays `Tuning::shimmy`, `shimmy_body`, `shimmy_stuck` and `shimmy_out`.
 /// A route of this many hits or more is a long one (the combo search's
 /// first bar): Easy takes none ([`Level::route_hits`]).
 pub const LONG_ROUTE: u8 = 5;
-/// Combo resets (SC10, `#202`): the weights of what a cut goes into before
-/// the habit memory shifts them; the gap a throw reset walks in to (from
-/// its fighter's centre to his hurtbox, inside a throw's reach); and the
-/// frames before he is free that a low reset presses its kick, about its
-/// start-up, so it is out as he comes out of his hit reaction.
-const RESET_THROW: i32 = 40;
-const RESET_LOW: i32 = 30;
-const RESET_BAIT: i32 = 30;
+/// Combo resets (SC10, `#202`): the weights of what a cut goes into
+/// ([`Tuning::reset_throw`], [`Tuning::reset_low`], [`Tuning::reset_bait`])
+/// and the farthest a bait is held from ([`Tuning::bait_near`]) are data.
+/// The gap a throw reset walks in to (from its fighter's centre to his
+/// hurtbox, inside a throw's reach); and the frames before he is free that
+/// a low reset presses its kick, about its start-up, so it is out as he
+/// comes out of his hit reaction.
 const RESET_THROW_GAP: i16 = 36;
 const RESET_LOW_LEAD: usize = 3;
-/// The farthest a bait is held from (the gap as he comes free): farther,
-/// his reversal would not reach the guard, nor its punish him.
-const BAIT_NEAR: i16 = 80;
 
 /// Pad bits: the stick (right, left, down, up) and the six buttons.
 pub const RIGHT: u16 = 1;
@@ -150,11 +143,9 @@ pub enum Level {
     VeryHard,
 }
 
+/// The Drive gauge its answers keep at `level`, as shipped ([`Tuning::drive_reserve`]).
 pub(crate) fn drive_reserve(level: Level) -> u16 {
-    match level {
-        Level::Easy | Level::Normal => u16::from(crate::era::STOCK_AT) * 3 / 2,
-        Level::Hard | Level::VeryHard => 0,
-    }
+    Tuning::of(level).drive_reserve
 }
 
 impl Level {
@@ -212,65 +203,6 @@ impl Level {
         }
     }
 
-    /// Percent chance that a threat it sees start (an attack, a jump, a
-    /// projectile) is answered at all.
-    pub const fn guard(self) -> u32 {
-        match self {
-            Level::Easy => 35,
-            Level::Normal => 60,
-            Level::Hard => 80,
-            Level::VeryHard => 92,
-        }
-    }
-
-    /// Percent chance it takes the best-scored option (decision quality);
-    /// otherwise one of the next best.
-    pub const fn quality(self) -> u32 {
-        match self {
-            Level::Easy => 45,
-            Level::Normal => 65,
-            Level::Hard => 80,
-            Level::VeryHard => 90,
-        }
-    }
-
-    /// Percent chance that a route with a marked cut point, which could
-    /// not win the round on the health his bar shows, is cut there on purpose into a combo reset (SC10,
-    /// `#202`), before the habit memory shifts it
-    /// ([`habit::Habits::reset_lean`]). Easy never resets.
-    pub const fn reset_chance(self) -> u32 {
-        match self {
-            Level::Easy => 0,
-            Level::Normal => 8,
-            Level::Hard => 14,
-            Level::VeryHard => 20,
-        }
-    }
-
-    /// Percent chance a special's motion is entered cleanly (execution).
-    pub const fn execution(self) -> u32 {
-        match self {
-            Level::Easy => 70,
-            Level::Normal => 85,
-            Level::Hard => 93,
-            Level::VeryHard => 97,
-        }
-    }
-
-    /// Percent chance a motion, a link or a route's next step goes in
-    /// cleanly: [`Level::execution`], and under pressure (lower on health,
-    /// or the opponent close) half as far again from sure.
-    pub const fn clean(self, pressure: bool) -> u32 {
-        let execution = self.execution();
-        if pressure { execution.saturating_sub((100 - execution) / 2) } else { execution }
-    }
-
-    /// The stronger play spends meter on its own routes and plans (SC11,
-    /// `#203`): every level but Easy.
-    pub const fn spends_meter(self) -> bool {
-        !matches!(self, Level::Easy)
-    }
-
     /// Easy 0 to Very Difficult 3: the order of the levels.
     pub const fn rank(self) -> u8 {
         match self {
@@ -281,74 +213,63 @@ impl Level {
         }
     }
 
+    // The level's shipped numbers (CA5, `#374`): the CPU itself plays its
+    // context's [`Tuning`] ([`Context::tune`]), which a tuner may change.
+    // These read the shipped tables, for tests and reports.
+
+    /// Percent chance that a threat it sees start (an attack, a jump, a
+    /// projectile) is answered at all ([`Tuning::guard`]).
+    pub const fn guard(self) -> u32 {
+        Tuning::of(self).guard
+    }
+
+    /// Percent chance it takes the best-scored option ([`Tuning::quality`]).
+    pub const fn quality(self) -> u32 {
+        Tuning::of(self).quality
+    }
+
+    /// Percent chance that a route with a marked cut point, which could
+    /// not win the round on the health his bar shows, is cut there on
+    /// purpose into a combo reset (SC10, `#202`; [`Tuning::reset_chance`]).
+    pub const fn reset_chance(self) -> u32 {
+        Tuning::of(self).reset_chance
+    }
+
+    /// Percent chance a special's motion is entered cleanly
+    /// ([`Tuning::execution`]).
+    pub const fn execution(self) -> u32 {
+        Tuning::of(self).execution
+    }
+
+    /// Percent chance a motion, a link or a route's next step goes in
+    /// cleanly ([`Tuning::clean`]).
+    pub const fn clean(self, pressure: bool) -> u32 {
+        Tuning::of(self).clean(pressure)
+    }
+
+    /// The stronger play spends meter on its own routes and plans (SC11,
+    /// `#203`; [`Tuning::spends_meter`]).
+    pub const fn spends_meter(self) -> bool {
+        Tuning::of(self).spends_meter
+    }
+
     /// The most hits a route the stronger play takes may have (SC11,
-    /// `#203`). Easy takes only short ones, never a long route
-    /// ([`LONG_ROUTE`] hits or more); Very Difficult any.
+    /// `#203`; [`Tuning::route_hits`]). Easy takes only short ones, never
+    /// a long route ([`LONG_ROUTE`] hits or more); Very Difficult any.
     pub const fn route_hits(self) -> u8 {
-        match self {
-            Level::Easy => 3,
-            Level::Normal => 4,
-            Level::Hard => 7,
-            Level::VeryHard => u8::MAX,
-        }
+        Tuning::of(self).route_hits
     }
 
-    /// How many pressure plans in a row (after a guarded attack, on a
-    /// knocked-down or cornered opponent) the stronger play takes before it
-    /// backs off and gives him room (SC11, `#203`). Very Difficult's
-    /// `u8::MAX` is no limit: it stays on him for as long as the situation
-    /// lasts.
+    /// Pressure plans in a row before the stronger play backs off (SC11,
+    /// `#203`; [`Tuning::pressure_plans`]); `u8::MAX` is no limit.
     pub const fn pressure_plans(self) -> u8 {
-        match self {
-            Level::Easy => 1,
-            Level::Normal => 2,
-            Level::Hard => 3,
-            Level::VeryHard => u8::MAX,
-        }
+        Tuning::of(self).pressure_plans
     }
 
-    /// The SF6 Drive gauge the stronger play keeps when it spends from it
-    /// on its own initiative (a Drive Rush, a Drive Impact or an OD move in
-    /// neutral or a game plan, a route): Easy spends none of it so, and
-    /// spends no meter on a route at all (SC11, `#203`). Its answers to
-    /// what it sees (a parry, a Drive Reversal, an Impact in answer) keep
-    /// [`drive_reserve`], as the old play's do.
+    /// The SF6 Drive gauge the stronger play keeps when it spends on its
+    /// own initiative (SC11, `#203`; [`Tuning::drive_kept`]).
     pub const fn drive_kept(self) -> u16 {
-        match self {
-            Level::Easy => u16::MAX,
-            Level::Normal => crate::era::STOCK_AT as u16 * 3 / 2,
-            Level::Hard => crate::era::STOCK_AT as u16 / 2,
-            Level::VeryHard => 0,
-        }
-    }
-
-    /// Score for guarding in range before anything is seen (anticipation).
-    const fn anticipate(self) -> i32 {
-        match self {
-            Level::Easy => 6,
-            Level::Normal => 24,
-            Level::Hard => 38,
-            Level::VeryHard => 50,
-        }
-    }
-
-    /// Score for standing still a moment.
-    const fn wait(self) -> i32 {
-        match self {
-            Level::Easy => 34,
-            Level::Normal => 20,
-            Level::Hard => 12,
-            Level::VeryHard => 8,
-        }
-    }
-
-    /// Percent of a special's score kept (Easy rarely goes for them, as SF6's
-    /// lowest levels do without them).
-    const fn specials(self) -> i32 {
-        match self {
-            Level::Easy => 35,
-            _ => 100,
-        }
+        Tuning::of(self).drive_kept
     }
 }
 
@@ -864,6 +785,10 @@ fn can_cancel_into(entry: MoveEntry) -> bool {
 #[derive(Clone, Copy, Debug)]
 pub struct Context {
     pub level: Level,
+    /// The numbers it plays (CA5, `#374`): its level's shipped [`Tuning`]
+    /// unless a tuner or the rating ladder gives another
+    /// ([`Context::with_tuning`]).
+    pub tune: Tuning,
     pub kit: Kit,
     era: Option<Tactics>,
     /// Under `standard_high_low_block` the crouching guard stops standing
@@ -930,6 +855,7 @@ impl Context {
     pub fn new(level: Level, kit: Kit, toggles: &CoreToggles) -> Context {
         Context {
             level,
+            tune: Tuning::of(level),
             kit,
             era: None,
             standard_block: toggles.standard_high_low_block,
@@ -1021,6 +947,14 @@ impl Context {
             && self.kit.fighter.is_some_and(|fighter| fighter != TournamentFighter::Ryu)
     }
 
+    /// The context with `tune` for its numbers. An era style's tactics
+    /// were sized from the numbers it was built with: build those with
+    /// [`Context::with_era_tuned`].
+    pub fn with_tuning(mut self, tune: Tuning) -> Self {
+        self.tune = tune;
+        self
+    }
+
     pub(crate) fn with_era(
         level: Level,
         fighter: TournamentFighter,
@@ -1029,10 +963,24 @@ impl Context {
         state: &EraFighterState,
         control: EraControl,
     ) -> Self {
+        Self::with_era_tuned(level, Tuning::of(level), fighter, slots, config, state, control)
+    }
+
+    /// [`Context::with_era`], playing `tune` (CA5, `#374`).
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn with_era_tuned(
+        level: Level,
+        tune: Tuning,
+        fighter: TournamentFighter,
+        slots: Option<[SpecialSlot; 3]>,
+        config: crate::config::MatchConfig,
+        state: &EraFighterState,
+        control: EraControl,
+    ) -> Self {
         let entries = live_move_list(fighter, config.preset, slots.is_some(), state);
         let kit = Kit::from_moves(fighter, slots, entries.iter().copied());
-        let mut context = Self::new(level, kit, &config.toggles);
-        context.era = Some(Tactics::of(state, &entries, config, level, control));
+        let mut context = Self::new(level, kit, &config.toggles).with_tuning(tune);
+        context.era = Some(Tactics::of(state, &entries, config, tune, control));
         context.family = Some(state.style.family);
         context.style = Some((state.style.revision, state.style.loadout));
         context.meters = [u16::from(state.super_meter), state.sf6_drive_points().unwrap_or(0)];
@@ -1152,8 +1100,8 @@ fn era_ready(act: game::EraAct, ctx: &Context) -> bool {
         game::EraAct::Overhead => tactics.sf3_overhead_ready(),
         game::EraAct::Enhanced => tactics.sf3_ex_ready() || tactics.sf4_ex_ready() || tactics.sf5_ex_ready() || tactics.sf6_ex_ready(),
         game::EraAct::Focus => tactics.sf4_focus_ready(),
-        game::EraAct::Super => (tactics.sf4_super_ready() || tactics.sf5_super_ready() || tactics.sf6_super_ready()) && ctx.level.spends_meter(),
-        game::EraAct::Ultra => tactics.sf4_ultra_ready() && ctx.level.spends_meter(),
+        game::EraAct::Super => (tactics.sf4_super_ready() || tactics.sf5_super_ready() || tactics.sf6_super_ready()) && ctx.tune.spends_meter,
+        game::EraAct::Ultra => tactics.sf4_ultra_ready() && ctx.tune.spends_meter,
         game::EraAct::VSkill => tactics.sf5_skill_ready(),
         game::EraAct::VTrigger => tactics.sf5_trigger_ready(),
         game::EraAct::DriveImpact => tactics.sf6_impact_ready(),
@@ -1174,8 +1122,8 @@ fn baseline_route(ctx: &Context, reach: crate::route_book::Reach) -> bool {
     let (Some(fighter), Some((revision, loadout))) = (ctx.kit.fighter, ctx.style) else { return false };
     crate::route_book::book(fighter, revision, loadout).is_some_and(|book| book.routes.iter().any(|route| {
         route.reach == reach && (!route.true_combos || ctx.true_combos) && (!route.cancels || ctx.cancels)
-            && route.hits <= ctx.level.route_hits()
-            && (ctx.level.spends_meter() || route.super_spent + route.drive_spent == 0)
+            && route.hits <= ctx.tune.route_hits
+            && (ctx.tune.spends_meter || route.super_spent + route.drive_spent == 0)
             && (!ctx.pure_footsies || route.normals_only())
     }))
 }
@@ -1809,7 +1757,7 @@ impl FairCpu {
                             .map_or_else(|| focus::situation_focus(self.judged.situation), focus::step_focus)
                     };
                     // A jump its memory expects is what it watches for.
-                    if let Some(focus) = self.habits.focus(view.frame, self.judged.situation, view.gap(), ctx.level) {
+                    if let Some(focus) = self.habits.focus(view.frame, self.judged.situation, view.gap(), ctx.tune) {
                         self.focus = focus;
                     }
                     // A jump it was watching for and has seen stays watched
@@ -1844,7 +1792,7 @@ impl FairCpu {
         // accidentally complete a Critical Art motion across plans. Only
         // its own recognizer and facing are read; the native command and
         // meter are left intact and the offending button is released.
-        let pad = if stronger && !ctx.level.spends_meter() {
+        let pad = if stronger && !ctx.tune.spends_meter {
             let facing_left = self.seen(step.saturating_sub(1)).is_some_and(|view| view.me.facing_left);
             ctx.era.map_or(pad, |tactics| tactics.sf6_keep_meter(tactics.sf5_keep_meter(pad, facing_left), facing_left))
         } else {
@@ -2061,7 +2009,7 @@ impl FairCpu {
             // held (its hit confirm would give up the bait it chose).
             let felt = self.felt(step, view);
             let era_response = ctx.era.filter(|tactics| !foe_down && !baiting && !holding_bait && (interruptible || tactics.can_interrupt()))
-                .and_then(|tactics| tactics.react(&mut self.rng, ctx.level, view, before, felt, stronger, spend_super));
+                .and_then(|tactics| tactics.react(&mut self.rng, ctx.tune, view, before, felt, stronger, spend_super));
             let mut answered = false;
             if let Some(mut plan) = era_response {
                 if stronger {
@@ -2118,8 +2066,8 @@ impl FairCpu {
             } else if stronger && self.backs_off(ctx) {
                 self.plan = self.plan_for(Choice::Retreat, step, view, ctx, false);
             } else {
-                let tactics = ctx.era.map(|tactics| if stronger { tactics.spending_safely(ctx.level) } else { tactics });
-                let era = tactics.and_then(|tactics| tactics.neutral(&mut self.rng, ctx.level, view)).map(|mut plan| {
+                let tactics = ctx.era.map(|tactics| if stronger { tactics.spending_safely(ctx.tune) } else { tactics });
+                let era = tactics.and_then(|tactics| tactics.neutral(&mut self.rng, ctx.tune, view)).map(|mut plan| {
                     if stronger {
                         plan.end_at_last_press();
                     }
@@ -2217,7 +2165,7 @@ impl FairCpu {
             foe_health: view.foe.health,
             foe_max_sub_hp: ctx.foe_max_sub_hp,
             spend_super: self.spends_super(ctx, view),
-            drive_reserve: if self.stronger(ctx) { ctx.level.drive_kept() } else { 0 },
+            drive_reserve: if self.stronger(ctx) { ctx.tune.drive_kept } else { 0 },
             avoid_burnout: self.stronger(ctx),
             foe: foe.as_deref(),
         };
@@ -2226,12 +2174,12 @@ impl FairCpu {
         // (SC11, `#203`).
         let stronger = self.stronger(ctx);
         let within_level = |route: &crate::route_book::Route| {
-            !stronger || (route.hits <= ctx.level.route_hits()
-                && (ctx.level.spends_meter() || route.super_spent + route.drive_spent == 0)
+            !stronger || (route.hits <= ctx.tune.route_hits
+                && (ctx.tune.spends_meter || route.super_spent + route.drive_spent == 0)
                 // Native books do not record SF4 Revenge or SF5 V meter;
                 // check their real commands against the current kit too.
-                && ctx.era.is_none_or(|tactics| tactics.sf4_route_ready(route, ctx.level, ctx.meters[0])
-                    && tactics.sf5_route_ready(route, ctx.level, ctx.meters[0])))
+                && ctx.era.is_none_or(|tactics| tactics.sf4_route_ready(route, ctx.tune, ctx.meters[0])
+                    && tactics.sf5_route_ready(route, ctx.tune, ctx.meters[0])))
         };
         for (index, route) in book.routes.iter().enumerate() {
             let drops = self.route_drops.get(index).copied().unwrap_or(0);
@@ -2240,7 +2188,7 @@ impl FairCpu {
                 // it landed whole last time at a level that repeats what
                 // keeps working.
                 let landed = index < 32 && self.route_landed & (1 << index) != 0;
-                let recent = self.recent_routes.contains(&(index as u8 + 1)) && !(landed && game::leans_on_what_works(ctx.level));
+                let recent = self.recent_routes.contains(&(index as u8 + 1)) && !(landed && ctx.tune.leans_on_what_works);
                 // A route it has seen drop in this fight scores lower.
                 let dropped = i32::from(drops) * game::DROP_COST;
                 options.push((index, moment.score(route, recent) - dropped + self.rng.below(12) as i32));
@@ -2250,7 +2198,7 @@ impl FairCpu {
             return false;
         }
         options.sort_by_key(|o| std::cmp::Reverse(o.1));
-        let pick = if options.len() == 1 || self.rng.chance(ctx.level.quality()) {
+        let pick = if options.len() == 1 || self.rng.chance(ctx.tune.quality) {
             options[0].0
         } else {
             options[1 + self.rng.below((options.len() - 1).min(3) as u32) as usize].0
@@ -2258,7 +2206,7 @@ impl FairCpu {
         let route = &book.routes[pick];
         // Execution: a slip drops the route after one of its steps.
         let pressure = view.me.health < view.foe.health || view.dist() < 60;
-        let clean = ctx.level.clean(pressure);
+        let clean = ctx.tune.clean(pressure);
         let mut stop = if route.steps.len() >= 2 && !self.rng.chance(clean) {
             route.step_start(1 + self.rng.below(route.steps.len() as u32 - 1) as usize)
         } else {
@@ -2293,8 +2241,8 @@ impl FairCpu {
         if route.cuts.is_empty() || moment.may_win_round(route) {
             return None;
         }
-        let lean = self.habits.reset_lean(ctx.level);
-        let chance = ctx.level.reset_chance() as i32 + lean.chance;
+        let lean = self.habits.reset_lean(ctx.tune);
+        let chance = ctx.tune.reset_chance as i32 + lean.chance;
         let cuts: Vec<&crate::route_book::Cut> = route.cuts.iter().filter(|cut| route.step_start(usize::from(cut.step)) <= stop).collect();
         if chance <= 0 || cuts.is_empty() || !self.rng.chance(chance as u32) {
             return None;
@@ -2303,9 +2251,9 @@ impl FairCpu {
         let reset = |kind| game::Reset { kind, free: cut.free, ahead: cut.ahead, gap: cut.gap };
         let fits = |kind| self.reset_pads(reset(kind), 0, 0).len() <= PLAN_CAP;
         let weights = [
-            (ResetKind::Throw, if (!ctx.baseline_rules() || ctx.throws) && fits(ResetKind::Throw) { (RESET_THROW + lean.throw).max(0) } else { 0 }),
-            (ResetKind::Low, if fits(ResetKind::Low) { (RESET_LOW + lean.low).max(0) } else { 0 }),
-            (ResetKind::Bait, if cut.gap <= BAIT_NEAR { (RESET_BAIT + lean.bait).max(0) } else { 0 }),
+            (ResetKind::Throw, if (!ctx.baseline_rules() || ctx.throws) && fits(ResetKind::Throw) { (ctx.tune.reset_throw + lean.throw).max(0) } else { 0 }),
+            (ResetKind::Low, if fits(ResetKind::Low) { (ctx.tune.reset_low + lean.low).max(0) } else { 0 }),
+            (ResetKind::Bait, if cut.gap <= ctx.tune.bait_near { (ctx.tune.reset_bait + lean.bait).max(0) } else { 0 }),
         ];
         let total: i32 = weights.iter().map(|w| w.1).sum();
         if total <= 0 {
@@ -2389,7 +2337,7 @@ impl FairCpu {
         let mut best: Option<(u8, i32)> = None;
         let gap = view.gap();
         let felt = self.felt(step, view);
-        let pressed_enough = self.pressed_enough(ctx.level);
+        let pressed_enough = self.pressed_enough(&ctx.tune);
         for (index, plan) in table.iter().enumerate() {
             if plan.situation == self.judged.situation
                 && (!plan.cornered_only || self.judged.foe_cornered)
@@ -2399,7 +2347,7 @@ impl FairCpu {
                 // A cast plan cannot loop on a rush it has no Drive to
                 // execute. Ryu keeps his established selection unchanged.
                 && !(ctx.sf6_cast() && plan.steps.iter().any(|step| step.act == game::Act::Rush)
-                    && !ctx.era.is_some_and(|tactics| tactics.spending_safely(ctx.level).sf6_rush_ready()))
+                    && !ctx.era.is_some_and(|tactics| tactics.spending_safely(ctx.tune).sf6_rush_ready()))
                 && !(ctx.sf6_cast() && plan.steps.iter().any(|step| step.act == game::Act::Era(game::EraAct::Super))
                     && !self.spends_super(ctx, view))
                 // Under a mission that allows only normals and throws, no
@@ -2425,14 +2373,14 @@ impl FairCpu {
                 // A cornered opponent is pressed harder.
                 let corner = if self.judged.foe_cornered { plan.corner_bonus } else { 0 };
                 // What its memory of him says, and what has worked.
-                let habit = self.habits.plan_bonus(plan.lean, ctx.level);
+                let habit = self.habits.plan_bonus(plan.lean, ctx.tune);
                 if plan.score + habit <= 0 {
                     // A plan taken only for a habit he has not shown is not
                     // weighed at all (nor draws on its random numbers).
                     continue;
                 }
                 let worked = self.plan_worked.get(index).copied().unwrap_or(0);
-                let repeat = game::repeat_score(ctx.level, worked, usize::from(self.last_plan) == index + 1);
+                let repeat = game::repeat_score(ctx.tune, worked, usize::from(self.last_plan) == index + 1);
                 let score = plan.score + corner + habit + repeat + self.rng.below(12) as i32;
                 if best.is_none_or(|(_, top)| score > top) {
                     best = Some((index as u8, score));
@@ -2440,7 +2388,7 @@ impl FairCpu {
             }
         }
         let Some((plan, _)) = best else { return false };
-        if !self.rng.chance(ctx.level.quality()) {
+        if !self.rng.chance(ctx.tune.quality) {
             return false;
         }
         // How often its fighter takes a plan at all in this style (SC15,
@@ -2478,7 +2426,7 @@ impl FairCpu {
             Situation::NeutralFar => self.judged.foe_cornered,
             _ => false,
         };
-        if !pressing || !self.pressed_enough(ctx.level) || game::plans(ctx.kit.fighter, ctx.family).is_empty() {
+        if !pressing || !self.pressed_enough(&ctx.tune) || game::plans(ctx.kit.fighter, ctx.family).is_empty() {
             return false;
         }
         self.pressure_run = 0;
@@ -2487,8 +2435,8 @@ impl FairCpu {
 
     /// It has taken its level's run of pressure plans; never at a level
     /// with no limit.
-    fn pressed_enough(&self, level: Level) -> bool {
-        let cap = level.pressure_plans();
+    fn pressed_enough(&self, tune: &Tuning) -> bool {
+        let cap = tune.pressure_plans;
         cap != u8::MAX && self.pressure_run >= cap
     }
 
@@ -2612,7 +2560,7 @@ impl FairCpu {
                         return Some(wait);
                     }
                     // Without the gauge for it (or its rules off) the plan ends.
-                    let Some(plan) = ctx.era.and_then(|tactics| tactics.spending_safely(ctx.level).rush_in(view)) else { break };
+                    let Some(plan) = ctx.era.and_then(|tactics| tactics.spending_safely(ctx.tune).rush_in(view)) else { break };
                     run.acted = true;
                     run.pressed = step;
                     self.game = Some(run);
@@ -2905,7 +2853,7 @@ impl FairCpu {
     /// of waiting once within `reach` of him; the plan is kept with it.
     ///
     /// With `shimmy`, the frames left before the attack is due: once well
-    /// inside the attack's reach ([`game::SHIMMY`]) or stopped against his
+    /// inside the attack's reach ([`Tuning::shimmy`]) or stopped against his
     /// body, it walks back out a few frames and in again, rather than
     /// standing, while there is time to come back.
     fn close_in(&mut self, run: game::Running, step: u32, view: Percept, reach: i16, shimmy: Option<u32>, ctx: &Context) -> Plan {
@@ -2924,14 +2872,14 @@ impl FairCpu {
         // stopped against his body: as near as it gets.
         let walking_in = self.pad & (RIGHT | LEFT) == forward;
         let blocked = walking_in
-            && gap <= reach + SHIMMY_BODY
-            && self.seen(step.saturating_sub(1 + SHIMMY_STUCK)).is_some_and(|was| was.me.x == felt.me.x);
+            && gap <= reach + ctx.tune.shimmy_body
+            && self.seen(step.saturating_sub(1 + ctx.tune.shimmy_stuck)).is_some_and(|was| was.me.x == felt.me.x);
         // Well inside the attack's reach, or stopped against him: a few
         // frames' walk back out, if it leaves time to come in again before
         // the attack is due; otherwise in, a frame at a time.
-        let inside = gap <= reach - game::SHIMMY || blocked;
-        if inside && room > SHIMMY_OUT as u32 * 2 {
-            Plan::of(PlanKind::Walk, &[back; SHIMMY_OUT])
+        let inside = gap <= reach - ctx.tune.shimmy || blocked;
+        if inside && room > u32::from(ctx.tune.shimmy_out) * 2 {
+            Plan::of(PlanKind::Walk, &[back; PLAN_CAP][..usize::from(ctx.tune.shimmy_out)])
         } else if !inside {
             Plan::of(PlanKind::Walk, &[forward])
         } else {
@@ -3213,7 +3161,7 @@ impl FairCpu {
                 && view.dist() <= 46
                 && held >= 3
                 && held % 3 == 0
-                && self.rng.chance(ctx.level.guard())
+                && self.rng.chance(ctx.tune.guard)
             {
                 self.plan.kind = PlanKind::Guard { low, min, clear, held };
                 return back | button(2);
@@ -3254,6 +3202,7 @@ impl FairCpu {
     fn react(&mut self, step: u32, view: Percept, before: Percept, ctx: &Context) -> Option<Plan> {
         let (foe, was) = (view.foe, before.foe);
         let level = ctx.level;
+        let t = &ctx.tune;
         let dist = view.dist();
         // A jump its habit memory expects is met more surely, and one it
         // was too busy to answer as it began (its plan could not be cut
@@ -3262,7 +3211,7 @@ impl FairCpu {
         // enters an anti-air to come out on the first free frame (SC9,
         // `#201`).
         let stronger = self.stronger(ctx);
-        let expected = if stronger { self.habits.anti_air_bonus(view.frame, view.gap(), level) } else { 0 };
+        let expected = if stronger { self.habits.anti_air_bonus(view.frame, view.gap(), ctx.tune) } else { 0 };
         let began = matches!(foe.move_id, 9..=0xb) && !was.jumping();
         let late = view.frame.saturating_sub(self.jump_began);
         let coming = self.foe_drift(view) < -DRIFT;
@@ -3273,20 +3222,20 @@ impl FairCpu {
             && coming
             && late <= MISSED_JUMP;
         // A jump toward the CPU, from its start (the pre-jump crouch shows).
-        if (began || missed) && dist < 200 {
+        if (began || missed) && dist < t.jump_watch {
             self.jump_met = true;
-            if !self.rng.chance(level.guard()) {
+            if !self.rng.chance(t.guard) {
                 return None;
             }
-            let mut options = vec![(Choice::Guard, 55), (Choice::Retreat, 12)];
+            let mut options = vec![(Choice::Guard, t.jump_guard), (Choice::Retreat, t.jump_retreat)];
             if ctx.kit.anti_air.is_some() {
-                options.push((Choice::Special(Role::AntiAir), 62 * level.specials() / 100 + expected));
+                options.push((Choice::Special(Role::AntiAir), t.jump_anti_air * t.specials / 100 + expected));
             }
-            if dist < 130 {
+            if dist < t.jump_normal_range {
                 // The crouching heavy punch rises sooner than the standing one.
-                options.push((Choice::Normal { crouch: true, button: 2 }, 38 + expected / 2));
+                options.push((Choice::Normal { crouch: true, button: 2 }, t.jump_normal + expected / 2));
             }
-            let choice = self.pick(&mut options, level);
+            let choice = self.pick(&mut options, t);
             // An anti-air is timed to meet the jump low, about 32 frames in
             // (a forward jump lasts about 47): the CPU has seen it start
             // `reaction` frames late, and the input and the move's start
@@ -3310,31 +3259,31 @@ impl FairCpu {
         }
         // A projectile thrown.
         if view.shot && !before.shot && view.shot_coming() {
-            if !self.rng.chance(level.guard()) {
+            if !self.rng.chance(t.guard) {
                 return None;
             }
             let shot_dist = (view.shot_x - view.me.x).abs();
-            let mut options = vec![(Choice::Guard, 45)];
-            if (48..170).contains(&shot_dist) {
-                options.push((Choice::JumpIn, 40));
+            let mut options = vec![(Choice::Guard, t.shot_guard)];
+            if (t.shot_jump_from..t.shot_jump_to).contains(&shot_dist) {
+                options.push((Choice::JumpIn, t.shot_jump));
             }
-            if ctx.kit.projectile.is_some() && !view.my_shot && shot_dist > 80 && self.shot_goes_far() {
-                options.push((Choice::Special(Role::Projectile), 36 * level.specials() / 100));
+            if ctx.kit.projectile.is_some() && !view.my_shot && shot_dist > t.shot_answer_from && self.shot_goes_far() {
+                options.push((Choice::Special(Role::Projectile), t.shot_answer * t.specials / 100));
             }
-            let choice = self.pick(&mut options, level);
+            let choice = self.pick(&mut options, t);
             return Some(self.plan_for(choice, step, view, ctx, true));
         }
         // An attack started from the ground (or a new one after another):
         // not a jump's attack, which its jump was answered for.
         let from_jump = was.jumping() && foe.jumping();
         let started = foe.attacking() && !from_jump && (!was.attacking() || foe.move_id != was.move_id);
-        if started && view.gap() < 150 {
-            if !self.rng.chance(level.guard()) {
+        if started && view.gap() < t.attack_watch {
+            if !self.rng.chance(t.guard) {
                 return None;
             }
             // Against a standing attack either guard does under standard
             // blocking; the CPU picks one, so both are seen.
-            let low = foe.low_attack() || (ctx.standard_block && self.rng.chance(50));
+            let low = foe.low_attack() || (ctx.standard_block && self.rng.chance(t.guard_low));
             return Some(Plan::guard(low, 0));
         }
         // Baseline stronger play feels when its own fighter can move;
@@ -3356,7 +3305,7 @@ impl FairCpu {
         let whiff_seen = stronger
             && self.judged.situation == Situation::OpponentWhiffed
             && punish_unlocked && (punish_me.free() || punish_me.guarding())
-            && self.rng.chance(level.quality());
+            && self.rng.chance(t.quality);
         // A whiffed attack still in the air is punished as it lands: as the
         // CPU sees it fall, it starts the route so its opener meets him on
         // the ground. Rising, or with the ground unknown, it waits.
@@ -3387,20 +3336,20 @@ impl FairCpu {
             && punish_unlocked && (punish_me.free() || punish_me.guarding())
             && view.gap() <= self.longest_reach() + 2 * i16::from(game::PUNISH_WALK)
             && self.settled(step, view, stronger)
-            && self.rng.chance(level.quality())
+            && self.rng.chance(t.quality)
         {
             use crate::route_book::Reach;
             let felt = self.felt(step, view);
             if self.take_route(ctx, felt, &[Reach::Punish, Reach::Ground], game::PUNISH_WALK) {
                 return Some(Plan::default());
             }
-            if view.gap() <= self.reach[1][0] + 6 {
+            if view.gap() <= self.reach[1][0] + t.jab_slack {
                 return Some(self.plan_for(Choice::Normal { crouch: true, button: 0 }, step, view, ctx, true));
             }
         }
         if whiffed && punish_unlocked && punish_me.free() && self.settled(step, view, stronger) {
-            let reach = self.reach[0][2].max(self.reach[0][5]) + 6;
-            if view.gap() <= reach && self.rng.chance(level.quality()) {
+            let reach = self.reach[0][2].max(self.reach[0][5]) + t.whiff_slack;
+            if view.gap() <= reach && self.rng.chance(t.quality) {
                 let cancel_role = if ctx.kit.cancels_with(Role::AntiAir) {
                     Some(Role::AntiAir)
                 } else if ctx.kit.cancels_with(Role::Advance) {
@@ -3413,15 +3362,15 @@ impl FairCpu {
                 let choice = if ctx.cancels
                     && view.gap() <= self.reach[1][3]
                     && cancel_role.is_some()
-                    && self.rng.chance(level.specials() as u32)
+                    && self.rng.chance(t.specials as u32)
                 {
                     Choice::Cancel { crouch: true, button: 3, role: cancel_role.unwrap() }
-                } else if ctx.true_combos && view.gap() <= 32 && self.rng.chance(60) {
+                } else if ctx.true_combos && view.gap() <= t.punish_combo_gap && self.rng.chance(t.punish_combo) {
                     Choice::Combo
-                } else if ctx.kit.anti_air.is_some() && view.gap() < 36 && self.rng.chance(level.specials() as u32) {
+                } else if ctx.kit.anti_air.is_some() && view.gap() < t.punish_anti_air_gap && self.rng.chance(t.specials as u32) {
                     Choice::Special(Role::AntiAir)
                 } else {
-                    let button = if self.reach[0][5] >= view.gap() && self.rng.chance(50) { 5 } else { 2 };
+                    let button = if self.reach[0][5] >= view.gap() && self.rng.chance(t.punish_kick) { 5 } else { 2 };
                     Choice::Normal { crouch: false, button }
                 };
                 return Some(self.plan_for(choice, step, view, ctx, true));
@@ -3438,9 +3387,9 @@ impl FairCpu {
             let engage = level.throw_engage();
             if dist <= engage
                 && (was.move_id != 2 || before.dist() > engage)
-                && self.rng.chance(level.guard())
+                && self.rng.chance(t.guard)
             {
-                return Some(Plan::guard(true, 16));
+                return Some(Plan::guard(true, t.tech_guard));
             }
         }
         None
@@ -3449,22 +3398,22 @@ impl FairCpu {
     /// Pick from `options` (choice, score): the best with the level's
     /// quality, else one of the rest. Scores get a little noise first, so
     /// equal options take turns.
-    fn pick(&mut self, options: &mut [(Choice, i32)], level: Level) -> Choice {
+    fn pick(&mut self, options: &mut [(Choice, i32)], tune: &Tuning) -> Choice {
         for o in options.iter_mut() {
-            o.1 += self.rng.below(12) as i32;
+            o.1 += self.rng.below(tune.pick_noise) as i32;
         }
         options.sort_by_key(|o| std::cmp::Reverse(o.1));
         let live = options.iter().filter(|o| o.1 > 0).count().max(1);
-        if live == 1 || self.rng.chance(level.quality()) {
+        if live == 1 || self.rng.chance(tune.quality) {
             return options[0].0;
         }
-        let rest = (live - 1).min(4) as u32;
+        let rest = (live - 1).min(tune.pick_spread as usize) as u32;
         options[1 + self.rng.below(rest) as usize].0
     }
 
     /// Choose what to do next in neutral.
     fn choose(&mut self, step: u32, view: Percept, ctx: &Context) -> Plan {
-        let level = ctx.level;
+        let t = &ctx.tune;
         let gap = view.gap();
         let longest = self.reach[0].iter().chain(self.reach[1].iter()).copied().max().unwrap_or(60);
         // The opponent hit (nothing to guard against), or in an attack
@@ -3482,24 +3431,24 @@ impl FairCpu {
         // under the classic rules the reaction cannot be hit at all. Combos
         // as tactics are SP22's.
         let open = !foe_attacking && !foe_busy;
-        let mut options: Vec<(Choice, i32)> = vec![(Choice::Wait, level.wait())];
+        let mut options: Vec<(Choice, i32)> = vec![(Choice::Wait, t.wait)];
         let stronger = self.stronger(ctx);
         if stronger && self.judge.coming(view) && !approach_clear {
             // The stronger play does not walk into what it sees coming.
         } else if threatened {
-            options.push((Choice::Approach, 4));
-        } else if gap > longest - 8 {
-            options.push((Choice::Approach, 40 + i32::from((gap - longest).clamp(0, 80)) / 2));
+            options.push((Choice::Approach, t.approach_threatened));
+        } else if gap > longest - t.approach_slack {
+            options.push((Choice::Approach, t.approach_far + i32::from((gap - longest).clamp(0, t.approach_cap)) / 2));
         } else {
-            options.push((Choice::Approach, 6));
+            options.push((Choice::Approach, t.approach_near));
         }
         // The stronger play gives a cornered opponent no ground.
         let cornering = stronger && self.judged.foe_cornered;
         if !cornering {
-            options.push((Choice::Retreat, if gap < 24 { 26 } else { 8 }));
+            options.push((Choice::Retreat, if gap < t.retreat_close_gap { t.retreat_close } else { t.retreat }));
         }
-        if gap < 100 && !foe_busy {
-            options.push((Choice::Guard, level.anticipate() + if threatened { 30 } else { 0 }));
+        if gap < t.guard_gap && !foe_busy {
+            options.push((Choice::Guard, t.anticipate + if threatened { t.guard_threatened } else { 0 }));
         }
         // A normal that reaches, unless the opponent's attack is already
         // coming. The 1987 heavies start slowly (up to about 20 frames), so
@@ -3508,14 +3457,14 @@ impl FairCpu {
         for crouch in [false, true] {
             for button in 0..6 {
                 if gap <= self.reach[usize::from(crouch)][button] && open {
-                    let weight = [8, 4, 0, 6, 2, 0][button] + if crouch && button == 5 { 6 } else { 0 };
-                    options.push((Choice::Normal { crouch, button }, 44 + weight));
+                    let weight = [t.poke_lp, t.poke_mp, t.poke_hp, t.poke_lk, t.poke_mk, t.poke_hk][button] + if crouch && button == 5 { t.sweep } else { 0 };
+                    options.push((Choice::Normal { crouch, button }, t.poke + weight));
                 }
             }
         }
-        let specials = level.specials();
-        if ctx.true_combos && open && gap <= 46 {
-            options.push((Choice::Combo, if gap <= 28 { 58 } else { 52 }));
+        let specials = t.specials;
+        if ctx.true_combos && open && gap <= t.combo_gap {
+            options.push((Choice::Combo, if gap <= t.combo_close_gap { t.combo_close } else { t.combo }));
         }
         if ctx.cancels && open {
             let role = if ctx.kit.cancels_with(Role::Projectile) && !view.my_shot {
@@ -3528,60 +3477,60 @@ impl FairCpu {
                 None
             };
             if let Some(role) = role {
-                for (crouch, button, bonus) in [(true, 3, 14), (false, 0, 12), (false, 1, 10)] {
-                    if gap <= self.reach[usize::from(crouch)][button] + 6 {
+                for (crouch, button, bonus) in [(true, 3, t.cancel_lk), (false, 0, t.cancel_lp), (false, 1, t.cancel_mp)] {
+                    if gap <= self.reach[usize::from(crouch)][button] + t.cancel_slack {
                         options.push((
                             Choice::Cancel { crouch, button, role },
-                            (44 + bonus) * specials / 100,
+                            (t.cancel + bonus) * specials / 100,
                         ));
                     }
                 }
             }
         }
-        if ctx.throws && open && view.dist() <= 72 {
-            let close = if view.dist() <= 48 { 16 } else { 0 };
-            let vs_guard = if view.foe.guarding() { 14 } else { 0 };
+        if ctx.throws && open && view.dist() <= t.throw_range {
+            let close = if view.dist() <= t.throw_close_range { t.throw_close } else { 0 };
+            let vs_guard = if view.foe.guarding() { t.throw_vs_guard } else { 0 };
             // More against an opponent its memory says does not tech.
-            let habit = if stronger { self.habits.throw_bonus(level) } else { 0 };
-            options.push((Choice::Throw, 44 + close + vs_guard + habit));
+            let habit = if stronger { self.habits.throw_bonus(ctx.tune) } else { 0 };
+            options.push((Choice::Throw, t.throw + close + vs_guard + habit));
         }
         if ctx.kit.projectile.is_some() && !view.my_shot && open {
             if ctx.kit.projectile_alt.is_some() {
-                if gap > 56 {
-                    options.push((Choice::Special(Role::Projectile), (48 + if gap > 120 { 14 } else { 0 }) * specials / 100));
+                if gap > t.shot_alt_gap {
+                    options.push((Choice::Special(Role::Projectile), (t.shot_alt + if gap > t.shot_alt_far_gap { t.shot_alt_far } else { 0 }) * specials / 100));
                 }
             } else {
                 match self.shot_range {
                     // A short one, like a heavy normal where it reaches.
                     Some(range) if range < LONG_SHOT => {
-                        if gap <= range - 8 {
-                            options.push((Choice::Special(Role::Projectile), 48 * specials / 100));
+                        if gap <= range - t.shot_short_slack {
+                            options.push((Choice::Special(Role::Projectile), t.shot_short * specials / 100));
                         }
                     }
                     // Across the screen (or not yet seen): from far off.
-                    _ if gap > 90 => {
+                    _ if gap > t.shot_far_gap => {
                         // Not from where a jump over it lands short, against
                         // one who jumps it (SC9, `#201`).
-                        let habit = if stronger { self.habits.shot_bonus(gap, game::WATCHED_SHOT_GAPS, level) } else { 0 };
-                        options.push((Choice::Special(Role::Projectile), (40 + if gap > 150 { 18 } else { 0 }) * specials / 100 + habit));
+                        let habit = if stronger { self.habits.shot_bonus(gap, game::WATCHED_SHOT_GAPS, ctx.tune) } else { 0 };
+                        options.push((Choice::Special(Role::Projectile), (t.shot_far + if gap > t.shot_very_far_gap { t.shot_very_far } else { 0 }) * specials / 100 + habit));
                     }
                     _ => {}
                 }
             }
         }
-        if ctx.kit.advance.is_some() && (40..110).contains(&gap) && open {
-            options.push((Choice::Special(Role::Advance), (if ctx.kit.advance_alt.is_some() { 44 } else { 24 }) * specials / 100));
+        if ctx.kit.advance.is_some() && (t.advance_from..t.advance_to).contains(&gap) && open {
+            options.push((Choice::Special(Role::Advance), (if ctx.kit.advance_alt.is_some() { t.advance_alt } else { t.advance }) * specials / 100));
         }
-        if ctx.kit.projectile.is_none() && ctx.kit.anti_air.is_some() && gap < 40 && open {
-            options.push((Choice::Special(Role::AntiAir), 18 * specials / 100));
+        if ctx.kit.projectile.is_none() && ctx.kit.anti_air.is_some() && gap < t.anti_air_poke_gap && open {
+            options.push((Choice::Special(Role::AntiAir), t.anti_air_poke * specials / 100));
         }
-        if (70..150).contains(&gap) && open {
-            options.push((Choice::JumpIn, 30));
+        if (t.jump_in_from..t.jump_in_to).contains(&gap) && open {
+            options.push((Choice::JumpIn, t.jump_in));
         }
-        if gap < 60 && open && !cornering {
-            options.push((Choice::JumpBack, 6));
+        if gap < t.jump_back_gap && open && !cornering {
+            options.push((Choice::JumpBack, t.jump_back));
         }
-        let choice = self.pick(&mut options, level);
+        let choice = self.pick(&mut options, t);
         self.plan_for(choice, step, view, ctx, false)
     }
 
@@ -3590,23 +3539,24 @@ impl FairCpu {
     /// frames.
     fn plan_for(&mut self, choice: Choice, step: u32, view: Percept, ctx: &Context, answer: bool) -> Plan {
         let level = ctx.level;
+        let t = &ctx.tune;
         let (fwd, back) = if view.toward() > 0 { (RIGHT, LEFT) } else { (LEFT, RIGHT) };
         // The CPU waits to see its action begin before choosing again.
         let settle_after = |frames: u32| step + frames;
         match choice {
             Choice::Wait => {
-                let n = 6 + self.rng.below(3) as usize;
+                let n = (t.wait_frames + self.rng.below(t.wait_spread)) as usize;
                 Plan::of(PlanKind::Idle, &[0; PLAN_CAP][..n])
             }
             Choice::Approach => {
-                let n = 8 + self.rng.below(12) as usize;
+                let n = (t.approach_frames + self.rng.below(t.approach_spread)) as usize;
                 Plan::of(PlanKind::Walk, &[fwd; PLAN_CAP][..n])
             }
             Choice::Retreat => {
-                let n = 8 + self.rng.below(10) as usize;
+                let n = (t.retreat_frames + self.rng.below(t.retreat_spread)) as usize;
                 Plan::of(PlanKind::Walk, &[back; PLAN_CAP][..n])
             }
-            Choice::Guard => Plan::guard(true, 10 + self.rng.below(14) as u16),
+            Choice::Guard => Plan::guard(true, t.guard_frames + self.rng.below(t.guard_spread) as u16),
             Choice::Normal { crouch, button: b } => {
                 let stick = if crouch { DOWN } else { 0 };
                 let press = stick | button(b);
@@ -3629,7 +3579,7 @@ impl FairCpu {
                     pads.extend(std::iter::repeat_n(fwd, walk));
                 }
                 pads.push(0);
-                if self.rng.chance(level.execution()) {
+                if self.rng.chance(t.execution) {
                     for i in 0..24 {
                         pads.push(if i % 2 == 0 { button(0) } else { 0 });
                     }
@@ -3654,7 +3604,7 @@ impl FairCpu {
                 pads.push(norm_stick | button(norm_btn));
                 let facing_right = !view.me.facing_left;
                 let pressure = view.me.health < view.foe.health || view.dist() < 60;
-                let clean = level.clean(pressure);
+                let clean = t.clean(pressure);
                 let ok = self.rng.chance(clean);
                 let motion = entry.input.motion;
                 let strength = self.rng.below(3) as usize;
@@ -3690,8 +3640,8 @@ impl FairCpu {
                     let walk = (view.dist() - 38).clamp(2, 34) as usize;
                     pads.extend(std::iter::repeat_n(fwd, walk));
                 }
-                let dir = if self.rng.chance(70) { fwd } else { back };
-                let b = if self.rng.chance(50) { 2 } else { 5 };
+                let dir = if self.rng.chance(t.throw_forward) { fwd } else { back };
+                let b = if self.rng.chance(t.throw_punch) { 2 } else { 5 };
                 if self.stronger(ctx) {
                     // The engine throws only from a standing fighter, not
                     // one walking: stop, then the direction and the button
@@ -3714,7 +3664,7 @@ impl FairCpu {
                 if choice == Choice::JumpIn {
                     // A jump kick or punch on the way down (a forward jump
                     // lasts about 47 frames, its peak near the 21st).
-                    let at = 19 + self.rng.below(7) as usize;
+                    let at = (t.jump_attack_at + self.rng.below(t.jump_attack_spread)) as usize;
                     let b = [5, 4, 2][self.rng.below(3) as usize];
                     frames[at..at + 3].fill(button(b));
                 }
@@ -3757,7 +3707,7 @@ impl FairCpu {
     /// makes.
     fn motion(&mut self, entry: &MoveEntry, facing_right: bool, view: Percept, ctx: &Context) -> Vec<u16> {
         let pressure = view.me.health < view.foe.health || view.dist() < 60;
-        let clean = ctx.level.clean(pressure);
+        let clean = ctx.tune.clean(pressure);
         if matches!(entry.recognizer, Recognizer::AlphaMove | Recognizer::FamilyMove) {
             let ok = self.rng.chance(clean);
             let strength = self.rng.below(3) as usize;
@@ -3896,6 +3846,32 @@ mod tests {
 
     fn ctx(level: Level) -> Context {
         Context::new(level, Kit::of(TournamentFighter::Ryu, RulesetPreset::ClassicCompetitive, Some(RYU_SLOTS)), &CoreToggles::for_preset(RulesetPreset::ClassicCompetitive))
+    }
+
+    /// CA5 (`#374`): the CPU plays the numbers its context carries, so a
+    /// tuner's changed knob changes what it does.
+    #[test]
+    fn its_answers_and_picks_follow_the_tuning_it_is_given() {
+        let shipped = ctx(Level::Normal);
+        assert_eq!(shipped.tune, Tuning::of(Level::Normal), "a new context plays its level's shipped numbers");
+        let with = |guard: u32, quality: u32| shipped.with_tuning(Tuning { guard, quality, ..shipped.tune });
+        // A jump at it begins (the pre-jump crouch shows).
+        let before = Percept { me: standing(200), foe: standing(300), ..Percept::default() };
+        let view = Percept { foe: Body { move_id: 9, ..standing(300) }, frame: 1, ..before };
+        let answered = |c: &Context| (1..=64u64).filter(|seed| {
+            let mut cpu = FairCpu { rng: Rng(*seed), ..FairCpu::new() };
+            cpu.react(100, view, before, c).is_some()
+        }).count();
+        assert_eq!(answered(&with(0, 65)), 0, "guard 0 never answers");
+        assert_eq!(answered(&with(100, 65)), 64, "guard 100 always does");
+        // The best-scored option, with quality's chance.
+        let best = |c: &Context| (1..=64u64).filter(|seed| {
+            let mut cpu = FairCpu { rng: Rng(*seed), ..FairCpu::new() };
+            let mut options = [(Choice::Wait, 1000), (Choice::Approach, 500), (Choice::Retreat, 500)];
+            cpu.pick(&mut options, &c.tune) == Choice::Wait
+        }).count();
+        assert_eq!(best(&with(60, 100)), 64, "quality 100 always takes the best");
+        assert_eq!(best(&with(60, 0)), 0, "quality 0 never does");
     }
 
     /// Exact baseline player-table SpecialSlot records from data_bank.rs:
@@ -7150,7 +7126,7 @@ mod tests {
             assert!(low.route_hits() < high.route_hits(), "{low:?} takes shorter routes");
             assert!(low.pressure_plans() < high.pressure_plans(), "{low:?} backs off sooner");
             assert!(low.drive_kept() > high.drive_kept(), "{low:?} spends less meter");
-            assert!(habit::uses(low) < habit::uses(high), "{low:?} uses less habit memory");
+            assert!(Tuning::of(low).habit_uses < Tuning::of(high).habit_uses, "{low:?} uses less habit memory");
             assert!(low.reset_chance() < high.reset_chance(), "{low:?} resets less");
             assert!(plans(low) < plans(high), "{low:?} has fewer game plans");
         }
@@ -7166,7 +7142,7 @@ mod tests {
         assert_eq!(plans(top), table.len());
         // Easy: no long route, no habit memory, no meter spent, no reset.
         assert!(Level::Easy.route_hits() < LONG_ROUTE);
-        assert_eq!(habit::uses(Level::Easy), 0);
+        assert_eq!(Tuning::of(Level::Easy).habit_uses, 0);
         assert!(!Level::Easy.spends_meter() && LEVELS[1..].iter().all(|l| l.spends_meter()));
         assert_eq!(Level::Easy.reset_chance(), 0);
     }

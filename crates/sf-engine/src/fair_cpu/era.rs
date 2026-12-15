@@ -1,5 +1,5 @@
 //! Tactical use of the live Style Card kit through the same pad as a player.
-use super::{alpha_motion, button, Level, Percept, Plan, PlanKind, Rng, DOWN, LEFT, RIGHT};
+use super::{alpha_motion, button, Percept, Plan, PlanKind, Rng, Tuning, DOWN, LEFT, RIGHT};
 use crate::config::MatchConfig;
 use crate::era::{EraFamily, GaugeMode, Loadout, STOCK_AT};
 use crate::era_fight::{sf3, sf4, sf5, sf6, EraFighterState};
@@ -86,13 +86,14 @@ struct Sf6Tactics {
 }
 
 impl Sf6Tactics {
-    fn of(era: &EraFighterState, moves: &[MoveEntry], mode: GaugeMode, level: Level) -> Self {
-        let enabled = mode != GaugeMode::NoGauges && level.spends_meter();
+    fn of(era: &EraFighterState, moves: &[MoveEntry], mode: GaugeMode, tune: impl Into<Tuning>) -> Self {
+        let tune: Tuning = tune.into();
+        let enabled = mode != GaugeMode::NoGauges && tune.spends_meter;
         let unified = mode == GaugeMode::Unified;
         let drive = if unified { u16::from(era.super_meter) } else { era.sf6_drive_points().unwrap_or(0) };
         let can_drive = |cost| {
             let cost = u16::from(era.meter_cost(if unified { STOCK_AT } else { cost }));
-            enabled && !era.sf6_burnout() && drive > cost && drive >= cost.saturating_add(level.drive_kept())
+            enabled && !era.sf6_burnout() && drive > cost && drive >= cost.saturating_add(tune.drive_kept)
         };
         let family = |entry: &&MoveEntry| entry.recognizer == Recognizer::FamilyMove;
         let impact = can_drive(STOCK_AT).then(|| moves.iter().filter(family).copied().find(|entry| {
@@ -111,7 +112,7 @@ impl Sf6Tactics {
         }).max_by_key(|entry| entry.produces).map(|entry| (entry, 2))).flatten();
         let cancel_cost = u16::from(era.meter_cost(if unified { STOCK_AT } else { 3 * STOCK_AT }));
         Self { impact, enhanced, super_move,
-            keep_cancel_rush: level == Level::Easy && mode != GaugeMode::NoGauges && !era.sf6_burnout() && drive >= cancel_cost,
+            keep_cancel_rush: tune.keeps_cancel_rush && mode != GaugeMode::NoGauges && !era.sf6_burnout() && drive >= cancel_cost,
             dash_pending: era.sf6_dash_pending(),
         }
     }
@@ -143,7 +144,8 @@ struct Sf5Tactics {
 }
 
 impl Sf5Tactics {
-    fn of(era: &EraFighterState, moves: &[MoveEntry], mode: GaugeMode, level: Level) -> Self {
+    fn of(era: &EraFighterState, moves: &[MoveEntry], mode: GaugeMode, tune: impl Into<Tuning>) -> Self {
+        let tune: Tuning = tune.into();
         use crate::roster::TournamentFighter::Ryu;
 
         let v = era.sf5_practice_points();
@@ -151,7 +153,7 @@ impl Sf5Tactics {
         let warm = v.is_some_and(|(_, timer, _)| timer != 0);
         let points = if mode == GaugeMode::Unified { era.super_meter } else { v.map_or(0, |(points, _, _)| points) };
         let trigger_cost = era.meter_cost(era.v_trigger_cost(mode));
-        let spends = gauges && level.spends_meter();
+        let spends = gauges && tune.spends_meter;
         let entry = |slot, forward| moves.iter().copied().find(|entry| {
             entry.recognizer == Recognizer::FamilyMove && entry.kind == MoveKind::System
                 && entry.produces == slot
@@ -209,7 +211,7 @@ impl Sf5Tactics {
             skill_live: gauges && skill.is_some(),
             enhanced_live: enhanced.is_some(),
             critical_input: critical.map(|entry| entry.input),
-            keep_meter_directions: if gauges && !level.spends_meter() && era.super_meter >= critical_cost {
+            keep_meter_directions: if gauges && !tune.spends_meter && era.super_meter >= critical_cost {
                 era.sf5_critical_directions()
             } else {
                 0
@@ -281,9 +283,10 @@ impl Tactics {
         era: &EraFighterState,
         moves: &[MoveEntry],
         cfg: MatchConfig,
-        level: Level,
+        tune: impl Into<Tuning>,
         control: EraControl,
     ) -> Self {
+        let tune: Tuning = tune.into();
         use EraFamily::{Sf2, Sf3, Sf4, Sf5, Sf6, SfZ};
         let family = era.style.family;
         let mode = cfg.gauge_mode;
@@ -303,7 +306,7 @@ impl Tactics {
         } else {
             era.sf6_drive_points().unwrap_or(0)
         };
-        let reserve = super::drive_reserve(level);
+        let reserve = tune.drive_reserve;
         let can_drive = |native_cost| {
             let cost = if unified { STOCK_AT } else { native_cost };
             enabled && !era.sf6_burnout() && drive >= reserve + u16::from(cost)
@@ -351,7 +354,7 @@ impl Tactics {
                 _ => false,
             }
         };
-        let super_move = (enabled && level != Level::Easy)
+        let super_move = (enabled && tune.answers_with_super)
             .then(|| {
                 moves.iter().filter(|m| can_super(m)).last().map(|m| {
                     let strength =
@@ -391,11 +394,11 @@ impl Tactics {
         let sf3_enhanced = (enabled && family == Sf3 && ex >= era.sf3_ex_cost())
             .then(enhanced_move)
             .flatten();
-        let sf4_enhanced = (enabled && family == Sf4 && level.spends_meter() && ex >= STOCK_AT)
+        let sf4_enhanced = (enabled && family == Sf4 && tune.spends_meter && ex >= STOCK_AT)
             .then(enhanced_move)
             .flatten();
         let sf4_finish = |ultra: bool| {
-            (enabled && family == Sf4 && level.spends_meter())
+            (enabled && family == Sf4 && tune.spends_meter)
                 .then(|| {
                     moves.iter().copied().find(|m| {
                         let chord = matches!(m.input.button, ButtonClass::TriplePunch | ButtonClass::TripleKick);
@@ -504,9 +507,9 @@ impl Tactics {
             sf4_route_gauges: enabled,
             sf4_route_super_cost: if family == Sf4 { u16::from(era.sf4_super_cost()) } else { 0 },
             sf4_stance: (family == Sf4).then(|| named("CRANE STANCE")).flatten(),
-            sf5: (family == Sf5 && !era.is_kage()).then(|| Sf5Tactics::of(era, moves, mode, level)),
+            sf5: (family == Sf5 && !era.is_kage()).then(|| Sf5Tactics::of(era, moves, mode, tune)),
             sf6: (family == Sf6 && era.fighter.is_some_and(|fighter| fighter != crate::roster::TournamentFighter::Ryu))
-                .then(|| Sf6Tactics::of(era, moves, mode, level)),
+                .then(|| Sf6Tactics::of(era, moves, mode, tune)),
             guard_cancel,
             evade,
             armor,
@@ -556,13 +559,14 @@ impl Tactics {
     /// The kit as the stronger play may spend it (SC8, `#200`): SF6's Drive
     /// Rush, Drive Impact and OD moves only where they leave Drive above the
     /// level's reserve, never down to burnout.
-    pub(super) fn spending_safely(mut self, level: Level) -> Self {
+    pub(super) fn spending_safely(mut self, tune: impl Into<Tuning>) -> Self {
+        let tune: Tuning = tune.into();
         // The stronger play keeps the level's own share of the gauge
         // (SC11, `#203`).
-        self.reserve = level.drive_kept();
+        self.reserve = tune.drive_kept;
         if self.family == EraFamily::Sf4 {
             self.stance = self.sf4_stance;
-            self.enhanced = self.sf4_enhanced.filter(|_| level.spends_meter());
+            self.enhanced = self.sf4_enhanced.filter(|_| tune.spends_meter);
         }
         // Nor does it switch Gen back from the Crane to the Mantis: back
         // and forth at range only stood him still (SC16, `#208`).
@@ -571,10 +575,10 @@ impl Tactics {
             self.enhanced = self.sf3_enhanced;
         }
         if let Some(sf5) = self.sf5 {
-            self.enhanced = sf5.enhanced.filter(|_| level.spends_meter());
-            self.super_move = sf5.critical.filter(|_| level.spends_meter()).map(|entry| (entry, 2));
-            self.guard_cancel = sf5.reversal.filter(|_| level.spends_meter());
-            self.evade = sf5.counter.or(sf5.shift.filter(|_| level.spends_meter()));
+            self.enhanced = sf5.enhanced.filter(|_| tune.spends_meter);
+            self.super_move = sf5.critical.filter(|_| tune.spends_meter).map(|entry| (entry, 2));
+            self.guard_cancel = sf5.reversal.filter(|_| tune.spends_meter);
+            self.evade = sf5.counter.or(sf5.shift.filter(|_| tune.spends_meter));
             // Trigger activations/follow-ups belong to explicit seen-hit
             // and whiff plans, never the quiet neutral fallback.
             self.install = None;
@@ -759,11 +763,12 @@ impl Tactics {
     /// Route books measure Super/Drive, not Revenge: an Ultra can report
     /// zero in both columns. Match real pad commands against the live kit
     /// before trusting that metadata. No other era is changed here.
-    pub(super) fn sf4_route_ready(self, route: &crate::route_book::Route, level: Level, super_meter: u16) -> bool {
+    pub(super) fn sf4_route_ready(self, route: &crate::route_book::Route, tune: impl Into<Tuning>, super_meter: u16) -> bool {
+        let tune: Tuning = tune.into();
         if self.family != EraFamily::Sf4 {
             return true;
         }
-        if (route.super_spent != 0 || route.drive_spent != 0) && (!level.spends_meter() || !self.sf4_route_gauges) {
+        if (route.super_spent != 0 || route.drive_spent != 0) && (!tune.spends_meter || !self.sf4_route_gauges) {
             return false;
         }
         let mut supers = 0u16;
@@ -794,7 +799,7 @@ impl Tactics {
                 if !finisher {
                     continue;
                 }
-                if !level.spends_meter() || !self.sf4_route_gauges || !self.sf4_route_finishers_complete || matching.next().is_some() {
+                if !tune.spends_meter || !self.sf4_route_gauges || !self.sf4_route_finishers_complete || matching.next().is_some() {
                     return false;
                 }
                 let Some(entry) = matched else { return false };
@@ -926,9 +931,10 @@ impl Tactics {
     /// zero-Super recipe cannot borrow a Trigger, even if its name changes.
     /// A route's later commands are checked for availability, not whether
     /// the fighter could execute that later step on this very frame.
-    pub(super) fn sf5_route_ready(self, route: &crate::route_book::Route, level: Level, super_meter: u16) -> bool {
+    pub(super) fn sf5_route_ready(self, route: &crate::route_book::Route, tune: impl Into<Tuning>, super_meter: u16) -> bool {
+        let tune: Tuning = tune.into();
         let Some(sf5) = self.sf5 else { return true };
-        if (route.super_spent != 0 || route.drive_spent != 0) && (!sf5.gauges || !level.spends_meter()) {
+        if (route.super_spent != 0 || route.drive_spent != 0) && (!sf5.gauges || !tune.spends_meter) {
             return false;
         }
         let mut triggers = 0u16;
@@ -951,7 +957,7 @@ impl Tactics {
                     } else {
                         sf5.followups[0]
                     };
-                    if !sf5.gauges || !level.spends_meter() || triggers > 1
+                    if !sf5.gauges || !tune.spends_meter || triggers > 1
                         || if sf5.warm { followup.is_none() } else { sf5.trigger.is_none() }
                     {
                         return false;
@@ -988,7 +994,7 @@ impl Tactics {
                 }
             }
         }
-        if (enhanced != 0 || critical != 0) && (!sf5.gauges || !level.spends_meter()) { return false }
+        if (enhanced != 0 || critical != 0) && (!sf5.gauges || !tune.spends_meter) { return false }
         let Some(actual_cost) = enhanced.checked_mul(sf5.ex_cost)
             .and_then(|ex| critical.checked_mul(sf5.critical_cost).and_then(|ca| ex.checked_add(ca))) else { return false };
         if route.super_spent < actual_cost { return false }
@@ -1063,13 +1069,14 @@ impl Tactics {
     pub(super) fn react(
         self,
         rng: &mut Rng,
-        level: Level,
+        tune: impl Into<Tuning>,
         view: Percept,
         before: Percept,
         felt: Percept,
         stronger: bool,
         spend_super: bool,
     ) -> Option<Plan> {
+        let tune: Tuning = tune.into();
         let toward = if view.toward() > 0 { RIGHT } else { LEFT };
         let away = if toward == RIGHT { LEFT } else { RIGHT };
         let threatened = view.foe.attacking() && view.gap() < 80
@@ -1088,13 +1095,13 @@ impl Tactics {
             && view.foe.move_id == sf6::RUSH
             && before.foe.move_id != sf6::RUSH
             && view.gap() < RUSH_ANSWERED;
-        if self.can_air_block && self.control.airborne && threatened && rng.chance(level.guard()) {
+        if self.can_air_block && self.control.airborne && threatened && rng.chance(tune.guard) {
             return Some(Plan::of(PlanKind::Act, &[away; 12]));
         }
         if self.control.blockstun && (view.me.guarding() || threatened) {
             let affordable = !stronger || self.keeps_drive(2 * STOCK_AT);
             let guard_cancel = if stronger { self.sf5.map_or(self.guard_cancel, |sf5| sf5.reversal) } else { self.guard_cancel };
-            if let Some(entry) = guard_cancel.filter(|_| affordable && rng.chance(level.guard() / 2)) {
+            if let Some(entry) = guard_cancel.filter(|_| affordable && rng.chance(tune.guard * tune.era_answer_share / 100)) {
                 return Some(if stronger && self.sf5.is_some() { Self::sf5_pad(entry, felt, 2) } else { self.pad(&entry, view, 2) });
             }
             return None;
@@ -1105,7 +1112,7 @@ impl Tactics {
         if (hit_confirm || wakeup)
             && spend_super
             && (self.control.free || self.control.cancel)
-            && rng.chance(level.quality())
+            && rng.chance(tune.quality)
         {
             if stronger && self.family == EraFamily::Sf4 {
                 // Ultra spends Revenge independently of Super. A seen
@@ -1123,7 +1130,7 @@ impl Tactics {
             }
         }
         let guarded = view.foe.guarding() && !before.foe.guarding();
-        if stronger && self.sf4_fadc_ready() && level.spends_meter() && (hit_confirm || guarded || threatened) && rng.chance(level.guard() / 2) {
+        if stronger && self.sf4_fadc_ready() && tune.spends_meter && (hit_confirm || guarded || threatened) && rng.chance(tune.guard * tune.era_answer_share / 100) {
             if let Some(plan) = self.sf4_fadc(felt, hit_confirm) {
                 return Some(plan);
             }
@@ -1131,7 +1138,7 @@ impl Tactics {
         if !stronger && self.fadc
             && self.control.special
             && (hit_confirm || threatened)
-            && rng.chance(level.guard() / 2)
+            && rng.chance(tune.guard * tune.era_answer_share / 100)
         {
             let focus = button(1) | button(4);
             return Some(Plan::of(
@@ -1139,7 +1146,7 @@ impl Tactics {
                 &[focus, focus | toward, focus, focus | toward, toward, 0],
             ));
         }
-        if stronger && rushed && self.control.free && self.keeps_drive(STOCK_AT) && rng.chance(level.guard() / 2) {
+        if stronger && rushed && self.control.free && self.keeps_drive(STOCK_AT) && rng.chance(tune.guard * tune.era_answer_share / 100) {
             if let Some(armor) = self.armor {
                 return Some(self.pad(&armor, view, 1));
             }
@@ -1147,7 +1154,7 @@ impl Tactics {
         let answered = if stronger { started || shot_started } else { threatened };
         if !(self.control.free || (self.can_parry && self.control.airborne))
             || !answered
-            || !rng.chance(level.guard() / 2)
+            || !rng.chance(tune.guard * tune.era_answer_share / 100)
         {
             return None;
         }
@@ -1182,16 +1189,17 @@ impl Tactics {
             .map(|entry| self.pad(&entry, view, 1))
     }
 
-    pub(super) fn neutral(self, rng: &mut Rng, level: Level, view: Percept) -> Option<Plan> {
+    pub(super) fn neutral(self, rng: &mut Rng, tune: impl Into<Tuning>, view: Percept) -> Option<Plan> {
+        let tune: Tuning = tune.into();
         if !self.control.free
             || view.foe.attacking()
             || view.foe.reacting()
-            || !rng.chance(level.quality() / 4)
+            || !rng.chance(tune.quality * tune.stance_share / 100)
         {
             return None;
         }
         let gap = view.gap();
-        if let Some(entry) = self.stance.filter(|_| gap >= 56 && rng.chance(level.quality() / 4)) {
+        if let Some(entry) = self.stance.filter(|_| gap >= 56 && rng.chance(tune.quality * tune.stance_share / 100)) {
             return Some(self.pad(&entry, view, 1));
         }
         let choice = if view.foe.guarding() && gap < 56 {
@@ -1214,6 +1222,7 @@ impl Tactics {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::fair_cpu::Level;
     use crate::config::RulesetPreset;
     use crate::era_fight::sf5;
     use crate::era::StylePick;

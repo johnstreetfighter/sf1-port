@@ -12,6 +12,7 @@ sf-compare = { path = "../sf-compare" }
 # sf-relay's `net` feature, which only sf-host turns on.
 sf-relay = { path = "../sf-relay" }
 crc32fast = { workspace = true }
+serde = { workspace = true }
 serde_json = { workspace = true }
 clap = { workspace = true }
 
