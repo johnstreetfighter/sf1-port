@@ -27,7 +27,9 @@
 //! - Holding back is a kind it mixes in only where it is strong: its best
 //!   option before any leaning away, or one he keeps losing to. Leaning
 //!   away from its repeated attacks never turns them into waits, so the
-//!   top level keeps its pressure.
+//!   top level keeps its pressure. Elsewhere it holds back only as often
+//!   as before mixing: when its best hold beats the best of the rest, each
+//!   with the level's [`Tuning::pick_noise`].
 //! - A kind scores as its best option. The strong kinds are those within
 //!   [`Tuning::mix_band`] of the best kind. The best weighs 100 and one at
 //!   the band's edge [`Tuning::mix_even`]; those between, in proportion.
@@ -223,18 +225,27 @@ fn best_of_kinds(options: &[(MixKind, i32)], scores: &[i32]) -> [i32; 3] {
     MixKind::ALL.map(|kind| options.iter().zip(scores).filter(|(o, _)| o.0 == kind).map(|(_, &score)| score).max().unwrap_or(0))
 }
 
+/// The best score of each kind among `options` before any leaning away.
+fn raw_best(options: &[(MixKind, i32)]) -> [i32; 3] {
+    let raw: Vec<i32> = options.iter().map(|o| o.1).collect();
+    best_of_kinds(options, &raw)
+}
+
+/// Holding back is a choice it mixes in only where it is strong: its best
+/// option before any leaning away, or what he keeps losing to (`beaten`).
+/// Its repeats of an attack do not turn it into a wait.
+fn hold_strong(options: &[(MixKind, i32)], beaten: [bool; 3]) -> bool {
+    let raw = raw_best(options);
+    beaten[MixKind::Hold as usize] || raw[MixKind::Hold as usize] >= raw[MixKind::Strike as usize].max(raw[MixKind::Throw as usize])
+}
+
 /// The weight of each kind ([`MixKind::ALL`]'s order) among `options`
 /// (its kind and score) at `point`: 0 for a kind with no option, or none
 /// strong. `beaten` are the kinds his habits say he keeps losing to there
 /// ([`super::habit::Habits::beaten_by`]). See the module docs.
 pub(super) fn kind_weights(options: &[(MixKind, i32)], point: GuessPoint, tune: &Tuning, style: &StyleNumbers, own: &OwnChoices, beaten: [bool; 3]) -> [u64; 3] {
-    let raw: Vec<i32> = options.iter().map(|o| o.1).collect();
-    let raw = best_of_kinds(options, &raw);
-    // Holding back is a choice it mixes in only where it is strong: its
-    // best option before any leaning away, or what he keeps losing to. Its
-    // repeats of an attack do not turn it into a wait.
+    let hold_strong = hold_strong(options, beaten);
     let hold = MixKind::Hold as usize;
-    let hold_strong = beaten[hold] || raw[hold] >= raw[MixKind::Strike as usize].max(raw[MixKind::Throw as usize]);
     let scores = avoided(options, point, tune, own, beaten);
     let mut best = best_of_kinds(options, &scores);
     if !hold_strong {
@@ -266,6 +277,20 @@ fn draw(rng: &mut Rng, weights: &[u64]) -> Option<usize> {
 /// nothing, the first best.
 pub(super) fn pick(rng: &mut Rng, options: &[(MixKind, i32)], point: GuessPoint, tune: &Tuning, style: &StyleNumbers, own: &OwnChoices, beaten: [bool; 3]) -> usize {
     let first_best = || options.iter().enumerate().max_by_key(|&(at, o)| (o.1, std::cmp::Reverse(at))).map_or(0, |(at, _)| at);
+    // Where holding back is not strong it is not mixed in, but keeps the
+    // chance it had before mixing: its best option against the best of the
+    // rest, each with the level's noise.
+    let raw = raw_best(options);
+    if raw[MixKind::Hold as usize] > 0 && !hold_strong(options, beaten) {
+        let noise = tune.pick_noise.max(1);
+        let rest = raw[MixKind::Strike as usize].max(raw[MixKind::Throw as usize]);
+        if raw[MixKind::Hold as usize] + rng.below(noise) as i32 > rest + rng.below(noise) as i32 {
+            let hold = options.iter().enumerate().filter(|(_, o)| o.0 == MixKind::Hold).max_by_key(|&(at, o)| (o.1, std::cmp::Reverse(at)));
+            if let Some((at, _)) = hold {
+                return at;
+            }
+        }
+    }
     let Some(kind) = draw(rng, &kind_weights(options, point, tune, style, own, beaten)).map(|at| MixKind::ALL[at]) else {
         return first_best();
     };

@@ -7626,11 +7626,14 @@ mod tests {
         // SC11 (`#203`): on a knocked-down opponent Easy has no plan; Normal
         // times an attack to his rise but never holds a guard over it to
         // bait a reversal, which only Very Difficult does.
+        // Without a habit to answer, Very Difficult baits about once in 144
+        // starts (its bait against the meaty, each with the level's noise;
+        // PS1, `#387`), so 600 seeded starts, not 300, to see one.
         let view = Percept { frame: 100, fighting: true, me: Body { facing_left: false, ..body(200) }, foe: Body { facing_left: true, ..body(250) }, ..Percept::default() };
         let table = game::plans(Some(TournamentFighter::Ryu), Some(crate::era::EraFamily::Sf6));
         let taken = |level: Level| -> Vec<game::Act> {
             let c = sf6_ctx(level);
-            (1..=300)
+            (1..=600)
                 .filter_map(|seed| {
                     let mut cpu = FairCpu::seeded(seed);
                     cpu.judged = Judged { situation: Situation::OpponentKnockedDown, ..Judged::default() };
