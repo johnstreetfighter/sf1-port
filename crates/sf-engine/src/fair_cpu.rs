@@ -2072,20 +2072,38 @@ impl FairCpu {
             // feet): a throw or a low is let go at once.
             let down = game::knocked_down(&view.foe);
             let go = wait.hit && !down && since >= free_from;
+            // His first free frame is a frame it sees only through its
+            // delay: what came of the route by then shows that much later
+            // (#368).
+            let seen_free = view.frame.saturating_sub(wait.cut) >= u32::from(wait.reset.free);
             if down && wait.reset.kind != ResetKind::Bait {
                 self.reset_wait = None;
                 self.route_outcome = Some(game::Outcome::Hit);
                 self.plan = Plan::default();
-            } else if go || since >= u32::from(wait.reset.free) {
+            } else if go || (seen_free && since >= u32::from(wait.reset.free)) {
                 self.reset_wait = None;
                 self.route_outcome = Some(if wait.hit { game::Outcome::Hit } else { game::Outcome::Nothing });
                 if go && wait.reset.kind != ResetKind::Bait {
-                    let pads = self.reset_pads(wait.reset, if wait.facing_right { RIGHT } else { LEFT }, since as usize);
+                    // On from here: a walk in already taken while it looked
+                    // is not walked again, and a press whose moment has
+                    // passed comes now.
+                    let (full, walked, press) = self.reset_walk(wait);
+                    let from = (since as usize).min(if since as usize >= walked { press } else { walked });
+                    let pads = &full[from.min(full.len())..];
                     self.settle = step + pads.len() as u32;
-                    self.plan = Plan::of(PlanKind::Act, &pads);
+                    self.plan = Plan::of(PlanKind::Act, pads);
                 }
             } else {
                 self.reset_wait = Some(wait);
+                // Past its wait it walks in as the reset would, but presses
+                // nothing until it has seen the route hit: its delay shows
+                // the hit late (#368). Then it stands while it looks, free
+                // to answer what it sees.
+                if self.plan.done() {
+                    let (full, walked, _) = self.reset_walk(wait);
+                    let pad = if wait.reset.kind != ResetKind::Bait && (since as usize) < walked { full[since as usize] } else { 0 };
+                    self.plan = Plan::of(if pad == 0 { PlanKind::Idle } else { PlanKind::Walk }, &[pad]);
+                }
             }
         }
         if let Some(RouteCheck { index, at, hit }) = self.route_check.filter(|_| stronger) {
@@ -2248,12 +2266,13 @@ impl FairCpu {
                 // reset, if it has seen the route hit by then. What came of
                 // the route is known only then.
                 if let Some(reset) = run.reset {
-                    // Still while it waits, to his first free frame at most.
-                    let wait = usize::from(reset.free);
+                    // Still while its fighter recovers, until the reset's
+                    // walk in would begin.
                     self.reset_wait = Some(game::ResetWait { reset, cut: step, facing_right: run.facing_right(), hit: false });
                     self.route_outcome = None;
                     self.last_normal = None;
-                    self.plan = if reset.kind == ResetKind::Bait { self.bait_plan(reset, step) } else { Plan::of(PlanKind::Act, &vec![0; wait][..wait - 1]) };
+                    let still = usize::from(reset.free.saturating_sub(reset.ahead)).max(1);
+                    self.plan = if reset.kind == ResetKind::Bait { self.bait_plan(reset, step) } else { Plan::of(PlanKind::Act, &vec![0; still][..still - 1]) };
                 }
                 0
             }
@@ -2419,6 +2438,18 @@ impl FairCpu {
             ResetKind::Bait => pads.clear(),
         }
         pads
+    }
+
+    /// A throw or low reset's pads from its cut ([`Self::reset_pads`]), the
+    /// frame its walk in ends on, and the frame its press begins on (its
+    /// last stillness and its press, a low's crouch included).
+    fn reset_walk(&self, wait: game::ResetWait) -> (Vec<u16>, usize, usize) {
+        let fwd = if wait.facing_right { RIGHT } else { LEFT };
+        let full = self.reset_pads(wait.reset, fwd, 0);
+        let pre = usize::from(wait.reset.free.saturating_sub(wait.reset.ahead)).min(full.len());
+        let walked = pre + full[pre..].iter().take_while(|&&pad| pad == fwd).count();
+        let press = walked + full[walked..].iter().position(|&pad| pad != 0).unwrap_or(full.len() - walked);
+        (full, walked, press)
     }
 
     /// A bait's guard, from the frame its route is cut: held past his
