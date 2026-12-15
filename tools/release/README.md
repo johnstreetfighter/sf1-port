@@ -5,11 +5,22 @@ Windows comes first; the [Linux archive](#linux-archive) has its own section at 
 ## Publish with GitHub Actions
 
 Push an annotated `vMAJOR.MINOR.PATCH` tag for the tested commit. The tag must
-match the workspace version. GitHub Actions builds the tagged source on Windows,
+match the workspace version. The tag starts two workflows, which share one
+GitHub Release. **Windows release** builds the tagged source on Windows,
 verifies the ZIP and checksum, publishes a stable GitHub Release, then downloads
-and verifies both assets. The run retains the verified files as an Actions
-artifact. Its build job uses the runner's read-only token for public dependency
-notices. The publishing job uses the runner's repository contents permission.
+and verifies both assets. **Linux release** builds and verifies the
+[Linux archive](#linux-archive) and attaches it and its checksum to the same
+release. Each run retains its verified files as an Actions artifact. The build
+jobs use the runner's read-only token for public dependency notices. The
+publishing jobs use the runner's repository contents permission.
+
+Either workflow can reach GitHub first (`release_publish.py`). Whichever finds
+no release creates it as a draft; the other uploads to that draft. Only the
+Windows workflow makes the release public and latest. If Linux finishes after
+that, it adds its archive to the public release. If the Windows workflow fails,
+the release stays a draft with whatever has been attached: fix and rerun it.
+A rerun keeps files already on a published release and checks their downloads,
+because each package records its build time and a rebuild has different bytes.
 
 Run **Windows release** manually from the Actions tab to test the build,
 packaging, and extracted executable on a branch. The run creates its tag inside
@@ -84,8 +95,11 @@ users supply their own ROM set.
 
 The Linux x86_64 archive is for desktop Linux and Steam Deck. It is built and
 verified by the **Linux release** workflow, which keeps the archive and its
-SHA-256 sidecar as an Actions artifact. A version tag does not publish it yet:
-that waits for the Steam Deck checks.
+SHA-256 sidecar as an Actions artifact. A version tag also attaches both files
+to the tag's GitHub Release (`publish-linux.py`), after every build, verify and
+clean-launch step has passed; see [Publish with GitHub Actions](#publish-with-github-actions).
+A manual run, on a branch or a tag, only keeps the artifact. Releases up to
+v2.0.2 had the archive attached by hand.
 
 The runtime baseline is Ubuntu 22.04 (glibc 2.35). `build-linux.sh` builds the
 locked executable with the default tracker feature inside a fresh

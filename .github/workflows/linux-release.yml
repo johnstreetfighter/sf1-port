@@ -1,10 +1,15 @@
 name: Linux release
 
-# Builds, packages and verifies the Linux x86_64 archive (#125). The files are
-# a workflow artifact only; nothing is attached to a GitHub Release yet.
+# Builds, packages and verifies the Linux x86_64 archive (#125). A version tag
+# also attaches the archive and its checksum to the tag's GitHub release (#385),
+# beside the Windows ZIP; the Windows release workflow makes that release public.
+# A manual run keeps the files as a workflow artifact only.
 # See tools/release/README.md.
 
 on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
   workflow_dispatch:
 
 permissions:
@@ -12,10 +17,12 @@ permissions:
 
 concurrency:
   group: linux-release-${{ github.ref }}
-  cancel-in-progress: true
+  # Never cancel a tag run part-way through publishing.
+  cancel-in-progress: ${{ github.event_name != 'push' }}
 
 jobs:
   build:
+    if: github.event_name != 'push' || !github.event.deleted
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
@@ -24,6 +31,7 @@ jobs:
     outputs:
       tag: ${{ steps.source.outputs.tag }}
       commit: ${{ steps.source.outputs.commit }}
+      artifact-id: ${{ steps.artifact.outputs.artifact-id }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -35,7 +43,9 @@ jobs:
           version=$(python3 -c "import tomllib; from pathlib import Path; print(tomllib.loads(Path('Cargo.toml').read_text(encoding='utf-8'))['workspace']['package']['version'])")
           tag="v$version"
           [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Invalid workspace release version"; exit 1; }
-          if [ "$GITHUB_REF_TYPE" = branch ]; then
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            [ "$GITHUB_REF" = "refs/tags/$tag" ] || { echo "The release tag must match the workspace version $version"; exit 1; }
+          elif [ "$GITHUB_REF_TYPE" = branch ]; then
             # Branch runs use a local tag in the runner checkout.
             git -c user.name="Release verification" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" tag -a "$tag" -m "Package verification"
           fi
@@ -48,7 +58,7 @@ jobs:
 
       - name: Check the release tooling
         working-directory: tools/release
-        run: python3 -m unittest -v test_release_packs test_release_linux
+        run: python3 -m unittest -v test_release_packs test_release_linux test_release_publish
 
       - name: Build the Linux executable in the runtime baseline
         run: |
@@ -85,6 +95,7 @@ jobs:
             "$BASELINE_IMAGE" sh /tools/check-linux-launch.sh
 
       - name: Keep the verified release files
+        id: artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: linux-${{ steps.source.outputs.tag }}-${{ github.run_attempt }}
@@ -93,3 +104,28 @@ jobs:
             ${{ runner.temp }}/sf1-release/sf1-port-${{ steps.source.outputs.tag }}-linux-x86_64.tar.gz.sha256
           if-no-files-found: error
           compression-level: 0
+
+  publish:
+    if: github.event_name == 'push'
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact-id }}
+          path: ${{ runner.temp }}/sf1-release
+
+      - name: Attach and verify the GitHub downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.build.outputs.tag }}
+          RELEASE_COMMIT: ${{ needs.build.outputs.commit }}
+        run: |
+          python3 tools/release/publish-linux.py "$GITHUB_REPOSITORY" "$RELEASE_TAG" "$RELEASE_COMMIT"             "$RUNNER_TEMP/sf1-release/sf1-port-$RELEASE_TAG-linux-x86_64.tar.gz"
