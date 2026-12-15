@@ -3213,7 +3213,8 @@ impl FairCpu {
                 return 0;
             }
             // Delayed throw tech (research 4.3, SP22): while guarding against
-            // an opponent who has walked into throw range, pulse `Back + HP`
+            // an opponent who has walked into throw range, or is seen walking
+            // in close enough to be there by now, pulse `Back + HP`
             // on a short delay so a grab is teched inside its 7-frame window
             // (and an opponent standing in throw range is thrown).
             // Not in a combo reset's bait (SC10, `#202`): its guard waits
@@ -3225,7 +3226,9 @@ impl FairCpu {
                 && threat.is_none()
                 && !view.foe.jumping()
                 && !view.foe.reacting()
-                && view.dist() <= 46
+                // Through its delay a walk-in shows further off than he is:
+                // the reckoning the guard's throw threat uses (#368).
+                && (view.dist() <= 46 || (view.foe.move_id == 2 && view.dist() <= ctx.delays.guard_throw_range()))
                 && held >= 3
                 && held % 3 == 0
                 && self.rng.chance(ctx.tune.guard)
