@@ -84,3 +84,15 @@ game fps, 0 late refreshes (ARCADE CABINET 120.0, 60.00, 1); GPU 5.64 ms
 30 Hz on a modern screen) and none. 120.0 presents a second, 60.00 game fps,
 0 late refreshes (ARCADE CABINET 119.9, 59.97, 1); GPU 3.97 ms per game frame
 median (ARCADE CABINET 4.46 ms). It holds the bar.
+
+## LK4 results (2026-12-15)
+
+HOME COMPUTER: crt-beans RGB, dynamic dot mask at 500 triads, glow 0.05.
+120.0 presents a second, 60.00 game fps, 1 late refresh (ARCADE CABINET
+119.8, 59.90, 1); GPU 4.67 ms per game frame median (ARCADE CABINET 4.38 ms).
+It holds the bar.
+
+GREEN MONITOR: monoCRT, palette 3 (yellow-green), the maintainer's pick over
+the bluer palette 4. 120.0 presents a second, 60.00 game fps, 0 late
+refreshes (ARCADE CABINET 120.0, 60.00, 2); GPU 1.99 ms per game frame
+median. It holds the bar.
