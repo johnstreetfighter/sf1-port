@@ -1862,17 +1862,20 @@ impl FairCpu {
                     if let Some(focus) = self.habits.focus(view.frame, self.judged.situation, view.gap(), ctx.tune) {
                         self.focus = focus;
                     }
-                    // Guarding an attack whose box it sees out, it watches
-                    // for that box to go: the end of the move it is meeting,
+                    // Guarding an attack in the air whose box it sees out (a
+                    // Shoryuken, a jump attack: nothing new can start from
+                    // it before he lands), it watches for that box to go:
+                    // the end of the move it is meeting,
                     // as a player holding a guard or a parry against it lets
                     // go once it is over (#368). A whiff it was watching for
                     // and has seen stays watched while his attack recovers:
                     // switching away would hide its end again and show his
-                    // box still out. A new attack would show at the slower
-                    // delay meanwhile.
+                    // box still out. A ground attack's string is still
+                    // watched for its next attack.
                     let guarded = matches!(self.plan.kind, PlanKind::Guard { .. })
                         && self.focus == Focus::Attack
                         && view.foe.attacking()
+                        && view.foe.jumping()
                         && view.foe.active;
                     let whiff_shown = watched == Focus::Whiff && view.foe.attacking() && !view.foe.active;
                     if guarded || whiff_shown {
