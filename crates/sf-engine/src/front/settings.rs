@@ -873,6 +873,9 @@ pub enum Row {
     Preset,
     /// Index into the core toggles.
     Toggle(usize),
+    /// `P1 CPU STYLE` and `P2 CPU STYLE` (PS3, `#389`): the play style of
+    /// the Fair CPU on that side in Local and Training.
+    CpuStyle(usize),
     Difficulty,
     RoundTime,
     FullCast,
@@ -941,7 +944,7 @@ pub fn rows(tab: Tab) -> Vec<Row> {
         Tab::Gameplay => {
             let mut r = vec![Row::Preset];
             r.extend((0..TOGGLES.len()).map(Row::Toggle));
-            r.extend([Row::Difficulty, Row::RoundTime]);
+            r.extend([Row::CpuStyle(0), Row::CpuStyle(1), Row::Difficulty, Row::RoundTime]);
             r
         }
         Tab::Roster => vec![
@@ -1195,6 +1198,8 @@ impl SettingsScreen {
         match row {
             Row::Preset => "PRESET",
             Row::Toggle(i) => TOGGLES[i].label,
+            Row::CpuStyle(0) => "P1 CPU STYLE",
+            Row::CpuStyle(_) => "P2 CPU STYLE",
             Row::Difficulty => "DIFFICULTY",
             Row::RoundTime => "ROUND TIME",
             Row::FullCast => "FULL CAST",
@@ -1280,6 +1285,7 @@ impl SettingsScreen {
                     None => on(v != 0),
                 }
             }
+            Row::CpuStyle(side) => self.config.cpu_styles[side].label().to_string(),
             Row::Difficulty => self.config.difficulty.to_string(),
             Row::RoundTime => self.config.round_time.to_string(),
             Row::FullCast => on(self.config.roster.full_cast),
@@ -1359,6 +1365,11 @@ impl SettingsScreen {
                     None => if v == 0 { "on" } else { "off" }.to_string(),
                 };
                 let _ = self.config.set_field_by_name(t.key, &next);
+            }
+            Row::CpuStyle(side) => {
+                let all = crate::fair_cpu::PlayStyle::ALL;
+                let at = all.iter().position(|&style| style == self.config.cpu_styles[side]).unwrap_or(0) as i32;
+                self.config.cpu_styles[side] = all[(at + delta).rem_euclid(all.len() as i32) as usize];
             }
             Row::Difficulty => self.config.difficulty = step(self.config.difficulty as i32, 1, 4) as u8,
             Row::RoundTime => {
@@ -1918,5 +1929,55 @@ mod value_motion_tests {
         screen.type_key_at(TypedKey::Enter, 44);
         assert_eq!(screen.value(Row::PlayerTag), "PLAYER2");
         assert_eq!(screen.value_motion, [(Row::PlayerTag, ValueMotion::new(44, None))]);
+    }
+}
+
+#[cfg(test)]
+mod cpu_style_tests {
+    use super::*;
+    use crate::fair_cpu::PlayStyle;
+
+    fn at(row: Row) -> SettingsScreen {
+        let mut screen = SettingsScreen::open(MatchConfig::default(), Settings::default());
+        screen.tab = 0;
+        screen.cursor[0] = rows(Tab::Gameplay).iter().position(|&candidate| candidate == row).unwrap();
+        screen
+    }
+
+    /// P1 CPU STYLE and P2 CPU STYLE sit beside DIFFICULTY on the Gameplay
+    /// tab and start at HOME.
+    #[test]
+    fn the_cpu_style_rows_sit_beside_difficulty_and_start_at_home() {
+        let gameplay = rows(Tab::Gameplay);
+        let difficulty = gameplay.iter().position(|&row| row == Row::Difficulty).unwrap();
+        assert_eq!(gameplay[difficulty - 2..difficulty], [Row::CpuStyle(0), Row::CpuStyle(1)]);
+        let screen = at(Row::CpuStyle(0));
+        assert_eq!((screen.label(Row::CpuStyle(0)), screen.value(Row::CpuStyle(0))), ("P1 CPU STYLE", "HOME".to_string()));
+        assert_eq!((screen.label(Row::CpuStyle(1)), screen.value(Row::CpuStyle(1))), ("P2 CPU STYLE", "HOME".to_string()));
+    }
+
+    /// Each row offers the six styles in turn, wrapping, and sets its own
+    /// side only; RESET TAB puts both back to HOME, and a preset keeps them.
+    #[test]
+    fn each_row_steps_through_the_six_styles_for_its_side() {
+        let mut screen = at(Row::CpuStyle(1));
+        let mut seen = Vec::new();
+        for frame in 0..6 {
+            seen.push(screen.config.cpu_styles[1]);
+            screen.apply_at(MenuInput::Right, frame);
+        }
+        assert_eq!(seen, PlayStyle::ALL);
+        assert_eq!(screen.config.cpu_styles, [PlayStyle::Home; 2], "it wraps, and P1's is untouched");
+        screen.apply_at(MenuInput::Left, 10);
+        assert_eq!(screen.value(Row::CpuStyle(1)), "GRAPPLER");
+        screen.cursor[0] = rows(Tab::Gameplay).iter().position(|&row| row == Row::CpuStyle(0)).unwrap();
+        screen.apply_at(MenuInput::Right, 11);
+        assert_eq!(screen.config.cpu_styles, [PlayStyle::Rushdown, PlayStyle::Grappler]);
+        screen.cursor[0] = 0;
+        screen.apply_at(MenuInput::Right, 12);
+        assert_eq!(screen.config.cpu_styles, [PlayStyle::Rushdown, PlayStyle::Grappler], "PRESET keeps them");
+        screen.cursor[0] = rows(Tab::Gameplay).iter().position(|&row| row == Row::ResetTab).unwrap();
+        screen.apply_at(MenuInput::Confirm, 13);
+        assert_eq!(screen.config.cpu_styles, [PlayStyle::Home; 2]);
     }
 }

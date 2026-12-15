@@ -1921,3 +1921,108 @@ mod cpu_policy_tests {
         }
     }
 }
+
+#[cfg(test)]
+mod play_style_tests {
+    use super::*;
+    use crate::canonical::{Canonical, CanonicalHasher};
+    use crate::fair_cpu::{Level, PlayStyle};
+    use crate::roster::PlayMode;
+
+    fn hash(config: &MatchConfig) -> u64 {
+        let mut out = CanonicalHasher::new();
+        config.encode(&mut out);
+        out.finish()
+    }
+
+    fn picked(mode: PlayMode) -> MatchConfig {
+        let mut config = MatchConfig::definitive();
+        config.roster.mode = mode;
+        config.cpu_styles = [PlayStyle::Zoning, PlayStyle::Grappler];
+        config
+    }
+
+    #[test]
+    fn the_cpu_styles_default_to_home_and_round_trip_through_the_file() {
+        for preset in RulesetPreset::ALL {
+            assert_eq!(MatchConfig::from_preset(preset).cpu_styles, [PlayStyle::Home; 2], "{preset:?}");
+        }
+        for styles in [[PlayStyle::Home; 2], [PlayStyle::Rushdown, PlayStyle::Turtle], [PlayStyle::Footsies, PlayStyle::Grappler]] {
+            let mut config = MatchConfig::definitive();
+            config.cpu_styles = styles;
+            let text = config.to_toml();
+            assert_eq!(MatchConfig::from_toml(&text).unwrap().cpu_styles, styles, "{text}");
+        }
+        // A file from before the rows plays HOME; a style it does not know
+        // is refused.
+        let mut text = MatchConfig::definitive().to_toml();
+        let at = text.find("\n[cpu]").unwrap();
+        text.truncate(at + 1);
+        assert_eq!(MatchConfig::from_toml(&text).unwrap().cpu_styles, [PlayStyle::Home; 2]);
+        assert!(MatchConfig::from_toml(&format!("{text}\n[cpu]\np1_style = \"brawler\"\n")).is_err());
+        // A preset change keeps them, as it keeps the difficulty.
+        let mut config = picked(PlayMode::Versus);
+        config.apply_preset(RulesetPreset::ClassicCompetitive);
+        assert_eq!(config.cpu_styles, [PlayStyle::Zoning, PlayStyle::Grappler]);
+    }
+
+    /// A picked style is part of the settings' hash, side by side. HOME
+    /// encodes nothing, so every fight without one hashes as before (the
+    /// suite's snapshot and online hash tests hold that).
+    #[test]
+    fn a_picked_style_is_part_of_the_settings_hash() {
+        let home = MatchConfig::definitive();
+        let mut rushdown = home;
+        rushdown.cpu_styles[1] = PlayStyle::Rushdown;
+        let mut other_side = home;
+        other_side.cpu_styles[0] = PlayStyle::Rushdown;
+        assert_ne!(hash(&home), hash(&rushdown));
+        assert_ne!(hash(&rushdown), hash(&other_side));
+    }
+
+    /// The rows reach the CPU in Local and Training only; Arcade, Dramatic
+    /// Battle, World Tour, Faithful 1987 and any third side play HOME.
+    #[test]
+    fn only_local_and_training_cpus_play_the_picked_style() {
+        for level in [Level::Easy, Level::Normal, Level::Hard, Level::VeryHard] {
+            for mode in [PlayMode::Versus, PlayMode::Training] {
+                let config = picked(mode);
+                assert_eq!(config.cpu_style(0, level), PlayStyle::Zoning, "{mode:?}");
+                assert_eq!(config.cpu_style(1, level), PlayStyle::Grappler, "{mode:?}");
+                assert_eq!(config.cpu_style(2, level), PlayStyle::Home, "a Dramatic ally");
+            }
+            for mode in [PlayMode::Arcade, PlayMode::Cpu] {
+                assert_eq!(picked(mode).cpu_style(1, level), PlayStyle::Home, "{mode:?}");
+            }
+            let mut faithful = picked(PlayMode::Training);
+            faithful.preset = RulesetPreset::Faithful1987;
+            assert_eq!(faithful.cpu_style(1, level), PlayStyle::Home);
+            let mut tour = picked(PlayMode::Versus);
+            tour.world_tour = Some(WorldTourRules {
+                mission: crate::world_tour::native::MissionKind::TimeAttack { max_ticks: 60 },
+                bonuses: None,
+                starting_hp: None,
+            });
+            assert_eq!(tour.cpu_style(1, level), PlayStyle::Home);
+        }
+    }
+
+    /// Online fights and their recordings' rules carry no style: the peer
+    /// and a replay's header read HOME (ADR-0035).
+    #[test]
+    fn the_netplay_rules_carry_no_style() {
+        use crate::netplay::protocol::{read_replay_header, write_replay_header};
+        let config = picked(PlayMode::Versus);
+        let fighters = [crate::roster::TournamentFighter::Ryu.into(), crate::roster::TournamentFighter::Ken.into()];
+        let styles = [crate::era::StylePick::for_preset(config.preset); 2];
+        let mut bytes = Vec::new();
+        write_replay_header(&config, crate::front::fight::FightKind::Local, fighters, styles, &mut bytes);
+        let mut home = MatchConfig::definitive();
+        home.roster.mode = PlayMode::Versus;
+        let mut home_bytes = Vec::new();
+        write_replay_header(&home, crate::front::fight::FightKind::Local, fighters, styles, &mut home_bytes);
+        assert_eq!(bytes, home_bytes, "the wire is as before");
+        let (read, ..) = read_replay_header(&bytes).expect("the header reads");
+        assert_eq!(read.cpu_styles, [PlayStyle::Home; 2]);
+    }
+}
