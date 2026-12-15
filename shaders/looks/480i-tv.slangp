@@ -1,0 +1,30 @@
+#reference "../crt/crt-guest-advanced.slangp"
+
+# 480i TV (LK3 #382, spec #379): a television of the PS2 and Xbox years, as
+# Capcom Classics Collection Vol. 2 was played, the console sending an
+# interlaced picture. Written for this game, not upstream; the shaders it
+# reaches are the vendored Guest passes. Proposed values, for the maintainer
+# to approve by eye on the 3200x2000 screen.
+#
+# Interlacing: Guest interlaces only pictures taller than its trigger height
+# (375 lines by default), and ours is 224, so the trigger is lowered. Mode 5
+# blends both fields into one steady picture: the maintainer chose it on
+# 2026-12-15 over mode 1 (alternate lines on alternate frames), which
+# twitters at 30 Hz on a modern screen, and over no interlacing.
+inter = "0.000000"
+interm = "5.000000"
+iscan = "0.200000"
+iscans = "0.250000"
+# A home set of the 2000s over composite or S-video: softer than the arcade
+# monitor's RGB, a dot-triad shadow mask, a flat-ish screen with a slight
+# curve, rounded corners.
+h_sharp = "3.500000"
+s_sharp = "0.400000"
+shadowMask = "1.000000"
+beam_min = "1.300000"
+beam_max = "1.000000"
+warpX = "0.010000"
+warpY = "0.015000"
+csize = "0.030000"
+glow = "0.060000"
+halation = "0.060000"

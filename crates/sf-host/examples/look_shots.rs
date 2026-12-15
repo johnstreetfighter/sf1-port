@@ -5,7 +5,8 @@
 //! halved (`<id>-screen.png`) and two 1:1 crops: the fighters
 //! (`<id>-fighters.png`) and the top-left corner, where a curve and the
 //! corners show (`<id>-corner.png`). `game-frame.png` is the 384x224 frame
-//! itself.
+//! itself. `<id>-fighters-next.png` is the fighters a frame later, for a
+//! look whose picture changes from frame to frame, as an interlaced one does.
 //!
 //! `cargo run -p sf-host --release --example look_shots -- <out folder> [look ids...]`
 //! (ARCADE CABINET and ARCADE CABINET (CURVED) by default). Needs the local
@@ -73,6 +74,8 @@ fn main() {
         // The fighters: the middle of the picture, a little below centre.
         let fighters = crop(&rgb, w, (ox + PICTURE.0 / 2 - 600, oy + PICTURE.1 / 2 - 250), (1200, 900));
         write_png(&out.join(format!("{id}-fighters.png")), 1200, 900, &fighters);
+        let next = draw(&device, &queue, &mut look, &frame, rect);
+        write_png(&out.join(format!("{id}-fighters-next.png")), 1200, 900, &crop(&next, w, (ox + PICTURE.0 / 2 - 600, oy + PICTURE.1 / 2 - 250), (1200, 900)));
         let corner = crop(&rgb, w, (ox.saturating_sub(40), oy.saturating_sub(40)), (800, 600));
         write_png(&out.join(format!("{id}-corner.png")), 800, 600, &corner);
         eprintln!("{id}: written");
