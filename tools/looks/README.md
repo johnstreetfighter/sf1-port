@@ -96,3 +96,11 @@ GREEN MONITOR: monoCRT, palette 3 (yellow-green), the maintainer's pick over
 the bluer palette 4. 120.0 presents a second, 60.00 game fps, 0 late
 refreshes (ARCADE CABINET 120.0, 60.00, 2); GPU 1.99 ms per game frame
 median. It holds the bar.
+
+## LK5 results (2026-12-15)
+
+HANDHELD LCD: upstream's PSP preset (LCD response time 0.333, the PSP's
+colour LUTs and profile, cgwg's LCD grid), its colour pass our wgpu-valid
+copy. 120.0 presents a second, 60.00 game fps, 0 late refreshes (ARCADE
+CABINET 120.0, 60.00, 2); GPU 2.68 ms per game frame median (ARCADE CABINET
+4.50 ms). It holds the bar.
