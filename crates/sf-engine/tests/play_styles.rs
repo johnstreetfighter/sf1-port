@@ -261,12 +261,32 @@ const SWITCH_OFF_DIGESTS: [u64; 8] = [
 /// Ticket #387 (`PS1`): at a guessing point the stronger play mixes on
 /// purpose. Over many spars, strike or throw at close range, Very
 /// Difficult's choices spread across its strong options (a strike and a
-/// throw each a good share), and it repeats its last choice there less
-/// often than Easy does.
+/// throw each a good share), and its last choice tells a reader less about
+/// its next than Easy's does.
+///
+/// PS1 first said Very Difficult "repeats less than Easy". By the
+/// maintainer's ruling strikes lead up close and throws are about a quarter
+/// at the top level, and two kinds drawn independently at 75/25 repeat the
+/// last one about 62% of the time (p² + (1 − p)²); a simulation of the best
+/// mixing at that share still repeats about 52% of the time. So raw repeats
+/// cannot fall below Easy's, which mixes nearer even, and that is not what
+/// PS1 means: it means harder to read. What a reader can exploit is how far
+/// the last choice moves the next one from the mix itself: the observed
+/// same-kind-as-last rate less the rate independent draws at the level's own
+/// observed shares give (its excess repetition). Either sign reads: more
+/// repeats than the mix explains say "again", fewer say "the other one".
+/// Easy leans away from its last choice inside a narrow band, so it runs
+/// below (about 4 points, by alternating); Very Difficult leans toward its
+/// share over its last four and stays near the mix (within about 2 points).
+/// So the claim is on the size of the excess: Very Difficult's is at most
+/// [`EXCESS_MARGIN`] points, and Easy's is greater. Very Difficult makes
+/// about one and a half choices up close in a spar of this length, so the
+/// spars are many enough for its excess to be read within a couple of
+/// points.
 #[test]
-fn very_difficult_mixes_strike_and_throw_up_close_and_repeats_less_than_easy() {
+fn very_difficult_mixes_strike_and_throw_up_close_and_is_harder_to_read_than_easy() {
     deep(|| {
-        let at = |level| Spars { frames: 3_000, ..Spars::mirror(TournamentFighter::Ryu, (Revision::Sf6, Loadout::Standard), level, 60) };
+        let at = |level| Spars { frames: 3_000, ..Spars::mirror(TournamentFighter::Ryu, (Revision::Sf6, Loadout::Standard), level, 600) };
         let Some(easy) = guesses(&at(1)) else { return };
         let very = guesses(&at(4)).unwrap();
         eprintln!("Easy: {easy}
@@ -276,9 +296,15 @@ Very Difficult: {very}");
         for kind in [MixKind::Strike, MixKind::Throw] {
             assert!(very.share(point, kind) >= 20.0, "Very Difficult mixes in {kind:?}: {very}");
         }
-        assert!(very.repeats(point) < easy.repeats(point), "Very Difficult {very} repeats less than Easy {easy}");
+        let (easy_excess, very_excess) = (easy.excess_repeats(point).abs(), very.excess_repeats(point).abs());
+        assert!(very_excess <= EXCESS_MARGIN, "Very Difficult's last choice moves its next little beyond its mix: {very}");
+        assert!(easy_excess > very_excess, "Easy {easy} is easier to read than Very Difficult {very}");
     });
 }
+
+/// The most points of excess repetition, either way, Very Difficult may
+/// show up close.
+const EXCESS_MARGIN: f64 = 5.0;
 
 /// With the switch off there is no mixing: the old play keeps no memory of
 /// its own choices.

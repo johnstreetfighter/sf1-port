@@ -407,12 +407,22 @@ impl Guesses {
         });
         same as f64 * 100.0 / pairs.max(1) as f64
     }
+
+    /// Points by which [`Guesses::repeats`] at `point` exceeds the repeats
+    /// independent draws at its own observed shares would give (the sum of
+    /// each kind's share squared): how much more often than its mix alone
+    /// explains it does what it just did. A choice made at a 75/25 mix
+    /// repeats about 62% of the time with no habit at all.
+    pub fn excess_repeats(&self, point: GuessPoint) -> f64 {
+        let chance: f64 = MixKind::ALL.iter().map(|&kind| (self.share(point, kind) / 100.0).powi(2)).sum();
+        self.repeats(point) - chance * 100.0
+    }
 }
 
 impl std::fmt::Display for Guesses {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         for point in GuessPoint::ALL {
-            write!(f, "{point:?}: {} made, repeats {:.1}%,", self.made(point), self.repeats(point))?;
+            write!(f, "{point:?}: {} made, repeats {:.1}% (excess {:+.1}),", self.made(point), self.repeats(point), self.excess_repeats(point))?;
             for kind in MixKind::ALL {
                 write!(f, " {kind:?} {:.1}%", self.share(point, kind))?;
             }
