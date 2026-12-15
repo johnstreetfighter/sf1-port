@@ -2716,13 +2716,15 @@ struct ResetSeen {
     low: Option<&'static str>,
     /// Player 1's Shoryuken after the route: it began; whether the CPU was
     /// guarding on its first frame out (see [`resets_seen`]); it hit
-    /// the CPU; and the CPU then hit him.
+    /// the CPU; and the CPU then hit him. Only his first Shoryuken after
+    /// the route, the reversal a bait's guard is set against: one he
+    /// presses later (out of the CPU's punish, say) is another exchange.
     reversal: bool,
-    /// His first Shoryuken after the route has ended.
-    reversal_over: bool,
     guarded: Option<bool>,
     cpu_hit: bool,
     punished: bool,
+    /// His first Shoryuken after the route is over.
+    reversal_over: bool,
 }
 
 /// Every route the CPU cut on purpose over `frames`, with Player 1's pad
@@ -2783,8 +2785,9 @@ fn resets_seen(m: &mut PowerOnMachine, frames: u32, forget: bool, mut pad: impl 
                     seen_reset.low = Some("guarded");
                 }
             }
-            // Only his first Shoryuken after the route: a later one is a new
-            // exchange, past what the reset planned for.
+            if seen_reset.reversal && v.foe.move_id != SHORYUKEN {
+                seen_reset.reversal_over = true;
+            }
             if v.foe.move_id == SHORYUKEN && !seen_reset.reversal_over {
                 if before.foe.move_id != SHORYUKEN {
                     seen_reset.reversal = true;
@@ -2799,7 +2802,6 @@ fn resets_seen(m: &mut PowerOnMachine, frames: u32, forget: bool, mut pad: impl 
                 // His Shoryuken hit the CPU.
                 seen_reset.cpu_hit |= seen_reset.reversal && (v.me.reacting() || v.me.health < before.me.health);
             }
-            seen_reset.reversal_over |= seen_reset.reversal && v.foe.move_id != SHORYUKEN;
             seen_reset.punished |= seen_reset.reversal && v.foe.move_id != SHORYUKEN && v.foe.reacting() && !before.foe.reacting();
         }
         let (done, going): (Vec<_>, Vec<_>) = live.into_iter().partition(|(_, ended)| ended.is_some_and(|e| i - e >= 120));
