@@ -1,0 +1,183 @@
+# CPU play styles: a Fair CPU that plays like a person
+
+Status: draft for the maintainer's approval, 2026-12-15.
+
+Research: [Claude](../research/2026-12-15-fighting-game-ai-strategy-and-replays-claude.md), [Gemini](../research/2026-12-15-fighting-game-ai-strategy-and-replays-gemini.md), [Gemini follow-up on input speed and play styles](../research/2026-12-15-input-speed-and-play-styles-gemini.md).
+
+## Intent
+
+The maintainer has felt a gap playing the Fair CPU. It has tactics, but no identity. Today its game plans are written per era style, not per fighter. Every fighter in one era style chooses from the same scripts, scored the same way, and differs only in what his specials do. So every CPU plays roughly the same mix, and nothing plans across a round. Human players don't play like that. They have a style, such as rushdown or zoning. They hold to it and leave it when the round demands.
+
+This project gives the Fair CPU play styles. It also adds the three fixes that all the research agrees on:
+- deliberate mixing at guessing points;
+- play that changes with the life lead and the timer;
+- input speed and mistakes that differ by difficulty.
+
+## Goals
+
+- **A home style for every fighter,** drawn from his kit and his lore. Ken is rushdown. Every CPU fighter plays his home style in Arcade.
+- **Six choices:** HOME, RUSHDOWN, ZONING, FOOTSIES, TURTLE and GRAPPLER. A player can pick any of them for the CPU in Local and Training.
+- **A style is an intent, not a move list.** Every style is open to every fighter, and he plays it with his own tools. Zoning Birdie has no fireball, so he keeps away with his reach, his pokes and his anti-airs.
+- **The round's state outranks the style.** A rushdown Ken with a big lead late in the round turtles, as a human would. A turtle who's behind with time running out has to go in.
+- **Drift.** Below the round's state, the CPU moves from its style toward what's working against this opponent, and back when it stops working.
+- **Equal strength.** At one difficulty level, every style rates about the same on the rating ladder. Picking a style changes how the CPU plays, not how hard it is.
+- **No more readable patterns.** At guessing points the CPU mixes on purpose, and it remembers its own recent choices so it doesn't repeat them.
+- **Human hands at every level.** Motion speed, timing variation and the kinds of mistakes all scale by difficulty.
+
+## Non-goals
+
+- No learned or machine-trained CPU (ADR-0026).
+- No replay data. Fightcade replays are deferred. If they're used later, they'll only be a check on style counts.
+- Faithful 1987 is unchanged. It keeps Capcom's CPU.
+- Training's scripted drills and combo trials are unchanged. They use the Utility AI, not the Fair CPU.
+
+## Anti-goals
+
+These would make the project a failure even if it technically worked:
+- **Breaking the Fair CPU's fairness.** The CPU must stay screen-only, use no input reading, keep its human reaction delays, and play through the pad (ADR-0026, ADR-0034).
+- **Costumes, not people.** Styles that differ only on paper, so that a blind player can't tell them apart.
+- **Picking an easier CPU by picking a style.** Choosing TURTLE must not quietly make the CPU a pushover.
+- **Flip-flopping.** A CPU that changes style every few seconds reads as random, not as a person.
+- **Changing who a fighter is with the difficulty.** Easy rushdown Ken is still rushdown, only slower and sloppier.
+
+## How we'll know it worked
+
+1. **The machine check.** Each style leaves fingerprints that the rating ladder counts over many matches:
+   - its average distance from the opponent;
+   - how often it jumps, throws, fires projectiles and pokes;
+   - its time spent guarding;
+   - how often it presses after a blocked attack.
+
+   The styles must differ clearly on those counts, and every style must sit inside its level's strength band. The suite keeps both checks, so a later change can't quietly flatten the styles. *(Claude's call, after the builder check: the suite runs a small sample that catches styles going flat or a style falling far outside its band; the full ladder check, at its 95% confidence, runs on the desktop at tuning time.)*
+2. **The maintainer's blind test,** which is the real bar. He fights six CPUs at Hard, without being told their styles: three fighters, two styles each, in random order. He names each style. It passes if he can name most of them and the fights feel like playing people.
+
+## Approaches considered
+
+- **A. A style layer over today's CPU,** with a few new game plans. **Chosen by the maintainer.**
+  - Each style is a handful of numbers that weight the options and game plans the CPU already has.
+  - A style also decides the CPU's focus, the one event it watches for at its fastest reaction delay.
+  - A controller above them handles the round's state and the drift.
+  - New game plans are added only where weights can't express a style.
+  - **For:** it builds on everything that exists, the numbers stay readable and hand-tunable, and the rating ladder can tune them.
+  - **Risk:** styles that feel too alike. The counts and the blind test catch that.
+- **B. A game-plan book per style.**
+  - Separate authored scripts for each style in each era style: about five styles across nine era styles.
+  - **For:** the most distinct styles.
+  - **Against:** many times the writing and testing, multiplied again by each new fighter and era, and equal strength is much harder to reach.
+- **C. Learned styles,** trained from recorded or self-play matches. Ruled out by ADR-0026: a learned CPU can't be tuned by hand or re-run by the recording checker.
+
+## What's decided
+
+### Styles
+
+| Style | Intent |
+|---|---|
+| HOME | The fighter's own style. The default everywhere. |
+| RUSHDOWN | Get in and stay in: pressure, frame traps, throws, meaty attacks, few rests. |
+| ZONING | Hold the opponent out at range with projectiles and long pokes, and anti-air whoever jumps the wall. |
+| FOOTSIES | Fight at mid range at the edge of the opponent's reach, and punish his whiffs. |
+| TURTLE | Patient and defensive. Guard, wait for a mistake and punish it, and protect a lead. |
+| GRAPPLER | Walk in to throw, and make guarding a gamble. |
+
+A style is described as a small set of numbers, at least these:
+- **preferred range:** the distance it tries to fight from;
+- **aggression:** advancing against holding ground;
+- **risk:** jump-ins, raw specials and reversals against safe pokes and guarding;
+- **projectile bias;**
+- **throw bias;**
+- **patience:** waiting to whiff-punish or anti-air;
+- **pressure:** staying on the opponent after a blocked attack;
+- **focus:** what it watches for at its fast delay when no game plan step sets one. ZONING and TURTLE watch for jumps, RUSHDOWN for the opponent's attacks, FOOTSIES for his whiffs, GRAPPLER for him walking into throw range. *(Claude's call, after the builder check: a style sets only the default focus. A plan step's own focus still wins, so a zoner keeps its fast answer during its own pressure. No new focus event is added.)*
+
+How the numbers weight the scorer and the game plans is left to the builder (see below).
+
+### Home styles
+
+- Each tournament fighter, what-if fighter and bonus challenger has one home style.
+- It holds across every era style, unless an era style's kit clearly calls for another. That decision is made per fighter in the cast table.
+- Claude drafts the cast table from each fighter's kit and lore, and the maintainer approves it.
+- A fighter added later gets his home style in his own design.
+
+### Where styles are chosen
+
+- **Arcade:** every CPU plays its home style. There's no menu.
+- **Local and Training:** a **CPU STYLE** row offers the six styles, defaulting to HOME. *(Claude's call: it sits beside DIFFICULTY on the Gameplay tab and applies to every CPU side in those modes.)*
+- **Online CPU matches and Ranked (ADR-0025):** HOME only. *(Claude's call, after the builder check: no style choice there, so a CPU entry stays fighter × level, the matchmaking schema doesn't change, and a weak style can't farm Ranked wins.)* The style is still part of the recorded match settings, so the recording checker replays it.
+
+### The order of authority
+
+From the top:
+1. **The round's state.** Life lead, time left and round count set a posture.
+   - When the CPU is well ahead late in a round, it protects the lead: more guarding, anti-airing and backing off, and fewer risks.
+   - When it's behind with time running out, it must go in.
+   - When it's level, its style rules.
+
+   The posture's strength scales with how big the lead is and how little time is left.
+2. **The style.** This is its home style, or the one the player picked.
+3. **Drift.** Within the style, the CPU leans toward what's been working against this opponent and away from what hasn't. It drifts back when that changes.
+   - Drift has inertia: a change needs evidence over several exchanges and holds for a while.
+   - Higher difficulty levels notice sooner. No level changes the style itself.
+
+The habit memory keeps doing its job inside all of this: it reads the opponent, not the CPU's style.
+
+### Mixing at guessing points
+
+At a guessing point, the CPU chooses between several good options on purpose. Examples are the opponent's wake-up, its own blocked attack, and strike against throw at close range.
+- It picks among its strong options with weights, not "best score plus a little noise".
+- It keeps a short memory of what it has done itself at each kind of guessing point, and leans away from repeating it, so a human can't learn one answer.
+- The style tilts the weights: GRAPPLER throws more at a guessing point, TURTLE guards more on its own wake-up.
+
+### Input speed and mistakes by difficulty
+
+- **Motion speed:** the time per motion direction scales by level, with a little timing variation from one motion to the next. It replaces today's flat 3 frames per direction.
+- **Buffering at the top:** at Very Hard and Superhuman, while the CPU watches for a jump, it can hold the first direction of its anti-air early, as top players do. Lower levels start the motion only after they react.
+- **The extra delay on answers:** the flat 2 to 6 frames added to a special given in answer is reconsidered. A slower motion may replace it, so the cost isn't counted twice.
+- **How cleanly specials come out:** this depends on the situation as well as the level. A fireball in neutral comes out more reliably than a reversal on wake-up or a special during a side switch.
+- **More human mistakes,** beside today's dropped direction and early press:
+  - a step held too long, so the motion times out;
+  - over-travel into a jump;
+  - a walk forward completing the wrong special.
+- **The numbers are the maintainer's.** No published measurements of elite players' motion speed exist, so the numbers are data he sets. The research's proposals are only a starting point: about 2 frames a step at the top, and 4 to 8 at Easy.
+- **One human line for combos too.** *(Claude's call.)* The best-human values, Very Hard's, are the same numbers the combo searcher (CA2, #371) uses to label a route human-capable or machine-only. Superhuman still has no failed inputs and no motion cost beyond the game's own (ADR-0034).
+
+### Strength and tuning
+
+- Every style's numbers are tunable data, held in the same tunable data the CA work sets up (CA5, #374).
+- *(Claude's call, after the builder check.)* Each style has one shared set of numbers, and a fighter may have his own adjustments to a style where the tuner needs them, as Birdie's zoning will. The strength band is per fighter: at a level, each of his styles rates within the band of his own HOME.
+- *(Claude's call.)* The motion-speed numbers are not tuner knobs. The maintainer sets them before any strength tuning, because every style's tuning, and the combo searcher's labels, depend on them.
+- The rating ladder (CA1) rates each style at each level. The tuner (CA4) tunes them until every style sits in its level's strength band.
+- The SC win gates still hold for HOME at every level.
+- **The top levels** *(the maintainer, 2026-12-15)*:
+  - Very Hard plays styles, mixes and drifts, with every style in one strength band, even if that holds HOME a little below the ceiling its delays allow.
+  - Superhuman stays the machine-perfect ceiling of ADR-0034: HOME only, its best option, no deliberate mixing and no drift. Its look-ahead needs no style input. In Local and Training, the CPU STYLE row has no effect at Superhuman.
+- A fighter whose tools suit a style poorly, such as zoning Birdie, is tuned up in that style's other numbers until it reaches the band. He doesn't keep the strength his weak tools would leave him with.
+
+## Left to the builder
+
+- **How style numbers enter the scorer and the game plans,** whether multipliers, response curves or something else, as long as the numbers stay readable and hand-adjustable.
+- **Which new game plans are needed,** where weights alone can't produce a style's fingerprints. Expected examples:
+  - the grappler's walk-up and tick-throw setups;
+  - the zoner's projectile traps;
+  - the turtle's wait-and-punish.
+- **The thresholds of the round-state posture and the drift's inertia,** within the rules above, tuned by the ladder.
+- **The exact fingerprint counts,** and how far apart the styles must be to pass the machine check.
+- **The order of the work,** as long as each step keeps the suite and the SC gates green. A sensible order: mixing and round state first, then the style layer with HOME only, then the five other styles, then input speed.
+
+## Release *(the maintainer, 2026-12-15)*
+
+- The stronger play is still behind its developer switch, off by default. Everything here is built behind that same switch.
+- Mixing and round state can start now. Equal strength waits for the rating ladder (CA1, done) and the tuner (CA4).
+- It all ships in one CPU version bump (ADR-0025), when the stronger play is switched on for everyone. Until then, Arcade and the CPU STYLE row behave as today with the switch off.
+
+## Constraints
+
+- **Determinism.** Every choice stays deterministic for rollback, netplay and the recording checker. The style and the posture are part of the match state and its settings.
+- **The CPU version (ADR-0025)** is bumped when the new play ships.
+- **The 15 GB laptop.** Ladder and tuning runs go on the desktop (the CA plan). The laptop runs no heavy runs beside the suite.
+
+## Glossary
+
+Two new terms, for CONTEXT.md once this is grilled:
+- **Play style:** the lasting intent a Fair CPU plays with: range, aggression, risk and so on.
+  - *Avoid:* profile, since the habit memory is not a profile; personality; and AI mode.
+- **Home style:** the play style a fighter plays by default. It comes from his kit and lore, and is set in the cast table.
