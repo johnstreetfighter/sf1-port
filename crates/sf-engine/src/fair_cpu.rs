@@ -2565,12 +2565,26 @@ impl FairCpu {
     /// Baseline pressure uses only history already in its delayed view;
     /// contact can consume the active box before that view is sampled.
     fn attack_outcome(&self, run: game::Running, view: Percept, reach: i16, ctx: &Context) -> Option<game::Outcome> {
-        if !self.stronger(ctx) || !ctx.baseline_rules() {
+        if !self.stronger(ctx) {
             return run.outcome(view, reach);
         }
-        let hit_seen = self.seen(run.pressed).is_some_and(|at_press| at_press.fighting && at_press.foe.present
-            && (!at_press.foe.reacting() || view.foe.health < at_press.foe.health));
-        run.outcome_with_hit(view, reach, hit_seen)
+        let outcome = if ctx.baseline_rules() {
+            let hit_seen = self.seen(run.pressed).is_some_and(|at_press| at_press.fighting && at_press.foe.present
+                && (!at_press.foe.reacting() || view.foe.health < at_press.foe.health));
+            run.outcome_with_hit(view, reach, hit_seen)
+        } else {
+            run.outcome(view, reach)
+        };
+        // A guarded attack whose box met his guard on its first live frame
+        // is never seen live: the contact clears it. Once it is over, a
+        // frame since it was pressed that showed it attacking with him in
+        // its reach and in his guard pose is the guard, not a whiff.
+        match outcome {
+            Some(game::Outcome::Whiff) if (run.pressed + 1..=view.frame).any(|frame| {
+                self.seen(frame).is_some_and(|p| p.me.attacking() && !p.me.jumping() && p.foe.guarding() && p.gap() <= reach)
+            }) => Some(game::Outcome::Guard),
+            outcome => outcome,
+        }
     }
 
     /// The next pads of the game plan being followed, when its last ones
