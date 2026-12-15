@@ -630,7 +630,20 @@ fn sf4_fighters_use_real_command_throws_teleports_charges_and_stances() {
         };
         let Some(s) = observed else { return };
         for &(id, on) in tools {
-            let starts = s.began_on_step.iter().filter(|&&(move_id, step)| move_id == id && step == on).count();
+            let mut starts = s.began_on_step.iter().filter(|&&(move_id, step)| move_id == id && step == on).count();
+            // Gen's charge step comes up about once in 30,000 frames, so
+            // whether one window holds it is the seeds' luck (#368: 0 in
+            // some, 1 in others): up to three more windows of fights, from
+            // seeds of their own, until one does.
+            if fighter == Gen && on == charge {
+                for first_seed in [101, 201, 301] {
+                    if starts >= 1 {
+                        break;
+                    }
+                    let Some(more) = watch_from_seed(first_seed, style, true, 30_000, None, false, sparring_pad) else { return };
+                    starts += more.began_on_step.iter().filter(|&&(move_id, step)| move_id == id && step == on).count();
+                }
+            }
             let catches = s.caught_on_step.iter().filter(|&&step| step == on).count();
             eprintln!("{fighter:?} {on:?}: {starts} move starts, {catches} native catches");
             if on == grab {

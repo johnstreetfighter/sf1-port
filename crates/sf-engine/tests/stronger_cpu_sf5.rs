@@ -727,11 +727,24 @@ fn sf5_fighters_use_their_real_throws_teleport_charge_and_stance() {
             return;
         };
         for (id, on) in expected {
-            let starts = s
+            let mut starts = s
                 .starts
                 .iter()
                 .filter(|&&(move_id, step)| move_id == id && step == on)
                 .count();
+            // Gen's charge step comes up about once in 30,000 frames, so
+            // whether one window holds it is the seeds' luck (#368: 0 in
+            // some, 1 in others): up to three more windows of fights, from
+            // seeds of their own, until one does.
+            if fighter == Gen && on == charge {
+                for first_seed in [101, 201, 301] {
+                    if starts >= 1 {
+                        break;
+                    }
+                    let Some(more) = watch(Style::ce(fighter, Loadout::Skill1Trigger1), first_seed, 30_000, trial) else { return };
+                    starts += more.starts.iter().filter(|&&(move_id, step)| move_id == id && step == on).count();
+                }
+            }
             let catches = s.catches.iter().filter(|&&step| step == on).count();
             eprintln!("{fighter:?} {on:?}: {starts} starts, {catches} catches");
             assert!(
