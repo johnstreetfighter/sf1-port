@@ -461,7 +461,7 @@ fn settings_shows_the_four_switches_beside_the_others_and_not_the_folded_two() {
         assert!(at("HIGH LOW BLOCK") < at(l) && at(l) < at("DIFFICULTY"), "{l}");
     }
     assert!(at("MODERN PENALTY") < at("DIFFICULTY"));
-    assert_eq!(labels.len(), 1 + 21 + 2 + 1, "PRESET, 21 switches, DIFFICULTY, ROUND TIME, RESET TAB");
+    assert_eq!(labels.len(), 1 + 21 + 2 + 2 + 1, "PRESET, 21 switches, P1 and P2 CPU STYLE, DIFFICULTY, ROUND TIME, RESET TAB");
 }
 
 #[test]
