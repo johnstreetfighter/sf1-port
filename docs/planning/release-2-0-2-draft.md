@@ -1,6 +1,6 @@
 # Release 2.0.2: draft plan and notes
 
-Status: **draft, not cut.** Like 2.0.1, it's a patch branch, `release/2.0.2`, cut from `v2.0.1` with only these fixes cherry-picked. Main also carries unreleased 3.0 work that a patch must not include.
+Status: **cut and tested; not tagged.** `release/2.0.2` at `37caa14` (20 commits on `v2.0.1`), full suite at baseline on 2026-12-14: 2,555 parallel and 171 serial, with no capture test skipped. `c2b699a`'s test part is left out because it depends on 3.0 code. Like 2.0.1, it's a patch branch, `release/2.0.2`, cut from `v2.0.1` with only these fixes cherry-picked. Main also carries unreleased 3.0 work that a patch must not include.
 
 ## What's in it
 
@@ -24,7 +24,8 @@ Status: **draft, not cut.** Like 2.0.1, it's a patch branch, `release/2.0.2`, cu
 2. Bump the workspace version to 2.0.2.
 3. Run the full suite on the branch.
 4. With the maintainer's yes, tag `v2.0.2` and push it. The tag starts the Windows and Linux release workflows and publishes a public release.
-5. Merge the version bump back into main, or note why not.
+5. Run **Linux release** by hand on `v2.0.2`, check its verified archive, and attach it and its `.sha256` to the release (the maintainer, 2026-12-14; from the next release a tag publishes it, #385).
+6. Merge the version bump back into main, or note why not.
 
 ## Draft release notes
 
@@ -34,11 +35,12 @@ Status: **draft, not cut.** Like 2.0.1, it's a patch branch, `release/2.0.2`, cu
 > - New **FILL** choice under Video → ASPECT. Fullscreen 4:3 fills the screen's full height, instead of the largest whole-number scale. On a 1080p screen that removes the black bars above and below the picture.
 >
 > **Steam Deck and Linux**
+> - **A Linux download is now available,** for desktop Linux and the Steam Deck: `sf1-port-v2.0.2-linux-x86_64.tar.gz`, with a checksum, built and launch-tested on Ubuntu 22.04.
 > - The Linux package's quick start now explains Steam's action sets. The Deck's built-in controls must use the **Gamepad** action set. Under the Desktop set, the menus move but nothing works in a fight.
 > - On Linux, if the Steam Deck's controls are on the Desktop action set, the game now says so on screen and explains how to switch. The notice clears as soon as the controller works.
 >
 > **Score**
-> - Score now belongs only to single-player Arcade runs. Online, Versus, Training, Dramatic Battle and World Tour no longer count a bonus after each round or show score on screen.
+> - Score now belongs only to single-player Arcade runs. Online, Versus, Training, Dramatic Battle and World Tour no longer count a bonus after each round or show score on screen. Without the tally, the time between rounds is about 8 seconds shorter in every other mode.
 >
 > **Music**
 > - The main menu and the Online lobby now play bonus stage music. A new MENU row on the Jukebox picks the tune: the power stage's (the default), the break-the-objects stage's, or the two in turn.
