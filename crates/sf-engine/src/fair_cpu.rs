@@ -2711,7 +2711,7 @@ let worked = self.plan_worked.get(index).copied().unwrap_or(0);
             Candidate::Plan(plan) => plan,
             Candidate::Throw => {
                 if let Some(point) = point {
-                    self.own_choices.record(point, mix::MixKind::Throw);
+                    self.note_choice(point, mix::MixKind::Throw, ctx);
                 }
                 return Started::Single(Choice::Throw);
             }
@@ -2736,7 +2736,7 @@ let worked = self.plan_worked.get(index).copied().unwrap_or(0);
         }
         self.pressure_run = if pressure(&table[usize::from(plan)]) { self.pressure_run.saturating_add(1) } else { 0 };
         if let Some(point) = point {
-            self.own_choices.record(point, mix::plan_kind(selected));
+            self.note_choice(point, mix::plan_kind(selected), ctx);
         }
         self.game = Some(game::Running { plan, step: 0, acted: false, pressed: 0, began: step, hit: false });
         Started::Plan
@@ -3886,12 +3886,22 @@ let worked = self.plan_worked.get(index).copied().unwrap_or(0);
                 // What he has to guess, as its game plans note theirs: a
                 // hold (a wait, a walk, a guard) stands for the moment until
                 // it commits there.
-                self.own_choices.record(point, mix::choice_kind(choice));
+                self.note_choice(point, mix::choice_kind(choice), ctx);
                 choice
             }
             None => self.pick(&mut options, t),
         };
         self.plan_for(choice, step, view, ctx, false)
+    }
+
+    /// Note its choice of `kind` at `point` in its own-choice memory, and
+    /// whether his habits said he keeps losing to that kind there
+    /// ([`habit::Habits::beaten_by`], the kinds its mixing exempts from
+    /// leaning away): a repeat the exploit made is not one of its free
+    /// choices (PS1, `#387`).
+    fn note_choice(&mut self, point: mix::GuessPoint, kind: mix::MixKind, ctx: &Context) {
+        let exempt = self.habits.beaten_by(point, ctx.tune)[kind as usize];
+        self.own_choices.record(point, kind, exempt);
     }
 
     /// A throw reaches an opponent open to it: in its reach
@@ -5950,8 +5960,8 @@ mod tests {
         };
         fight_frames(&mut cpu, &mut c, 0, at, at + 60);
         at += 60;
-        cpu.own_choices.record(GuessPoint::Close, MixKind::Throw);
-        cpu.own_choices.record(GuessPoint::Wakeup, MixKind::Strike);
+        cpu.own_choices.record(GuessPoint::Close, MixKind::Throw, false);
+        cpu.own_choices.record(GuessPoint::Wakeup, MixKind::Strike, false);
         let noted = cpu.own_choices();
         // Between rounds, then the second round: kept.
         pause(&mut cpu, &c, &mut at, BETWEEN_FIGHTS as u32 + 30);
@@ -5961,7 +5971,7 @@ mod tests {
         assert_eq!(cpu.own_choices().last(GuessPoint::Wakeup), Some(MixKind::Strike));
         // Between matches, then the next match's first round: empty.
         pause(&mut cpu, &c, &mut at, BETWEEN_FIGHTS as u32 + 30);
-        cpu.own_choices.record(GuessPoint::Blocked, MixKind::Hold);
+        cpu.own_choices.record(GuessPoint::Blocked, MixKind::Hold, false);
         fight_frames(&mut cpu, &mut c, 0, at, at + 60);
         // (Nothing it meets there is a knockdown or a guarded attack.)
         assert_eq!(cpu.own_choices().made(GuessPoint::Blocked), 0, "the next match starts with none of its own choices");

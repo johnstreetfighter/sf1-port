@@ -179,7 +179,9 @@ pub(super) fn plan_kind(plan: &GamePlan) -> MixKind {
 pub const MIX_KEPT: usize = 4;
 
 /// Its own choices at each kind of guessing point this match: the last
-/// [`MIX_KEPT`], newest first, and how many it has made.
+/// [`MIX_KEPT`], newest first, whether each was of a kind his habits said
+/// he keeps losing to there (exempt from leaning away, the maintainer's
+/// ruling "exploit until he adapts"), and how many it has made.
 ///
 /// Holding back (a wait, a walk, a guard) is a choice where a moment at a
 /// guessing point passes with no strike or throw: it is noted once, and
@@ -190,6 +192,9 @@ pub const MIX_KEPT: usize = 4;
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct OwnChoices {
     recent: [[u8; MIX_KEPT]; 3],
+    /// Bit `i` at `point`: `recent[point][i]` was of a kind
+    /// [`super::habit::Habits::beaten_by`] named there when it chose it.
+    exempt: [u8; 3],
     made: [u16; 3],
     /// Bit `point`: its newest choice there is a hold in the moment still
     /// going on.
@@ -198,7 +203,7 @@ pub struct OwnChoices {
     committed: u8,
 }
 
-crate::canonical::canonical_struct!(OwnChoices, "FairCpuOwnChoices.v2", { recent, made, held, committed });
+crate::canonical::canonical_struct!(OwnChoices, "FairCpuOwnChoices.v3", { recent, exempt, made, held, committed });
 
 impl OwnChoices {
     /// Nothing chosen yet this match.
@@ -216,10 +221,18 @@ impl OwnChoices {
         MixKind::from_code(self.recent[point.index()][0])
     }
 
-    /// Note a choice of `kind` at `point`: a hold once per moment with no
+    /// Whether its last choice at `point` was of a kind he keeps losing to
+    /// there, exempt from leaning away (the maintainer's ruling, "exploit
+    /// until he adapts"): a repeat it made for that, not a free choice.
+    pub fn last_exempt(&self, point: GuessPoint) -> bool {
+        self.exempt[point.index()] & 1 != 0
+    }
+
+    /// Note a choice of `kind` at `point`, `exempt` if his habits said he
+    /// keeps losing to that kind there: a hold once per moment with no
     /// strike or throw in it, a strike or throw in place of that hold, or
     /// as a new choice.
-    pub(super) fn record(&mut self, point: GuessPoint, kind: MixKind) {
+    pub(super) fn record(&mut self, point: GuessPoint, kind: MixKind, exempt: bool) {
         let bit = 1 << point.index();
         // His wake-up and its own blocked attack are one guess each: what
         // it first commits to there. Up close each strike or throw is one.
@@ -228,11 +241,14 @@ impl OwnChoices {
             return;
         }
         let recent = &mut self.recent[point.index()];
+        let marks = &mut self.exempt[point.index()];
         if self.held & bit == 0 {
             recent.copy_within(..MIX_KEPT - 1, 1);
+            *marks = (*marks << 1) & ((1 << MIX_KEPT) - 1);
             self.made[point.index()] = self.made[point.index()].saturating_add(1);
         }
         recent[0] = kind.code();
+        *marks = (*marks & !1) | u8::from(exempt);
         if kind == MixKind::Hold {
             self.held |= bit;
         } else {
@@ -439,31 +455,31 @@ mod tests {
     #[test]
     fn a_hold_is_one_choice_per_moment_and_a_commitment_after_it_takes_its_place() {
         let mut own = OwnChoices::default();
-        own.record(GuessPoint::Close, MixKind::Hold);
-        own.record(GuessPoint::Close, MixKind::Hold);
+        own.record(GuessPoint::Close, MixKind::Hold, false);
+        own.record(GuessPoint::Close, MixKind::Hold, false);
         assert_eq!((own.made(GuessPoint::Close), own.last(GuessPoint::Close)), (1, Some(MixKind::Hold)));
-        own.record(GuessPoint::Close, MixKind::Strike);
+        own.record(GuessPoint::Close, MixKind::Strike, false);
         assert_eq!((own.made(GuessPoint::Close), own.last(GuessPoint::Close)), (1, Some(MixKind::Strike)));
-        own.record(GuessPoint::Close, MixKind::Strike);
+        own.record(GuessPoint::Close, MixKind::Strike, false);
         assert_eq!(own.made(GuessPoint::Close), 2, "a strike is a choice of its own");
-        own.record(GuessPoint::Close, MixKind::Hold);
+        own.record(GuessPoint::Close, MixKind::Hold, false);
         own.moment(Some(GuessPoint::Close));
-        own.record(GuessPoint::Close, MixKind::Hold);
+        own.record(GuessPoint::Close, MixKind::Hold, false);
         assert_eq!((own.made(GuessPoint::Close), own.last(GuessPoint::Close)), (2, Some(MixKind::Strike)), "it has committed in this moment");
         own.moment(None);
-        own.record(GuessPoint::Close, MixKind::Hold);
+        own.record(GuessPoint::Close, MixKind::Hold, false);
         own.moment(None);
-        own.record(GuessPoint::Close, MixKind::Hold);
+        own.record(GuessPoint::Close, MixKind::Hold, false);
         assert_eq!(own.made(GuessPoint::Close), 4, "a new moment, a new choice");
         assert_eq!(own.remembered(GuessPoint::Close, MixKind::Hold, 2), 2);
         // His wake-up is one guess: what it first commits to there.
-        own.record(GuessPoint::Wakeup, MixKind::Hold);
-        own.record(GuessPoint::Wakeup, MixKind::Strike);
-        own.record(GuessPoint::Wakeup, MixKind::Throw);
-        own.record(GuessPoint::Wakeup, MixKind::Hold);
+        own.record(GuessPoint::Wakeup, MixKind::Hold, false);
+        own.record(GuessPoint::Wakeup, MixKind::Strike, false);
+        own.record(GuessPoint::Wakeup, MixKind::Throw, false);
+        own.record(GuessPoint::Wakeup, MixKind::Hold, false);
         assert_eq!((own.made(GuessPoint::Wakeup), own.last(GuessPoint::Wakeup)), (1, Some(MixKind::Strike)));
         own.moment(None);
-        own.record(GuessPoint::Wakeup, MixKind::Strike);
+        own.record(GuessPoint::Wakeup, MixKind::Strike, false);
         assert_eq!(own.made(GuessPoint::Wakeup), 2);
     }
 
@@ -471,20 +487,42 @@ mod tests {
     fn the_memory_keeps_its_last_choices_newest_first_per_point() {
         let mut own = OwnChoices::default();
         assert!(own.is_empty());
-        own.record(GuessPoint::Close, MixKind::Throw);
-        own.record(GuessPoint::Close, MixKind::Strike);
-        own.record(GuessPoint::Wakeup, MixKind::Hold);
+        own.record(GuessPoint::Close, MixKind::Throw, false);
+        own.record(GuessPoint::Close, MixKind::Strike, false);
+        own.record(GuessPoint::Wakeup, MixKind::Hold, false);
         assert_eq!(own.last(GuessPoint::Close), Some(MixKind::Strike));
         assert_eq!(own.last(GuessPoint::Blocked), None);
         assert_eq!((own.made(GuessPoint::Close), own.made(GuessPoint::Wakeup)), (2, 1));
         assert_eq!(own.remembered(GuessPoint::Close, MixKind::Throw, 1), 0);
         assert_eq!(own.remembered(GuessPoint::Close, MixKind::Throw, 2), 1);
         for _ in 0..10 {
-            own.record(GuessPoint::Close, MixKind::Hold);
+            own.record(GuessPoint::Close, MixKind::Hold, false);
             own.moment(None);
         }
         assert_eq!(own.remembered(GuessPoint::Close, MixKind::Hold, 4), MIX_KEPT);
         assert!(!own.is_empty());
+    }
+
+    /// Each choice keeps whether it was exempt (the exploit's), and a
+    /// strike after a hold in the same moment takes the hold's mark with
+    /// its place.
+    #[test]
+    fn each_choice_keeps_whether_the_exploit_made_it() {
+        let mut own = OwnChoices::default();
+        own.record(GuessPoint::Blocked, MixKind::Throw, true);
+        assert!(own.last_exempt(GuessPoint::Blocked));
+        assert!(!own.last_exempt(GuessPoint::Close));
+        own.moment(None);
+        own.record(GuessPoint::Blocked, MixKind::Hold, true);
+        own.record(GuessPoint::Blocked, MixKind::Strike, false);
+        assert_eq!((own.made(GuessPoint::Blocked), own.last(GuessPoint::Blocked)), (2, Some(MixKind::Strike)));
+        assert!(!own.last_exempt(GuessPoint::Blocked), "the strike in the hold's place is free");
+        assert_eq!(own.exempt[GuessPoint::Blocked.index()], 0b10, "the throw before it keeps its mark");
+        for _ in 0..MIX_KEPT {
+            own.moment(None);
+            own.record(GuessPoint::Blocked, MixKind::Strike, false);
+        }
+        assert_eq!(own.exempt[GuessPoint::Blocked.index()], 0, "marks past the memory are forgotten");
     }
 
     /// HOME tilts nothing: its weights are the level's own.
@@ -507,8 +545,8 @@ mod tests {
         let options = [(MixKind::Strike, 60), (MixKind::Throw, 60)];
         let mut own = OwnChoices::default();
         for _ in 0..MIX_KEPT {
-            own.record(GuessPoint::Close, MixKind::Throw);
-            own.record(GuessPoint::Close, MixKind::Strike);
+            own.record(GuessPoint::Close, MixKind::Throw, false);
+            own.record(GuessPoint::Close, MixKind::Strike, false);
         }
         let lean = avoided(&options, GuessPoint::Close, &tune, &own, [false; 3]);
         assert!(lean[0] < 60 && lean[1] < 60, "{lean:?}");
@@ -525,7 +563,7 @@ mod tests {
         let home = StyleNumbers::of(PlayStyle::Home);
         let options = [(MixKind::Strike, 60), (MixKind::Throw, 60)];
         let mut own = OwnChoices::default();
-        own.record(GuessPoint::Wakeup, MixKind::Throw);
+        own.record(GuessPoint::Wakeup, MixKind::Throw, false);
         let easy = kind_weights(&options, GuessPoint::Wakeup, &Tuning::of(Level::Easy), &home, &own, [false; 3]);
         assert!(easy[1] > easy[0], "Easy throws again: {easy:?}");
         let very = kind_weights(&options, GuessPoint::Wakeup, &Tuning::of(Level::VeryHard), &home, &own, [false; 3]);
@@ -543,7 +581,7 @@ mod tests {
         let options = [(MixKind::Strike, 60), (MixKind::Hold, 58)];
         let mut own = OwnChoices::default();
         for _ in 0..MIX_KEPT {
-            own.record(GuessPoint::Blocked, MixKind::Strike);
+            own.record(GuessPoint::Blocked, MixKind::Strike, false);
         }
         let weights = kind_weights(&options, GuessPoint::Blocked, &tune, &home, &own, [false; 3]);
         assert!(weights[0] > 0 && weights[2] == 0, "{weights:?}");
@@ -596,17 +634,17 @@ mod tests {
         let tune = Tuning::of(Level::VeryHard);
         let mut own = OwnChoices::default();
         for kind in [MixKind::Strike, MixKind::Throw, MixKind::Strike, MixKind::Strike] {
-            own.record(GuessPoint::Close, kind);
+            own.record(GuessPoint::Close, kind, false);
         }
         assert_eq!(share_lean(&own, GuessPoint::Close, MixKind::Strike, 75, &tune, false), 0);
         assert_eq!(share_lean(&own, GuessPoint::Close, MixKind::Throw, 25, &tune, false), 0);
-        own.record(GuessPoint::Close, MixKind::Strike);
-        own.record(GuessPoint::Close, MixKind::Strike);
+        own.record(GuessPoint::Close, MixKind::Strike, false);
+        own.record(GuessPoint::Close, MixKind::Strike, false);
         assert!(tune.mix_avoid > 0);
         assert_eq!(share_lean(&own, GuessPoint::Close, MixKind::Strike, 75, &tune, false), tune.mix_avoid);
         assert_eq!(share_lean(&own, GuessPoint::Close, MixKind::Throw, 25, &tune, false), -tune.mix_avoid);
         for _ in 0..MIX_KEPT {
-            own.record(GuessPoint::Close, MixKind::Throw);
+            own.record(GuessPoint::Close, MixKind::Throw, false);
         }
         assert!(share_lean(&own, GuessPoint::Close, MixKind::Throw, 25, &tune, false) > 0);
         assert_eq!(share_lean(&own, GuessPoint::Close, MixKind::Throw, 25, &tune, true), 0);
