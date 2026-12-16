@@ -7092,6 +7092,51 @@ mod tests {
         assert!(!a.contains(&custom) && !a.is_empty(), "A-ism: {a:?}");
     }
 
+    /// A style's throw number weights command-throw plans as it does plain
+    /// throw plans: the one classification its mixing reads
+    /// ([`mix::throws`]). GRAPPLER's own numbers are HOME's until PS5 to
+    /// PS7 set them, so this GRAPPLER has its throw number raised as they
+    /// will; HOME weights nothing.
+    #[test]
+    fn a_style_that_throws_more_takes_its_command_throw_plans_more() {
+        let sf2 = |fighter: TournamentFighter, grappler: bool| {
+            use crate::era::{Loadout, Revision, StylePick};
+            let mut state = EraFighterState::default();
+            state.fighter = Some(fighter);
+            state.style = StylePick::for_revision(Revision::Hf, Loadout::Standard);
+            state.max_sub_hp = crate::era_fight::FULL_SUB_HP;
+            state.set_what_if(!crate::era::families(fighter).contains(&crate::era::EraFamily::Sf2));
+            let config = crate::config::MatchConfig::definitive();
+            let mut c = Context::with_era(Level::VeryHard, fighter, Some(RYU_SLOTS), config, &state, EraControl { free: true, ..EraControl::default() });
+            c.set_opponent(crate::era::EraFamily::Sf2, crate::era_fight::FULL_SUB_HP);
+            c.stronger = true;
+            let mut c = c.for_stronger();
+            if grappler {
+                c.style_numbers = StyleNumbers::of(PlayStyle::Grappler);
+                c.style_numbers.throw = 160;
+            }
+            c
+        };
+        let grab = game::Act::Tool(cast::Tool::CommandThrow);
+        let grabs = |ctx: &Context, gap: i16, situation| plans_taken(ctx, 200, 200 + gap, situation, 400).iter().filter(|&&act| act == grab).count();
+        // Geki after his attack is guarded: the grab against a wait, chosen
+        // at that guessing point.
+        let (home, grappler) = (grabs(&sf2(TournamentFighter::Geki, false), 40, Situation::ItWasBlocked), grabs(&sf2(TournamentFighter::Geki, true), 40, Situation::ItWasBlocked));
+        assert!(home > 0 && grappler > home + home / 4, "Geki after a guarded attack: HOME {home}, GRAPPLER {grappler} of 400");
+        // Retsu up close, out of a plain throw's reach (no guessing point):
+        // each of his plans there throws, the grab or a walk in to a throw,
+        // so the style weights them alike and the grab keeps its share.
+        let far = Tuning::of(Level::VeryHard).throw_range + 18;
+        let (home, grappler) = (grabs(&sf2(TournamentFighter::Retsu, false), far, Situation::NeutralClose), grabs(&sf2(TournamentFighter::Retsu, true), far, Situation::NeutralClose));
+        assert!(home > 0 && grappler >= home, "Retsu up close: HOME {home}, GRAPPLER {grappler} of 400");
+        let retsu = game::plans(Some(TournamentFighter::Retsu), Some(crate::era::EraFamily::Sf2));
+        let plan = retsu.iter().find(|p| p.steps.iter().any(|s| s.act == grab)).expect("Retsu's grab plan");
+        let throw = retsu.iter().find(|p| p.steps.iter().any(|s| s.act == game::Act::Do(Choice::Throw))).expect("a throw plan");
+        assert_eq!(sf2(TournamentFighter::Retsu, false).style_numbers.plan_bonus(plan), 0, "HOME weights nothing");
+        let numbers = sf2(TournamentFighter::Retsu, true).style_numbers;
+        assert!(numbers.plan_bonus(plan) > 0 && numbers.plan_bonus(plan) == numbers.plan_bonus(throw), "a command throw is a throw");
+    }
+
     #[test]
     fn a_command_throw_walks_in_step_by_step_and_its_motion_starts_only_in_its_catch_range() {
         // SC16 (`#208`, review): from its catch range and 80 pixels more it

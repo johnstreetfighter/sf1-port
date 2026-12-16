@@ -307,7 +307,7 @@ impl StyleNumbers {
 
     /// What this style adds to `plan`'s score: for a plan that presses
     /// (after a guarded attack, on a knocked-down or cornered opponent),
-    /// throws, fires a projectile or jumps in, a point for each
+    /// throws (a throw or a command throw, [`super::mix::throws`]), fires a projectile or jumps in, a point for each
     /// `plan_swing` percent its number for that is above 100.
     pub(super) fn plan_bonus(&self, plan: &GamePlan) -> i32 {
         let swing = i32::from(self.plan_swing.max(1));
@@ -317,7 +317,7 @@ impl StyleNumbers {
         if plan.pressure() {
             bonus += lean(self.pressure);
         }
-        if does(|act| matches!(act, Act::Do(Choice::Throw))) {
+        if does(super::mix::throws) {
             bonus += lean(self.throw);
         }
         if does(|act| matches!(act, Act::Shot | Act::Do(Choice::Special(Role::Projectile)))) {
