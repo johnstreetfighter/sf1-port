@@ -462,6 +462,10 @@ pub(super) const LANDING_LEAD: i16 = 6;
 
 /// A walk covers about two pixels a frame.
 const WALK_SPEED: i16 = 2;
+
+/// Frames within which a second forward press is a dash (the SF6 era's
+/// `forward_window`, `era_fight/sf6.rs`).
+const DASH_WINDOW: u16 = 14;
 /// How much nearer than its widest start a ground route is still taken.
 /// The book proves each route from its widest start; much nearer, a normal
 /// can come out as its close version, with other timing, and the route
@@ -661,6 +665,45 @@ impl RouteRun {
         crate::route_book::book(self.fighter, self.revision, self.loadout)?.routes.get(usize::from(self.index))
     }
 
+    /// The frame the route's own script begins on: after its walk in and the
+    /// neutral frames [`RouteRun::lead`] gives.
+    fn begins(&self) -> u16 {
+        u16::from(self.walk) + self.lead()
+    }
+
+    /// Neutral frames between its walk in and its script, for a walk of a
+    /// few steps. The SF6 era reads two forward presses within
+    /// [`DASH_WINDOW`] frames as a dash, and a dash out of a normal that hit
+    /// is a Drive Rush: a short walk's forward press, then the forward that
+    /// ends a Hadouken motion a few frames into the route, gave the Rush
+    /// where the route wanted the fireball. So the script waits until its
+    /// first forward press (after one that is not the walk's own held
+    /// forward) is a full window past the walk's.
+    fn lead(&self) -> u16 {
+        if self.walk == 0 {
+            return 0;
+        }
+        let Some(route) = self.route() else { return 0 };
+        let forward = |frame: usize| route.pad_at(frame).is_some_and(|(stick, _)| stick == crate::route_book::RIGHT);
+        let first_press = |mut held: bool| {
+            (0..route.len()).find(|&frame| {
+                let now = forward(frame);
+                let press = now && !held;
+                held = now;
+                press
+            })
+        };
+        // A script that begins on forward goes on from the walk's held
+        // forward; the neutral frames, if any, make that forward a press.
+        let (press, walk) = (first_press(true), u16::from(self.walk));
+        let short = |press: Option<usize>| press.is_some_and(|frame| walk + frame as u16 <= DASH_WINDOW);
+        if !short(press) {
+            return 0;
+        }
+        let press = if forward(0) { Some(0) } else { press };
+        (DASH_WINDOW + 1).saturating_sub(walk + press.map_or(0, |frame| frame as u16))
+    }
+
     /// The pad for this frame of the run, the walk first: `None` when the
     /// route is over or cut.
     pub(super) fn pad(&self) -> Option<u16> {
@@ -668,7 +711,10 @@ impl RouteRun {
         if self.at < u16::from(self.walk) {
             return Some(forward);
         }
-        let frame = self.at - u16::from(self.walk);
+        if self.at < self.begins() {
+            return Some(0);
+        }
+        let frame = self.at - self.begins();
         if frame >= self.stop {
             return None;
         }
@@ -689,7 +735,7 @@ impl RouteRun {
     /// walk in is over.
     pub(super) fn step_index(&self) -> Option<usize> {
         let route = self.route()?;
-        let frame = usize::from(self.at.checked_sub(u16::from(self.walk))?);
+        let frame = usize::from(self.at.checked_sub(self.begins())?);
         (0..route.steps.len()).rev().find(|&index| route.step_start(index) <= frame)
     }
 
@@ -1623,5 +1669,27 @@ mod tests {
         assert!(at(route.gap, 0) && at(route.gap - ROUTE_NEAR, 0) && at(route.gap + 20, 10));
         assert!(!at(route.gap - ROUTE_NEAR - 1, 0), "much nearer");
         assert!(!at(route.gap + 21, 10), "beyond its walk");
+    }
+
+    #[test]
+    fn a_short_walk_in_never_puts_a_second_forward_press_within_the_dash_window_of_the_first() {
+        // PS1, `#387`: its walk in, then a Hadouken motion's forward, within
+        // 14 frames, was a dash, a Drive Rush out of the route's first hit.
+        let book = ryu_sf6();
+        assert!(!book.routes.is_empty());
+        for (index, route) in book.routes.iter().enumerate() {
+            for walk in [1u8, 2, 4, 8, 12] {
+                let mut run = RouteRun::new(TournamentFighter::Ryu, crate::era::Revision::Sf6, crate::era::Loadout::Standard, index as u8, walk, route.len() as u16, true);
+                let mut pads = Vec::new();
+                for at in 0.. {
+                    run.at = at;
+                    let Some(pad) = run.pad() else { break };
+                    pads.push(pad & 0xf);
+                }
+                let presses: Vec<usize> = (0..pads.len()).filter(|&at| pads[at] == crate::fair_cpu::RIGHT && (at == 0 || pads[at - 1] != crate::fair_cpu::RIGHT)).collect();
+                assert_eq!(presses[0], 0, "the walk's own press");
+                assert!(presses[1..].iter().all(|&at| at > usize::from(DASH_WINDOW)), "{} after a walk of {walk}: forward presses at {presses:?}", route.name());
+            }
+        }
     }
 }

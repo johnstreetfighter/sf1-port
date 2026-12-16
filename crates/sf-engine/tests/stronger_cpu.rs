@@ -747,7 +747,11 @@ impl RouteSeen {
         let all = self.as_written(self.facing_right);
         // A run starts with its walk in: any number of frames forward alone.
         (0..=all.len())
-            .take_while(|&lead| all[..lead].iter().all(|&p| p == (R, 0)))
+            .take_while(|&lead| {
+                // Forward alone, then (after a short walk) a few neutral frames.
+                let walk = all[..lead].iter().take_while(|&&p| p == (R, 0)).count();
+                all[walk..lead].iter().all(|&p| p == (0, 0))
+            })
             .find_map(|lead| Self::matching(&all[lead..], book))
     }
 
@@ -2851,15 +2855,21 @@ fn resets_seen(m: &mut PowerOnMachine, frames: u32, forget: bool, mut pad: impl 
 /// route's cuts are tried).
 fn marked_cut<'a>(run: &RouteSeen, book: &'a RouteBook) -> Option<(&'a Route, usize)> {
     let all = run.as_written(run.facing_right);
-    let lead = all.iter().take_while(|&&p| p == (R, 0)).count();
-    let pads = &all[lead..];
-    let end = pads.iter().rposition(|&(_, b)| b != 0)? + 1;
-    book.routes.iter().find_map(|route| {
-        let script = route.script(None);
-        route.cuts.iter().find_map(|cut| {
-            let at = route.step_start(usize::from(cut.step));
-            let last = script[..at].iter().rposition(|&(_, b)| b != 0)? + 1;
-            (last == end && script[..end] == pads[..end]).then_some((route, usize::from(cut.step)))
+    let walk = all.iter().take_while(|&&p| p == (R, 0)).count();
+    // After a short walk in, the run waits a few neutral frames (a forward
+    // press close to the route's own would read as a dash): every number of
+    // them is tried, since a route's script can begin on neutral too.
+    let waits = all[walk..].iter().take_while(|&&p| p == (0, 0)).count();
+    (walk..=walk + waits).find_map(|lead| {
+        let pads = &all[lead..];
+        let end = pads.iter().rposition(|&(_, b)| b != 0)? + 1;
+        book.routes.iter().find_map(|route| {
+            let script = route.script(None);
+            route.cuts.iter().find_map(|cut| {
+                let at = route.step_start(usize::from(cut.step));
+                let last = script[..at].iter().rposition(|&(_, b)| b != 0)? + 1;
+                (last == end && script[..end] == pads[..end]).then_some((route, usize::from(cut.step)))
+            })
         })
     })
 }
@@ -2959,23 +2969,28 @@ fn a_route_is_cut_at_a_marked_point_into_a_bait_whose_guard_meets_his_reversal()
     let book = book(TournamentFighter::Ryu, Revision::Sf6, Loadout::Standard).unwrap();
     //
     // Windows of the twenty starts, each start with its own random numbers
-    // (spans), up to four, until five reversals out of a bait after a hit
-    // are in hand (PS1, `#387`: the twenty held four, each met on its guard
-    // and punished, once throws up close took their share).
+    // (spans), up to sixteen, until twenty reversals out of a bait after a
+    // hit are in hand (PS1, `#387`: five held three punished, one window's
+    // luck; over a hundred, about four in five were met and punished). A
+    // short walk in to the route's start waits a few neutral frames before
+    // its script (`RouteRun::lead`): its forward press so near the route's
+    // own Hadouken motion was read as a dash, a Drive Rush out of the
+    // route's first hit, and the last step of the combo came out of it
+    // whiffing, into the reversal.
     // A route dropped in its walk in, for an attack seen coming, pressed
     // nothing to tell it by.
     let pressed = |r: &ResetSeen| r.run.pads.iter().any(|&(_, b)| b != 0);
     let reversals_in_hand = |all: &Vec<ResetSeen>| all.iter().filter(|r| pressed(r) && r.kind == Some(ResetKind::Bait) && r.hit && r.reversal).count();
     let starts = starts_from(true, 4, &HOVER_STARTS);
     let (all, windows) = span(
-        4,
+        16,
         Vec::new(),
         |window, all| {
             for mut m in salted(&starts, window) {
                 all.extend(resets_seen(&mut m, 12_000, true, reversal_out_of_hits()).0);
             }
         },
-        |all| reversals_in_hand(all) >= 5,
+        |all| reversals_in_hand(all) >= 20,
     );
     if !roms_present() {
         return;
