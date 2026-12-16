@@ -115,15 +115,6 @@ pub const LONG_ROUTE: u8 = 5;
 /// comes out of his hit reaction.
 const RESET_THROW_GAP: i16 = 36;
 const RESET_LOW_LEAD: usize = 3;
-/// How far inside its crouching short's reach a low reset's walk from the
-/// book's gap runs at least, as [`FairCpu::reset_pads`] lays it out to see
-/// whether the reset fits (its live aim, [`FairCpu::aim_low`], walks to
-/// [`Tuning::low_reset_margin`] inside, and the book walk takes that margin
-/// where it is the larger). The near edge of his hurtbox stands up to
-/// 10 px nearer in a hit reaction than when he stands (Ryu SF6: 2 px from
-/// his centre standing, 4 to 12 in his reactions), so the gap it sees as he
-/// comes out of one runs that much short of the one its kick meets (#373).
-const RESET_LOW_INSIDE: i16 = 10;
 
 /// Pad bits: the stick (right, left, down, up) and the six buttons.
 pub const RIGHT: u16 = 1;
@@ -2512,7 +2503,7 @@ impl FairCpu {
                 pads.extend([fwd | button(2), fwd | button(2), 0]);
             }
             ResetKind::Low => {
-                let walk = (reset.gap - (self.reach[1][3] - RESET_LOW_INSIDE.max(tune.low_reset_margin))).max(0) as usize;
+                let walk = (reset.gap - (self.reach[1][3] - tune.low_reset_margin)).max(0) as usize;
                 pads.extend(std::iter::repeat_n(fwd, walk.div_ceil(2)));
                 pads.resize(pads.len().max(free.saturating_sub(RESET_LOW_LEAD)), 0);
                 pads.extend([DOWN, DOWN | button(3), DOWN | button(3), DOWN | button(3), DOWN, 0]);

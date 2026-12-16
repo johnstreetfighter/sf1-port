@@ -171,8 +171,13 @@ table! {
     /// The farthest gap a bait reset is held from.
     bait_near: i16 = [80, 80, 80, 80] in 0..=160;
     /// Pixels inside its crouching short's reach a low reset walks in to,
-    /// and presses within.
-    low_reset_margin: i16 = [4, 4, 4, 4] in 0..=20;
+    /// and presses within. The near edge of his hurtbox stands up to 10 px
+    /// nearer in a hit reaction than when he stands (Ryu SF6: 2 px from his
+    /// centre standing, 4 to 12 in his reactions), so the gap it sees as he
+    /// comes out of one runs that much short of the one its kick meets
+    /// (#373): at 4, 17 of 20 low resets after a hit met him; at 10, 26 of
+    /// 26.
+    low_reset_margin: i16 = [10, 10, 10, 10] in 0..=20;
     /// A low reset's aim at his slide in a hit reaction: the fewest frames
     /// the slide is paced over (it slides in steps), and the most it looks
     /// back for the slide's start (its view holds 40 frames).
