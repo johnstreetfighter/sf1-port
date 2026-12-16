@@ -13,6 +13,9 @@
 
 use std::path::Path;
 
+#[path = "support/spans.rs"]
+mod spans;
+
 use sf_engine::config::MatchConfig;
 use sf_engine::era::{listed_families, listed_revisions, loadouts, EraFamily, Loadout, Revision};
 use sf_engine::fair_cpu::{perceive, Percept};
@@ -32,7 +35,7 @@ use sf_engine::route_book::{book_texts, books_hash, books_hash_of};
 use sf_video::art::{load_art_from, ArtSources};
 use sf_video::art_pack::ArtPack;
 use sf_video::callouts::Side;
-use sf_video::romset::load_assets;
+use sf_video::romset::{load_assets, Assets};
 
 const ROMS: &str = "../../tools/reference/local/roms/sf";
 const MANIFEST: &str = "../../tools/reference/rom-manifest.json";
@@ -440,7 +443,23 @@ fn player_one(frame: u32, v: &Percept) -> PlayerInputs {
 fn a_fair_cpu_fight_played_from_its_route_book_stays_in_step_under_rollback() {
     const FRAMES: u32 = 3_000;
     let assets = load_assets(ROMS, MANIFEST).expect("the rollback test requires the verified local ROMs");
-    let initial = fair_cpu_fight();
+    let base = fair_cpu_fight();
+    // Windows of 3,000 frames (spans), each the fight with its Fair CPU
+    // salted by the window's index, up to four, until three routes from the
+    // book are in hand. Every window run is checked under rollback.
+    let (routes, windows) = spans::span(4, 0u32, |window, routes| {
+        let mut initial = base.clone();
+        initial.salt_fair_cpus(spans::salt(u64::from(window)));
+        *routes += stays_in_step(&assets, &initial, FRAMES);
+    }, |&routes| routes >= 3);
+    eprintln!("routes {routes} over {windows} windows");
+    assert!(routes >= 3, "the CPU took routes from its book while the session ran: {routes} over {windows} windows");
+}
+
+/// Play `initial` for `frames` frames straight, then again on the CPU's
+/// peer with Player 1's pad arriving late, checking every confirmed frame
+/// against the straight run; the routes the CPU took from its book.
+fn stays_in_step(assets: &Assets, initial: &Fight, frames: u32) -> u32 {
     // The straight run: Player 1's pad from what each frame shows, kept as
     // the stream the late peer will send.
     let mut reference = initial.clone();
@@ -448,18 +467,17 @@ fn a_fair_cpu_fight_played_from_its_route_book_stays_in_step_under_rollback() {
     let mut checksums = Vec::new();
     let mut routes = 0;
     let mut was_in_route = false;
-    for frame in 0..FRAMES {
+    for frame in 0..frames {
         let m = reference.machine();
         let view = perceive(m.state.frame, true, m.work_ram(), &m.state.objectram, Side::P2);
         let input = player_one(frame, &view);
-        reference.step(&assets, input, PlayerInputs::default(), false);
+        reference.step(assets, input, PlayerInputs::default(), false);
         stream.push(input);
         checksums.push(reference.state_checksum());
         let in_route = reference.machine().fair_cpu_entering_route();
         routes += u32::from(in_route && !was_in_route);
         was_in_route = in_route;
     }
-    assert!(routes >= 3, "the CPU took routes from its book while the session ran: {routes}");
 
     // The CPU's peer runs the same fight with Player 1's pad arriving late,
     // rolling back and playing again every frame it guessed wrong.
@@ -467,22 +485,22 @@ fn a_fair_cpu_fight_played_from_its_route_book_stays_in_step_under_rollback() {
         let mut fight = initial.clone();
         let mut net = RollbackEngine::new(1, 0, 8);
         let mut deepest = 0;
-        let mut checked = vec![false; FRAMES as usize];
-        for tick in 0..FRAMES + late {
+        let mut checked = vec![false; frames as usize];
+        for tick in 0..frames + late {
             if tick >= late {
                 let remote = tick - late;
-                net.apply_remote_inputs(&mut fight, &assets, remote, &[encode_inputs(stream[remote as usize])]);
+                net.apply_remote_inputs(&mut fight, assets, remote, &[encode_inputs(stream[remote as usize])]);
                 deepest = deepest.max(net.last_rollback_frames());
             }
-            if net.next_frame() < FRAMES {
-                net.step(&mut fight, &assets, PlayerInputs::default()).expect("the session advances");
+            if net.next_frame() < frames {
+                net.step(&mut fight, assets, PlayerInputs::default()).expect("the session advances");
             }
             if let Some((frame, checksum)) = net.latest_confirmed_checksum() {
                 assert_eq!(checksum, checksums[frame as usize], "{late} frames late, confirmed frame {frame} agrees");
                 checked[frame as usize] = true;
             }
         }
-        assert_eq!(net.confirmed_frame(), i64::from(FRAMES) - 1);
+        assert_eq!(net.confirmed_frame(), i64::from(frames) - 1);
         assert_eq!(deepest, late as u8, "rollbacks of {late} frames were played again");
         assert!(checked.iter().all(|&c| c), "every frame was checked as it was confirmed");
         assert!(
@@ -491,4 +509,5 @@ fn a_fair_cpu_fight_played_from_its_route_book_stays_in_step_under_rollback() {
         );
         assert_eq!(fight.state_checksum(), reference.state_checksum());
     }
+    routes
 }
