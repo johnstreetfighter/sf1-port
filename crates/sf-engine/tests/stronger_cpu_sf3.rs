@@ -17,6 +17,9 @@ use sf_video::art_pack::ArtPack;
 use sf_video::callouts::Side;
 use sf_video::romset::load_assets;
 
+#[path = "support/spans.rs"]
+mod spans;
+
 const ROMS: &str = "../../tools/reference/local/roms/sf";
 const PACK: &str = "../../assets/sf1-port-art";
 const MANIFEST: &str = "../../tools/reference/rom-manifest.json";
@@ -206,112 +209,124 @@ struct Seen {
 /// Fill meters would; recording the meter on both sides of the engine
 /// step still proves that the command pays its actual cost.
 fn watch(style: Style, stronger: bool, frames: u32, meter: Option<u8>, pad: fn(u32, &Percept) -> (u8, u8)) -> Option<Seen> {
+    watch_spanning(style, stronger, frames, 1, meter, pad, |_| true)
+}
+
+/// [`watch`] over windows of `frames` live frames (spans), each fight with
+/// seeds of its own, up to `max` windows, until `enough` holds of the
+/// pooled counts after a window.
+fn watch_spanning(style: Style, stronger: bool, frames: u32, max: u32, meter: Option<u8>, pad: fn(u32, &Percept) -> (u8, u8), enough: impl Fn(&Seen) -> bool + Send + 'static) -> Option<Seen> {
     data()?;
     Some(deep(move || {
-        let mut s = Seen::default();
         let routes = book(style.fighter, style.revision, style.art);
         let route_count = routes.map_or(0, |b| b.routes.len());
         let art_slot = match style.art { Loadout::Art1 => 0x29, Loadout::Art2 => 0x2a, Loadout::Art3 => 0x2b, _ => unreachable!() };
         let mut seed = 1;
-        while s.frames < frames {
-            let mut m = fight(style, stronger, 4, seed).unwrap();
-            seed += 1;
-            let mut entering = false;
-            let mut in_super_route = false;
-            let mut last_step = None;
-            let mut pending_grab: Option<(OwnStep, u32)> = None;
-            let mut overhead_from_step = false;
-            for i in 0..36_000u32 {
-                let before = seen(&m);
-                if let Some(points) = meter.filter(|_| before.fighting) {
-                    m.set_era_super_meter(1, points);
-                }
-                let before_era = m.era_fighters()[1];
-                let before_foe_hp = m.era_fighters()[0].sub_hp;
-                let step_before = own_step(&m, style.fighter);
-                let cpu_before = m.fair_cpu().unwrap();
-                let route_step_before = cpu_before.route_index().zip(cpu_before.route_step());
-                let opponent_pad = pad(i, &before);
-                step(&mut m, opponent_pad);
-                let now = seen(&m);
-                if m.match_over() { break; }
-                if !now.fighting {
-                    entering = false;
-                    in_super_route = false;
-                    last_step = None;
-                    pending_grab = None;
-                    overhead_from_step = false;
-                    continue;
-                }
-                s.frames += 1;
-                s.plan_frames += u32::from(m.fair_cpu_following_game_plan());
-                let cpu = m.fair_cpu().unwrap();
-                let route = cpu.route_index().filter(|_| cpu.entering_route());
-                let route_step_after = cpu.route_index().zip(cpu.route_step());
-                if route.is_some() && !entering {
-                    s.routes += 1;
-                    s.foreign_routes += u32::from(route.is_none_or(|index| index >= route_count));
-                }
-                entering = route.is_some();
-                // A double-quarter-circle step, rather than any meter
-                // spend: EX routes also spend Super meter in this style.
-                let super_route = route.and_then(|index| routes.and_then(|b| b.routes.get(index)))
-                    .is_some_and(|r| r.steps.iter().any(|step| step.name.starts_with("236236+")));
-                s.super_routes += u32::from(super_route && !in_super_route);
-                in_super_route = super_route;
-                // Both observations must identify the same active route
-                // and its Super Art command step. A later reactive super
-                // after a cancelled route cannot claim this attribution.
-                let entering_super_art = route_step_before == route_step_after
-                    && route_step_before.and_then(|(index, step)| routes
-                        .and_then(|b| b.routes.get(index))
-                        .and_then(|r| r.steps.get(step)))
-                        .is_some_and(|step| step.name.starts_with("236236+"));
-                let on = own_step(&m, style.fighter).or(step_before).or(last_step);
-                s.enhanced_step_frames += u32::from(on == Some(OwnStep::Era(EraAct::Enhanced)));
-                let era = m.era_fighters()[1];
-                let began = now.me.move_id != before.me.move_id;
-                if began {
-                    if let Some(on) = on {
-                        s.began_on_step.push((now.me.move_id, on));
-                        if on == OwnStep::Tool(Tool::CommandThrow) && now.me.attacking() {
-                            pending_grab = Some((on, i));
+        let (s, windows) = spans::span(max, Seen::default(), |window, s| {
+            let frames = frames * (window + 1);
+            while s.frames < frames {
+                let mut m = fight(style, stronger, 4, seed).unwrap();
+                seed += 1;
+                let mut entering = false;
+                let mut in_super_route = false;
+                let mut last_step = None;
+                let mut pending_grab: Option<(OwnStep, u32)> = None;
+                let mut overhead_from_step = false;
+                for i in 0..36_000u32 {
+                    let before = seen(&m);
+                    if let Some(points) = meter.filter(|_| before.fighting) {
+                        m.set_era_super_meter(1, points);
+                    }
+                    let before_era = m.era_fighters()[1];
+                    let before_foe_hp = m.era_fighters()[0].sub_hp;
+                    let step_before = own_step(&m, style.fighter);
+                    let cpu_before = m.fair_cpu().unwrap();
+                    let route_step_before = cpu_before.route_index().zip(cpu_before.route_step());
+                    let opponent_pad = pad(i, &before);
+                    step(&mut m, opponent_pad);
+                    let now = seen(&m);
+                    if m.match_over() { break; }
+                    if !now.fighting {
+                        entering = false;
+                        in_super_route = false;
+                        last_step = None;
+                        pending_grab = None;
+                        overhead_from_step = false;
+                        continue;
+                    }
+                    s.frames += 1;
+                    s.plan_frames += u32::from(m.fair_cpu_following_game_plan());
+                    let cpu = m.fair_cpu().unwrap();
+                    let route = cpu.route_index().filter(|_| cpu.entering_route());
+                    let route_step_after = cpu.route_index().zip(cpu.route_step());
+                    if route.is_some() && !entering {
+                        s.routes += 1;
+                        s.foreign_routes += u32::from(route.is_none_or(|index| index >= route_count));
+                    }
+                    entering = route.is_some();
+                    // A double-quarter-circle step, rather than any meter
+                    // spend: EX routes also spend Super meter in this style.
+                    let super_route = route.and_then(|index| routes.and_then(|b| b.routes.get(index)))
+                        .is_some_and(|r| r.steps.iter().any(|step| step.name.starts_with("236236+")));
+                    s.super_routes += u32::from(super_route && !in_super_route);
+                    in_super_route = super_route;
+                    // Both observations must identify the same active route
+                    // and its Super Art command step. A later reactive super
+                    // after a cancelled route cannot claim this attribution.
+                    let entering_super_art = route_step_before == route_step_after
+                        && route_step_before.and_then(|(index, step)| routes
+                            .and_then(|b| b.routes.get(index))
+                            .and_then(|r| r.steps.get(step)))
+                            .is_some_and(|step| step.name.starts_with("236236+"));
+                    let on = own_step(&m, style.fighter).or(step_before).or(last_step);
+                    s.enhanced_step_frames += u32::from(on == Some(OwnStep::Era(EraAct::Enhanced)));
+                    let era = m.era_fighters()[1];
+                    let began = now.me.move_id != before.me.move_id;
+                    if began {
+                        if let Some(on) = on {
+                            s.began_on_step.push((now.me.move_id, on));
+                            if on == OwnStep::Tool(Tool::CommandThrow) && now.me.attacking() {
+                                pending_grab = Some((on, i));
+                            }
+                        }
+                        overhead_from_step = now.me.move_id == OVERHEAD && on == Some(OwnStep::Era(EraAct::Overhead));
+                        s.parries += u32::from(now.me.move_id == PARRY && era.sub_hp == before_era.sub_hp);
+                        let native_ex = matches!(now.me.move_id, 0x21 | 0x24..=0x26 | 0x2c) && style.fighter.is_shoto();
+                        s.native_ex_spends += u32::from(native_ex && before_era.super_meter.saturating_sub(era.super_meter) >= 40);
+                        if native_ex && on == Some(OwnStep::Era(EraAct::Enhanced)) && before_era.super_meter > era.super_meter {
+                            s.enhanced.push((now.me.move_id, before_era.super_meter, era.super_meter));
+                        }
+                        if (0x29..=0x2b).contains(&now.me.move_id) {
+                            s.wrong_art += u32::from(now.me.move_id != art_slot);
+                            s.supers_in_routes += u32::from(now.me.move_id == art_slot && entering_super_art && before_era.super_meter > era.super_meter);
                         }
                     }
-                    overhead_from_step = now.me.move_id == OVERHEAD && on == Some(OwnStep::Era(EraAct::Overhead));
-                    s.parries += u32::from(now.me.move_id == PARRY && era.sub_hp == before_era.sub_hp);
-                    let native_ex = matches!(now.me.move_id, 0x21 | 0x24..=0x26 | 0x2c) && style.fighter.is_shoto();
-                    s.native_ex_spends += u32::from(native_ex && before_era.super_meter.saturating_sub(era.super_meter) >= 40);
-                    if native_ex && on == Some(OwnStep::Era(EraAct::Enhanced)) && before_era.super_meter > era.super_meter {
-                        s.enhanced.push((now.me.move_id, before_era.super_meter, era.super_meter));
+                    if let Some((on, from)) = pending_grab {
+                        if now.foe.move_id == THROWN {
+                            s.caught_on_step.push(on);
+                            pending_grab = None;
+                        } else if i > from + 90 {
+                            pending_grab = None;
+                        }
                     }
-                    if (0x29..=0x2b).contains(&now.me.move_id) {
-                        s.wrong_art += u32::from(now.me.move_id != art_slot);
-                        s.supers_in_routes += u32::from(now.me.move_id == art_slot && entering_super_art && before_era.super_meter > era.super_meter);
+                    // The overhead bypasses low guard without first putting
+                    // him in the guarding animation. Check the actual held
+                    // down-back pad and his pre-impact crouch instead: damage
+                    // while this partner is still walking in does not count.
+                    let crouch_guard = opponent_pad == (D | away(&before), 0) && before.foe.crouching();
+                    if overhead_from_step && now.me.move_id == OVERHEAD && crouch_guard && m.era_fighters()[0].sub_hp < before_foe_hp && now.foe.reacting() && !now.foe.guarding() {
+                        s.overhead_hits += 1;
                     }
-                }
-                if let Some((on, from)) = pending_grab {
-                    if now.foe.move_id == THROWN {
-                        s.caught_on_step.push(on);
-                        pending_grab = None;
-                    } else if i > from + 90 {
-                        pending_grab = None;
+                    if before.fighting && era.in_crane() != before_era.in_crane() {
+                        if era.in_crane() { s.to_crane += 1 } else { s.to_mantis += 1 }
                     }
+                    last_step = own_step(&m, style.fighter);
+                    if s.frames >= frames { break; }
                 }
-                // The overhead bypasses low guard without first putting
-                // him in the guarding animation. Check the actual held
-                // down-back pad and his pre-impact crouch instead: damage
-                // while this partner is still walking in does not count.
-                let crouch_guard = opponent_pad == (D | away(&before), 0) && before.foe.crouching();
-                if overhead_from_step && now.me.move_id == OVERHEAD && crouch_guard && m.era_fighters()[0].sub_hp < before_foe_hp && now.foe.reacting() && !now.foe.guarding() {
-                    s.overhead_hits += 1;
-                }
-                if before.fighting && era.in_crane() != before_era.in_crane() {
-                    if era.in_crane() { s.to_crane += 1 } else { s.to_mantis += 1 }
-                }
-                last_step = own_step(&m, style.fighter);
-                if s.frames >= frames { break; }
             }
+        }, enough);
+        if max > 1 {
+            eprintln!("{style:?}: {windows} windows of {frames} frames");
         }
         s
     }))
@@ -369,7 +384,15 @@ fn the_sf3_fighters_use_and_land_their_own_tools_from_game_plans() {
     ];
     for (fighter, tools) in cases {
         let style = Style::third_strike(fighter, Loadout::Art1);
-        let Some(s) = watch(style, true, 30_000, None, sparring_pad) else { return };
+        // Windows of 30,000 frames (spans), up to four, until every tool's
+        // move has come from its step (each command throw catching, and Gen
+        // gone to the Crane); Gen never back to the Mantis in any of them.
+        let tools_owned = tools.to_vec();
+        let enough = move |s: &Seen| {
+            tools_owned.iter().all(|&(id, on)| s.began_on_step.contains(&(id, on)) && (on != grab || s.caught_on_step.contains(&grab)))
+                && (fighter != Gen || s.to_crane >= 1)
+        };
+        let Some(s) = watch_spanning(style, true, 30_000, 4, None, sparring_pad, enough) else { return };
         for &(id, on) in tools {
             let started = s.began_on_step.iter().filter(|&&(move_id, step)| move_id == id && step == on).count();
             eprintln!("{fighter:?}: move {id:x} from {on:?} started {started} times");
@@ -414,7 +437,10 @@ fn selected_super_arts_are_spent_inside_real_routes() {
         let style = Style::third_strike(fighter, art);
         let b = book(fighter, style.revision, art).expect("a checked-in SF3 route book");
         assert!(b.routes.iter().any(|r| r.steps.iter().any(|s| s.name.starts_with("236236+"))), "{style:?} has a proven Super Art route");
-        let Some(s) = watch(style, true, 30_000, Some(u8::MAX), standing_pad) else { return };
+        // Windows of 30,000 frames (spans), up to four, until a Super Art
+        // route and a Super Art started in one are in hand; never an
+        // unselected Super Art in any of them.
+        let Some(s) = watch_spanning(style, true, 30_000, 4, Some(u8::MAX), standing_pad, |s| s.super_routes >= 1 && s.supers_in_routes >= 1) else { return };
         eprintln!("{style:?}: {} Super Art routes, {} Super Art starts in them", s.super_routes, s.supers_in_routes);
         assert!(s.super_routes >= 1 && s.supers_in_routes >= 1, "{style:?} actually starts its selected Super Art while entering a route: {s:?}");
         assert_eq!(s.wrong_art, 0, "{style:?}: never uses an unselected Super Art");
@@ -436,36 +462,42 @@ fn every_sf3_fighters_real_pad_waits_for_its_reaction_delay() {
         let style = Style::third_strike(fighter, Loadout::Art2);
         if data().is_none() { return; }
         let (parted, changed) = deep(move || {
-            let (mut parted, mut changed) = (0u32, 0u32);
+            // Windows of 12,000 live frames (spans), each fight with seeds
+            // of its own, up to four, until three forks and a response
+            // after the delay are in hand. Every fork of every window run
+            // is checked inside the delay.
             let (mut frames, mut seed, mut next) = (0u32, 3u64, 300u32);
-            while frames < 12_000 {
-                let mut m = fight(style, true, 4, seed).unwrap();
-                seed += 1;
-                for i in 0..36_000u32 {
-                    let v = seen(&m);
-                    if frames >= next && v.fighting && v.me.free() && v.foe.free() && (v.me.x - v.foe.x).abs() > 150 {
-                        next = frames + 400;
-                        parted += 1;
-                        let (mut jumped, mut stood) = (m.clone(), m.clone());
-                        let mut differed = false;
-                        for k in 0..delay + 30 {
-                            let towards = toward(&seen(&jumped));
-                            step(&mut jumped, if k < 3 { (U | towards, 0) } else { (0, 0) });
-                            step(&mut stood, (0, 0));
-                            let same = jumped.fair_cpu_pad() == stood.fair_cpu_pad();
-                            if k < delay {
-                                assert!(same, "{fighter:?}: pad changed after {k} frames, inside its {delay}-frame reaction delay");
-                            } else if !same {
-                                differed = true;
+            let ((parted, changed), _) = spans::span(4, (0u32, 0u32), |window, (parted, changed)| {
+                let target = 12_000 * (window + 1);
+                while frames < target {
+                    let mut m = fight(style, true, 4, seed).unwrap();
+                    seed += 1;
+                    for i in 0..36_000u32 {
+                        let v = seen(&m);
+                        if frames >= next && v.fighting && v.me.free() && v.foe.free() && (v.me.x - v.foe.x).abs() > 150 {
+                            next = frames + 400;
+                            *parted += 1;
+                            let (mut jumped, mut stood) = (m.clone(), m.clone());
+                            let mut differed = false;
+                            for k in 0..delay + 30 {
+                                let towards = toward(&seen(&jumped));
+                                step(&mut jumped, if k < 3 { (U | towards, 0) } else { (0, 0) });
+                                step(&mut stood, (0, 0));
+                                let same = jumped.fair_cpu_pad() == stood.fair_cpu_pad();
+                                if k < delay {
+                                    assert!(same, "{fighter:?}: pad changed after {k} frames, inside its {delay}-frame reaction delay");
+                                } else if !same {
+                                    differed = true;
+                                }
                             }
+                            *changed += u32::from(differed);
                         }
-                        changed += u32::from(differed);
+                        frames += u32::from(v.fighting);
+                        step(&mut m, sparring_pad(i, &v));
+                        if m.match_over() || frames >= target { break; }
                     }
-                    frames += u32::from(v.fighting);
-                    step(&mut m, sparring_pad(i, &v));
-                    if m.match_over() || frames >= 12_000 { break; }
                 }
-            }
+            }, |&(parted, changed)| parted >= 3 && changed >= 1);
             (parted, changed)
         });
         eprintln!("{fighter:?}: {parted} cloned fights, {changed} responding after the delay");

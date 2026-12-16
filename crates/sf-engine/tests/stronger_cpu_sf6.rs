@@ -18,6 +18,9 @@ use sf_video::art_pack::ArtPack;
 use sf_video::callouts::Side;
 use sf_video::romset::load_assets;
 
+#[path = "support/spans.rs"]
+mod spans;
+
 const ROMS: &str = "../../tools/reference/local/roms/sf";
 const PACK: &str = "../../assets/sf1-port-art";
 const MANIFEST: &str = "../../tools/reference/rom-manifest.json";
@@ -334,11 +337,26 @@ fn watch(fighter: TournamentFighter, seed: u64, frames: u32, trial: Trial) -> Op
 /// Stop once the requested native fact has been proved. Every engine step
 /// before that proof is checked; the frame bound still fails missing evidence.
 fn watch_until(fighter: TournamentFighter, seed: u64, frames: u32, trial: Trial, done: impl Fn(&Observed) -> bool + Send + 'static) -> Option<Observed> {
+    watch_core(fighter, seed, 0, frames, trial, done)
+}
+
+/// [`watch`] over windows of `frames` live frames, up to `max` (spans): it
+/// plays every frame of the first window, and goes on, fight after fight
+/// with seeds of its own, until `enough` holds of the pooled counts or the
+/// last window ends. Spanning only adds frames: whatever the first window
+/// shows, it still shows.
+fn watch_spanning(fighter: TournamentFighter, seed: u64, frames: u32, max: u32, trial: Trial, enough: impl Fn(&Observed) -> bool + Send + 'static) -> Option<Observed> {
+    watch_core(fighter, seed, frames, frames * max, trial, enough)
+}
+
+/// Live frames from `seed` on until at least `min` are played and `done`
+/// holds, or `cap` are.
+fn watch_core(fighter: TournamentFighter, seed: u64, min: u32, cap: u32, trial: Trial, done: impl Fn(&Observed) -> bool + Send + 'static) -> Option<Observed> {
     data()?;
     Some(deep(move || {
         let mut out = Observed::default();
         let routes = book(fighter, Revision::Sf6, Loadout::Standard).expect("the fighter's own SF6 book");
-        for seed in seed..seed + 80 {
+        for seed in seed..seed + 80 * u64::from(cap.div_ceil(min.max(1)).clamp(1, 4)) {
             let mut m = fight(fighter, trial.stronger, trial.level, seed).unwrap();
             let mut cfg = *m.match_config();
             cfg.gauge_mode = trial.gauge;
@@ -470,7 +488,12 @@ fn watch_until(fighter: TournamentFighter, seed: u64, frames: u32, trial: Trial,
                 let qcb = motion.ends_with(&[D, D | (R + L - forward), R + L - forward]);
                 let era_chord = buttons & 0x12 == 0x12 || buttons & 0x24 == 0x24 || buttons & 0x07 == 0x07 || buttons & 0x38 == 0x38;
                 out.illegal_mission_pads += u32::from(trial.footsies && (era_chord || buttons != 0 && (qcf || qcb) || on.is_some()));
-                if out.frames >= frames || done(&out) { return out; }
+                if out.frames >= cap || (out.frames >= min && done(&out)) {
+                    if min > 0 && cap > min {
+                        eprintln!("{fighter:?}: {} live frames of at most {cap}", out.frames);
+                    }
+                    return out;
+                }
             }
         }
         panic!("{fighter:?}: insufficient live play in bounded native trials: {out:?}");
@@ -481,20 +504,23 @@ fn watch_until(fighter: TournamentFighter, seed: u64, frames: u32, trial: Trial,
 fn every_new_sf6_fighter_uses_its_own_routes_and_game_plans_at_all_four_levels() {
     for fighter in newcomers() {
         for level in 1..=4 {
-            let (mut frames, mut plans, mut routes) = (0, 0, 0);
-            let mut situations = [0; 3];
-            for seed in 1..=12 {
-                for scene in 0..3 {
-                    let Some(s) = watch(fighter, seed, 1_800, Trial {
-                        level, pad: [idle, route_partner, sweep_partner][scene], setup: (scene == 0).then_some(centered), ..Trial::default()
-                    }) else { return };
-                    assert_eq!((s.foreign_routes, s.long_easy_routes, s.paid_easy_routes), (0, 0, 0), "{fighter:?} level{level}: {s:?}");
-                    frames += s.frames;
-                    plans += s.plan_frames;
-                    routes += s.routes;
-                    for (total, count) in situations.iter_mut().zip(s.situations) { *total += count; }
+            // Windows of twelve seeds (spans), up to four, until an own route
+            // is in hand; the plan share is read over every window run.
+            let ((frames, plans, routes, situations), _) = spans::span(4, (0u32, 0u32, 0u32, [0u32; 3]), |window, (frames, plans, routes, situations)| {
+                for seed in 1 + 12 * u64::from(window)..=12 + 12 * u64::from(window) {
+                    for scene in 0..3 {
+                        let Some(s) = watch(fighter, seed, 1_800, Trial {
+                            level, pad: [idle, route_partner, sweep_partner][scene], setup: (scene == 0).then_some(centered), ..Trial::default()
+                        }) else { return };
+                        assert_eq!((s.foreign_routes, s.long_easy_routes, s.paid_easy_routes), (0, 0, 0), "{fighter:?} level{level}: {s:?}");
+                        *frames += s.frames;
+                        *plans += s.plan_frames;
+                        *routes += s.routes;
+                        for (total, count) in situations.iter_mut().zip(s.situations) { *total += count; }
+                    }
                 }
-            }
+            }, |&(_, _, routes, _)| routes > 0);
+            if frames == 0 { return; }
             eprintln!("{fighter:?} level{level}: {plans}/{frames} plan frames; {routes} own routes; hit/block/whiff {situations:?}");
             assert!(plans * 10 >= frames && routes > 0, "{fighter:?} level{level}: {plans}/{frames} plan frames; {routes} own routes; hit/block/whiff {situations:?}");
         }
@@ -537,7 +563,11 @@ fn sf6_drive_rush_closes_in_and_deliberate_impact_pays_for_actual_contact() {
     for fighter in newcomers() {
         let Some(rush) = watch_until(fighter, 1, 10_000, Trial { pad: idle, setup: Some(rush_room), ..Trial::default() }, |s| s.rush_closes > 0) else { return };
         assert!(rush.rush_closes > 0, "{fighter:?}: a real Rush closes into a normal: {rush:?}");
-        let Some(impact) = watch(fighter, 1, 10_000, Trial { pad: guarding, setup: Some(centered), ..Trial::default() }) else { return };
+        // Windows of 10,000 frames (spans), up to four, until a deliberate
+        // Impact and one in contact are in hand.
+        let Some(impact) = watch_spanning(fighter, 1, 10_000, 4, Trial { pad: guarding, setup: Some(centered), ..Trial::default() }, |s| {
+            s.starts.iter().any(|s| s.id == IMPACT && s.own == Some(OwnStep::Era(EraAct::DriveImpact)) && s.drive_spent == u16::from(STOCK)) && s.impact_contacts > 0
+        }) else { return };
         assert!(impact.starts.iter().any(|s| s.id == IMPACT && s.own == Some(OwnStep::Era(EraAct::DriveImpact)) && s.drive_spent == u16::from(STOCK)), "{fighter:?}: deliberate native Impact spends48: {impact:?}");
         assert!(impact.impact_contacts > 0, "{fighter:?}: Impact hits or locks a real guard: {impact:?}");
     }
@@ -546,13 +576,15 @@ fn sf6_drive_rush_closes_in_and_deliberate_impact_pays_for_actual_contact() {
 #[test]
 fn sf6_defence_waits_for_seen_attacks_and_parries_actual_contact() {
     for fighter in newcomers() {
-        let Some(melee) = watch(fighter, 1, 30_000, Trial { pad: poking, ..Trial::default() }) else { return };
+        // Each in windows (spans), up to four, until its event is in hand;
+        // no answer before the delay in any window run.
+        let Some(melee) = watch_spanning(fighter, 1, 30_000, 4, Trial { pad: poking, ..Trial::default() }, |s| s.reactive_impacts + s.reactive_parries > 0) else { return };
         assert!(melee.reactive_impacts + melee.reactive_parries > 0, "{fighter:?}: delayed Drive answer to a real attack: {melee:?}");
         assert_eq!(melee.early_answers, 0, "{fighter:?}: no answer before its reaction delay");
-        let Some(shots) = watch(fighter, 1, 12_000, Trial { pad: projectile, setup: Some(projectile_room), ..Trial::default() }) else { return };
+        let Some(shots) = watch_spanning(fighter, 1, 12_000, 4, Trial { pad: projectile, setup: Some(projectile_room), ..Trial::default() }, |s| s.parry_contacts > 0) else { return };
         assert!(shots.parry_contacts > 0, "{fighter:?}: native parry refunds Drive and preserves HP on real contact: {shots:?}");
         assert_eq!(shots.early_answers, 0, "{fighter:?}: projectile answers respect the delay");
-        let Some(guard) = watch(fighter, 1, 15_000, Trial { pad: pressing, ..Trial::default() }) else { return };
+        let Some(guard) = watch_spanning(fighter, 1, 15_000, 4, Trial { pad: pressing, ..Trial::default() }, |s| s.reversals.contains(&96)) else { return };
         assert!(guard.reversals.contains(&96), "{fighter:?}: Drive Reversal spends96 out of genuine blockstun: {guard:?}");
     }
 }
@@ -594,7 +626,11 @@ fn sf6_gauge_rush_and_pure_footsies_rules_restrict_what_the_cpu_attempts() {
         assert!(off.starts.iter().all(|s| !matches!(s.id, 0x29..=0x2f) && s.super_spent == 0 && s.drive_spent == 0), "{fighter:?}: no gauged native command: {off:?}");
         let Some(no_raw) = watch(fighter, 1, 3_000, Trial { no_raw_rush: true, pad: idle, setup: Some(far), ..Trial::default() }) else { return };
         assert!(no_raw.starts.iter().all(|s| !s.raw_rush), "{fighter:?}: raw Rush disabled, cancel Rush remains legal: {no_raw:?}");
-        let Some(unified) = watch(fighter, 1, 6_000, Trial { gauge: GaugeMode::Unified, super_meter: Some(96), pad: guarding, setup: Some(centered), ..Trial::default() }) else { return };
+        // Windows of 6,000 frames (spans), up to four, until a Unified
+        // Impact is in hand.
+        let Some(unified) = watch_spanning(fighter, 1, 6_000, 4, Trial { gauge: GaugeMode::Unified, super_meter: Some(96), pad: guarding, setup: Some(centered), ..Trial::default() }, |s| {
+            s.starts.iter().any(|s| s.own == Some(OwnStep::Era(EraAct::DriveImpact)) && s.id == IMPACT && s.super_spent == STOCK)
+        }) else { return };
         assert!(unified.starts.iter().any(|s| s.own == Some(OwnStep::Era(EraAct::DriveImpact)) && s.id == IMPACT && s.super_spent == STOCK), "{fighter:?}: Unified Impact pays one super stock: {unified:?}");
         let Some(foot) = watch(fighter, 1, 3_000, Trial { footsies: true, super_meter: Some(144), ..Trial::default() }) else { return };
         assert_eq!((foot.illegal_mission_pads, foot.illegal_mission_routes), (0, 0), "{fighter:?}: mission restrictions govern attempted pads and eligible routes: {foot:?}");

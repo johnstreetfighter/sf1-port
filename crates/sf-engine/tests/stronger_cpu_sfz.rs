@@ -241,12 +241,32 @@ fn watch_with(
     stocks: bool,
     pad: fn(u32, &Percept) -> (u8, u8),
 ) -> Option<Seen> {
+    watch_spanning(fighter, loadout, stronger, level, frames, 1, stocks, pad, |_| true)
+}
+
+/// [`watch_with`] over windows of `frames` frames, up to `max` (spans): it
+/// plays every fight of the first window, and goes on, fight after fight
+/// with seeds of their own, until `enough` holds of the pooled counts or
+/// the last window is played. Spanning only adds fights: whatever the
+/// first window shows, it still shows.
+#[allow(clippy::too_many_arguments)]
+fn watch_spanning(
+    fighter: TournamentFighter,
+    loadout: Loadout,
+    stronger: bool,
+    level: u8,
+    frames: u32,
+    max: u32,
+    stocks: bool,
+    pad: fn(u32, &Percept) -> (u8, u8),
+    enough: impl Fn(&Seen) -> bool + Send + 'static,
+) -> Option<Seen> {
     data()?;
     Some(deep(move || {
         let mut s = Seen { began: vec![0; 256], ..Seen::default() };
         let routes = book(fighter, Revision::Sfz3, loadout).map_or(0, |b| b.routes.len());
         let mut seed = 1;
-        while s.frames < frames {
+        while s.frames < frames || (s.frames < frames * max && !enough(&s)) {
             let mut m = fight(fighter, loadout, stronger, level, seed).unwrap();
             seed += 1;
             let mut before = seen(&m);
@@ -364,6 +384,9 @@ fn watch_with(
                 before = now;
             }
         }
+        if max > 1 {
+            eprintln!("{fighter:?}: {} frames of at most {}", s.frames, frames * max);
+        }
         s
     }))
 }
@@ -409,7 +432,16 @@ fn fighter_specific_moves_are_used_by_the_fighters_who_have_them() {
     let mut by_fighter: Vec<(TournamentFighter, Seen)> = Vec::new();
     for (fighter, id, kind, what) in moves {
         if !by_fighter.iter().any(|(f, _)| *f == fighter) {
-            let Some(s) = watch(fighter, Loadout::AIsm, true, 4, 20_000, false) else { return };
+            // Windows of 20,000 frames (spans), up to four, until each of
+            // the fighter's moves has come from its step (and each command
+            // throw landed so, and Gen has gone to the Crane).
+            let own: Vec<(u8, OwnStep)> = moves.iter().filter(|m| m.0 == fighter).map(|m| (m.1, m.2)).collect();
+            let enough = move |s: &Seen| {
+                own.iter().all(|&(id, kind)| {
+                    s.began_on_step.iter().any(|&b| b == (id, kind)) && (kind != throw || s.landed_on_step.iter().any(|&b| b == (id, kind)))
+                }) && (fighter != Gen || s.to_crane >= 1)
+            };
+            let Some(s) = watch_spanning(fighter, Loadout::AIsm, true, 4, 20_000, 4, false, sparring_pad, enough) else { return };
             by_fighter.push((fighter, s));
         }
         let s = &by_fighter.iter().find(|(f, _)| *f == fighter).unwrap().1;

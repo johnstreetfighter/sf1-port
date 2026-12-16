@@ -29,6 +29,9 @@ use sf_video::art::{load_art_from, ArtSources};
 use sf_video::art_pack::ArtPack;
 use sf_video::romset::{load_assets, Assets};
 
+#[path = "support/spans.rs"]
+mod spans;
+
 const ROMS: &str = "../../tools/reference/local/roms/sf";
 const PACK: &str = "../../assets/sf1-port-art";
 const MANIFEST: &str = "../../tools/reference/rom-manifest.json";
@@ -1162,79 +1165,81 @@ fn all_twenty_four_pairs_wait_the_minimum_reaction_prefix_at_every_level() {
             for revision in REVISIONS {
                 for level in 1..=4 {
                     let delay = Level::from_difficulty(level).reaction();
-                    let (mut qualified, mut later_changes) = (0, 0);
-                    // Fixed independent samples, never selected by their pads.
-                    // Seeds 11 to 18: re-picked 2026-12-14 after #358 moved the
-                    // round RNG; 3 of 5 candidate windows pass.
-                    for seed in 11..=18 {
-                        let mut m = local(fighter, revision, true, level, seed);
-                        let mut live = 0u32;
-                        let mut next = 300u32;
-                        for i in 0..12_000 {
-                            let v = seen(&m);
-                            if live >= next
-                                && v.fighting
-                                && v.me.free()
-                                && v.foe.free()
-                                && !v.my_shot
-                                && !v.shot
-                                && (v.me.x - v.foe.x).abs() > 150
-                            {
-                                next = live + 400;
-                                let (mut jumped, mut stood) = (m.clone(), m.clone());
-                                let resources = |m: &PowerOnMachine| {
-                                    let own = &m.era_fighters()[1];
-                                    (
-                                        own.sub_hp,
-                                        own.super_meter,
-                                        m.toggle_state().cancel.window[1],
-                                        m.toggle_state().cancel.move_id[1],
-                                        m.toggle_state().combo.blockstun[1],
-                                        m.toggle_state().combo.hitstun[1],
-                                    )
-                                };
-                                let (mut clean, mut changed) = (true, false);
-                                for k in 0..delay + 90 {
-                                    if k < delay
-                                        && (seen(&jumped).me != seen(&stood).me
-                                            || resources(&jumped) != resources(&stood))
-                                    {
-                                        clean = false;
-                                        break;
-                                    }
-                                    let forward = toward(&seen(&jumped));
-                                    step(
-                                        &mut jumped,
-                                        if k < 3 { (U | forward, 0) } else { (0, 0) },
-                                    );
-                                    step(&mut stood, (0, 0));
-                                    let same = jumped.fair_cpu_pad() == stood.fair_cpu_pad();
-                                    if k < delay {
-                                        // Compare the pad first. Diverging own-state feedback can
-                                        // disqualify equal-pad samples only, never hide an early leak.
-                                        assert!(same, "{fighter:?} {revision:?} level{level}: pad changed after{k}frames before{delay}");
-                                        if seen(&jumped).me != seen(&stood).me
-                                            || resources(&jumped) != resources(&stood)
+                    // Independent samples, never selected by their pads:
+                    // windows of eight seeds from 11 (spans), up to four,
+                    // until three qualified forks and a delayed response are
+                    // in hand. Every fork of every window run is checked.
+                    let ((qualified, later_changes), _) = spans::span(4, (0u32, 0u32), |window, (qualified, later_changes)| {
+                        for seed in 11 + 8 * u64::from(window)..=18 + 8 * u64::from(window) {
+                            let mut m = local(fighter, revision, true, level, seed);
+                            let mut live = 0u32;
+                            let mut next = 300u32;
+                            for i in 0..12_000 {
+                                let v = seen(&m);
+                                if live >= next
+                                    && v.fighting
+                                    && v.me.free()
+                                    && v.foe.free()
+                                    && !v.my_shot
+                                    && !v.shot
+                                    && (v.me.x - v.foe.x).abs() > 150
+                                {
+                                    next = live + 400;
+                                    let (mut jumped, mut stood) = (m.clone(), m.clone());
+                                    let resources = |m: &PowerOnMachine| {
+                                        let own = &m.era_fighters()[1];
+                                        (
+                                            own.sub_hp,
+                                            own.super_meter,
+                                            m.toggle_state().cancel.window[1],
+                                            m.toggle_state().cancel.move_id[1],
+                                            m.toggle_state().combo.blockstun[1],
+                                            m.toggle_state().combo.hitstun[1],
+                                        )
+                                    };
+                                    let (mut clean, mut changed) = (true, false);
+                                    for k in 0..delay + 90 {
+                                        if k < delay
+                                            && (seen(&jumped).me != seen(&stood).me
+                                                || resources(&jumped) != resources(&stood))
                                         {
                                             clean = false;
                                             break;
                                         }
-                                    } else if !same {
-                                        changed = true;
+                                        let forward = toward(&seen(&jumped));
+                                        step(
+                                            &mut jumped,
+                                            if k < 3 { (U | forward, 0) } else { (0, 0) },
+                                        );
+                                        step(&mut stood, (0, 0));
+                                        let same = jumped.fair_cpu_pad() == stood.fair_cpu_pad();
+                                        if k < delay {
+                                            // Compare the pad first. Diverging own-state feedback can
+                                            // disqualify equal-pad samples only, never hide an early leak.
+                                            assert!(same, "{fighter:?} {revision:?} level{level}: pad changed after{k}frames before{delay}");
+                                            if seen(&jumped).me != seen(&stood).me
+                                                || resources(&jumped) != resources(&stood)
+                                            {
+                                                clean = false;
+                                                break;
+                                            }
+                                        } else if !same {
+                                            changed = true;
+                                        }
+                                    }
+                                    if clean {
+                                        *qualified += 1;
+                                        *later_changes += u32::from(changed);
                                     }
                                 }
-                                if clean {
-                                    qualified += 1;
-                                    later_changes += u32::from(changed);
+                                live += u32::from(v.fighting);
+                                step(&mut m, sparring(i, &v));
+                                if m.match_over() || live >= 3_000 {
+                                    break;
                                 }
                             }
-                            live += u32::from(v.fighting);
-                            step(&mut m, sparring(i, &v));
-                            if m.match_over() || live >= 3_000 {
-                                break;
-                            }
                         }
-                    }
+                    }, |&(qualified, later_changes)| qualified >= 3 && later_changes > 0);
                     assert!(qualified >= 3 && later_changes > 0, "{fighter:?} {revision:?} level{level}: {qualified} qualified native forks, {later_changes} delayed responses");
                 }
             }

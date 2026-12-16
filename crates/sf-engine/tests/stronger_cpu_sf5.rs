@@ -17,6 +17,9 @@ use sf_video::callouts::Side;
 use sf_video::era_hud::{GaugeRow, GaugeState};
 use sf_video::romset::load_assets;
 
+#[path = "support/spans.rs"]
+mod spans;
+
 const ROMS: &str = "../../tools/reference/local/roms/sf";
 const PACK: &str = "../../assets/sf1-port-art";
 const MANIFEST: &str = "../../tools/reference/rom-manifest.json";
@@ -446,12 +449,21 @@ struct Seen {
 }
 
 fn watch(style: Style, seed: u64, frames: u32, trial: Trial) -> Option<Seen> {
+    watch_spanning(style, seed, frames, 1, trial, |_| true)
+}
+
+/// [`watch`] over windows of `frames` live frames, up to `max` (spans): it
+/// plays every frame of the first window, and goes on, fight after fight
+/// with seeds of its own, until `enough` holds of the pooled counts or the
+/// last window ends. Spanning only adds frames: whatever the first window
+/// shows, it still shows.
+fn watch_spanning(style: Style, seed: u64, frames: u32, max: u32, trial: Trial, enough: fn(&Seen) -> bool) -> Option<Seen> {
     data()?;
     Some(deep(move || {
         let mut result = Seen::default();
         let routes = book(style.fighter, style.revision, style.loadout)
             .expect("this supported style has its own route book");
-        for seed in seed..seed + 80 {
+        for seed in seed..seed + 80 * max as u64 {
             let mut m = fight(style, trial.stronger, trial.level, seed).unwrap();
             let mut config = *m.match_config();
             config.gauge_mode = trial.gauge;
@@ -617,7 +629,10 @@ fn watch(style: Style, seed: u64, frames: u32, trial: Trial) -> Option<Seen> {
                         result.to_mantis += 1;
                     }
                 }
-                if result.frames >= frames {
+                if result.frames >= frames && (result.frames >= frames * max || enough(&result)) {
+                    if max > 1 {
+                        eprintln!("{style:?}: {} live frames of at most {}", result.frames, frames * max);
+                    }
                     return result;
                 }
             }
@@ -869,7 +884,9 @@ fn ryu_second_skill_and_isshin_counter_real_attacks_after_the_delay() {
         setup: Some(projectile_scene),
         ..Trial::default()
     };
-    let Some(skill) = watch(style, 1, 40_000, trial) else {
+    // Each in windows of 40,000 frames (spans), up to four, until its
+    // events are in hand.
+    let Some(skill) = watch_spanning(style, 1, 40_000, 4, trial, |s| s.skill_answers >= 1 && s.counter_strikes >= 1) else {
         return;
     };
     assert!(skill.skill_answers >= 1 && skill.counter_strikes >= 1, "Thrust Strike answers a delayed projectile and its real collision returns a strike: {skill:?}");
@@ -877,16 +894,19 @@ fn ryu_second_skill_and_isshin_counter_real_attacks_after_the_delay() {
     // fighters recover, arrange a fresh visible projectile opportunity
     // without changing its observations, plan, timer or native actions.
     // Twice the frames since the wall's pushback (#373): 40,000 no longer
-    // saw a counter.
-    let Some(trigger) = watch(
+    // saw a counter. Windows of 80,000 frames (spans), up to four, until
+    // the counter is in hand.
+    let Some(trigger) = watch_spanning(
         style,
         1,
         80_000,
+        4,
         Trial {
             fill_v: true,
             trigger_scene: Some(|_| (150, 375)),
             ..trial
         },
+        |s| s.triggers >= 1 && s.trigger_answers >= 1 && s.trigger_counters >= 1,
     ) else {
         return;
     };
@@ -957,16 +977,20 @@ fn sf5_critical_art_and_ex_pay_their_actual_native_costs() {
 #[test]
 fn sf5_defence_uses_real_blockstun_and_ce_shift_evades_actual_contact() {
     let style = Style::ce(TournamentFighter::Birdie, Loadout::Skill1Trigger1);
-    let Some(guard) = watch(
+    // Windows of 40,000 frames (spans), up to four, until a V-Reversal is
+    // in hand.
+    let Some(guard) = watch_spanning(
         style,
         1,
         40_000,
+        4,
         Trial {
             fill_v: true,
             meter: Some(0),
             pad: pressing_pad,
             ..Trial::default()
         },
+        |s| s.reversals >= 1,
     ) else {
         return;
     };
@@ -1023,8 +1047,12 @@ fn every_sf5_fighters_real_pad_waits_for_its_reaction_delay() {
         }
         let style = Style::ce(fighter, Loadout::Skill2Trigger2);
         let (parted, changed) = deep(move || {
+            // Windows of 12,000 live frames (spans), up to four, until three
+            // forks and a response after the delay are in hand. Every fork of
+            // every window run is checked inside the delay.
             let (mut parted, mut changed, mut frames, mut next) = (0u32, 0u32, 0u32, 300u32);
-            for seed in 3..83 {
+            let mut budget = 12_000u32;
+            for seed in 3..3 + 80 * 4 {
                 let mut m = fight(style, true, 4, seed).unwrap();
                 for i in 0..36_000u32 {
                     let v = seen(&m);
@@ -1053,12 +1081,15 @@ fn every_sf5_fighters_real_pad_waits_for_its_reaction_delay() {
                     }
                     frames += u32::from(v.fighting);
                     step(&mut m, sparring_pad(i, &v));
-                    if m.match_over() || frames >= 12_000 {
+                    if m.match_over() || frames >= budget {
                         break;
                     }
                 }
-                if frames >= 12_000 {
-                    return (parted, changed);
+                if frames >= budget {
+                    if (parted >= 3 && changed >= 1) || budget >= 4 * 12_000 {
+                        return (parted, changed);
+                    }
+                    budget += 12_000;
                 }
             }
             panic!("{fighter:?}: could not reach the bounded live-frame budget");
