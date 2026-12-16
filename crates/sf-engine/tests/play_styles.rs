@@ -301,6 +301,33 @@ fn each_level_up_is_harder_to_read_up_close_easy_repeats_and_very_difficult_mixe
     });
 }
 
+/// Ticket #387 (`PS1`): Easy's habits show up close, where players read
+/// them. Elsewhere the bar is that Very Hard can't be read: after its own
+/// blocked attack and on his wake-up, its choices stay within
+/// [`NEAR_CHANCE`] points of chance, either way. Measured as the excess
+/// over pairs in a row whose two choices were both free (the exploit's
+/// repeats left out, the maintainer's ruling "exclude exploit repeats"),
+/// against the chance the free choices' own mix gives, pooled over
+/// [`READ_WINDOWS`] windows (a window's own reading varies by a few points,
+/// so the pool's standard error is about 1). No ordering across levels at
+/// these points. Measured: Blocked -0.5, wake-up +0.3.
+#[test]
+fn very_difficult_cannot_be_read_after_its_blocked_attack_or_on_his_wakeup() {
+    deep(|| {
+        let Some(very) = pooled_guesses(4, READ_WINDOWS) else { return };
+        eprintln!("L4: {very}");
+        for point in [GuessPoint::Blocked, GuessPoint::Wakeup] {
+            assert!(very.free(point) >= GUESS_FLOOR, "enough free choices to read at {point:?}: {very}");
+            let excess = very.excess_between_free(point);
+            eprintln!("L4 {point:?} both-free excess {excess:+.1}");
+            assert!(excess.abs() <= NEAR_CHANCE, "Very Difficult's free choices at {point:?} stay near chance: {excess:+.1}");
+        }
+    });
+}
+
+/// Windows the Very Difficult readability check pools.
+const READ_WINDOWS: u64 = 8;
+
 /// The choices at each level, pooled over `windows` windows of 600 spars,
 /// each window's seeds its own, the same windows at each level: one window
 /// reads Very Difficult's excess a point or two either side of its pooled
