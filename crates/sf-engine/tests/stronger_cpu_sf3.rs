@@ -437,10 +437,12 @@ fn selected_super_arts_are_spent_inside_real_routes() {
         let style = Style::third_strike(fighter, art);
         let b = book(fighter, style.revision, art).expect("a checked-in SF3 route book");
         assert!(b.routes.iter().any(|r| r.steps.iter().any(|s| s.name.starts_with("236236+"))), "{style:?} has a proven Super Art route");
-        // Windows of 30,000 frames (spans), up to four, until a Super Art
+        // Windows of 30,000 frames (spans), up to eight, until a Super Art
         // route and a Super Art started in one are in hand; never an
-        // unselected Super Art in any of them.
-        let Some(s) = watch_spanning(style, true, 30_000, 4, Some(u8::MAX), standing_pad, |s| s.super_routes >= 1 && s.supers_in_routes >= 1) else { return };
+        // unselected Super Art in any of them. Up close a quarter of its
+        // choices are throws since PS1 (#387), so its routes, and the rare
+        // Super Art one among them, come about half as often as before.
+        let Some(s) = watch_spanning(style, true, 30_000, 8, Some(u8::MAX), standing_pad, |s| s.super_routes >= 1 && s.supers_in_routes >= 1) else { return };
         eprintln!("{style:?}: {} Super Art routes, {} Super Art starts in them", s.super_routes, s.supers_in_routes);
         assert!(s.super_routes >= 1 && s.supers_in_routes >= 1, "{style:?} actually starts its selected Super Art while entering a route: {s:?}");
         assert_eq!(s.wrong_art, 0, "{style:?}: never uses an unselected Super Art");

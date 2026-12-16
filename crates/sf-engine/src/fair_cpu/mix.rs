@@ -45,8 +45,13 @@
 //!   [`Tuning::mix_close_exploit`]'s, and throws are not leaned away from.
 //!   A style's throw number tilts it after. Easy's share of 0 weighs them
 //!   as they score.
-//! - Within the kind drawn, its options within the band of its best are
-//!   weighed the same way, untilted, and one is drawn.
+//! - Within the kind drawn he has already had to guess, so it takes the
+//!   option on merit, as before mixing: its best with the level's
+//!   [`Tuning::pick_noise`]. Spread evenly, a poke took the place of the
+//!   route its fighter scores above it. At its own plans' guessing points
+//!   the plain throw is an option only where it has no throw plan of its
+//!   own there (a command throw), as its plans came before its single
+//!   choices before mixing.
 //!
 //! **By level**, in the tuning table: Easy's band is narrow, its weights
 //! steep, and it remembers only its last choice and leans little away from
@@ -339,10 +344,20 @@ pub(super) fn pick(rng: &mut Rng, options: &[(MixKind, i32)], point: GuessPoint,
     let Some(kind) = draw(rng, &kind_weights(options, point, tune, style, own, beaten)).map(|at| MixKind::ALL[at]) else {
         return first_best();
     };
-    let scores = avoided(options, point, tune, own, beaten);
-    let top = options.iter().zip(&scores).filter(|(o, _)| o.0 == kind).map(|(_, &score)| score).max().unwrap_or(0);
-    let weights: Vec<u64> = options.iter().zip(&scores).map(|(o, &score)| if o.0 == kind { weight(score, top, tune) } else { 0 }).collect();
-    draw(rng, &weights).unwrap_or_else(first_best)
+    // Within the kind drawn he has already had to guess: it takes the
+    // option on merit, as before mixing, its best with the level's noise.
+    let noise = tune.pick_noise.max(1);
+    let mut chosen: Option<(usize, i32)> = None;
+    for (at, option) in options.iter().enumerate() {
+        if option.0 != kind || option.1 <= 0 {
+            continue;
+        }
+        let score = option.1 + rng.below(noise) as i32;
+        if chosen.is_none_or(|(_, top)| score > top) {
+            chosen = Some((at, score));
+        }
+    }
+    chosen.map_or_else(first_best, |(at, _)| at)
 }
 
 #[cfg(test)]

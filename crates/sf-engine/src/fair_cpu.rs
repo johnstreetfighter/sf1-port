@@ -2675,7 +2675,10 @@ impl FairCpu {
             }
         }
         if let Some(point) = point.filter(|_| !weighed.is_empty()) {
-            if let Some(score) = throw {
+            // The plain throw stands in for the throws only where it has no
+            // throw plan of its own here (a command throw): as before mixing,
+            // its plans come first and the single throw after.
+            if let Some(score) = throw.filter(|_| !weighed.iter().any(|o| o.1 == mix::MixKind::Throw)) {
                 weighed.push((THROW_NOT_PLAN, mix::MixKind::Throw, score));
             }
             let options: Vec<_> = weighed.iter().map(|&(_, kind, score)| (kind, score)).collect();
