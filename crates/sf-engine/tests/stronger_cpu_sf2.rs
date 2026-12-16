@@ -336,15 +336,17 @@ fn fighters_use_their_own_command_throws_teleports_and_charge_moves() {
     ];
     for (fighter, tools) in cases {
         // Windows of the two fights, each with seeds of its own (spans), up
-        // to four, until every tool's floors are in hand and its rates have
-        // 20 steps to be read over (the rates are read over every window
-        // run, never cut short on what they show).
+        // to sixteen, until every tool's floors are in hand and its rates have
+        // 100 steps to be read over (PS1, `#387`: twenty held Retsu's command
+        // throw coming out 8 of 21, where over 24 windows it came out 58% of
+        // 421; the rates are read over every window run, never cut short on
+        // what they show).
         let enough = move |used: &HashMap<Tool, ToolUse>| tools.iter().all(|(tool, _)| {
             let u = used.get(tool).copied().unwrap_or_default();
-            u.steps >= 20 && (*tool != Tool::CommandThrow || u.grabbed >= 2)
+            u.steps >= 100 && (*tool != Tool::CommandThrow || u.grabbed >= 2)
         });
         let Some((used, windows)) = deep(move || {
-            let ((present, used), windows) = spans::span(4, (true, HashMap::new()), |window, (present, used)| match tool_moves(fighter, Revision::St, tools, window) {
+            let ((present, used), windows) = spans::span(16, (true, HashMap::new()), |window, (present, used)| match tool_moves(fighter, Revision::St, tools, window) {
                 Some(more) => {
                     for (tool, u) in more {
                         let e: &mut ToolUse = used.entry(tool).or_default();
