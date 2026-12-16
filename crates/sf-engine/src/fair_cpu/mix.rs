@@ -90,7 +90,8 @@ impl GuessPoint {
     pub const ALL: [GuessPoint; 3] = [GuessPoint::Wakeup, GuessPoint::Blocked, GuessPoint::Close];
 
     /// The guessing point the judged `situation` is, if any; `close` says
-    /// a throw is in reach there.
+    /// a throw reaches him there, open to it (`FairCpu::throw_open`, the
+    /// one definition its plans and its single choices share).
     pub(super) fn of(situation: Situation, close: bool) -> Option<GuessPoint> {
         match situation {
             Situation::OpponentKnockedDown => Some(GuessPoint::Wakeup),

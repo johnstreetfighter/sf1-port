@@ -2624,7 +2624,7 @@ impl FairCpu {
         let pressed_enough = self.pressed_enough(&ctx.tune);
         // At a guessing point it mixes among its strong plans on purpose
         // (PS1, `#387`), weighing each without noise.
-        let point = if self.mixes(ctx) { mix::GuessPoint::of(self.judged.situation, view.dist() <= ctx.tune.throw_range) } else { None };
+        let point = if self.mixes(ctx) { mix::GuessPoint::of(self.judged.situation, Self::throw_open(view, ctx)) } else { None };
         let mut weighed: Vec<(Candidate, mix::MixKind, i32)> = Vec::new();
         // Up close the throw is one of its options there, scored as its
         // single choices score it.
@@ -3872,8 +3872,7 @@ impl FairCpu {
         // At a guessing point the stronger play mixes on purpose (PS1,
         // `#387`): strike or throw where a throw reaches, and what it does
         // on his wake-up or after a guarded attack.
-        let close = options.iter().any(|o| o.0 == Choice::Throw);
-        let point = if self.mixes(ctx) { mix::GuessPoint::of(self.judged.situation, close) } else { None };
+        let point = if self.mixes(ctx) { mix::GuessPoint::of(self.judged.situation, Self::throw_open(view, ctx)) } else { None };
         let choice = match point {
             Some(point) => {
                 let choice = self.pick_mixed(&mut options, t, point, ctx);
@@ -3890,12 +3889,20 @@ impl FairCpu {
         self.plan_for(choice, step, view, ctx, false)
     }
 
+    /// A throw reaches an opponent open to it: in its reach
+    /// ([`Tuning::throw_range`]), the rules have throws, and he is neither
+    /// attacking nor in a hit reaction. In close neutral this is close range,
+    /// the guessing point of strike or throw ([`mix::GuessPoint::Close`]),
+    /// for its game plans and its single choices alike (PS1, `#387`).
+    fn throw_open(view: Percept, ctx: &Context) -> bool {
+        ctx.throws && !view.foe.attacking() && !view.foe.reacting() && view.dist() <= ctx.tune.throw_range
+    }
+
     /// The score of a throw in neutral, where one reaches an opponent open
-    /// to it.
+    /// to it ([`FairCpu::throw_open`]).
     fn throw_score(&self, view: Percept, ctx: &Context, stronger: bool) -> Option<i32> {
         let t = &ctx.tune;
-        let open = !view.foe.attacking() && !view.foe.reacting();
-        if !(ctx.throws && open && view.dist() <= t.throw_range) {
+        if !Self::throw_open(view, ctx) {
             return None;
         }
         let close = if view.dist() <= t.throw_close_range { t.throw_close } else { 0 };
