@@ -1627,6 +1627,25 @@ impl FairCpu {
         ctx.stronger || self.forced_stronger
     }
 
+    /// Stirs `salt` into its random numbers, so that clones of one fight
+    /// play out on random streams of their own. A seam for the tests'
+    /// sample fights only: play, netplay and recordings never call it, and
+    /// salt 0 changes nothing. Before it has seen the fight the salt waits
+    /// in its generator (always 0 until then) and is folded into the seed it
+    /// takes from the fight; after, it re-keys the generator's state.
+    #[doc(hidden)]
+    pub fn salt(&mut self, salt: u64) {
+        if salt == 0 {
+            return;
+        }
+        // SplitMix64's finalizer: nearby salts give unrelated keys.
+        let mut z = salt.wrapping_add(0x9e37_79b9_7f4a_7c15);
+        z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+        z ^= z >> 31;
+        self.rng = Rng((self.rng.0 ^ z) | u64::from(self.seeded));
+    }
+
     /// Play the stronger game whatever the match's switch says. `false`
     /// leaves it to the switch: it does not force the old play where the
     /// switch is on (the measuring run's old sides play with it off).
@@ -2058,6 +2077,9 @@ impl FairCpu {
             for v in [view.me.x, view.foe.x, view.me.health as i16, view.foe.health as i16, ctx.delays.reaction as i16] {
                 seed = seed.rotate_left(13) ^ (v as u16 as u64).wrapping_mul(0x100_0000_01b3);
             }
+            // A test's salt (`FairCpu::salt`), waiting in the generator; 0,
+            // which changes nothing, in play.
+            seed ^= self.rng.0;
             self.rng = Rng(seed | 1);
             self.seeded = true;
         }

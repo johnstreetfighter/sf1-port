@@ -2365,6 +2365,25 @@ impl PowerOnMachine {
         self.fair_cpu.as_ref()
     }
 
+    /// Stirs `salt` into the random numbers of every Fair CPU the machine
+    /// holds ([`crate::fair_cpu::FairCpu::salt`]), and of Player 2's before
+    /// it first plays: a seam for the tests' sample fights, so that clones of
+    /// one fight are independent samples. Play, netplay and recordings never
+    /// call it; salt 0 changes nothing.
+    #[doc(hidden)]
+    pub fn salt_fair_cpus(&mut self, salt: u64) {
+        if salt == 0 {
+            return;
+        }
+        self.fair_cpu.get_or_insert_with(crate::fair_cpu::FairCpu::new).salt(salt);
+        for cpu in self.dramatic_cpu.iter_mut().flat_map(|cpus| cpus.iter_mut()) {
+            cpu.salt(salt);
+        }
+        if let Some(cpu) = self.p1_fair_cpu.as_mut() {
+            cpu.salt(salt);
+        }
+    }
+
     /// The Dramatic boss's Fair CPU and solo Ally 2's, in a Dramatic fight.
     pub fn dramatic_fair_cpus(&self) -> Option<&[crate::fair_cpu::FairCpu; 2]> {
         self.dramatic_cpu.as_deref()
