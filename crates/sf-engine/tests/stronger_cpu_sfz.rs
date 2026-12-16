@@ -475,7 +475,12 @@ fn the_sfz_tools_are_used_alpha_counters_air_guards_and_supers_at_the_level_the_
 
 #[test]
 fn in_the_v_ism_custom_combo_is_started_up_close_and_its_chain_hits() {
-    let Some(s) = watch(TournamentFighter::Ryu, Loadout::VIsm, true, 4, 30_000, true) else { return };
+    // Windows of 30,000 frames (spans), up to four, until a Custom Combo
+    // from its plan step and a hit in its chains are in hand: since PS1
+    // (#387) the first window's seven all met his guard, and the second's
+    // landed six hits.
+    let enough = |s: &Seen| s.custom_combos_on_step >= 1 && s.custom_hits >= 1;
+    let Some(s) = watch_spanning(TournamentFighter::Ryu, Loadout::VIsm, true, 4, 30_000, 4, true, sparring_pad, enough) else { return };
     eprintln!("Custom Combos {} ({} from its plan step), hits in them {}", s.custom_combos, s.custom_combos_on_step, s.custom_hits);
     assert!(s.custom_combos_on_step >= 1, "Custom Combo started from its game plan step");
     assert!(s.custom_hits >= 1, "its chains land hits");

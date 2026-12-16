@@ -977,14 +977,15 @@ fn sf5_critical_art_and_ex_pay_their_actual_native_costs() {
 #[test]
 fn sf5_defence_uses_real_blockstun_and_ce_shift_evades_actual_contact() {
     let style = Style::ce(TournamentFighter::Birdie, Loadout::Skill1Trigger1);
-    // Windows of 40,000 frames (spans), up to eight, until a V-Reversal is
-    // in hand: one is rare here (a single window has often had none), and
-    // since PS1 (#387) the first falls in the seventh window.
+    // Windows of 40,000 frames (spans), up to twenty-four, until a
+    // V-Reversal is in hand: one is rare here (a single window has often had
+    // none); since PS1 (#387) the first fell in the seventh window, and
+    // since Very Hard mixes near chance (PS1) in the twelfth.
     let Some(guard) = watch_spanning(
         style,
         1,
         40_000,
-        8,
+        24,
         Trial {
             fill_v: true,
             meter: Some(0),
@@ -1000,11 +1001,15 @@ fn sf5_defence_uses_real_blockstun_and_ce_shift_evades_actual_contact() {
         "V-Reversal leaves real blockstun and spends48V: {guard:?}"
     );
     // A shift comes rarely: 40,000 frames saw one, and none once the wall's
-    // pushback (#373) moved the fights; 160,000 see several.
-    let Some(shift) = watch(
+    // pushback (#373) moved the fights; 160,000 see several. Windows of
+    // 160,000 frames (spans), up to four, until a CE Shift that evades
+    // actual contact is in hand: since Very Hard mixes near chance (PS1,
+    // #387) a window of 40,000 can hold none.
+    let Some(shift) = watch_spanning(
         style,
         1,
         160_000,
+        4,
         Trial {
             fill_v: true,
             meter: Some(0),
@@ -1012,6 +1017,7 @@ fn sf5_defence_uses_real_blockstun_and_ce_shift_evades_actual_contact() {
             setup: Some(projectile_scene),
             ..Trial::default()
         },
+        |s| s.shifts >= 1 && s.shift_evades >= 1,
     ) else {
         return;
     };
