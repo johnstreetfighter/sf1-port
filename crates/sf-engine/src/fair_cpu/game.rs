@@ -619,6 +619,9 @@ pub(super) struct ResetWait {
     pub cut: u32,
     pub facing_right: bool,
     pub hit: bool,
+    /// A low gone on: it walks in to where his seen slide carries him, a
+    /// frame at a time, and presses once he is in its reach.
+    pub aiming: bool,
 }
 
 /// A route being entered: which one, where it is in its script, where it
@@ -1211,7 +1214,7 @@ crate::canonical::canonical_struct!(RouteRun, "FairCpuRouteRun.v2", {
     fighter, revision, loadout, index, walk, at, stop, facing_right, hit, guarded, reset,
 });
 crate::canonical::canonical_struct!(Reset, "FairCpuReset.v1", { kind, free, ahead, gap });
-crate::canonical::canonical_struct!(ResetWait, "FairCpuResetWait.v1", { reset, cut, facing_right, hit });
+crate::canonical::canonical_struct!(ResetWait, "FairCpuResetWait.v2", { reset, cut, facing_right, hit, aiming });
 crate::canonical::canonical_enum!(ResetKind, "FairCpuResetKind.v1"; Throw => 0, Low => 1, Bait => 2);
 crate::canonical::canonical_enum!(Outcome, "FairCpuOutcome.v1"; Hit => 0, Guard => 1, Whiff => 2, Jumped => 3, Nothing => 4);
 

@@ -121,6 +121,11 @@ const RESET_LOW_LEAD: usize = 3;
 /// reactions), so the gap it sees as he comes out of one runs that much
 /// short of the one its kick meets (#373).
 const RESET_LOW_INSIDE: i16 = 10;
+/// The fewest frames an opponent's slide in a hit reaction is paced over,
+/// and the most it looks back for its start, for a low reset's aim
+/// ([`FairCpu::slide_ahead`]).
+const SLIDE_SEEN: u32 = 8;
+const SLIDE_BACK: u32 = 30;
 
 /// Pad bits: the stick (right, left, down, up) and the six buttons.
 pub const RIGHT: u16 = 1;
@@ -2118,24 +2123,21 @@ impl FairCpu {
                 self.reset_wait = None;
                 self.route_outcome = Some(game::Outcome::Hit);
                 self.plan = Plan::default();
+            } else if wait.aiming {
+                self.aim_low(step, view, wait, since);
             } else if go || since >= u32::from(wait.reset.free) {
                 self.reset_wait = None;
                 self.route_outcome = Some(if wait.hit { game::Outcome::Hit } else { game::Outcome::Nothing });
-                if go && wait.reset.kind != ResetKind::Bait {
-                    // The book's gap is where the cut leaves him from the
-                    // route's own start. Begun from farther (its view of his
-                    // last knockback late, or the wall's pushback, #373,
-                    // putting it back), he is farther, past a low's short
-                    // reach: a low walks in from where it feels its fighter
-                    // and sees him, never less than the book says. A
-                    // throw's reach covers the difference, and walking
-                    // farther only makes it late.
-                    let gap = match wait.reset.kind {
-                        ResetKind::Low => wait.reset.gap.max(self.felt(step, view).gap()),
-                        _ => wait.reset.gap,
-                    };
-                    let reset = game::Reset { gap, ..wait.reset };
-                    let pads = self.reset_pads(reset, if wait.facing_right { RIGHT } else { LEFT }, since as usize);
+                if go && wait.reset.kind == ResetKind::Low {
+                    // A low aims where it sees him go (below): from the gap
+                    // it feels between its fighter and him, never the book's
+                    // (begun from farther, the wall's pushback putting it
+                    // back, #373, he is farther), plus the slide it sees him
+                    // in.
+                    wait.aiming = true;
+                    self.aim_low(step, view, wait, since);
+                } else if go && wait.reset.kind != ResetKind::Bait {
+                    let pads = self.reset_pads(wait.reset, if wait.facing_right { RIGHT } else { LEFT }, since as usize);
                     self.settle = step + pads.len() as u32;
                     self.plan = Plan::of(PlanKind::Act, &pads);
                 }
@@ -2310,7 +2312,7 @@ impl FairCpu {
                 if let Some(reset) = run.reset {
                     // Still while it waits, to his first free frame at most.
                     let wait = usize::from(reset.free);
-                    self.reset_wait = Some(game::ResetWait { reset, cut: step, facing_right: run.facing_right(), hit: false });
+                    self.reset_wait = Some(game::ResetWait { reset, cut: step, facing_right: run.facing_right(), hit: false, aiming: false });
                     self.route_outcome = None;
                     self.last_normal = None;
                     self.plan = if reset.kind == ResetKind::Bait { self.bait_plan(reset, step) } else { Plan::of(PlanKind::Act, &vec![0; wait][..wait - 1]) };
@@ -2479,6 +2481,67 @@ impl FairCpu {
             ResetKind::Bait => pads.clear(),
         }
         pads
+    }
+
+    /// A low reset gone on, `since` frames after its cut (SC10, `#202`;
+    /// PS1, `#387`): this frame's pad. The book's gap to him is where a
+    /// route cut from its own spacing leaves him; from another spacing his
+    /// hit reaction slides him further or less far. So it aims by what it
+    /// sees: his gap from its own fighter as it feels him now, plus the
+    /// slide its view shows him in carried on to his first free frame
+    /// ([`FairCpu::slide_ahead`]). It walks in while he is out of its
+    /// crouching kick's reach, and presses once he is in it and no earlier
+    /// than the book's timing (so the low meets him as he comes out of his
+    /// reaction); past [`PLAN_CAP`] frames from its own free frame it lets
+    /// the low go.
+    fn aim_low(&mut self, step: u32, view: Percept, wait: game::ResetWait, since: u32) {
+        let fwd = if wait.facing_right { RIGHT } else { LEFT };
+        let free = u32::from(wait.reset.free);
+        let free_from = u32::from(wait.reset.free.saturating_sub(wait.reset.ahead));
+        if since >= free_from + PLAN_CAP as u32 {
+            self.reset_wait = None;
+            self.plan = Plan::default();
+            return;
+        }
+        let reach = self.reach[1][3] - 4;
+        let gap = self.felt(step, view).gap() + self.slide_ahead(view, wait.cut + free);
+        let pads: &[u16] = if gap <= reach && since + RESET_LOW_LEAD as u32 >= free {
+            self.reset_wait = None;
+            &[DOWN, DOWN | button(3), DOWN | button(3), DOWN | button(3), DOWN, 0]
+        } else {
+            self.reset_wait = Some(wait);
+            if gap > reach { &[fwd] } else { &[0] }
+        };
+        self.settle = step + pads.len() as u32;
+        self.plan = Plan::of(PlanKind::Act, pads);
+    }
+
+    /// How much further off than `view` shows him its opponent will be by
+    /// step `until`, as far as his seen slide says: in a hit reaction on the
+    /// view, moving away from it since the last frame it saw him out of one
+    /// (on the stage, the screen's scroll taken out, looking back at most
+    /// [`SLIDE_BACK`] frames), his pace since then carried on from the view
+    /// to `until`. A hit reaction slides him in steps, so the pace is taken
+    /// over at least [`SLIDE_SEEN`] frames. Nothing for anything else.
+    fn slide_ahead(&self, view: Percept, until: u32) -> i16 {
+        if !view.foe.reacting() {
+            return 0;
+        }
+        let mut back = None;
+        for frames in 1..=SLIDE_BACK {
+            let Some(was) = self.seen(view.frame.saturating_sub(frames)).filter(|was| was.fighting) else { break };
+            back = Some((was, frames));
+            if !was.foe.reacting() {
+                break;
+            }
+        }
+        let Some((back, frames)) = back else { return 0 };
+        let moved = i32::from((view.foe.x + view.camera) - (back.foe.x + back.camera)) * i32::from(view.toward());
+        if moved <= 0 {
+            return 0;
+        }
+        let ahead = i32::try_from(until.saturating_sub(view.frame)).unwrap_or(0);
+        (moved * ahead / frames.max(SLIDE_SEEN) as i32).min(i32::from(i16::MAX)) as i16
     }
 
     /// A bait's guard, from the frame its route is cut: held past his
@@ -7311,7 +7374,7 @@ mod tests {
         held.bait_until = 500;
         assert_ne!(hash(&held), hash(&planned));
         let mut waiting = planned;
-        waiting.reset_wait = Some(game::ResetWait { reset: game::Reset { kind: ResetKind::Low, free: 20, ahead: 3, gap: 60 }, cut: 90, facing_right: true, hit: false });
+        waiting.reset_wait = Some(game::ResetWait { reset: game::Reset { kind: ResetKind::Low, free: 20, ahead: 3, gap: 60 }, cut: 90, facing_right: true, hit: false, aiming: false });
         assert_ne!(hash(&waiting), hash(&planned));
         let mut seen_hit = waiting;
         seen_hit.reset_wait.as_mut().unwrap().hit = true;
@@ -8343,7 +8406,7 @@ mod tests {
                         let run = cpu.game;
                         let expected_route_pad = route.pad().unwrap();
                         if reset_phase {
-                            cpu.reset_wait = Some(game::ResetWait { reset, cut: 95, facing_right: true, hit: false });
+                            cpu.reset_wait = Some(game::ResetWait { reset, cut: 95, facing_right: true, hit: false, aiming: false });
                             cpu.plan = cpu.bait_plan(reset, 95);
                         } else {
                             cpu.route = Some(route);
