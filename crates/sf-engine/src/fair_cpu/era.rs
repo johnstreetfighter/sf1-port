@@ -655,6 +655,21 @@ impl Tactics {
     /// release that input only while it could spend our own Drive. Other
     /// levels, Ryu and human pads keep their native commands unchanged.
     pub(super) fn sf6_keep_meter(self, mut pad: u16, facing_left: bool) -> u16 {
+        if self.sf6.is_some() {
+            // Two punches or two kicks together are an Overdrive special's
+            // press, which spends Drive: a route its book proved without
+            // that spend (its proof read none) keeps its lighter special.
+            // The higher of the pair is released; mixed pairs (a throw, a
+            // parry, an impact) are left alone.
+            let buttons = pad >> 4;
+            for group in [0, 3] {
+                let held = (buttons >> group) & 7;
+                if held.count_ones() >= 2 {
+                    let top = 15 - held.leading_zeros() as u16;
+                    pad &= !(1 << (4 + group + top));
+                }
+            }
+        }
         let Some(sf6) = self.sf6.filter(|kit| kit.keep_cancel_rush) else { return pad };
         if !self.control.cancel || self.control.airborne || self.control.blockstun { return pad }
         let forward = if facing_left { LEFT } else { RIGHT };
