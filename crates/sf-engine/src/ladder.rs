@@ -152,6 +152,37 @@ pub fn schedule(versions: usize, pairings: &[[TournamentFighter; 2]], rounds: u3
     out
 }
 
+/// Every match of `rounds` rounds in which each of `candidates` plays
+/// `subject` against `field` playing each of `opponents` (CA6, `#375`):
+/// one fighter's numbers are tuned and rated against a fixed field. Each
+/// match is played both ways round, the candidate once on each side, and
+/// every candidate plays the same seeds, so they differ only by their
+/// numbers.
+pub fn subject_schedule(subject: TournamentFighter, opponents: &[TournamentFighter], candidates: &[usize], field: usize, rounds: u32, seed: u64) -> Vec<Slot> {
+    let mut out = Vec::new();
+    for round in 0..rounds {
+        for (p, &other) in opponents.iter().enumerate() {
+            let seed = mix(mix(mix(seed) ^ u64::from(round)) ^ (p as u64) << 32);
+            for &c in candidates {
+                out.push(Slot { versions: [c, field], fighters: [subject, other], seed });
+                out.push(Slot { versions: [field, c], fighters: [other, subject], seed });
+            }
+        }
+    }
+    out
+}
+
+/// Each version's score from 0 to 1 and matches played, over `games`.
+pub fn scores(versions: usize, games: &[Game]) -> Vec<(f64, usize)> {
+    let mut out = vec![(0.0, 0); versions];
+    for g in games {
+        let [a, b] = g.versions;
+        out[a] = (out[a].0 + g.score, out[a].1 + 1);
+        out[b] = (out[b].0 + 1.0 - g.score, out[b].1 + 1);
+    }
+    out.into_iter().map(|(won, played)| (won / played.max(1) as f64, played)).collect()
+}
+
 /// One match's result: the versions on each side and Player 1's score (1
 /// won, 0.5 drawn or not ended, 0 lost).
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -409,6 +440,28 @@ mod tests {
         assert_eq!(seeds.len(), slots.len() / 2, "each pairing of each round has a seed of its own");
         assert_eq!(schedule(3, &set, 2, 7), slots, "the same seed, the same schedule");
         assert_ne!(schedule(3, &set, 2, 8)[0].seed, slots[0].seed);
+    }
+
+    #[test]
+    fn a_subject_schedule_plays_one_fighter_for_every_candidate_on_shared_seeds() {
+        use TournamentFighter::*;
+        let others: Vec<TournamentFighter> = TournamentFighter::ALL.into_iter().filter(|&f| f != Ryu).collect();
+        let slots = subject_schedule(Ryu, &others, &[1, 2, 3], 0, 2, 9);
+        assert_eq!(slots.len(), 2 * 11 * 3 * 2, "rounds x opponents x candidates x sides");
+        for s in &slots {
+            let side = s.versions.iter().position(|&v| v != 0).expect("a candidate");
+            assert_eq!(s.fighters[side], Ryu, "the candidate always plays the subject");
+            assert_eq!(s.versions[1 - side], 0, "against the field");
+        }
+        // Every candidate meets each opponent on the same seed, once each side.
+        for chunk in slots.chunks(6) {
+            assert!(chunk.iter().all(|s| s.seed == chunk[0].seed && s.fighters.contains(&chunk[0].fighters[1])));
+            assert_eq!(chunk.iter().filter(|s| s.versions[0] == 0).count(), 3);
+        }
+        assert_eq!(subject_schedule(Ryu, &others, &[1, 2, 3], 0, 2, 9), slots);
+        assert_ne!(subject_schedule(Ryu, &others, &[1, 2, 3], 0, 2, 10)[0].seed, slots[0].seed);
+        let scored = scores(3, &[Game { versions: [1, 0], score: 1.0 }, Game { versions: [0, 1], score: 0.5 }, Game { versions: [2, 0], score: 0.0 }]);
+        assert_eq!(scored, vec![(0.5, 3), (0.75, 2), (0.0, 1)]);
     }
 
     #[test]

@@ -55,7 +55,8 @@ fn a_versions_own_numbers_reach_its_matches() {
 }
 
 /// Every version checked in under `tools/ladder` loads, and the league and
-/// each candidate can all meet.
+/// each candidate can all meet, and so can each fighter's tuned levels and
+/// their field (`tuned/<fighter>`, CA6).
 #[test]
 fn the_checked_in_league_and_candidates_load_and_can_meet() {
     let read = |dir: &str| -> Vec<Version> {
@@ -71,4 +72,46 @@ fn the_checked_in_league_and_candidates_load_and_can_meet() {
         all.push(candidate);
         sf_engine::ladder::check(&all).unwrap();
     }
+    // A fighter's tuned levels (CA6) meet each other and their field.
+    let tuned = Path::new("../../tools/ladder/tuned");
+    if tuned.is_dir() {
+        for fighter in std::fs::read_dir(tuned).unwrap() {
+            let dir = format!("tuned/{}", fighter.unwrap().file_name().to_string_lossy());
+            let versions = read(&dir);
+            assert!(versions.len() >= 2, "{dir}: a field and a version");
+            sf_engine::ladder::check(&versions).unwrap_or_else(|e| panic!("{dir}: {e}"));
+        }
+    }
+}
+
+/// CA6 (`#375`): a few generations of the tuner, Ryu against Ken (no art
+/// pack needed), give the same search on one thread and on four, and the
+/// search moves its knobs.
+#[test]
+fn the_tuner_repeats_its_search_on_any_number_of_threads() {
+    use sf_engine::fair_cpu::{Level, Tuning};
+    use sf_engine::ladder::{scores, subject_schedule};
+    use sf_engine::tuner::{elo_of, generation_seed, Cmaes, Goal, KnobSpace};
+    let Some((rom, data)) = rom() else { return };
+    let search = |threads: usize| {
+        let space = KnobSpace::new(Tuning::of(Level::from_difficulty(4)));
+        let start = space.start();
+        let mut es = Cmaes::new(start.clone(), 0.1, Some(4), 21);
+        let field = Version { name: "field".into(), ..Version::shipped(4) };
+        for g in 0..2 {
+            let xs = es.ask();
+            let mut versions = vec![field.clone()];
+            versions.extend(xs.iter().enumerate().map(|(i, x)| Version { name: format!("c{i}"), knobs: space.changed(&space.tuning(x)), ..Version::shipped(4) }));
+            let slots = subject_schedule(TournamentFighter::Ryu, &[TournamentFighter::Ken], &[1, 2, 3, 4], 0, 1, generation_seed(21, g));
+            let games = play(&rom, data.clone(), &versions, &slots, threads, &|_| {}).expect("the matches run");
+            let scored = scores(versions.len(), &games);
+            let fitness: Vec<f64> = xs.iter().enumerate().map(|(i, x)| Goal::Strongest.fitness(elo_of(scored[i + 1].0, scored[i + 1].1), x, &start)).collect();
+            es.tell(&fitness);
+        }
+        (es.mean().to_vec(), start)
+    };
+    let (one, start) = search(1);
+    let (four, _) = search(4);
+    assert_eq!(one, four, "one thread and four, the same search");
+    assert_ne!(one, start, "the search moved its knobs");
 }

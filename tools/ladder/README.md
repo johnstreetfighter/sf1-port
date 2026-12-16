@@ -111,3 +111,80 @@ very-hard-368 against very-hard: −68.1 ± 4.4, one-sided 95% lower bound
 −75.3, so it is not stronger. This is the result #368 aims for: slower
 reactions make a weaker, fairer Very Difficult. The candidate scored
 40.3% against today's Very Difficult and 65.0% against the old play.
+
+## Tuning one fighter (CA6, #375)
+
+The tuner (`sf_engine::tuner`, the `cpu_tune` example) moves all 120 of
+CA5's knobs by CMA-ES. Each candidate plays one fighter against a fixed
+field playing the other 11, both ways round, all of a generation on the
+same seeds. The result is written as a version, as ladder data: the
+shipped tables do not change (the maintainer, 2026-12-15; PS13 tunes the
+cast after the art and box reworks).
+
+```
+cargo run -p sf-host --release --example cpu_tune -- <out-folder> <name> <start.json> <field.json> <fighter> <generations> <rounds> <seed> <threads> [--target <elo> --pull <elo>] [--sigma <s>] [--lambda <n>]
+```
+
+- **Very Hard** is tuned as strong as it can be: the highest rating against
+  the field.
+- **Normal and Hard** are tuned to a target rating against the field, plus
+  `--pull` Elo for each whole range the knobs move on average (root mean
+  square) from the level's shipped values (the maintainer, 2026-12-16).
+  The targets put Easy (untuned, the floor), Normal, Hard and the tuned
+  Very Hard on even steps.
+- A candidate outside a knob's range plays the nearest value inside it and
+  costs 1,000 Elo for each whole range, squared, it was out.
+
+To rate a tuning on seeds of its own, give `cpu_ladder` the subject and the
+field:
+
+```
+cargo run -p sf-host --release --example cpu_ladder -- ryu.txt 40 424242 14 --subject Ryu --field field-very-hard-368 --compare ryu-very-hard-tuned very-hard-368 tools/ladder/tuned/ryu
+```
+
+`tuned/<fighter>/` holds a fighter's field, his untuned levels and his
+tuned ones; the field is named apart from the levels so they can meet.
+
+### Ryu, SF1+, at #368's delays (2026-12-16)
+
+The field is today's Very Hard at #368's 15/24. Each level plays at #368's
+delays: Easy 27/32, Normal 19/29, Hard 15/26, Very Hard 15/24.
+
+- **Very Hard:** 300 generations of 36 candidates, 88 matches each (seed
+  3751), about 52 minutes on 12 threads.
+- **Normal and Hard:** 150 generations each, side by side on 8 threads
+  each, about 45 minutes, `--pull 100`. Their targets were even thirds from
+  Easy (−331.5) to the tuned Very Hard (+504.0) in the first held-out
+  rating (seed 90017, 30 rounds): Normal −53, Hard +225.5.
+
+Held-out rating, seed 424242, 40 rounds (880 matches a version):
+
+| version | rating | ±se | score |
+|---|---:|---:|---:|
+| ryu-very-hard-tuned | +439.4 | 22.3 | 93.0% |
+| ryu-hard-tuned | +220.9 | 14.1 | 78.3% |
+| very-hard-368 | +37.8 | 11.7 | 55.5% |
+| field-very-hard-368 | 0.0 | 0.0 | 48.8% |
+| hard-368 | −6.2 | 11.7 | 49.1% |
+| ryu-normal-tuned | −76.4 | 12.0 | 39.1% |
+| normal-368 | −155.3 | 12.9 | 28.9% |
+| easy-368 | −306.8 | 16.5 | 14.3% |
+
+- **Very Hard is stronger:** ryu-very-hard-tuned against very-hard-368,
+  +401.6 ± 25.2, one-sided 95% lower bound +360.1. It holds against other
+  fields: against the league's shipped, aggressive and defensive Very
+  Hard (12/17), it beats the untuned Ryu by +309, +320 and +302 (±21).
+  Its biggest moves: execution, decision quality and anticipation at 100,
+  less pick noise, shorter walks, more use of what has worked.
+- **The steps are not yet even:** Easy to Normal 230.4, Normal to Hard
+  297.3, Hard to Very Hard 218.5. The targets came from the first, noisier
+  Very Hard rating (+504), and Normal landed 23 below its target. The
+  untuned levels' steps, for comparison: 151.5, 149.1, 44.0.
+- **The pull was weak:** Normal and Hard each moved about 0.2 of a range
+  on average (root mean square) from their shipped values, a cost of
+  20 Elo, less than one candidate's noise (88 matches, about ±40 Elo).
+
+**Next (the maintainer, 2026-12-16: refine once):** retarget Normal and
+Hard from both held-out ratings pooled, then continue each search from its
+tuned version with twice the matches a candidate, and rate again. See
+`docs/session-handoff.md`.

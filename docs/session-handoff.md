@@ -1,5 +1,52 @@
 # Project handoff
 
+- **CA6 in progress (2026-12-16), #375: the Fair CPU tuner, proven on Ryu SF1+ at #368's delays.** Committed on `main` locally, **not pushed**. The full two-pass suite has **not** been run on it. Only the touched tests have run: the `tuner::` and `ladder::` library tests and `tests/ladder.rs`.
+  - **What's built:**
+    - `crates/sf-engine/src/tuner.rs`: CMA-ES, `KnobSpace` over all 120 CA5 knobs, the goals, and Elo from a score.
+    - `ladder::subject_schedule` and `ladder::scores`.
+    - The `cpu_tune` example.
+    - `cpu_ladder --subject <fighter> --field <version>`.
+    - Ryu's versions in `tools/ladder/tuned/ryu/`, as ladder data. No shipped table changes (the maintainer, 2026-12-15).
+    - Method, commands and every result are in `tools/ladder/README.md`, "Tuning one fighter".
+  - **The maintainer's rulings:**
+    - Prove the tuner on one fighter, Ryu SF1+, and ship no tuned numbers (2026-12-15).
+    - Use #368's delays as ladder data: Very Hard 15/24, Hard 15/26, Normal 19/29, Easy 27/32. Main still ships 12/17.
+    - Even steps: Easy, untuned, is the floor, and Normal and Hard sit at even thirds up to the tuned Very Hard.
+    - Pull toward the shipped values (2026-12-16).
+  - **Results so far (held-out seed 424242):**
+    - The tuned Very Hard is **stronger**: +401.6 ± 25.2 over the untuned one, with a 95% lower bound of +360.1. It holds against three other Very Hard fields.
+    - **The steps are not yet even:** 230.4, 297.3 and 218.5.
+  - **Next, ruled "refine once" (2026-12-16).** Run on this machine; each run takes 1 to 2 hours, so run them in the background:
+    1. **Retarget from both held-out ratings pooled by inverse variance:**
+       - Very Hard: +504.0 ± 30.4 and +439.4 ± 22.3, pooled ≈ +462.0.
+       - Easy: −331.5 ± 20.1 and −306.8 ± 16.5, pooled ≈ −316.7.
+       - So the step is ≈ 259.6: **Normal −57.1, Hard +202.5.**
+    2. **Continue each search from its tuned version.** Use the tuned file as `<start.json>`, twice the matches a candidate (`<rounds>` 8) and a smaller step (`--sigma 0.04`). The pull is measured from the level's shipped values whatever the start. Run Hard and Normal side by side:
+       `cargo run -p sf-host --release --locked --example cpu_tune -- <out> ryu-hard-tuned tools/ladder/tuned/ryu/31-ryu-hard-tuned.json tools/ladder/tuned/ryu/00-field-very-hard-368.json Ryu 100 8 3762 8 --lambda 36 --sigma 0.04 --target 202.5 --pull 100`
+       `cargo run -p sf-host --release --locked --example cpu_tune -- <out> ryu-normal-tuned tools/ladder/tuned/ryu/21-ryu-normal-tuned.json tools/ladder/tuned/ryu/00-field-very-hard-368.json Ryu 100 8 3763 8 --lambda 36 --sigma 0.04 --target -57.1 --pull 100`
+    3. **Copy each result** over its file in `tools/ladder/tuned/ryu/`.
+    4. **Rate again on a new seed:** `cargo run -p sf-host --release --locked --example cpu_ladder -- ryu.txt 40 <new seed> 14 --subject Ryu --field field-very-hard-368 --compare ryu-very-hard-tuned very-hard-368 tools/ladder/tuned/ryu`.
+    5. **Report the steps as measured**, with standard errors, in the README's table and on #375.
+    6. **Run the full two-pass suite.** Expect baseline: 27 capture-only failures, nothing new.
+    7. **Ask the maintainer before pushing.**
+  - **Notes:**
+    - The CA5 `tuning.rs` doc still says winning values are written back into the tables. That is PS13's path, not this ticket's.
+    - Against the shipped and aggressive Very Hard fields, the tuned Ryu's result was identical (77.9%). Possibly the same seeds with knobs that rarely matter; not traced.
+- **CA4 fixes done (2026-12-16), #373, 747488d, pushed; the issue is left open for the maintainer.**
+  - **Fixed:** melee-only wall pushback, with Faithful 1987 bit-exact; no fireball combos into another; Retsu's SF6 236+LK; the SF6 dash reads only forward, neutral, forward; the Fair CPU's low resets.
+  - **Results:** the infinite check finds 0 loops (down from 207), and `known-loops.json` is empty. The full suite is at baseline.
+  - **New tickets:** #403 (the check missed corner Hadoken loops outside the SF4 family) and #435 (the combo searcher no longer refinds Bison's trial 4; its test skips it).
+- **Working rules for this run of tickets (from the maintainer):**
+  - Ask before every push and every issue close.
+  - Commit, push and use `gh` only as the repo owner's account, with its GitHub noreply address; make it the active `gh` account first.
+  - Audit every diff and message against the identity denylist.
+  - Never `--no-verify`.
+  - No cloud runs without a price and the maintainer's yes ($50 cap).
+  - Never commit ROMs or `tools/reference/local`.
+  - Pull before each ticket.
+  - Don't touch the `very-hard-368` branch.
+  - Take open questions to the maintainer.
+
 - **BC1 done (2026-12-13), [#27](https://github.com/johnstreetfighter/sf1-port/issues/27), fc3a8d0..834fa7a:** the 40-slot roster model (`RosterFighter`, `BonusChallenger` in `roster.rs`), the data bank widened to `0x10_0000..=0x37_ffff`, Arcade text in its own window at `0x38_0000`, and replay tag 3 for bonus fighters. Online play and stored replays stay tournament-only: a stored roster naming a challenger is refused. Challenger names are international, one name each (Gou, Dan, Nash, Haggar). Full suite on 164a33f passed (2,571 + 166). Still says "Gou Hibiki": the old `bonus.rs` list and a World Tour title.
 - **Also 2026-12-12/13:** #277's parked work is pushed as branch `wip/277` (f6fddc4, unreviewed, untested); the labelless style card prototype is pushed as `prototype/style-card-labelless` (#334, now built in BC2a #349). Posture references from the maintainer's own dumps go through cps2recomp (#335, research in `docs/research/later-sf-sprite-extraction-tools.md`).
 - **3.0 title done (2026-12-13), [#337](https://github.com/johnstreetfighter/sf1-port/issues/337), a391060:** SUPER behind the ROM logo and RISING under it on 3.x, with a 1-pixel gap cut at runtime, art in the art pack under `title/`. The 3.x Main Menu layout keeps clear of the frame and options. List-menu options are centred to the pixel (2.x too). Full suite passed (2,583 + 166).
