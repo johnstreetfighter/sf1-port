@@ -113,6 +113,8 @@ From the top:
    - When it's level, its style rules.
 
    The posture's strength scales with how big the lead is and how little time is left.
+
+   *(Built in PS2, #388; `fair_cpu/posture.rs`.)* The strength is the lead's share times the time's share, each a ramp between two tunable knobs; on a round that can decide the match it is taken to `posture_decider` percent (150) of that. The posture moves the style's range, aggression, risk, patience and pressure toward its own targets by its strength, so at full strength its numbers replace the style's; the style's other numbers stay. The same knobs at every level. Open for the maintainer: whether Superhuman takes a posture (`Level::takes_posture`), and which way match point shifts risk (built: the posture acts harder).
 2. **The style.** This is its home style, or the one the player picked.
 3. **Drift.** Within the style, the CPU leans toward what's been working against this opponent and away from what hasn't. It drifts back when that changes.
    - Drift has inertia: a change needs evidence over several exchanges and holds for a while.
