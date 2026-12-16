@@ -3119,28 +3119,40 @@ fn below_very_difficult_it_backs_off_after_its_levels_run_of_pressure_and_at_the
     // second guard still walk back a little). Counted
     // as frames it walks back while he is in reach, out of frames it is in
     // a guarded-attack or knockdown situation.
+    //
+    // Over four windows of the three starts, each start with its own random
+    // numbers (spans), the same windows at each level: one window's three
+    // fights read either level's share a few points off (PS1, `#387`: Easy's
+    // fell from about 20% to 15% in one, its pooled share about 20%).
     let back_share = |difficulty: u8| -> (u32, u32) {
-        let (mut back, mut pressing) = (0, 0);
-        for m in starts_at(true, difficulty) {
-            let mut m = m.clone();
-            for _ in 0..9_000 {
-                let v = seen(&m);
-                step(&mut m, D | away(&v), 0);
-                let v = seen(&m);
-                let judged = m.fair_cpu_situation();
-                if judged.is_some_and(|j| matches!(j.situation, Situation::ItWasBlocked | Situation::OpponentKnockedDown)) {
-                    pressing += 1;
-                    let (dirs, _) = cpu_pad(&m);
-                    if dirs & toward(&v) != 0 && gap(&v) < 80 {
-                        back += 1;
+        let starts = starts_at(true, difficulty);
+        let ((back, pressing), _) = span(
+            4,
+            (0, 0),
+            |window, (back, pressing): &mut (u32, u32)| {
+                for mut m in salted(&starts, window) {
+                    for _ in 0..9_000 {
+                        let v = seen(&m);
+                        step(&mut m, D | away(&v), 0);
+                        let v = seen(&m);
+                        let judged = m.fair_cpu_situation();
+                        if judged.is_some_and(|j| matches!(j.situation, Situation::ItWasBlocked | Situation::OpponentKnockedDown)) {
+                            *pressing += 1;
+                            let (dirs, _) = cpu_pad(&m);
+                            if dirs & toward(&v) != 0 && gap(&v) < 80 {
+                                *back += 1;
+                            }
+                        }
                     }
                 }
-            }
-        }
+            },
+            |_| false,
+        );
         (back, pressing)
     };
     let easy = back_share(1);
     let top = back_share(4);
+    eprintln!("walked back under pressure: Easy {easy:?}, Very Difficult {top:?}");
     if !roms_present() {
         return;
     }
