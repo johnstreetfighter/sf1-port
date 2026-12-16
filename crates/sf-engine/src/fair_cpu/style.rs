@@ -18,13 +18,15 @@
 //! - **pressure:** how many pressure plans it takes in a row, and how much
 //!   a pressure plan scores;
 //! - **focus:** the event it watches for at its fast delay when no game
-//!   plan step names one ([`super::focus`]); `None` keeps the situation's.
+//!   plan step names one ([`super::focus`]); `None` keeps the situation's;
+//! - **plan_swing:** how many percent above 100 a number is for each point
+//!   it adds to a game plan's score (below): 4 in every style.
 //!
 //! **How they enter.** [`StyleNumbers::tune`] scales the level's numbers:
 //! each knob a style touches is multiplied by its percent (or by 200 minus
 //! it, for the knobs that pull the other way) and divided by 100, so 100 is
 //! exactly the number it was. [`StyleNumbers::plan_bonus`] adds to a game
-//! plan's score a point for every [`PLAN_SWING`] percent a number is above
+//! plan's score a point for every `plan_swing` percent a number is above
 //! 100 (and takes one away below), for each kind of thing the plan does.
 //!
 //! **HOME** is every number at 100, range 0 and no focus of its own: the
@@ -199,11 +201,10 @@ styles! {
     pressure: u16 =            [ 100,  100,  100,  100,  100,  100] in 0..=200;
     /// What it watches for when no game plan step names a focus.
     focus: Option<Focus> =     [None, ATTACK, JUMP, WHIFF, JUMP, WALK_IN] in 0..=6;
+    /// Percent of a style number above 100 that adds one point to a game
+    /// plan's score, for each kind of thing the plan does.
+    plan_swing: u16 =          [   4,    4,    4,    4,    4,    4] in 1..=50;
 }
-
-/// Percent of a style number above 100 that adds one point to a game
-/// plan's score, for each kind of thing the plan does.
-pub const PLAN_SWING: i32 = 4;
 
 /// A fighter's own adjustment to one number of one style: where tuning
 /// needs it, `knob` (a [`STYLE_KNOBS`] name) takes `value` for `fighter`
@@ -295,9 +296,10 @@ impl StyleNumbers {
     /// What this style adds to `plan`'s score: for a plan that presses
     /// (after a guarded attack, on a knocked-down or cornered opponent),
     /// throws, fires a projectile or jumps in, a point for each
-    /// [`PLAN_SWING`] percent its number for that is above 100.
+    /// `plan_swing` percent its number for that is above 100.
     pub(super) fn plan_bonus(&self, plan: &GamePlan) -> i32 {
-        let lean = |percent: u16| (i32::from(percent) - 100) / PLAN_SWING;
+        let swing = i32::from(self.plan_swing.max(1));
+        let lean = |percent: u16| (i32::from(percent) - 100) / swing;
         let does = |f: fn(Act) -> bool| plan.steps.iter().any(|step| f(step.act));
         let mut bonus = 0;
         if plan.pressure() {
@@ -452,7 +454,7 @@ mod tests {
         assert_eq!(t.throw, base.throw, "a number left at 100 leaves its knobs");
         let plans = super::super::game::plans(Some(TournamentFighter::Ryu), Some(crate::era::EraFamily::Sf6));
         let pressing = plans.iter().find(|p| p.pressure()).expect("a pressure plan");
-        assert_eq!(rush.plan_bonus(pressing), 40 / PLAN_SWING);
+        assert_eq!(rush.plan_bonus(pressing), 40 / i32::from(rush.plan_swing));
         let mut zoning = StyleNumbers::of(PlayStyle::Home);
         zoning.projectile = 60;
         let shooting = plans.iter().find(|p| p.steps.iter().any(|s| matches!(s.act, Act::Shot))).expect("a projectile plan");

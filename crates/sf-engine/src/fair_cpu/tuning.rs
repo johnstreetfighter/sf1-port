@@ -170,6 +170,14 @@ table! {
     reset_bait: i32 = [30, 30, 30, 30] in 0..=100;
     /// The farthest gap a bait reset is held from.
     bait_near: i16 = [80, 80, 80, 80] in 0..=160;
+    /// Pixels inside its crouching short's reach a low reset walks in to,
+    /// and presses within.
+    low_reset_margin: i16 = [4, 4, 4, 4] in 0..=20;
+    /// A low reset's aim at his slide in a hit reaction: the fewest frames
+    /// the slide is paced over (it slides in steps), and the most it looks
+    /// back for the slide's start (its view holds 40 frames).
+    slide_seen: u32 = [8, 8, 8, 8] in 1..=30;
+    slide_back: u32 = [30, 30, 30, 30] in 1..=39;
     /// It repeats a game plan that keeps working; else it puts variety
     /// first.
     leans_on_what_works: bool = [false, false, true, true] in 0..=1;

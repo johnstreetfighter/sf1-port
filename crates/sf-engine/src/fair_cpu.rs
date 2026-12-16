@@ -76,7 +76,7 @@ pub use game::{EraAct, Judged, ResetKind, Situation};
 pub use habit::{GrabAnswer, GuardAnswer, Habits, JumpFrom, RiseAnswer, ShotAnswer, Spot};
 pub use mix::{GuessPoint, MixKind, OwnChoices, MIX_KEPT};
 use era::Tactics;
-pub use style::{Adjustment, PlayStyle, StyleKnob, StyleNumbers, ADJUSTMENTS, PLAN_SWING, STYLE_KNOBS};
+pub use style::{Adjustment, PlayStyle, StyleKnob, StyleNumbers, ADJUSTMENTS, STYLE_KNOBS};
 pub use tuning::{Knob, KnobValue, Tuning, KNOBS};
 
 use crate::config::{CoreToggles, RulesetPreset};
@@ -115,17 +115,15 @@ pub const LONG_ROUTE: u8 = 5;
 /// comes out of his hit reaction.
 const RESET_THROW_GAP: i16 = 36;
 const RESET_LOW_LEAD: usize = 3;
-/// How far inside its crouching short's reach a low reset walks. The near
-/// edge of his hurtbox stands up to 10 px nearer in a hit reaction than
-/// when he stands (Ryu SF6: 2 px from his centre standing, 4 to 12 in his
-/// reactions), so the gap it sees as he comes out of one runs that much
-/// short of the one its kick meets (#373).
+/// How far inside its crouching short's reach a low reset's walk from the
+/// book's gap runs at least, as [`FairCpu::reset_pads`] lays it out to see
+/// whether the reset fits (its live aim, [`FairCpu::aim_low`], walks to
+/// [`Tuning::low_reset_margin`] inside, and the book walk takes that margin
+/// where it is the larger). The near edge of his hurtbox stands up to
+/// 10 px nearer in a hit reaction than when he stands (Ryu SF6: 2 px from
+/// his centre standing, 4 to 12 in his reactions), so the gap it sees as he
+/// comes out of one runs that much short of the one its kick meets (#373).
 const RESET_LOW_INSIDE: i16 = 10;
-/// The fewest frames an opponent's slide in a hit reaction is paced over,
-/// and the most it looks back for its start, for a low reset's aim
-/// ([`FairCpu::slide_ahead`]).
-const SLIDE_SEEN: u32 = 8;
-const SLIDE_BACK: u32 = 30;
 
 /// Pad bits: the stick (right, left, down, up) and the six buttons.
 pub const RIGHT: u16 = 1;
@@ -2152,7 +2150,7 @@ impl FairCpu {
                 self.route_outcome = Some(game::Outcome::Hit);
                 self.plan = Plan::default();
             } else if wait.aiming {
-                self.aim_low(step, view, wait, since);
+                self.aim_low(step, view, wait, since, &ctx.tune);
             } else if go || since >= u32::from(wait.reset.free) {
                 self.reset_wait = None;
                 self.route_outcome = Some(if wait.hit { game::Outcome::Hit } else { game::Outcome::Nothing });
@@ -2163,9 +2161,9 @@ impl FairCpu {
                     // back, #373, he is farther), plus the slide it sees him
                     // in.
                     wait.aiming = true;
-                    self.aim_low(step, view, wait, since);
+                    self.aim_low(step, view, wait, since, &ctx.tune);
                 } else if go && wait.reset.kind != ResetKind::Bait {
-                    let pads = self.reset_pads(wait.reset, if wait.facing_right { RIGHT } else { LEFT }, since as usize);
+                    let pads = self.reset_pads(wait.reset, if wait.facing_right { RIGHT } else { LEFT }, since as usize, &ctx.tune);
                     self.settle = step + pads.len() as u32;
                     self.plan = Plan::of(PlanKind::Act, &pads);
                 }
@@ -2460,7 +2458,7 @@ impl FairCpu {
         }
         let cut = *cuts[self.rng.below(cuts.len() as u32) as usize];
         let reset = |kind| game::Reset { kind, free: cut.free, ahead: cut.ahead, gap: cut.gap };
-        let fits = |kind| self.reset_pads(reset(kind), 0, 0).len() <= PLAN_CAP;
+        let fits = |kind| self.reset_pads(reset(kind), 0, 0, &ctx.tune).len() <= PLAN_CAP;
         let weights = [
             (ResetKind::Throw, if (!ctx.baseline_rules() || ctx.throws) && fits(ResetKind::Throw) { (ctx.tune.reset_throw + lean.throw).max(0) } else { 0 }),
             (ResetKind::Low, if fits(ResetKind::Low) { (ctx.tune.reset_low + lean.low).max(0) } else { 0 }),
@@ -2488,7 +2486,7 @@ impl FairCpu {
     /// `from` is the frame after the cut the pads begin on: a reset that
     /// goes on later than its fighter is free walks in from then, its press
     /// kept no earlier than the book's timing.
-    fn reset_pads(&self, reset: game::Reset, fwd: u16, from: usize) -> Vec<u16> {
+    fn reset_pads(&self, reset: game::Reset, fwd: u16, from: usize, tune: &Tuning) -> Vec<u16> {
         let free = usize::from(reset.free).saturating_sub(from);
         let mut pads = vec![0u16; usize::from(reset.free.saturating_sub(reset.ahead)).saturating_sub(from)];
         match reset.kind {
@@ -2501,7 +2499,7 @@ impl FairCpu {
                 pads.extend([fwd | button(2), fwd | button(2), 0]);
             }
             ResetKind::Low => {
-                let walk = (reset.gap - (self.reach[1][3] - RESET_LOW_INSIDE)).max(0) as usize;
+                let walk = (reset.gap - (self.reach[1][3] - RESET_LOW_INSIDE.max(tune.low_reset_margin))).max(0) as usize;
                 pads.extend(std::iter::repeat_n(fwd, walk.div_ceil(2)));
                 pads.resize(pads.len().max(free.saturating_sub(RESET_LOW_LEAD)), 0);
                 pads.extend([DOWN, DOWN | button(3), DOWN | button(3), DOWN | button(3), DOWN, 0]);
@@ -2518,11 +2516,11 @@ impl FairCpu {
     /// sees: his gap from its own fighter as it feels him now, plus the
     /// slide its view shows him in carried on to his first free frame
     /// ([`FairCpu::slide_ahead`]). It walks in while he is out of its
-    /// crouching kick's reach, and presses once he is in it and no earlier
+    /// crouching kick's reach (less [`Tuning::low_reset_margin`]), and presses once he is in it and no earlier
     /// than the book's timing (so the low meets him as he comes out of his
     /// reaction); past [`PLAN_CAP`] frames from its own free frame it lets
     /// the low go.
-    fn aim_low(&mut self, step: u32, view: Percept, wait: game::ResetWait, since: u32) {
+    fn aim_low(&mut self, step: u32, view: Percept, wait: game::ResetWait, since: u32, tune: &Tuning) {
         let fwd = if wait.facing_right { RIGHT } else { LEFT };
         let free = u32::from(wait.reset.free);
         let free_from = u32::from(wait.reset.free.saturating_sub(wait.reset.ahead));
@@ -2531,8 +2529,8 @@ impl FairCpu {
             self.plan = Plan::default();
             return;
         }
-        let reach = self.reach[1][3] - 4;
-        let gap = self.felt(step, view).gap() + self.slide_ahead(view, wait.cut + free);
+        let reach = self.reach[1][3] - tune.low_reset_margin;
+        let gap = self.felt(step, view).gap() + self.slide_ahead(view, wait.cut + free, tune);
         let pads: &[u16] = if gap <= reach && since + RESET_LOW_LEAD as u32 >= free {
             self.reset_wait = None;
             &[DOWN, DOWN | button(3), DOWN | button(3), DOWN | button(3), DOWN, 0]
@@ -2548,15 +2546,15 @@ impl FairCpu {
     /// step `until`, as far as his seen slide says: in a hit reaction on the
     /// view, moving away from it since the last frame it saw him out of one
     /// (on the stage, the screen's scroll taken out, looking back at most
-    /// [`SLIDE_BACK`] frames), his pace since then carried on from the view
+    /// [`Tuning::slide_back`] frames), his pace since then carried on from the view
     /// to `until`. A hit reaction slides him in steps, so the pace is taken
-    /// over at least [`SLIDE_SEEN`] frames. Nothing for anything else.
-    fn slide_ahead(&self, view: Percept, until: u32) -> i16 {
+    /// over at least [`Tuning::slide_seen`] frames. Nothing for anything else.
+    fn slide_ahead(&self, view: Percept, until: u32, tune: &Tuning) -> i16 {
         if !view.foe.reacting() {
             return 0;
         }
         let mut back = None;
-        for frames in 1..=SLIDE_BACK {
+        for frames in 1..=tune.slide_back {
             let Some(was) = self.seen(view.frame.saturating_sub(frames)).filter(|was| was.fighting) else { break };
             back = Some((was, frames));
             if !was.foe.reacting() {
@@ -2569,7 +2567,7 @@ impl FairCpu {
             return 0;
         }
         let ahead = i32::try_from(until.saturating_sub(view.frame)).unwrap_or(0);
-        (moved * ahead / frames.max(SLIDE_SEEN) as i32).min(i32::from(i16::MAX)) as i16
+        (moved * ahead / frames.max(tune.slide_seen) as i32).min(i32::from(i16::MAX)) as i16
     }
 
     /// A bait's guard, from the frame its route is cut: held past his
@@ -7481,8 +7479,8 @@ mod tests {
         let wait = usize::from(reset.free - reset.ahead);
         // Seen to hit by its first free frame, its pads go on from there as
         // they were planned from the cut.
-        let want = &cpu.reset_pads(reset, RIGHT, 0)[wait..];
-        assert_eq!(cpu.reset_pads(reset, RIGHT, wait), want);
+        let want = &cpu.reset_pads(reset, RIGHT, 0, &Tuning::of(Level::VeryHard))[wait..];
+        assert_eq!(cpu.reset_pads(reset, RIGHT, wait, &Tuning::of(Level::VeryHard)), want);
         assert_eq!(&hit[..want.len()], want, "after a hit: {reset:?}");
         assert!(want.contains(&(RIGHT | button(2))));
         assert!(!missed[..want.len()].contains(&(RIGHT | button(2))), "after nothing: the reset's throw went in: {missed:?}");
