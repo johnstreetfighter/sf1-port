@@ -316,29 +316,35 @@ fn pooled_guesses(level: u8, windows: u64) -> Option<Guesses> {
 /// The mixing of each level at each guessing point, window by window and
 /// pooled, over every choice and over its free choices (the exploit's
 /// repeats left out, the maintainer's ruling "exclude exploit repeats"),
-/// with its free and exempt counts: the record for a change to the mixing (`cargo test --profile
-/// suite --test play_styles mixing_report -- --ignored --nocapture`).
+/// with its free and exempt counts, and over the pairs in a row whose two
+/// choices were both free: the record for a change to the mixing (`cargo
+/// test --profile suite --test play_styles mixing_report -- --ignored
+/// --nocapture`; `MIX_WINDOWS` sets the windows, `MIX_LEVELS` the levels,
+/// as `2,3`).
 #[test]
 #[ignore]
 fn mixing_report() {
     deep(|| {
         let windows: u64 = std::env::var("MIX_WINDOWS").ok().and_then(|w| w.parse().ok()).unwrap_or(GUESS_WINDOWS);
-        for level in 1..=4u8 {
+        let levels: Vec<u8> = std::env::var("MIX_LEVELS").ok().map_or_else(|| vec![1, 2, 3, 4], |l| l.split(',').filter_map(|l| l.trim().parse().ok()).collect());
+        for level in levels {
             let mut all = Guesses::default();
             let mut each = Vec::new();
             for window in 0..windows {
                 let Some(found) = guesses(&guess_spars(level, window)) else { return };
-                each.push(GuessPoint::ALL.map(|point| (found.excess_repeats(point), found.free_excess(point), found.free(point), found.exempt(point))));
+                each.push(GuessPoint::ALL.map(|point| (found.excess_repeats(point), found.free_excess(point), found.free(point), found.exempt(point), found.excess_between_free(point))));
                 all.extend(found);
             }
             for (at, point) in GuessPoint::ALL.into_iter().enumerate() {
                 let excess: Vec<String> = each.iter().map(|e| format!("{:+.1}", e[at].0)).collect();
                 let free: Vec<String> = each.iter().map(|e| format!("{:+.1}", e[at].1)).collect();
                 let counts: Vec<String> = each.iter().map(|e| format!("{}/{}", e[at].2, e[at].3)).collect();
+                let both: Vec<String> = each.iter().map(|e| format!("{:+.1}", e[at].4)).collect();
                 println!(
-                    "L{level} {point:?}: excess by window [{}], free excess [{}], free/exempt [{}]",
+                    "L{level} {point:?}: excess by window [{}], free excess [{}], both-free excess [{}], free/exempt [{}]",
                     excess.join(" "),
                     free.join(" "),
+                    both.join(" "),
                     counts.join(" ")
                 );
             }
