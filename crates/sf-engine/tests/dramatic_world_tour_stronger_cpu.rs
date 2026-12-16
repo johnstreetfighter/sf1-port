@@ -787,24 +787,39 @@ fn under_pure_footsies_a_fighter_whose_book_has_plain_normal_routes_takes_only_t
         let book = sf_engine::route_book::book(TournamentFighter::Ryu, Revision::Sf3Ng, loadouts(Revision::Sf3Ng)[0]).expect("Ryu's SF3 New Generation book");
         assert!(book.routes.iter().any(|r| r.normals_only()) && book.routes.iter().any(|r| !r.normals_only()));
         let footsies = MissionKind::RuleModifierTrial(RuleModifier::PureFootsies);
+        // Windows of 20,000 frames (spans), each fight's CPU salted by its
+        // own index, up to eight, until the route each claim needs is in
+        // hand; every route in every window counts. Since PS1 (`#387`) its
+        // best strike up close is taken on merit, and a window under the
+        // trial has held no route at all.
         for mission in [None, Some(footsies)] {
-            let mut fight = tour_fight(&assets, mission, Revision::Sf3Ng);
-            let (mut plain, mut other, mut last) = (0, 0, None);
-            for i in 0..20_000 {
-                fight.step(&assets, whiff_script(i), PlayerInputs::default(), false);
-                if fight.machine().match_over() {
-                    fight = tour_fight(&assets, mission, Revision::Sf3Ng);
-                    last = None;
-                    continue;
+            let salted = |index: u64| {
+                let mut fight = tour_fight(&assets, mission, Revision::Sf3Ng);
+                fight.salt_fair_cpus(spans::salt(index));
+                fight
+            };
+            let ((plain, other), windows) = spans::span(8, (0u32, 0u32), |window, (plain, other)| {
+                let mut started = u64::from(window) * 1_000;
+                let mut fight = salted(started);
+                let mut last = None;
+                for i in 0..20_000 {
+                    fight.step(&assets, whiff_script(i), PlayerInputs::default(), false);
+                    if fight.machine().match_over() {
+                        started += 1;
+                        fight = salted(started);
+                        last = None;
+                        continue;
+                    }
+                    let Some(cpu) = fight.machine().fair_cpu() else { continue };
+                    let entered = cpu.route_index().filter(|_| cpu.route_step().is_none_or(|step| step == 0));
+                    if entered.is_some() && entered != last {
+                        let route = &book.routes[entered.unwrap()];
+                        if route.normals_only() { *plain += 1 } else { *other += 1 }
+                    }
+                    last = cpu.route_index();
                 }
-                let Some(cpu) = fight.machine().fair_cpu() else { continue };
-                let entered = cpu.route_index().filter(|_| cpu.route_step().is_none_or(|step| step == 0));
-                if entered.is_some() && entered != last {
-                    let route = &book.routes[entered.unwrap()];
-                    if route.normals_only() { plain += 1 } else { other += 1 }
-                }
-                last = cpu.route_index();
-            }
+            }, |&(plain, other)| if mission.is_none() { other > 0 } else { plain > 0 });
+            eprintln!("{mission:?} over {windows} windows: plain {plain}, with specials {other}");
             match mission {
                 None => assert!(other > 0, "without the mission: plain {plain}, with specials {other}"),
                 Some(_) => assert!(plain > 0 && other == 0, "under the trial: plain {plain}, with specials {other}"),
