@@ -33,6 +33,9 @@ use sf_video::art::{load_art_from, ArtSources};
 use sf_video::art_pack::ArtPack;
 use sf_video::romset::{load_assets, Assets};
 
+#[path = "support/spans.rs"]
+mod spans;
+
 const ROMS: &str = "../../tools/reference/local/roms/sf";
 const MANIFEST: &str = "../../tools/reference/rom-manifest.json";
 const FIGHT_LOOP: u32 = 0x3eafa;
@@ -553,6 +556,8 @@ struct Specials {
     routes: u32,
     /// Route frames whose recipe needs more than plain normals/throws.
     special_routes: u32,
+    /// Live fighting frames counted ([`specials_fighting`] only).
+    fighting: u32,
     /// Frames its pad pressed a button at all.
     buttons: u32,
     /// The first native branch-stop addresses, if the fight reached any.
@@ -598,9 +603,18 @@ fn specials(assets: &Assets, fight: &mut Fight, frames: u32) -> Specials {
 /// rather than a number of raw frames: when a fight ends first, another of
 /// the same setup (and so the same seed scheme) is started, the pad script
 /// carrying on. Gives up after a generous cap of raw frames.
-fn specials_fighting(assets: &Assets, make: &dyn Fn() -> Fight, fighting: u32) -> Specials {
+///
+/// Each fight started is the `first`th, `first + 1`th, ... sample of the
+/// test (spans), its Fair CPUs salted for it.
+fn specials_fighting(assets: &Assets, make: &dyn Fn() -> Fight, fighting: u32, first: u64) -> Specials {
     let mut found = Specials::default();
-    let mut fight = make();
+    let mut started = first;
+    let salted = |index: u64| {
+        let mut fight = make();
+        fight.salt_fair_cpus(spans::salt(index));
+        fight
+    };
+    let mut fight = salted(started);
     let (mut live_frames, mut fight_live, mut idle_run, mut raw) = (0u32, 0u32, 0u32, 0u32);
     let mut recent: VecDeque<u16> = VecDeque::new();
     while live_frames < fighting && raw < 40_000 {
@@ -614,7 +628,8 @@ fn specials_fighting(assets: &Assets, make: &dyn Fn() -> Fight, fighting: u32) -
             idle_run += 1;
             // The match is over: the next fight of the same setup.
             if idle_run >= 120 && fight_live > 0 {
-                fight = make();
+                started += 1;
+                fight = salted(started);
                 fight_live = 0;
                 idle_run = 0;
                 recent.clear();
@@ -647,9 +662,13 @@ fn specials_fighting(assets: &Assets, make: &dyn Fn() -> Fight, fighting: u32) -
             recent.pop_front();
         }
     }
+    found.fighting = live_frames;
     eprintln!("fighting frames counted {live_frames} of {fighting} in {raw} raw frames: {found:?}");
     found
 }
+
+/// Windows of 2,400 fighting frames the mission check pools.
+const SPECIALS_WINDOWS: u32 = 2;
 
 #[test]
 fn a_world_tour_mission_of_normals_and_throws_is_kept_to_by_the_stronger_play() {
@@ -666,13 +685,31 @@ fn a_world_tour_mission_of_normals_and_throws_is_kept_to_by_the_stronger_play() 
         for style in [Revision::Sf6, Revision::Sf1Plus] {
             // 2026-12-14: counted over 2,400 fighting frames (was 4,800 raw
             // frames, about 2,417 fighting on the old timing) after #358
-            // shortened the fight; threshold unchanged.
-            let open = specials_fighting(&assets, &|| tour_fight(&assets, None, style), 2_400);
-            let kept = specials_fighting(&assets, &|| tour_fight(&assets, Some(footsies), style), 2_400);
+            // shortened the fight; threshold unchanged. Pooled over windows
+            // of 2,400 (spans), each fight's CPU with random numbers of its
+            // own (the same fights' salts with and without the mission):
+            // the attack floor is a rate, more than 60 presses per 2,400.
+            let add = |a: &mut Specials, b: Specials| {
+                a.motions += b.motions;
+                a.chords += b.chords;
+                a.routes += b.routes;
+                a.special_routes += b.special_routes;
+                a.buttons += b.buttons;
+                a.fighting += b.fighting;
+                if a.unrecovered.is_empty() {
+                    a.unrecovered = b.unrecovered;
+                }
+            };
+            let ((open, kept), windows) = spans::span(SPECIALS_WINDOWS, (Specials::default(), Specials::default()), |window, (open, kept)| {
+                let first = u64::from(window) * 1_000;
+                add(open, specials_fighting(&assets, &|| tour_fight(&assets, None, style), 2_400, first));
+                add(kept, specials_fighting(&assets, &|| tour_fight(&assets, Some(footsies), style), 2_400, first));
+            }, |_| false);
+            eprintln!("{style:?} over {windows} windows: open {open:?}, under the mission {kept:?}");
             assert!(open.unrecovered.is_empty() && kept.unrecovered.is_empty(), "{style:?}: native World Tour branches: open {:x?}, mission {:x?}", open.unrecovered, kept.unrecovered);
             assert!(open.motions + open.chords + open.special_routes > 0, "{style:?}: without the mission it presses for specials: {open:?}");
             assert_eq!((kept.motions, kept.chords, kept.special_routes), (0, 0, 0), "{style:?}: under the mission: {kept:?}");
-            assert!(kept.buttons > 60, "{style:?}: it still attacks: {kept:?}");
+            assert!(kept.buttons * 2_400 > 60 * kept.fighting, "{style:?}: it still attacks: {kept:?}");
         }
     });
 }
