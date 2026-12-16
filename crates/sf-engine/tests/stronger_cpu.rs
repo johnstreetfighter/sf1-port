@@ -2896,19 +2896,37 @@ fn a_route_is_cut_at_a_marked_point_into_a_throw_that_lands_as_he_comes_out_of_h
     // a few fights, with the habit memory wiped every frame so these are
     // the level's own resets.
     let book = book(TournamentFighter::Ryu, Revision::Sf6, Loadout::Standard).unwrap();
-    let mut all = Vec::new();
-    let mut routes = 0;
-    for m in starts_from(true, 4, &HOVER_STARTS) {
-        let (seen, entered) = resets_seen(&mut m.clone(), 12_000, true, standing_in_reach());
-        all.extend(seen);
-        routes += entered;
-    }
+    //
+    // Windows of the twenty starts, each start with its own random numbers
+    // (spans), up to four, until four throw resets and two lows after a hit
+    // are in hand (PS1, `#387`: up close a quarter of its choices are
+    // throws, and the first eight starts once held three such throws). Every claim about
+    // each reset holds over every window run.
+    // A route dropped in its walk in, for an attack seen coming, pressed
+    // nothing to tell it by.
+    let pressed = |r: &ResetSeen| r.run.pads.iter().any(|&(_, b)| b != 0);
+    let in_hand = |(all, _): &(Vec<ResetSeen>, u32)| {
+        let after_hit = |kind| all.iter().filter(|r| pressed(r) && r.kind == Some(kind) && r.hit).count();
+        after_hit(ResetKind::Throw) >= 4 && after_hit(ResetKind::Low) >= 2
+    };
+    let starts = starts_from(true, 4, &HOVER_STARTS);
+    let ((all, routes), windows) = span(
+        4,
+        (Vec::new(), 0),
+        |window, (all, routes): &mut (Vec<ResetSeen>, u32)| {
+            for mut m in salted(&starts, window) {
+                let (seen, entered) = resets_seen(&mut m, 12_000, true, standing_in_reach());
+                all.extend(seen);
+                *routes += entered;
+            }
+        },
+        in_hand,
+    );
     if !roms_present() {
         return;
     }
-    // A route dropped in its walk in, for an attack seen coming, pressed
-    // nothing to tell it by.
-    let all: Vec<ResetSeen> = all.into_iter().filter(|r| r.run.pads.iter().any(|&(_, b)| b != 0)).collect();
+    eprintln!("over {windows} windows");
+    let all: Vec<ResetSeen> = all.into_iter().filter(pressed).collect();
     let throws: Vec<&ResetSeen> = all.iter().filter(|r| r.kind == Some(ResetKind::Throw)).collect();
     eprintln!("routes {routes}, resets {}, into throws {}", all.len(), throws.len());
     for r in &all {

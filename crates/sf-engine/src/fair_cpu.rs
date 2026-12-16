@@ -2128,6 +2128,12 @@ impl FairCpu {
             self.reset_wait = None;
             self.bait_until = 0;
         }
+        if stronger && step < self.bait_until && view.foe.reacting() {
+            // A bait's guard is held past his recovery as it sees it: while
+            // its view still shows him in his hit reaction (a longer one than
+            // the book's cut proved), the hold runs on from now.
+            self.bait_until = self.bait_until.max(step + game::BAIT_FRAMES);
+        }
         if let Some(mut wait) = self.reset_wait.filter(|_| stronger) {
             // A throw or a low goes on only once it has seen the route hit,
             // from its fighter's first free frame; seen nothing by his first
@@ -3461,7 +3467,9 @@ impl FairCpu {
             // chosen reset bait still keep their recovery/hold time.
             let clear_early = short_guard
                 && !ctx.own_blockstun && step >= self.bait_until && held >= 8;
-            if (clear >= 5 && held >= min) || (clear_early && clear >= 3) || held > 120 {
+            // A bait's guard is held to its time, as it runs on (above).
+            let held_bait = self.stronger(ctx) && step < self.bait_until;
+            if (clear >= 5 && held >= min && !held_bait) || (clear_early && clear >= 3) || held > 120 {
                 self.plan = Plan::default();
                 return 0;
             }
