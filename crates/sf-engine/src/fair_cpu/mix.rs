@@ -273,7 +273,7 @@ impl OwnChoices {
 }
 
 /// Each option's score less what it leans away from: [`Tuning::mix_avoid`]
-/// for each of its own last [`Tuning::mix_memory`] choices at `point` of
+/// ([`Tuning::mix_avoid_blocked`] at the Blocked point) for each of its own last [`Tuning::mix_memory`] choices at `point` of
 /// the option's kind (a number below 0 adds, a habit). An option scored at
 /// nothing or below stays out, and
 /// one of a kind `beaten` says he keeps losing to keeps its score.
@@ -285,7 +285,8 @@ fn avoided(options: &[(MixKind, i32)], point: GuessPoint, tune: &Tuning, own: &O
                 return score;
             }
             let repeats = own.remembered(point, kind, tune.mix_memory) as i32;
-            (score - tune.mix_avoid * repeats).max(1)
+            let avoid = if point == GuessPoint::Blocked { tune.mix_avoid_blocked } else { tune.mix_avoid };
+            (score - avoid * repeats).max(1)
         })
         .collect()
 }

@@ -204,6 +204,12 @@ table! {
     /// to punish, each level up fewer, and Very Hard leans away only as far
     /// as keeps it near chance (more would make it predictably alternate).
     mix_avoid: i32 = [-8, -5, -4, 3] in -40..=40;
+    /// [`Tuning::mix_avoid`] at the Blocked guessing point (its own attack
+    /// just guarded). Easy, Normal and Hard keep their `mix_avoid`; Very Hard
+    /// has its own, since leaning away as hard there as at the other points
+    /// makes it alternate predictably after a blocked attack, and it must
+    /// sit near chance.
+    mix_avoid_blocked: i32 = [-8, -5, -4, 1] in -40..=40;
     /// Percent of strike-or-throw choices up close that are throws (the
     /// maintainer's ruling: strikes lead, throws about a quarter): a strong
     /// throw (within `mix_band` of the best strike) weighs as a strike
