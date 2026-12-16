@@ -246,14 +246,16 @@ fn the_switch_off_play_is_unchanged_by_mixing() {
     });
 }
 
-/// The switch-off digests of [`PROBES`] as played before mixing (PS1).
+/// The switch-off digests of [`PROBES`] as played before mixing (PS1),
+/// on the engine since #373's wall pushback, which moved Adon's SFZ3 spars
+/// (the commit before mixing gives these, as the switch-off play does now).
 const SWITCH_OFF_DIGESTS: [u64; 8] = [
     0x627f_28e6_b2be_3ad0,
     0x1949_f2eb_93ae_b049,
     0x1d0b_7fe5_fa7c_0db5,
     0xfba8_3f82_0808_7317,
     0xa466_e60e_2194_f052,
-    0xc456_023e_1db7_786e,
+    0x6db0_80aa_d18c_172e,
     0x893d_03c4_9476_db87,
     0x7ca6_01c2_6bdb_7686,
 ];
