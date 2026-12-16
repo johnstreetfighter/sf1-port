@@ -25,6 +25,10 @@ use sf_video::art::{load_art_from, ArtSources};
 use sf_video::art_pack::ArtPack;
 use sf_video::romset::load_assets;
 
+#[path = "support/spans.rs"]
+mod spans;
+use spans::span;
+
 const ROMS: &str = "../../tools/reference/local/roms/sf";
 const PACK: &str = "../../assets/sf1-port-art";
 const RECIPES: [&str; 11] = [
@@ -1046,6 +1050,13 @@ fn starts_from(stronger: bool, difficulty: u8, idle: &[u32]) -> Vec<PowerOnMachi
         .collect()
 }
 
+/// Window `window` of `starts`: each start a clone with its Fair CPU
+/// salted by its index across windows, so that every start of every window
+/// is an independent sample of the CPU's random choices.
+fn salted(starts: &[PowerOnMachine], window: u32) -> Vec<PowerOnMachine> {
+    starts.iter().enumerate().map(|(k, m)| spans::salted(m, spans::index(window, starts.len(), k))).collect()
+}
+
 /// The CPU's fighter started an attack between `before` and `v` (not a
 /// button alone: its guard taps the throw's buttons to tech one).
 fn attack_started(before: &Percept, v: &Percept) -> bool {
@@ -1650,12 +1661,25 @@ fn in_far_neutral_it_follows_game_plans_that_take_space_and_throw_projectiles_fr
         }
         [far, far_in_plan, far_shots, far_walk_in]
     };
-    let [far, in_plan, shots, walk_in] =
-        starts(true).iter().map(run).fold([0u32; 4], |a, r| std::array::from_fn(|k| a[k] + r[k]));
+    // Windows of the three starts, each start with its own random numbers
+    // (spans), up to four, until the floors' events are in hand; the share
+    // of far neutral in a plan is read over every window run.
+    let starts = starts(true);
+    let ([far, in_plan, shots, walk_in], windows) = span(
+        4,
+        [0u32; 4],
+        |window, sum| {
+            for m in salted(&starts, window) {
+                let r = run(&m);
+                *sum = std::array::from_fn(|k| sum[k] + r[k]);
+            }
+        },
+        |&[_, _, shots, walk_in]| walk_in >= 30 && shots >= 1,
+    );
     if !roms_present() {
         return;
     }
-    eprintln!("far frames {far}, in a game plan {in_plan}, projectile inputs from a plan begun far {shots}, frames walking in inside a plan begun far {walk_in}");
+    eprintln!("over {windows} windows: far frames {far}, in a game plan {in_plan}, projectile inputs from a plan begun far {shots}, frames walking in inside a plan begun far {walk_in}");
     // Far neutral is mostly spent in a game plan, walking in is part of it,
     // and projectiles are thrown from plans begun far off. (Far neutral is
     // short against this CPU, which closes in fast; the plans' contents are
@@ -1994,37 +2018,42 @@ fn ryu_sf6_closes_in_from_afar_with_a_drive_rush() {
     // from beyond the reach of the standing medium punch it rushes into,
     // followed within 45 frames by an attack of its own begun in reach of
     // him, closed in.
-    let (mut trials, mut rushes, mut closed) = (0u32, 0u32, 0u32);
-    for start in starts_from(true, 4, &[0, 97, 211, 331, 449, 563, 677, 791]) {
-        for back in [40u32, 60, 80, 100, 120, 140] {
-            let mut m = start.clone();
-            let mut before = seen(&m);
-            let mut rushed_at: Option<u32> = None;
-            trials += 1;
-            for i in 0..480u32 {
-                let walled = before.foe.x < 114 + 50 || before.foe.x > 400 - 50;
-                let pad = if i < back { if walled { toward(&before) } else { away(&before) } } else { 0 };
-                step(&mut m, pad, 0);
-                let v = seen(&m);
-                if cpu_began(&before, &v, DRIVE_RUSH) && gap(&before) > RUSHED_NORMAL_REACH {
-                    rushes += 1;
-                    rushed_at = Some(i);
-                } else if let Some(at) = rushed_at {
-                    if attack_started(&before, &v) && v.me.normal() && gap(&v) <= 60 {
-                        closed += 1;
-                        rushed_at = None;
-                    } else if i - at > 45 {
-                        rushed_at = None;
+    //
+    // Windows of the eight starts, each start with its own random numbers
+    // (spans), up to four, until three such closes are in hand.
+    let starts = starts_from(true, 4, &[0, 97, 211, 331, 449, 563, 677, 791]);
+    let ((trials, rushes, closed), windows) = span(4, (0u32, 0u32, 0u32), |window, (trials, rushes, closed)| {
+        for start in salted(&starts, window) {
+            for back in [40u32, 60, 80, 100, 120, 140] {
+                let mut m = start.clone();
+                let mut before = seen(&m);
+                let mut rushed_at: Option<u32> = None;
+                *trials += 1;
+                for i in 0..480u32 {
+                    let walled = before.foe.x < 114 + 50 || before.foe.x > 400 - 50;
+                    let pad = if i < back { if walled { toward(&before) } else { away(&before) } } else { 0 };
+                    step(&mut m, pad, 0);
+                    let v = seen(&m);
+                    if cpu_began(&before, &v, DRIVE_RUSH) && gap(&before) > RUSHED_NORMAL_REACH {
+                        *rushes += 1;
+                        rushed_at = Some(i);
+                    } else if let Some(at) = rushed_at {
+                        if attack_started(&before, &v) && v.me.normal() && gap(&v) <= 60 {
+                            *closed += 1;
+                            rushed_at = None;
+                        } else if i - at > 45 {
+                            rushed_at = None;
+                        }
                     }
+                    before = v;
                 }
-                before = v;
             }
         }
-    }
+    }, |&(_, _, closed)| closed >= 3);
     if !roms_present() {
         return;
     }
-    eprintln!("trials {trials}, Drive Rushes from afar {rushes}, followed by an attack in reach {closed}");
+    eprintln!("over {windows} windows: trials {trials}, Drive Rushes from afar {rushes}, followed by an attack in reach {closed}");
     assert!(closed >= 3, "Drive Rushes that closed in to an attack: {closed} of {rushes} in {trials} trials");
 }
 
@@ -2098,44 +2127,48 @@ fn ryu_sf6_spends_a_super_inside_a_route() {
     // and hit with include ones that go into a Super Art. Twenty starting
     // points: such a route is one of several the CPU picks from.
     let book = book(TournamentFighter::Ryu, Revision::Sf6, Loadout::Standard).unwrap();
-    let mut supers = 0u32;
-    let mut routes = 0u32;
-    for mut m in starts_from(true, 4, &HOVER_STARTS) {
-        let mut config = *m.match_config();
-        config.fill_meters = true;
-        m.set_match_config(config);
-        let mut before = seen(&m);
-        let (mut was_route, mut since_route) = (false, u32::MAX);
-        // The book's route and step it entered last: was that step a
-        // Super Art's motion (a double quarter circle)?
-        let mut at_super_step = false;
-        for i in 0..12_000u32 {
-            let (dirs, buttons) = poking(i, &before);
-            step(&mut m, dirs, buttons);
-            let v = seen(&m);
-            let in_route = m.fair_cpu_entering_route();
-            routes += u32::from(in_route && !was_route);
-            since_route = if in_route { 0 } else { since_route.saturating_add(1) };
-            was_route = in_route;
-            if let (Some(index), Some(at)) = (m.fair_cpu_route(), m.fair_cpu_route_step()) {
-                let route = &book.routes[index];
-                at_super_step = route.super_spent > 0 && ["236236", "214214"].iter().any(|motion| route.steps[at].name.starts_with(motion));
-            } else if in_route {
-                at_super_step = false;
+    //
+    // Windows of the twenty starts, each start with its own random numbers
+    // (spans), up to four, until two such Super Arts are in hand.
+    let starts = starts_from(true, 4, &HOVER_STARTS);
+    let ((supers, routes), windows) = span(4, (0u32, 0u32), |window, (supers, routes)| {
+        for mut m in salted(&starts, window) {
+            let mut config = *m.match_config();
+            config.fill_meters = true;
+            m.set_match_config(config);
+            let mut before = seen(&m);
+            let (mut was_route, mut since_route) = (false, u32::MAX);
+            // The book's route and step it entered last: was that step a
+            // Super Art's motion (a double quarter circle)?
+            let mut at_super_step = false;
+            for i in 0..12_000u32 {
+                let (dirs, buttons) = poking(i, &before);
+                step(&mut m, dirs, buttons);
+                let v = seen(&m);
+                let in_route = m.fair_cpu_entering_route();
+                *routes += u32::from(in_route && !was_route);
+                since_route = if in_route { 0 } else { since_route.saturating_add(1) };
+                was_route = in_route;
+                if let (Some(index), Some(at)) = (m.fair_cpu_route(), m.fair_cpu_route_step()) {
+                    let route = &book.routes[index];
+                    at_super_step = route.super_spent > 0 && ["236236", "214214"].iter().any(|motion| route.steps[at].name.starts_with(motion));
+                } else if in_route {
+                    at_super_step = false;
+                }
+                // A Super Art begun while the route enters its super's step, or
+                // just after (its motion ends the route's pads): not the era
+                // kit's own super on a hit it sees, which FILL METERS lets it
+                // spend too.
+                let super_began = SUPER_ARTS.contains(&v.me.move_id) && !SUPER_ARTS.contains(&before.me.move_id);
+                *supers += u32::from(super_began && since_route <= 20 && at_super_step);
+                before = v;
             }
-            // A Super Art begun while the route enters its super's step, or
-            // just after (its motion ends the route's pads): not the era
-            // kit's own super on a hit it sees, which FILL METERS lets it
-            // spend too.
-            let super_began = SUPER_ARTS.contains(&v.me.move_id) && !SUPER_ARTS.contains(&before.me.move_id);
-            supers += u32::from(super_began && since_route <= 20 && at_super_step);
-            before = v;
         }
-    }
+    }, |&(supers, _)| supers >= 2);
     if !roms_present() {
         return;
     }
-    eprintln!("routes {routes}, Super Arts inside them {supers}");
+    eprintln!("over {windows} windows: routes {routes}, Super Arts inside them {supers}");
     assert!(supers >= 2, "Super Arts spent inside a route: {supers} in {routes} routes");
 }
 
@@ -2907,24 +2940,25 @@ fn a_route_is_cut_at_a_marked_point_into_a_bait_whose_guard_meets_his_reversal()
     // a few fights, the habit memory wiped every frame.
     let book = book(TournamentFighter::Ryu, Revision::Sf6, Loadout::Standard).unwrap();
     //
-    // The twenty starts, and up to three more windows of twenty (the same
-    // idle offsets, 2251 frames later each), until five reversals out of a
-    // bait after a hit are in hand (PS1, `#387`: the twenty held four, each
-    // met on its guard and punished, once throws up close took their share).
+    // Windows of the twenty starts, each start with its own random numbers
+    // (spans), up to four, until five reversals out of a bait after a hit
+    // are in hand (PS1, `#387`: the twenty held four, each met on its guard
+    // and punished, once throws up close took their share).
     // A route dropped in its walk in, for an attack seen coming, pressed
     // nothing to tell it by.
     let pressed = |r: &ResetSeen| r.run.pads.iter().any(|&(_, b)| b != 0);
-    let reversals_in_hand = |all: &[ResetSeen]| all.iter().filter(|r| pressed(r) && r.kind == Some(ResetKind::Bait) && r.hit && r.reversal).count();
-    let mut all = Vec::new();
-    for window in 0..4 {
-        if window > 0 && reversals_in_hand(&all) >= 5 {
-            break;
-        }
-        let idle: Vec<u32> = HOVER_STARTS.iter().map(|&i| i + window * 2251).collect();
-        for m in starts_from(true, 4, &idle) {
-            all.extend(resets_seen(&mut m.clone(), 12_000, true, reversal_out_of_hits()).0);
-        }
-    }
+    let reversals_in_hand = |all: &Vec<ResetSeen>| all.iter().filter(|r| pressed(r) && r.kind == Some(ResetKind::Bait) && r.hit && r.reversal).count();
+    let starts = starts_from(true, 4, &HOVER_STARTS);
+    let (all, windows) = span(
+        4,
+        Vec::new(),
+        |window, all| {
+            for mut m in salted(&starts, window) {
+                all.extend(resets_seen(&mut m, 12_000, true, reversal_out_of_hits()).0);
+            }
+        },
+        |all| reversals_in_hand(all) >= 5,
+    );
     if !roms_present() {
         return;
     }
@@ -2941,7 +2975,7 @@ fn a_route_is_cut_at_a_marked_point_into_a_bait_whose_guard_meets_his_reversal()
     let reversals: Vec<&&ResetSeen> = baits.iter().filter(|r| r.hit && r.reversal).collect();
     let met: Vec<&&&ResetSeen> = reversals.iter().filter(|r| r.guarded == Some(true) && !r.cpu_hit).collect();
     let punished = met.iter().filter(|r| r.punished).count();
-    eprintln!("baits {}, reversals out of them {}, met on its guard {}, then punished {punished}", baits.len(), reversals.len(), met.len());
+    eprintln!("over {windows} windows: baits {}, reversals out of them {}, met on its guard {}, then punished {punished}", baits.len(), reversals.len(), met.len());
     assert!(met.len() >= 5, "baits whose guard met his reversal: {} of {} reversals", met.len(), reversals.len());
     // Nothing seen while the guard is held cuts it short (an answer to the
     // route's own late hit, a throw tech's tap): every reversal out of a
@@ -2964,16 +2998,17 @@ fn the_habit_memory_turns_more_combo_resets_into_throws_against_one_who_never_te
     // With it, it learns he never techs and cuts more of its routes, and
     // more of those into throws.
     //
-    // The ratios are read over at least 100 routes each way: the twenty
-    // starts, and up to three more windows of twenty (the same idle offsets,
-    // 2251 frames later each), the same fights both ways, until each has
-    // taken 100 (PS1, `#387`: once throws up close take a share of the
-    // close choices by the maintainer's ruling, each throw takes fight time
-    // a strike would not, and the twenty held 56 routes with its memory).
-    let tally = |forget: bool, idle: &[u32]| {
+    // The ratios are read over at least 100 routes each way: windows of
+    // the twenty starts, each start with its own random numbers (spans),
+    // the same fights both ways, up to four windows, until each has taken
+    // 100 (PS1, `#387`: once throws up close take a share of the close
+    // choices by the maintainer's ruling, each throw takes fight time a
+    // strike would not, and the twenty held 56 routes with its memory).
+    let starts = starts_from(true, 4, &HOVER_STARTS);
+    let tally = |forget: bool, window: u32| {
         let (mut routes, mut resets, mut throws) = (0u32, 0u32, 0u32);
-        for m in starts_from(true, 4, idle) {
-            let (seen, entered) = resets_seen(&mut m.clone(), 12_000, forget, guarding_never_techs);
+        for mut m in salted(&starts, window) {
+            let (seen, entered) = resets_seen(&mut m, 12_000, forget, guarding_never_techs);
             routes += entered;
             resets += seen.len() as u32;
             throws += seen.iter().filter(|r| r.kind == Some(ResetKind::Throw)).count() as u32;
@@ -2981,16 +3016,15 @@ fn the_habit_memory_turns_more_combo_resets_into_throws_against_one_who_never_te
         (routes, resets, throws)
     };
     let add = |a: (u32, u32, u32), b: (u32, u32, u32)| (a.0 + b.0, a.1 + b.1, a.2 + b.2);
-    let (mut kept, mut wiped, mut windows) = ((0, 0, 0), (0, 0, 0), 0);
-    for window in 0..4 {
-        if kept.0 >= 100 && wiped.0 >= 100 {
-            break;
-        }
-        let idle: Vec<u32> = HOVER_STARTS.iter().map(|&i| i + window * 2251).collect();
-        kept = add(kept, tally(false, &idle));
-        wiped = add(wiped, tally(true, &idle));
-        windows += 1;
-    }
+    let ((kept, wiped), windows) = span(
+        4,
+        ((0, 0, 0), (0, 0, 0)),
+        |window, (kept, wiped)| {
+            *kept = add(*kept, tally(false, window));
+            *wiped = add(*wiped, tally(true, window));
+        },
+        |(kept, wiped)| kept.0 >= 100 && wiped.0 >= 100,
+    );
     if !roms_present() {
         return;
     }
