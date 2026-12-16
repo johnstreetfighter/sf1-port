@@ -3735,12 +3735,19 @@ impl FairCpu {
     /// quality, else one of the rest. Scores get a little noise first, so
     /// equal options take turns.
     fn pick(&mut self, options: &mut [(Choice, i32)], tune: &Tuning) -> Choice {
+        self.noisy_pick(options, tune, |rng, live| live == 1 || rng.chance(tune.quality))
+    }
+
+    /// Each of `options` with the level's noise ([`Tuning::pick_noise`]),
+    /// best first; then the best where `best` says so (given how many score
+    /// above nothing), else one of the next [`Tuning::pick_spread`].
+    fn noisy_pick(&mut self, options: &mut [(Choice, i32)], tune: &Tuning, best: impl FnOnce(&mut Rng, usize) -> bool) -> Choice {
         for o in options.iter_mut() {
             o.1 += self.rng.below(tune.pick_noise) as i32;
         }
         options.sort_by_key(|o| std::cmp::Reverse(o.1));
         let live = options.iter().filter(|o| o.1 > 0).count().max(1);
-        if live == 1 || self.rng.chance(tune.quality) {
+        if best(&mut self.rng, live) {
             return options[0].0;
         }
         let rest = (live - 1).min(tune.pick_spread as usize) as u32;
@@ -3908,16 +3915,7 @@ impl FairCpu {
             let beaten = self.habits.beaten_by(point, ctx.tune);
             return options[mix::pick(&mut self.rng, &kinds, point, tune, &ctx.style_numbers, &self.own_choices, beaten)].0;
         }
-        for o in options.iter_mut() {
-            o.1 += self.rng.below(tune.pick_noise) as i32;
-        }
-        options.sort_by_key(|o| std::cmp::Reverse(o.1));
-        let live = options.iter().filter(|o| o.1 > 0).count().max(1);
-        if live == 1 {
-            return options[0].0;
-        }
-        let rest = (live - 1).min(tune.pick_spread as usize) as u32;
-        options[1 + self.rng.below(rest) as usize].0
+        self.noisy_pick(options, tune, |_, live| live == 1)
     }
 
     /// The pad frames for `choice`, facing as last seen. `answer` is a
