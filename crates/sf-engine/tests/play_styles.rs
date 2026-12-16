@@ -277,33 +277,18 @@ const SWITCH_OFF_DIGESTS: [u64; 8] = [
 ///   predictably alternates;
 /// - the excess falls from each level to the next.
 ///
-/// Measured over [`GUESS_WINDOWS`] windows each (PS1, `#387`), pooled: Easy
-/// +14.7 (windows +13.6 to +15.7), Normal +10.3 (+8.4 to +11.4), Hard +3.3
-/// (+2.3 to +4.8), Very Difficult +0.2 (-1.1 to +1.7); no window of one
-/// level reaches the next's, so the pooled order cannot be one window's
-/// luck.
+/// Measured over [`GUESS_WINDOWS`] windows each, pooled, with holds noted
+/// as choices: Easy +14.5, Normal +5.6, Hard +4.0, Very Difficult -0.5.
+/// [`mixing_report`] reads the wake-up and blocked-attack points too.
 #[test]
 fn each_level_up_is_harder_to_read_up_close_easy_repeats_and_very_difficult_mixes_near_chance() {
     deep(|| {
-        // Pooled over windows of 600 spars, each window's seeds its own,
-        // the same windows at each level: one window reads Very Difficult's
-        // excess a point or two either side of its pooled one.
-        let pooled = |level| -> Option<Guesses> {
-            let mut all = Guesses::default();
-            for window in 0..GUESS_WINDOWS {
-                let found = guesses(&guess_spars(level, window))?;
-                for (into, from) in all.choices.iter_mut().zip(found.choices) {
-                    into.extend(from);
-                }
-            }
-            Some(all)
-        };
-        let Some(easy) = pooled(1) else { return };
-        let levels = [easy, pooled(2).unwrap(), pooled(3).unwrap(), pooled(4).unwrap()];
+        let Some(easy) = pooled_guesses(1, GUESS_WINDOWS) else { return };
+        let levels = [easy, pooled_guesses(2, GUESS_WINDOWS).unwrap(), pooled_guesses(3, GUESS_WINDOWS).unwrap(), pooled_guesses(4, GUESS_WINDOWS).unwrap()];
         let point = GuessPoint::Close;
         for (level, found) in levels.iter().enumerate() {
             eprintln!("L{}: {found}", level + 1);
-            assert!(found.made(point) >= 50, "enough choices to read at L{}: {found}", level + 1);
+            assert!(found.made(point) >= GUESS_FLOOR, "enough choices to read at L{}: {found}", level + 1);
         }
         let very = &levels[3];
         for kind in [MixKind::Strike, MixKind::Throw] {
@@ -316,9 +301,24 @@ fn each_level_up_is_harder_to_read_up_close_easy_repeats_and_very_difficult_mixe
     });
 }
 
-/// The up-close mixing of each level, window by window and pooled: the
-/// record for a change to the mixing (`cargo test --profile suite --test
-/// play_styles mixing_report -- --ignored --nocapture`).
+/// The choices at each level, pooled over `windows` windows of 600 spars,
+/// each window's seeds its own, the same windows at each level: one window
+/// reads Very Difficult's excess a point or two either side of its pooled
+/// one.
+fn pooled_guesses(level: u8, windows: u64) -> Option<Guesses> {
+    let mut all = Guesses::default();
+    for window in 0..windows {
+        let found = guesses(&guess_spars(level, window))?;
+        for (into, from) in all.choices.iter_mut().zip(found.choices) {
+            into.extend(from);
+        }
+    }
+    Some(all)
+}
+
+/// The mixing of each level at each guessing point, window by window and
+/// pooled: the record for a change to the mixing (`cargo test --profile
+/// suite --test play_styles mixing_report -- --ignored --nocapture`).
 #[test]
 #[ignore]
 fn mixing_report() {
@@ -329,13 +329,19 @@ fn mixing_report() {
             let mut each = Vec::new();
             for window in 0..windows {
                 let Some(found) = guesses(&guess_spars(level, window)) else { return };
-                each.push(found.excess_repeats(GuessPoint::Close));
+                each.push(GuessPoint::ALL.map(|point| found.excess_repeats(point)));
                 for (into, from) in all.choices.iter_mut().zip(found.choices) {
                     into.extend(from);
                 }
             }
-            let each: Vec<String> = each.iter().map(|e| format!("{e:+.1}")).collect();
-            println!("L{level}: windows [{}]\n  pooled {all}", each.join(" "));
+            for (at, point) in GuessPoint::ALL.into_iter().enumerate() {
+                let each: Vec<String> = each.iter().map(|e| format!("{:+.1}", e[at])).collect();
+                println!("L{level} {point:?}: windows [{}]", each.join(" "));
+            }
+            println!("  pooled {all}");
+            for point in GuessPoint::ALL {
+                println!("  {point:?} after strike, throw, hold: {:?}", all.transitions(point));
+            }
         }
     });
 }
@@ -346,14 +352,19 @@ fn guess_spars(level: u8, window: u64) -> Spars {
     Spars { frames: 3_000, seed: 1 + window * 1_000_000, ..Spars::mirror(TournamentFighter::Ryu, (Revision::Sf6, Loadout::Standard), level, 600) }
 }
 
-/// Windows of spars the up-close mixing check pools.
+/// Windows of spars the mixing check pools.
 const GUESS_WINDOWS: u64 = 4;
 
-/// The fewest points of excess repetition Easy shows up close: its habits.
+/// The fewest choices at a guessing point the mixing check reads a level's
+/// excess from.
+const GUESS_FLOOR: usize = 50;
+
+/// The fewest points of excess repetition Easy shows at a guessing point:
+/// its habits.
 const EASY_HABIT: f64 = 5.0;
 
 /// The most points of excess repetition, either way, Very Difficult may
-/// show up close.
+/// show at a guessing point.
 const NEAR_CHANCE: f64 = 3.0;
 
 /// With the switch off there is no mixing: the old play keeps no memory of

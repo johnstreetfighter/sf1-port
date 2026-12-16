@@ -2104,6 +2104,10 @@ impl FairCpu {
         if stronger {
             let was_blocked = self.judged.situation == Situation::ItWasBlocked;
             self.judged = self.judge.judge(view, before, self.longest_reach());
+            // A guessing moment it has left is over: a hold it noted there
+            // stays its choice (PS1, `#387`).
+            let now = if self.mixes(ctx) { mix::GuessPoint::of(self.judged.situation, Self::throw_open(view, ctx)) } else { None };
+            self.own_choices.moment(now);
             if ctx.own_blockstun {
                 self.judge.felt_blockstun(step);
             }
@@ -2673,7 +2677,7 @@ impl FairCpu {
                     // weighed at all (nor draws on its random numbers).
                     continue;
                 }
-                let worked = self.plan_worked.get(index).copied().unwrap_or(0);
+let worked = self.plan_worked.get(index).copied().unwrap_or(0);
                 let repeat = game::repeat_score(ctx.tune, worked, usize::from(self.last_plan) == index + 1);
                 // Its play style's weight (PS3, `#389`): nothing for HOME.
                 let style = ctx.style_numbers.plan_bonus(plan);
@@ -3879,12 +3883,10 @@ impl FairCpu {
         let choice = match point {
             Some(point) => {
                 let choice = self.pick_mixed(&mut options, t, point, ctx);
-                // Its commitments are what he has to guess; a wait or a
-                // walk until one is not.
-                let kind = mix::choice_kind(choice);
-                if kind != mix::MixKind::Hold {
-                    self.own_choices.record(point, kind);
-                }
+                // What he has to guess, as its game plans note theirs: a
+                // hold (a wait, a walk, a guard) stands for the moment until
+                // it commits there.
+                self.own_choices.record(point, mix::choice_kind(choice));
                 choice
             }
             None => self.pick(&mut options, t),

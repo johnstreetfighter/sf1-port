@@ -377,7 +377,8 @@ pub fn fingerprint(spars: &Spars) -> Option<Fingerprint> {
 /// What the CPU chose at its guessing points over some spars (PS1,
 /// `#387`): for each kind of guessing point ([`GuessPoint::ALL`]'s order),
 /// each spar's choices in order, read from its own-choice memory as it
-/// grows.
+/// grows (a hold it notes for a moment, then commits in its place, is that
+/// moment's one choice).
 #[derive(Clone, Debug, Default)]
 pub struct Guesses {
     pub choices: [Vec<Vec<MixKind>>; 3],
@@ -406,6 +407,18 @@ impl Guesses {
             (same + spar.windows(2).filter(|w| w[0] == w[1]).count(), pairs + spar.len().saturating_sub(1))
         });
         same as f64 * 100.0 / pairs.max(1) as f64
+    }
+
+    /// How often each kind followed each ([`MixKind::ALL`]'s order, the
+    /// one before first) at `point`, within a spar.
+    pub fn transitions(&self, point: GuessPoint) -> [[usize; 3]; 3] {
+        let mut counts = [[0; 3]; 3];
+        for spar in self.at(point) {
+            for pair in spar.windows(2) {
+                counts[pair[0] as usize][pair[1] as usize] += 1;
+            }
+        }
+        counts
     }
 
     /// Points by which [`Guesses::repeats`] at `point` exceeds the repeats
@@ -452,9 +465,16 @@ pub fn guesses(spars: &Spars) -> Option<Guesses> {
                     // A new match: the memory starts again.
                     made[at] = 0;
                 }
+                let spar = guesses.choices[at].last_mut().unwrap();
                 if now > made[at] {
-                    guesses.choices[at].last_mut().unwrap().push(own.last(point).expect("a choice made"));
+                    spar.push(own.last(point).expect("a choice made"));
                     made[at] = now;
+                } else if now > 0 && now == made[at] {
+                    // A hold noted for the moment, then a commitment there
+                    // in its place: one choice, the last.
+                    if let (Some(noted), Some(last)) = (spar.last_mut(), own.last(point)) {
+                        *noted = last;
+                    }
                 }
             }
             if m.match_over() {
