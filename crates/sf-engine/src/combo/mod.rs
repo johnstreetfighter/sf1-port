@@ -99,6 +99,13 @@ pub struct ComboState {
     pub connected: [bool; 3],
     /// Remaining ordinary contact hitstop, independent of Super freeze.
     pub contact_freeze: [u8; 3],
+    /// The combo-able reaction running came from a melee hit, so a wall
+    /// behind this fighter pushes his attacker back (#373); not from a
+    /// projectile, whose thrower stays where he is.
+    pub melee_reaction: [bool; 3],
+    /// The combo-able reaction running came from a projectile's hit: his
+    /// thrower's next Hadoken waits for it to end before it throws (#373).
+    pub projectile_reaction: [bool; 3],
     pub(crate) st_ryu_pushback: [Option<StRyuPushback>; 3],
     pub(crate) st_red_launch: [Option<StRedLaunch>; 3],
     pub(crate) st_ryu_sweep: [Option<StRyuSweep>; 3],
@@ -111,8 +118,9 @@ pub struct ComboState {
 }
 
 // Canonical gameplay schema: explicit tags and exhaustive fields (NP1).
-crate::canonical::canonical_struct!(ComboState, "ComboState.v11", {
-    hitstun, fresh, blockstun, hits, connected, contact_freeze, st_ryu_pushback, st_red_launch,
+crate::canonical::canonical_struct!(ComboState, "ComboState.v13", {
+    hitstun, fresh, blockstun, hits, connected, contact_freeze, melee_reaction, projectile_reaction,
+    st_ryu_pushback, st_red_launch,
     st_ryu_sweep, st_sagat_jump, st_ken_jump_attack, st_ryu_air_cancel, st_grounded_super_cancel,
     st_melee_phases, frozen_cancel,
 });

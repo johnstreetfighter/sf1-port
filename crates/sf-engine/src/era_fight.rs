@@ -823,6 +823,9 @@ impl EraFighterState {
     /// SFV Kage Zugaihasatsu (+1, -7). Their stun (dizzy) values, 50 + 50
     /// and 100, have no gauge to go to in these kits.
     pub(crate) fn authored_stun(&self, slot: u8) -> Option<crate::combo::Stun> {
+        if let Some(stun) = self.sf6_authored_stun(slot) {
+            return Some(stun);
+        }
         if !self.zugaihasatsu_active(slot) {
             return None;
         }
@@ -971,6 +974,12 @@ impl EraFighterState {
                 Some(TournamentFighter::Gen) => slot == 0x19,
                 _ => false,
             })
+    }
+
+    /// The era move playing (a Super Art may play under another move's id),
+    /// or none.
+    pub(crate) fn active_era_slot(&self) -> Option<u8> {
+        Some(self.active_alpha_slot).filter(|&slot| slot != 0)
     }
 
     pub(crate) fn alpha_move_active(&self, slot: u8) -> bool {

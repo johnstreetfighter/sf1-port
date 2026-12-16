@@ -122,12 +122,21 @@ impl DrillController {
                 if tick && phase == 1 {
                     pad.buttons[0] = true;
                 } else if (!tick || phase > 14) && self.defense_step == 0 && view.me.free() {
-                    pad.directions[toward] = true;
-                    // The native ordinary throw is direction + heavy. The
-                    // human can still tech it with the light pair.
+                    // The native ordinary throw is direction + heavy, from
+                    // standing: pressed in a walk it is a standing heavy
+                    // punch. So in reach it lets the stick go until it
+                    // stands (move 1), then throws. The human can still
+                    // tech it with the light pair.
                     if distance <= 35 && view.foe.free() && !view.foe.guarding() {
+                        if view.me.move_id != 1 && self.defense_frames < 8 {
+                            self.defense_frames += 1;
+                            return pad;
+                        }
+                        pad.directions[toward] = true;
                         pad.buttons[2] = true;
                         self.defense_step = 1;
+                    } else {
+                        pad.directions[toward] = true;
                     }
                 }
             }
@@ -492,7 +501,10 @@ impl ComboTrialSpec {
                     1 => vec![step("CR.LP", Action::Hit(0x11)), shakunetsu],
                     2 => vec![low, shakunetsu],
                     3 => vec![step("ST.MP", Action::Hit(0x0f)), metsu],
-                    4 => vec![step("ST.LP", Action::Hit(0x0d)), metsu],
+                    // His jab into Metsu linked only in the corner; with the
+                    // wall's pushback (#373) it links from no spacing, and
+                    // his standing forward kick does.
+                    4 => vec![step("ST.LK", Action::Hit(0x14)), metsu],
                     _ => vec![step("CR.LK", Action::Hit(0x17)), shakunetsu],
                 }
             }

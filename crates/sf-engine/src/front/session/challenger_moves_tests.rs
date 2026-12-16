@@ -260,7 +260,7 @@ fn each_of_his_trials_is_performed_and_passes() {
         (BonusChallenger::EvilRyu, 1, &["CR.LP", "236 HP"], &[(DOWN, Some(LP), 1), (DOWN, None, 0), (DR, None, 1), (RIGHT, Some(HP), 1)]),
         (BonusChallenger::EvilRyu, 2, &["CR.MK", "236 HP"], &[(DOWN, Some(MK), 1), (DOWN, None, 0), (DR, None, 1), (RIGHT, Some(HP), 1)]),
         (BonusChallenger::EvilRyu, 3, &["ST.MP", "623 P"], &[(0, Some(MP), 1), (0, None, 0), (RIGHT, None, 1), (DOWN, None, 1), (DR, Some(HP), 1)]),
-        (BonusChallenger::EvilRyu, 4, &["ST.LP", "623 P"], &[(0, Some(LP), 1), (0, None, 0), (RIGHT, None, 1), (DOWN, None, 1), (DR, Some(HP), 1)]),
+        (BonusChallenger::EvilRyu, 4, &["ST.LK", "623 P"], &[(0, Some(LK), 1), (0, None, 0), (RIGHT, None, 1), (DOWN, None, 1), (DR, Some(HP), 1)]),
         (BonusChallenger::EvilRyu, 5, &["CR.LK", "236 HP"], &[(DOWN, Some(LK), 1), (DOWN, None, 0), (DR, None, 1), (RIGHT, Some(HP), 1)]),
         (BonusChallenger::Bison, 1, &["CR.LP", "CR.MK"], &[(DOWN, Some(LP), 1), (DOWN, None, 0), (DOWN, Some(MK), 1)]),
         (BonusChallenger::Bison, 2, &["ST.LK", "CR.MK"], &[(0, Some(LK), 1), (0, None, 0), (DOWN, Some(MK), 1)]),
@@ -286,7 +286,7 @@ fn each_of_his_trials_is_performed_and_passes() {
             Some(sf_video::callouts::Strip::Input { steps: strip.iter().map(|step| step.to_string()).collect(), lit: 0 }),
             "{challenger:?} trial {index}",
         );
-        place(&mut start, assets, 36);
+        place(&mut start, assets, 30);
         let steps = start.trial_steps().unwrap();
         let passing: Vec<u32> = (0..24).filter(|&wait| {
             let mut fight = start.clone();

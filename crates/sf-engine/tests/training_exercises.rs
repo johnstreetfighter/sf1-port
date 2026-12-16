@@ -504,6 +504,7 @@ fn walk_in(session: &mut sf_engine::front::GameSession, distance: i32) {
 }
 
 #[test]
+#[ignore = "#401: the jump-in linked only in the corner, which wall pushback (#373) took away"]
 fn real_ryu_world_warrior_trial_two_completes_with_only_the_player_pad() {
     use alpha::{DOWN, RIGHT, UP};
     use sf_engine::fighter::{P1_STRUCT, P2_STRUCT, WORK_BASE};

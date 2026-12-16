@@ -157,6 +157,11 @@ fn every_fighter_and_style_is_free_of_new_infinites() {
     let (found, panics) = find_loops(&rom, &data, &pairs, &moments(), None);
     let loops: usize = found.iter().map(|(_, _, l)| l.len()).sum();
     eprintln!("the infinite check: {} fighters and styles, {} moments each, {loops} loops found, {:.0} s", pairs.len(), moments().len(), started.elapsed().as_secs_f64());
+    // Every loop found, listed or not, so the known list can be pruned of
+    // the ones a fix has taken away.
+    for line in unintended(&found, &IntendedLoops::default()) {
+        eprintln!("found: {line}");
+    }
     let mut failures = unintended(&found, &intended);
     failures.extend(panics);
     assert!(failures.is_empty(), "{} failures (infinites neither intended nor known, and searches that could not run):\n{}", failures.len(), failures.join("\n"));

@@ -1706,7 +1706,7 @@ impl Bus<'_> {
             0x4548c | 0x45ace => {
                 let owner = self.el(me, 0x38);
                 let move_id = self.eb(me, 0xa);
-                if routine == 0x4548c && self.era_sf4_hold_metsu(owner, move_id) {
+                if routine == 0x4548c && (self.era_sf4_hold_metsu(owner, move_id) || self.hadoken_waits_for_reaction(me, other)) {
                     return Some(Resume::Hold);
                 }
                 self.queue_sound(7);
@@ -2857,6 +2857,39 @@ impl Bus<'_> {
         let scroll_step = self.st_ryu_pushback_step(me).map_or(self.eb(me, 0x15), |step| step as u8);
         self.set_eb(me, 0x36, scroll_step);
         self.shift_grid_x(me, d6.wrapping_neg());
+        self.push_attacker_off_wall(me, d6.wrapping_neg() as i16, scroll_step as i8);
+    }
+
+    /// Wall pushback (#373): a defender in a combo-able hit reaction whose
+    /// knockback the wall stops hands what it could not travel, up to this
+    /// frame's knockback step, to the other fighter, as SF2 and later do,
+    /// so the corner can't hold the two together for ever. A push into the
+    /// wall from anything but his own knockback is not handed on, nor one
+    /// from a projectile (its thrower stays put). Only a combo-able
+    /// reaction (the overhaul's true combos or an era style's) qualifies,
+    /// so the 1987 game, where nothing combos, is untouched.
+    fn push_attacker_off_wall(&mut self, me: u16, back: i16, knockback: i8) {
+        if back == 0 || knockback == 0 || !self.combo_reacting(me) {
+            return;
+        }
+        if !self.toggle_state.combo.melee_reaction[self.combo_slot(me)] {
+            return;
+        }
+        let (own, other) = self.player_entities(self.el(me, 0x38));
+        if own != me || other == me || other == 0 {
+            return;
+        }
+        let step = back.signum() * back.abs().min(i16::from(knockback).abs());
+        // Away from the stage's ends the camera scrolls (`resolve_camera`
+        // takes his knockback as its request), so the screen's edge is no
+        // wall. It refuses a scroll past 0..=0x180: only there is the wall
+        // real.
+        let camera = i32::from(self.rw(CAMERA));
+        let scroll = -i32::from(step);
+        if (0..=0x180).contains(&(camera + scroll)) {
+            return;
+        }
+        self.shift_grid_x(other, step as u16);
     }
 
     /// 0x3b828: the frame-flag slot swap. A frame with flag 0x10 (+0xf)
@@ -10007,6 +10040,8 @@ impl Bus<'_> {
         c.st_melee_phases[s] = 0;
         c.hitstun[s] = 0;
         c.fresh[s] = false;
+        c.melee_reaction[s] = false;
+        c.projectile_reaction[s] = false;
         if !matches!(mv, 4 | 8) {
             c.blockstun[s] = 0;
             c.st_ryu_pushback[s] = None;
@@ -10042,7 +10077,23 @@ impl Bus<'_> {
         let combo = alive && ground && stun != 0;
         c.hitstun[s] = if combo { stun } else { 0 };
         c.fresh[s] = combo;
+        c.melee_reaction[s] = combo && matches!(src, HitSource::Melee);
+        c.projectile_reaction[s] = combo && matches!(src, HitSource::Projectile);
         c.blockstun[s] = 0;
+    }
+
+    /// `me`'s Hadoken (`0x1a`) is about to throw its fireball while his
+    /// last one's hit reaction is still running on `other`, where hits
+    /// combo: it waits for the reaction to end, so a fireball never combos
+    /// into another (#373). Without it the 1987 Hadoken, over 6 frames
+    /// after a point-blank hit, threw one fireball after another forever
+    /// in the corner. A Super Art's fireball and every other follow-up
+    /// are not held.
+    fn hadoken_waits_for_reaction(&self, me: u16, other: u16) -> bool {
+        self.era_state(self.el(me, 0x38)).and_then(|era| era.active_era_slot()).unwrap_or_else(|| self.eb(me, 0xa)) == 0x1a
+            && self.era_true_combos(self.el(me, 0x38))
+            && self.combo_reacting(other)
+            && self.toggle_state.combo.projectile_reaction[self.combo_slot(other)]
     }
 
     /// A guarded melee hit from `me`: a player-driven guard (`other` on the

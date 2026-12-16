@@ -328,6 +328,7 @@ pub const ROUTINE_BISON_WARP: u8 = 29;
 pub(crate) const SF6_ASHURA_GLIDE: u8 = 0x04;
 
 mod alpha_england;
+pub(crate) use alpha_england::CHAIN_REACH;
 pub(crate) mod alpha_gen;
 mod alpha_thailand;
 mod evil_ryu_alpha2;

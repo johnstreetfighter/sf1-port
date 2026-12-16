@@ -2095,12 +2095,12 @@ fn ryu_sf6_drive_reverses_out_of_its_guard() {
 fn ryu_sf6_spends_a_super_inside_a_route() {
     // Training's FILL METERS keeps its Super meter full, so the round state
     // lets it spend; Player 1 pokes in reach, and the routes it is punished
-    // and hit with include ones that go into a Super Art. Five starting
+    // and hit with include ones that go into a Super Art. Twenty starting
     // points: such a route is one of several the CPU picks from.
     let book = book(TournamentFighter::Ryu, Revision::Sf6, Loadout::Standard).unwrap();
     let mut supers = 0u32;
     let mut routes = 0u32;
-    for mut m in starts_from(true, 4, &[0, 97, 211, 331, 449]) {
+    for mut m in starts_from(true, 4, &HOVER_STARTS) {
         let mut config = *m.match_config();
         config.fill_meters = true;
         m.set_match_config(config);
@@ -2718,6 +2718,8 @@ struct ResetSeen {
     /// guarding on its first frame out (see [`resets_seen`]); it hit
     /// the CPU; and the CPU then hit him.
     reversal: bool,
+    /// His first Shoryuken after the route has ended.
+    reversal_over: bool,
     guarded: Option<bool>,
     cpu_hit: bool,
     punished: bool,
@@ -2781,7 +2783,9 @@ fn resets_seen(m: &mut PowerOnMachine, frames: u32, forget: bool, mut pad: impl 
                     seen_reset.low = Some("guarded");
                 }
             }
-            if v.foe.move_id == SHORYUKEN {
+            // Only his first Shoryuken after the route: a later one is a new
+            // exchange, past what the reset planned for.
+            if v.foe.move_id == SHORYUKEN && !seen_reset.reversal_over {
                 if before.foe.move_id != SHORYUKEN {
                     seen_reset.reversal = true;
                 }
@@ -2795,6 +2799,7 @@ fn resets_seen(m: &mut PowerOnMachine, frames: u32, forget: bool, mut pad: impl 
                 // His Shoryuken hit the CPU.
                 seen_reset.cpu_hit |= seen_reset.reversal && (v.me.reacting() || v.me.health < before.me.health);
             }
+            seen_reset.reversal_over |= seen_reset.reversal && v.foe.move_id != SHORYUKEN;
             seen_reset.punished |= seen_reset.reversal && v.foe.move_id != SHORYUKEN && v.foe.reacting() && !before.foe.reacting();
         }
         let (done, going): (Vec<_>, Vec<_>) = live.into_iter().partition(|(_, ended)| ended.is_some_and(|e| i - e >= 120));
@@ -2858,7 +2863,7 @@ fn a_route_is_cut_at_a_marked_point_into_a_throw_that_lands_as_he_comes_out_of_h
     let book = book(TournamentFighter::Ryu, Revision::Sf6, Loadout::Standard).unwrap();
     let mut all = Vec::new();
     let mut routes = 0;
-    for m in starts_from(true, 4, &HOVER_STARTS[..8]) {
+    for m in starts_from(true, 4, &HOVER_STARTS) {
         let (seen, entered) = resets_seen(&mut m.clone(), 12_000, true, standing_in_reach());
         all.extend(seen);
         routes += entered;

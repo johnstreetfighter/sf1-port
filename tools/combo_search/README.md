@@ -60,10 +60,12 @@ pass for a fighter it never really searched.
 - `intended-loops.json`: loops the maintainer marks as intended. Add one
   only on the maintainer's word. Cycles are `[move id, strength]` in
   decimal; the check prints them in hex.
-- `known-loops.json`: the 207 loops the first full check found on
-  2026-12-15. None of them is intended. They are listed so the check fails
-  only on a new loop while the maintainer reviews these. An intended one
-  moves to `intended-loops.json`; the rest are fixed and taken off.
+- `known-loops.json`: loops found that are not intended, listed so the
+  check fails only on a new loop while the maintainer reviews them. An
+  intended one moves to `intended-loops.json`; the rest are fixed and
+  taken off. The first full check, on 2026-12-15, found 207; all were
+  fixed under #373, and the list has been empty since the rerun of
+  2026-12-16, which found none.
 
 The full check takes about two hours (7,103 s on 8 threads, 2026-12-15).
 The suite therefore skips it; run it by name:

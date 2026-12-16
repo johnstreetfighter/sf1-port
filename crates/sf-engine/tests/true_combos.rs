@@ -346,6 +346,20 @@ fn hits(frames: &[Frame]) -> Vec<(usize, bool)> {
         .collect()
 }
 
+/// A link by the frame data: from the first hit, the frame P2's hitstun
+/// ends and the frame P1's next attack goes active (with its move), or
+/// `None` if no second attack goes active. The second attack need not
+/// reach: since #373 a hit's knockback pushes the attacker back at the
+/// stage's end as it pushes the defender back elsewhere, so the wall no
+/// longer holds the two close enough to test a link by contact.
+fn link(frames: &[Frame]) -> Option<(usize, usize, u8)> {
+    let hit = frames.iter().position(|f| f.landed.is_some())?;
+    let stun_end = hit + frames[hit..].iter().take_while(|f| f.p2.hitstun()).count();
+    let first_over = hit + frames[hit..].iter().position(|f| !f.p1.attack_active)?;
+    let next = first_over + frames[first_over..].iter().position(|f| f.p1.attack_active)?;
+    Some((stun_end, next, frames[next].p1.move_id))
+}
+
 /// The frames P2 reads as in hitstun and in blockstun from the frame a hit
 /// or a guard lands.
 fn stun_frames(frames: &[Frame]) -> (usize, usize) {
@@ -1308,36 +1322,12 @@ fn lee_follows_the_same_rule_on_his_bank_table() {
         usize::from(want.block),
         "its blockstun is his row's"
     );
-    // Back Ken into the right corner so 0x32's pushback is stopped by the
-    // stage wall and keeps him in the second palm strike's reach.
-    for _ in 0..250 {
-        s.step(with(|i| {
-            i.p1.directions[RIGHT] = true;
-            i.p2.directions[RIGHT] = true;
-        }));
-    }
-    close_in(&mut s, 0x20);
-    let frames = string(&mut s, LP, &[], &[], 2, 30);
-    let landed = hits(&frames);
-    assert!(
-        landed.len() >= 2 && landed[1].1,
-        "Lee's palm strike links: {landed:?}"
-    );
-    assert_eq!(
-        (
-            frames[landed[0].0].p1.move_id,
-            frames[landed[1].0].p1.move_id
-        ),
-        (0x0d, 0x0d),
-        "palm strike into palm strike"
-    );
-    assert_eq!(
-        frames[landed[1].0].combo,
-        Some(ComboCount {
-            hits: 2,
-            damage: None
-        })
-    );
+    // His palm strike is plus on hit: pressed again as soon as he can, the
+    // second goes active while Ken is still in his hit reaction.
+    let frames = string(&mut s, LP, &[], &[], 2, 40);
+    let (stun_end, next, move_id) = link(&frames).expect("a second palm strike");
+    assert!(next < stun_end, "Lee's palm strike links: the second goes active on frame {next}, Ken's hitstun ends on {stun_end}");
+    assert_eq!(move_id, 0x0d, "palm strike into palm strike");
     assert!(s.fight_machine().unwrap().unrecovered().is_empty());
 
     // Lee as the defender: his guards take the blockstun of Ryu's medium
@@ -1584,36 +1574,12 @@ fn birdie_follows_the_same_rule_on_his_bank_table() {
         usize::from(want.block),
         "its blockstun is his row's"
     );
-    // Back Ken into the right corner so 0x32's pushback is stopped by the
-    // stage wall and keeps him in the second jab's reach.
-    for _ in 0..250 {
-        s.step(with(|i| {
-            i.p1.directions[RIGHT] = true;
-            i.p2.directions[RIGHT] = true;
-        }));
-    }
-    close_in(&mut s, 0x20);
-    let frames = string(&mut s, LP, &[], &[], 2, 30);
-    let landed = hits(&frames);
-    assert!(
-        landed.len() >= 2 && landed[1].1,
-        "Birdie's jab links: {landed:?}"
-    );
-    assert_eq!(
-        (
-            frames[landed[0].0].p1.move_id,
-            frames[landed[1].0].p1.move_id
-        ),
-        (0x0d, 0x0d),
-        "jab into jab"
-    );
-    assert_eq!(
-        frames[landed[1].0].combo,
-        Some(ComboCount {
-            hits: 2,
-            damage: None
-        })
-    );
+    // His jab is plus on hit: pressed again as soon as he can, the second
+    // jab goes active while Ken is still in his hit reaction.
+    let frames = string(&mut s, LP, &[], &[], 2, 40);
+    let (stun_end, next, move_id) = link(&frames).expect("a second jab");
+    assert!(next < stun_end, "Birdie's jab links: the second goes active on frame {next}, Ken's hitstun ends on {stun_end}");
+    assert_eq!(move_id, 0x0d, "jab into jab");
     assert!(s.fight_machine().unwrap().unrecovered().is_empty());
 
     // Birdie as the defender: his guards take the blockstun of Ryu's medium

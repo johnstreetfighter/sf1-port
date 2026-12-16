@@ -143,45 +143,6 @@ step 236+LP | wait 0 0..10 | hold 0 | 4:00x2 5:00x2 1:00x2 1:01x3 1:00
 end
 
 route punish
-name cr.LK, 236+LP, 236+LP, 236+LP
-hits 4
-damage 500
-rules true_combos cancels
-meter super -0 +0 drive -0 +0
-knockdown no
-corner no
-stances standing crouching
-confirm 0
-gap 32
-fails-on Ryu Hf/Standard standing; Ryu St/Standard; Ryu St/Old; Ryu Kessen/Balanced; Ryu Kessen/Versatile; Ryu Kessen/SuperHeavy; Ken Hf/Standard standing; Retsu Sf1Plus/Standard; Retsu Sf6/Standard; Retsu Hf/Standard; Retsu St/Standard; Retsu St/Old; Retsu Sfz3/AIsm; Retsu Sfz3/VIsm; Retsu Sfz3/XIsm; Retsu Sf3ThreeS/Art1; Retsu Sf3ThreeS/Art2; Retsu Sf3ThreeS/Art3; Retsu Usf4/Ultra1; Retsu Usf4/Ultra2; Retsu Usf4/UltraDouble; Retsu Sf5Ce/Skill1Trigger1; Retsu Sf5Ce/Skill1Trigger2; Retsu Sf5Ce/Skill2Trigger1; Retsu Sf5Ce/Skill2Trigger2; Gen Sf1Plus/Standard; Gen Sfz2/Standard; Gen Sfz2A/Standard; Gen Sfz3/AIsm; Gen Sfz3/VIsm; Gen Sfz3/XIsm; Gen Sf4/Ultra1; Gen Ssf4/Ultra1; Gen Ssf4/Ultra2; Gen Ae2012/Ultra1; Gen Ae2012/Ultra2; Gen Usf4/Ultra1; Gen Usf4/Ultra2; Gen Usf4/UltraDouble; Gen Hf/Standard; Gen St/Standard; Gen St/Old; Gen Sf3ThreeS/Art1; Gen Sf3ThreeS/Art2; Gen Sf3ThreeS/Art3; Gen Sf5Ce/Skill1Trigger1; Gen Sf5Ce/Skill1Trigger2; Gen Sf5Ce/Skill2Trigger1; Gen Sf5Ce/Skill2Trigger2; Gen Sf6/Standard; Sagat St/Standard; Sagat St/Old
-cuts 1 free 25 ahead 6 gap 70; 2 free 37 ahead 20 gap 114; 3 free 42 ahead 20 gap 130
-step cr.LK | wait 0 0..2 | hold 0 | 4:08x2 4:00
-step 236+LP | wait 0 0..1 | hold 0 | 4:00x2 5:00x2 1:00x2 1:01x3 1:00
-step 236+LP | wait 5 5..11 | hold 0 | 4:00x2 5:00x2 1:00x2 1:01x3 1:00
-step 236+LP | wait 8 8..16 | hold 0 | 4:00x2 5:00x2 1:00x2 1:01x3 1:00
-end
-
-route punish
-name cr.LK, 236+LP, cr.LK, 236+LP, 236+LP
-hits 5
-damage 500
-rules true_combos cancels
-meter super -0 +0 drive -0 +0
-knockdown no
-corner no
-stances standing crouching
-confirm 0
-gap 32
-fails-on Ryu Hf/Standard standing; Ryu St/Standard; Ryu St/Old; Ryu Kessen/Balanced; Ryu Kessen/Versatile; Ryu Kessen/SuperHeavy; Ken Hf/Standard standing; Retsu Sf1Plus/Standard; Retsu Sf6/Standard; Retsu Hf/Standard; Retsu St/Standard; Retsu St/Old; Retsu Sfz3/AIsm; Retsu Sfz3/VIsm; Retsu Sfz3/XIsm; Retsu Sf3ThreeS/Art1; Retsu Sf3ThreeS/Art2; Retsu Sf3ThreeS/Art3; Retsu Usf4/Ultra1; Retsu Usf4/Ultra2; Retsu Usf4/UltraDouble; Retsu Sf5Ce/Skill1Trigger1; Retsu Sf5Ce/Skill1Trigger2; Retsu Sf5Ce/Skill2Trigger1; Retsu Sf5Ce/Skill2Trigger2; Joe Sf1Plus/Standard; Joe Hf/Standard; Joe St/Standard; Joe St/Old; Joe Sfz3/AIsm; Joe Sfz3/VIsm; Joe Sfz3/XIsm; Joe Sf3ThreeS/Art1; Joe Sf3ThreeS/Art2; Joe Sf3ThreeS/Art3; Joe Usf4/Ultra1; Joe Usf4/Ultra2; Joe Usf4/UltraDouble; Joe Sf5Ce/Skill1Trigger1; Joe Sf5Ce/Skill1Trigger2; Joe Sf5Ce/Skill2Trigger1; Joe Sf5Ce/Skill2Trigger2; Joe Sf6/Standard; Gen Sf1Plus/Standard; Gen Sfz2/Standard; Gen Sfz2A/Standard; Gen Sfz3/AIsm; Gen Sfz3/VIsm; Gen Sfz3/XIsm; Gen Sf4/Ultra1; Gen Ssf4/Ultra1; Gen Ssf4/Ultra2; Gen Ae2012/Ultra1; Gen Ae2012/Ultra2; Gen Usf4/Ultra1; Gen Usf4/Ultra2; Gen Usf4/UltraDouble; Gen Hf/Standard; Gen St/Standard; Gen St/Old; Gen Sf3ThreeS/Art1; Gen Sf3ThreeS/Art2; Gen Sf3ThreeS/Art3; Gen Sf5Ce/Skill1Trigger1; Gen Sf5Ce/Skill1Trigger2; Gen Sf5Ce/Skill2Trigger1; Gen Sf5Ce/Skill2Trigger2; Gen Sf6/Standard; Sagat St/Standard; Sagat St/Old
-cuts 1 free 25 ahead 6 gap 70; 2 free 37 ahead 20 gap 114; 3 free 29 ahead 6 gap 74; 4 free 39 ahead 20 gap 114
-step cr.LK | wait 0 0..2 | hold 0 | 4:08x2 4:00
-step 236+LP | wait 0 0..5 | hold 0 | 4:00x2 5:00x2 1:00x2 1:01x3 1:00
-step cr.LK | wait 12 12..20 | hold 0 | 4:08x2 4:00
-step 236+LP | wait 1 1..9 | hold 0 | 4:00x2 5:00x2 1:00x2 1:01x3 1:00
-step 236+LP | wait 7 7..15 | hold 0 | 4:00x2 5:00x2 1:00x2 1:01x3 1:00
-end
-
-route punish
 name cr.LK, 236+LP, cr.LK, 236+LP, cr.HK
 hits 5
 damage 480
@@ -199,25 +160,6 @@ step 236+LP | wait 0 0..5 | hold 0 | 4:00x2 5:00x2 1:00x2 1:01x3 1:00
 step cr.LK | wait 12 12..21 | hold 0 | 4:08x2 4:00
 step 236+LP | wait 1 1..9 | hold 0 | 4:00x2 5:00x2 1:00x2 1:01x3 1:00
 step cr.HK | wait 14 14..22 | hold 0 | 4:20x2 4:00
-end
-
-route punish
-name cr.LK, 236+LP, 236+LP, cr.HK
-hits 4
-damage 460
-rules true_combos cancels
-meter super -0 +0 drive -0 +0
-knockdown no
-corner no
-stances standing crouching
-confirm 0
-gap 32
-fails-on Ryu Hf/Standard standing; Ryu St/Standard; Ryu St/Old; Ryu Kessen/Balanced; Ryu Kessen/Versatile; Ryu Kessen/SuperHeavy; Ken Hf/Standard standing; Retsu Sf1Plus/Standard; Retsu Sf6/Standard; Retsu Hf/Standard; Retsu St/Standard; Retsu St/Old; Retsu Sfz3/AIsm; Retsu Sfz3/VIsm; Retsu Sfz3/XIsm; Retsu Sf3ThreeS/Art1; Retsu Sf3ThreeS/Art2; Retsu Sf3ThreeS/Art3; Retsu Usf4/Ultra1; Retsu Usf4/Ultra2; Retsu Usf4/UltraDouble; Retsu Sf5Ce/Skill1Trigger1; Retsu Sf5Ce/Skill1Trigger2; Retsu Sf5Ce/Skill2Trigger1; Retsu Sf5Ce/Skill2Trigger2; Gen Sf1Plus/Standard; Gen Sfz2/Standard; Gen Sfz2A/Standard; Gen Sfz3/AIsm; Gen Sfz3/VIsm; Gen Sfz3/XIsm; Gen Sf4/Ultra1; Gen Ssf4/Ultra1; Gen Ssf4/Ultra2; Gen Ae2012/Ultra1; Gen Ae2012/Ultra2; Gen Usf4/Ultra1; Gen Usf4/Ultra2; Gen Usf4/UltraDouble; Gen Hf/Standard; Gen St/Standard; Gen St/Old; Gen Sf3ThreeS/Art1; Gen Sf3ThreeS/Art2; Gen Sf3ThreeS/Art3; Gen Sf5Ce/Skill1Trigger1; Gen Sf5Ce/Skill1Trigger2; Gen Sf5Ce/Skill2Trigger1; Gen Sf5Ce/Skill2Trigger2; Gen Sf6/Standard; Sagat St/Standard; Sagat St/Old
-cuts 1 free 25 ahead 6 gap 70; 2 free 37 ahead 20 gap 114; 3 free 42 ahead 20 gap 130
-step cr.LK | wait 0 0..2 | hold 0 | 4:08x2 4:00
-step 236+LP | wait 0 0..5 | hold 0 | 4:00x2 5:00x2 1:00x2 1:01x3 1:00
-step 236+LP | wait 5 5..11 | hold 0 | 4:00x2 5:00x2 1:00x2 1:01x3 1:00
-step cr.HK | wait 17 17..23 | hold 0 | 4:20x2 4:00
 end
 
 route punish
@@ -261,9 +203,67 @@ step cr.LK | wait 14 14..23 | hold 0 | 4:08x2 4:00
 end
 
 route punish
-name cr.LK, 236+LP, 236+LP
+name cr.LK, 236+LP, cr.LK, 236+LP, cr.LP
+hits 5
+damage 440
+rules true_combos cancels
+meter super -0 +0 drive -0 +0
+knockdown no
+corner no
+stances standing crouching
+confirm 0
+gap 32
+fails-on Ryu Hf/Standard standing; Ryu St/Standard; Ryu St/Old; Ryu Kessen/Balanced; Ryu Kessen/Versatile; Ryu Kessen/SuperHeavy; Ken Hf/Standard standing; Retsu Sf1Plus/Standard; Retsu Sf6/Standard; Retsu Hf/Standard; Retsu St/Standard; Retsu St/Old; Retsu Sfz3/AIsm; Retsu Sfz3/VIsm; Retsu Sfz3/XIsm; Retsu Sf3ThreeS/Art1; Retsu Sf3ThreeS/Art2; Retsu Sf3ThreeS/Art3; Retsu Usf4/Ultra1; Retsu Usf4/Ultra2; Retsu Usf4/UltraDouble; Retsu Sf5Ce/Skill1Trigger1; Retsu Sf5Ce/Skill1Trigger2; Retsu Sf5Ce/Skill2Trigger1; Retsu Sf5Ce/Skill2Trigger2; Joe Sf1Plus/Standard; Joe Hf/Standard; Joe St/Standard; Joe St/Old; Joe Sfz3/AIsm; Joe Sfz3/VIsm; Joe Sfz3/XIsm; Joe Sf3ThreeS/Art1; Joe Sf3ThreeS/Art2; Joe Sf3ThreeS/Art3; Joe Usf4/Ultra1; Joe Usf4/Ultra2; Joe Usf4/UltraDouble; Joe Sf5Ce/Skill1Trigger1; Joe Sf5Ce/Skill1Trigger2; Joe Sf5Ce/Skill2Trigger1; Joe Sf5Ce/Skill2Trigger2; Joe Sf6/Standard; Gen Sf1Plus/Standard; Gen Sfz2/Standard; Gen Sfz2A/Standard; Gen Sfz3/AIsm; Gen Sfz3/VIsm; Gen Sfz3/XIsm; Gen Sf4/Ultra1; Gen Ssf4/Ultra1; Gen Ssf4/Ultra2; Gen Ae2012/Ultra1; Gen Ae2012/Ultra2; Gen Usf4/Ultra1; Gen Usf4/Ultra2; Gen Usf4/UltraDouble; Gen Hf/Standard; Gen St/Standard; Gen St/Old; Gen Sf3ThreeS/Art1; Gen Sf3ThreeS/Art2; Gen Sf3ThreeS/Art3; Gen Sf5Ce/Skill1Trigger1; Gen Sf5Ce/Skill1Trigger2; Gen Sf5Ce/Skill2Trigger1; Gen Sf5Ce/Skill2Trigger2; Gen Sf6/Standard; Sagat St/Standard; Sagat St/Old
+cuts 1 free 25 ahead 6 gap 70; 2 free 37 ahead 20 gap 114; 3 free 29 ahead 6 gap 74; 4 free 39 ahead 20 gap 114
+step cr.LK | wait 0 0..1 | hold 0 | 4:08x2 4:00
+step 236+LP | wait 0 0..1 | hold 0 | 4:00x2 5:00x2 1:00x2 1:01x3 1:00
+step cr.LK | wait 12 12..15 | hold 0 | 4:08x2 4:00
+step 236+LP | wait 1 1..4 | hold 0 | 4:00x2 5:00x2 1:00x2 1:01x3 1:00
+step cr.LP | wait 14 14..18 | hold 0 | 4:01x2 4:00
+end
+
+route punish
+name cr.LK, 236+LP, 421+LP, 236+LP
+hits 4
+damage 400
+rules true_combos cancels
+meter super -0 +0 drive -0 +0
+knockdown no
+corner no
+stances standing crouching
+confirm 0
+gap 32
+fails-on Ryu Hf/Standard standing; Ryu St/Standard; Ryu St/Old; Ryu Kessen/Balanced; Ryu Kessen/Versatile; Ryu Kessen/SuperHeavy; Ken Hf/Standard standing; Retsu Sf1Plus/Standard; Retsu Sf6/Standard; Retsu Hf/Standard; Retsu St/Standard; Retsu St/Old; Retsu Sfz3/AIsm; Retsu Sfz3/VIsm; Retsu Sfz3/XIsm; Retsu Sf3ThreeS/Art1; Retsu Sf3ThreeS/Art2; Retsu Sf3ThreeS/Art3; Retsu Usf4/Ultra1; Retsu Usf4/Ultra2; Retsu Usf4/UltraDouble; Retsu Sf5Ce/Skill1Trigger1; Retsu Sf5Ce/Skill1Trigger2; Retsu Sf5Ce/Skill2Trigger1; Retsu Sf5Ce/Skill2Trigger2; Gen Sf1Plus/Standard; Gen Sfz2/Standard; Gen Sfz2A/Standard; Gen Sfz3/AIsm; Gen Sfz3/VIsm; Gen Sfz3/XIsm; Gen Sf4/Ultra1; Gen Ssf4/Ultra1; Gen Ssf4/Ultra2; Gen Ae2012/Ultra1; Gen Ae2012/Ultra2; Gen Usf4/Ultra1; Gen Usf4/Ultra2; Gen Usf4/UltraDouble; Gen Hf/Standard; Gen St/Standard; Gen St/Old; Gen Sf3ThreeS/Art1; Gen Sf3ThreeS/Art2; Gen Sf3ThreeS/Art3; Gen Sf5Ce/Skill1Trigger1; Gen Sf5Ce/Skill1Trigger2; Gen Sf5Ce/Skill2Trigger1; Gen Sf5Ce/Skill2Trigger2; Gen Sf6/Standard; Sagat St/Standard; Sagat St/Old
+cuts 1 free 25 ahead 6 gap 70; 2 free 37 ahead 20 gap 114; 3 free 34 ahead 4 gap 98
+step cr.LK | wait 0 0..1 | hold 0 | 4:08x2 4:00
+step 236+LP | wait 0 0..1 | hold 0 | 4:00x2 5:00x2 1:00x2 1:01x3 1:00
+step 421+LP | wait 6 6..10 | hold 0 | 2:00x2 4:00x2 6:00x2 6:01x3 6:00
+step 236+LP | wait 1 1..12 | hold 0 | 4:00x2 5:00x2 1:00x2 1:01x3 1:00
+end
+
+route punish
+name cr.LK, 236+LP, cr.LK, 236+LP
+hits 4
+damage 400
+rules true_combos cancels
+meter super -0 +0 drive -0 +0
+knockdown no
+corner no
+stances standing crouching
+confirm 0
+gap 32
+fails-on Ryu Hf/Standard standing; Ryu St/Standard; Ryu St/Old; Ryu Kessen/Balanced; Ryu Kessen/Versatile; Ryu Kessen/SuperHeavy; Ken Hf/Standard standing; Retsu Sf1Plus/Standard; Retsu Sf6/Standard; Retsu Hf/Standard; Retsu St/Standard; Retsu St/Old; Retsu Sfz3/AIsm; Retsu Sfz3/VIsm; Retsu Sfz3/XIsm; Retsu Sf3ThreeS/Art1; Retsu Sf3ThreeS/Art2; Retsu Sf3ThreeS/Art3; Retsu Usf4/Ultra1; Retsu Usf4/Ultra2; Retsu Usf4/UltraDouble; Retsu Sf5Ce/Skill1Trigger1; Retsu Sf5Ce/Skill1Trigger2; Retsu Sf5Ce/Skill2Trigger1; Retsu Sf5Ce/Skill2Trigger2; Joe Sf1Plus/Standard; Joe Hf/Standard; Joe St/Standard; Joe St/Old; Joe Sfz3/AIsm; Joe Sfz3/VIsm; Joe Sfz3/XIsm; Joe Sf3ThreeS/Art1; Joe Sf3ThreeS/Art2; Joe Sf3ThreeS/Art3; Joe Usf4/Ultra1; Joe Usf4/Ultra2; Joe Usf4/UltraDouble; Joe Sf5Ce/Skill1Trigger1; Joe Sf5Ce/Skill1Trigger2; Joe Sf5Ce/Skill2Trigger1; Joe Sf5Ce/Skill2Trigger2; Joe Sf6/Standard; Gen Sf1Plus/Standard; Gen Sfz2/Standard; Gen Sfz2A/Standard; Gen Sfz3/AIsm; Gen Sfz3/VIsm; Gen Sfz3/XIsm; Gen Sf4/Ultra1; Gen Ssf4/Ultra1; Gen Ssf4/Ultra2; Gen Ae2012/Ultra1; Gen Ae2012/Ultra2; Gen Usf4/Ultra1; Gen Usf4/Ultra2; Gen Usf4/UltraDouble; Gen Hf/Standard; Gen St/Standard; Gen St/Old; Gen Sf3ThreeS/Art1; Gen Sf3ThreeS/Art2; Gen Sf3ThreeS/Art3; Gen Sf5Ce/Skill1Trigger1; Gen Sf5Ce/Skill1Trigger2; Gen Sf5Ce/Skill2Trigger1; Gen Sf5Ce/Skill2Trigger2; Gen Sf6/Standard; Sagat St/Standard; Sagat St/Old
+cuts 1 free 25 ahead 6 gap 70; 2 free 37 ahead 20 gap 114; 3 free 29 ahead 6 gap 74
+step cr.LK | wait 0 0..2 | hold 0 | 4:08x2 4:00
+step 236+LP | wait 0 0..5 | hold 0 | 4:00x2 5:00x2 1:00x2 1:01x3 1:00
+step cr.LK | wait 12 12..21 | hold 0 | 4:08x2 4:00
+step 236+LP | wait 1 1..9 | hold 0 | 4:00x2 5:00x2 1:00x2 1:01x3 1:00
+end
+
+route punish
+name cr.LK, 236+LP, cr.HK
 hits 3
-damage 380
+damage 340
 rules true_combos cancels
 meter super -0 +0 drive -0 +0
 knockdown no
@@ -275,7 +275,7 @@ fails-on Ryu Hf/Standard standing; Ryu St/Standard; Ryu St/Old; Ryu Kessen/Balan
 cuts 1 free 25 ahead 6 gap 70; 2 free 37 ahead 20 gap 114
 step cr.LK | wait 0 0..2 | hold 0 | 4:08x2 4:00
 step 236+LP | wait 0 0..5 | hold 0 | 4:00x2 5:00x2 1:00x2 1:01x3 1:00
-step 236+LP | wait 5 5..13 | hold 0 | 4:00x2 5:00x2 1:00x2 1:01x3 1:00
+step cr.HK | wait 12 12..20 | hold 0 | 4:20x2 4:00
 end
 
 route punish

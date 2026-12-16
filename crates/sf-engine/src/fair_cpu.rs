@@ -111,6 +111,12 @@ pub const LONG_ROUTE: u8 = 5;
 /// comes out of his hit reaction.
 const RESET_THROW_GAP: i16 = 36;
 const RESET_LOW_LEAD: usize = 3;
+/// How far inside its crouching short's reach a low reset walks. The near
+/// edge of his hurtbox stands up to 10 px nearer in a hit reaction than
+/// when he stands (Ryu SF6: 2 px from his centre standing, 4 to 12 in his
+/// reactions), so the gap it sees as he comes out of one runs that much
+/// short of the one its kick meets (#373).
+const RESET_LOW_INSIDE: i16 = 10;
 
 /// Pad bits: the stick (right, left, down, up) and the six buttons.
 pub const RIGHT: u16 = 1;
@@ -2033,7 +2039,20 @@ impl FairCpu {
                 self.reset_wait = None;
                 self.route_outcome = Some(if wait.hit { game::Outcome::Hit } else { game::Outcome::Nothing });
                 if go && wait.reset.kind != ResetKind::Bait {
-                    let pads = self.reset_pads(wait.reset, if wait.facing_right { RIGHT } else { LEFT }, since as usize);
+                    // The book's gap is where the cut leaves him from the
+                    // route's own start. Begun from farther (its view of his
+                    // last knockback late, or the wall's pushback, #373,
+                    // putting it back), he is farther, past a low's short
+                    // reach: a low walks in from where it feels its fighter
+                    // and sees him, never less than the book says. A
+                    // throw's reach covers the difference, and walking
+                    // farther only makes it late.
+                    let gap = match wait.reset.kind {
+                        ResetKind::Low => wait.reset.gap.max(self.felt(step, view).gap()),
+                        _ => wait.reset.gap,
+                    };
+                    let reset = game::Reset { gap, ..wait.reset };
+                    let pads = self.reset_pads(reset, if wait.facing_right { RIGHT } else { LEFT }, since as usize);
                     self.settle = step + pads.len() as u32;
                     self.plan = Plan::of(PlanKind::Act, &pads);
                 }
@@ -2364,7 +2383,7 @@ impl FairCpu {
                 pads.extend([fwd | button(2), fwd | button(2), 0]);
             }
             ResetKind::Low => {
-                let walk = (reset.gap - (self.reach[1][3] - 4)).max(0) as usize;
+                let walk = (reset.gap - (self.reach[1][3] - RESET_LOW_INSIDE)).max(0) as usize;
                 pads.extend(std::iter::repeat_n(fwd, walk.div_ceil(2)));
                 pads.resize(pads.len().max(free.saturating_sub(RESET_LOW_LEAD)), 0);
                 pads.extend([DOWN, DOWN | button(3), DOWN | button(3), DOWN | button(3), DOWN, 0]);

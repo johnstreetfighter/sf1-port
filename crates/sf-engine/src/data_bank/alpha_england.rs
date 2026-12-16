@@ -25,6 +25,10 @@ fn bind_move(region: &mut Region, id: u8, first: Rec, stream: u32) {
     put_header(region, region.base, id, &h);
 }
 
+/// How far apart (centre to centre) the chain (slot `0x2c`, his SF5 Bull
+/// Capture too) catches.
+pub(crate) const CHAIN_REACH: u8 = 54;
+
 fn catch_record(region: &mut Region, range: u8, damage: u8) -> u32 {
     region.put(&[ROUTINE_ALPHA_CATCH, 0, 0, 0, range, damage, 0, 0])
 }
@@ -178,7 +182,7 @@ fn write_chain(
         rom,
         TournamentFighter::Birdie.move_table() + MOVE_HEADER_SIZE,
     );
-    let catch = catch_record(region, 54, 12);
+    let catch = catch_record(region, CHAIN_REACH, 12);
     let stream = region.here();
     // The chain whirled overhead, then flung out: a catch in reach starts
     // his head slam; a miss holds the chain's recoil before his stance.

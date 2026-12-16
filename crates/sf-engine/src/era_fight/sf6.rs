@@ -185,6 +185,15 @@ fn motion(index: usize, evil_ryu: bool) -> &'static [Dir] {
 }
 
 impl EraFighterState {
+    /// Retsu's what-if SF6 Tobigeri on hit (#373). The specials' default
+    /// hitstun, 26, left him +7: cr.MK linked after it and cancelled back
+    /// into it for ever. His recovery runs 17 frames after the hit, so by
+    /// the stun rule `hit = r + adv + 2` an 18-frame hitstun leaves him -1,
+    /// and nothing links. Guarded, it keeps the default.
+    pub(super) fn sf6_authored_stun(&self, slot: u8) -> Option<crate::combo::Stun> {
+        (slot == TOBIGERI && self.is_sf6() && self.fighter == Some(Retsu)).then_some(crate::combo::Stun { hit: 18, block: 20 })
+    }
+
     pub(crate) fn is_sf6(&self) -> bool {
         self.style.family == EraFamily::Sf6
             && self.max_sub_hp != 0
@@ -573,6 +582,11 @@ impl Bus<'_> {
         let dash = forward_edge && state.sf6.forward_window != 0;
         state.sf6.forward_window = if forward_edge {
             14
+        } else if relative != 0 && relative != 1 {
+            // A dash is forward, neutral, forward: any other direction
+            // between the two (a walk in, then a quarter circle forward)
+            // is not one.
+            0
         } else {
             state.sf6.forward_window.saturating_sub(1)
         };

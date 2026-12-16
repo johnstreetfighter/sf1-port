@@ -130,6 +130,8 @@ struct Sf5Tactics {
     counter: Option<MoveEntry>,
     trigger: Option<MoveEntry>,
     followups: [Option<MoveEntry>; 2],
+    /// Each follow-up's catching reach, for one that is a catch.
+    followup_reach: [Option<u16>; 2],
     enhanced: Option<MoveEntry>,
     critical: Option<MoveEntry>,
     reversal: Option<MoveEntry>,
@@ -207,6 +209,9 @@ impl Sf5Tactics {
             counter,
             trigger: trigger.filter(|_| spends && !warm && points >= trigger_cost),
             followups,
+            followup_reach: followups.map(|entry| {
+                entry.zip(era.fighter).and_then(|(entry, fighter)| sf5::trigger_follow_up_reach(fighter, entry.produces))
+            }),
             enhanced: enhanced.filter(|_| spends && era.super_meter >= ex_cost),
             critical: critical.filter(|_| spends && era.super_meter >= critical_cost),
             reversal: entry(sf5::REVERSAL, true).filter(|_| can_v),
@@ -869,7 +874,16 @@ impl Tactics {
     pub(super) fn sf5_trigger(self, view: Percept, rng: &mut Rng) -> Option<Plan> {
         if !self.sf5_trigger_ready() { return None }
         let sf5 = self.sf5?;
-        let entry = sf5.trigger.or_else(|| match sf5.followups {
+        // A follow-up that catches is pressed only with him in its reach:
+        // without the corner's wall to hold him there (#373) it whiffs.
+        let apart = view.me.x.abs_diff(view.foe.x);
+        let mut followups = sf5.followups;
+        for (followup, reach) in followups.iter_mut().zip(sf5.followup_reach) {
+            if reach.is_some_and(|reach| apart > reach) {
+                *followup = None;
+            }
+        }
+        let entry = sf5.trigger.or_else(|| match followups {
             [Some(first), Some(second)] => Some(if rng.below(2) == 0 { first } else { second }),
             [first, second] => first.or(second),
         })?;

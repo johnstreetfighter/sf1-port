@@ -482,6 +482,13 @@ pub(crate) fn trigger_follow_up(
     }
 }
 
+/// A Trigger follow-up that is a catch, and how far apart (centre to
+/// centre) it catches: Birdie's Bull Capture is his chain. `None` for a
+/// strike.
+pub(crate) fn trigger_follow_up_reach(fighter: TournamentFighter, slot: u8) -> Option<u16> {
+    (fighter == Birdie && slot == TRIGGER_FORWARD).then_some(u16::from(crate::data_bank::CHAIN_REACH))
+}
+
 pub(crate) fn trigger_slot(fighter: TournamentFighter, loadout: Loadout) -> u8 {
     if fighter == Ken && second_trigger(loadout) {
         TRIGGER_ATTACK

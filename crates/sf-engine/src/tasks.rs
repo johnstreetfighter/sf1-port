@@ -6751,6 +6751,10 @@ fn round_hud(bus: &mut Bus) -> bool {
     bus.bind_roster_tables();
     bus.era_begin_round();
     bus.clear_contact_freeze();
+    // A press buffered in the last round's recovery does not wait out the
+    // screens between rounds and fire on the next one's first frame: the
+    // buffer only ages in a fight.
+    bus.toggle_state.recovery_buffer = Default::default();
     for (ps, place) in [(layout.a, layout.a_place), (layout.b, layout.b_place)] {
         let (x, facing) = bus.roster_walk_in(ps).map_or(place, |(x, f)| (x, Some(f)));
         bus.wb(ps + 6, 4);
