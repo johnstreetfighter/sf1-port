@@ -308,16 +308,15 @@ fn each_level_up_is_harder_to_read_up_close_easy_repeats_and_very_difficult_mixe
 fn pooled_guesses(level: u8, windows: u64) -> Option<Guesses> {
     let mut all = Guesses::default();
     for window in 0..windows {
-        let found = guesses(&guess_spars(level, window))?;
-        for (into, from) in all.choices.iter_mut().zip(found.choices) {
-            into.extend(from);
-        }
+        all.extend(guesses(&guess_spars(level, window))?);
     }
     Some(all)
 }
 
 /// The mixing of each level at each guessing point, window by window and
-/// pooled: the record for a change to the mixing (`cargo test --profile
+/// pooled, over every choice and over its free choices (the exploit's
+/// repeats left out, the maintainer's ruling "exclude exploit repeats"),
+/// with its free and exempt counts: the record for a change to the mixing (`cargo test --profile
 /// suite --test play_styles mixing_report -- --ignored --nocapture`).
 #[test]
 #[ignore]
@@ -329,18 +328,26 @@ fn mixing_report() {
             let mut each = Vec::new();
             for window in 0..windows {
                 let Some(found) = guesses(&guess_spars(level, window)) else { return };
-                each.push(GuessPoint::ALL.map(|point| found.excess_repeats(point)));
-                for (into, from) in all.choices.iter_mut().zip(found.choices) {
-                    into.extend(from);
-                }
+                each.push(GuessPoint::ALL.map(|point| (found.excess_repeats(point), found.free_excess(point), found.free(point), found.exempt(point))));
+                all.extend(found);
             }
             for (at, point) in GuessPoint::ALL.into_iter().enumerate() {
-                let each: Vec<String> = each.iter().map(|e| format!("{:+.1}", e[at])).collect();
-                println!("L{level} {point:?}: windows [{}]", each.join(" "));
+                let excess: Vec<String> = each.iter().map(|e| format!("{:+.1}", e[at].0)).collect();
+                let free: Vec<String> = each.iter().map(|e| format!("{:+.1}", e[at].1)).collect();
+                let counts: Vec<String> = each.iter().map(|e| format!("{}/{}", e[at].2, e[at].3)).collect();
+                println!(
+                    "L{level} {point:?}: excess by window [{}], free excess [{}], free/exempt [{}]",
+                    excess.join(" "),
+                    free.join(" "),
+                    counts.join(" ")
+                );
             }
             println!("  pooled {all}");
             for point in GuessPoint::ALL {
-                println!("  {point:?} after strike, throw, hold: {:?}", all.transitions(point));
+                let free = MixKind::ALL.map(|kind| all.free_of(point, kind));
+                let [after_free, after_exempt] = all.transitions(point);
+                println!("  {point:?} free strike, throw, hold {free:?}; after strike, throw, hold, free {after_free:?}, exempt {after_exempt:?}");
+                println!("  {point:?} free excess {:+.1}, between free choices only {:+.1}", all.free_excess(point), all.excess_between_free(point));
             }
         }
     });

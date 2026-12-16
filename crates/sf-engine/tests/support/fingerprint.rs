@@ -378,44 +378,87 @@ pub fn fingerprint(spars: &Spars) -> Option<Fingerprint> {
 /// `#387`): for each kind of guessing point ([`GuessPoint::ALL`]'s order),
 /// each spar's choices in order, read from its own-choice memory as it
 /// grows (a hold it notes for a moment, then commits in its place, is that
-/// moment's one choice).
+/// moment's one choice), each with whether it was exempt: of a kind his
+/// habits said he keeps losing to there, which its mixing does not lean
+/// away from (the maintainer's ruling, "exploit until he adapts").
+///
+/// [`Guesses::share`], [`Guesses::repeats`] and [`Guesses::excess_repeats`]
+/// read every choice. The free readings ([`Guesses::free_excess`],
+/// [`Guesses::excess_between_free`]) leave the exploit's repeats out, by
+/// the maintainer's ruling "exclude exploit repeats"; the mixing report
+/// prints them.
 #[derive(Clone, Debug, Default)]
 pub struct Guesses {
-    pub choices: [Vec<Vec<MixKind>>; 3],
+    pub choices: [Vec<Vec<(MixKind, bool)>>; 3],
 }
 
+/// A pair of choices in a row: the one before, then the one after.
+type Pair<'a> = &'a [(MixKind, bool)];
+
 impl Guesses {
-    fn at(&self, point: GuessPoint) -> &[Vec<MixKind>] {
+    fn at(&self, point: GuessPoint) -> &[Vec<(MixKind, bool)>] {
         &self.choices[GuessPoint::ALL.iter().position(|&p| p == point).unwrap()]
     }
 
-    /// Choices made at `point`, all spars together.
+    /// Choices made at `point`, all spars together, free and exempt.
     pub fn made(&self, point: GuessPoint) -> usize {
         self.at(point).iter().map(Vec::len).sum()
     }
 
+    /// Choices at `point` that `counts`, of `kind` if given.
+    fn count(&self, point: GuessPoint, kind: Option<MixKind>, counts: impl Fn(bool) -> bool) -> usize {
+        let of = |c: &&(MixKind, bool)| counts(c.1) && kind.is_none_or(|kind| c.0 == kind);
+        self.at(point).iter().map(|spar| spar.iter().filter(of).count()).sum()
+    }
+
+    /// Free choices made at `point` (not exempt), all spars together.
+    pub fn free(&self, point: GuessPoint) -> usize {
+        self.count(point, None, |exempt| !exempt)
+    }
+
+    /// Free choices of `kind` made at `point`.
+    pub fn free_of(&self, point: GuessPoint, kind: MixKind) -> usize {
+        self.count(point, Some(kind), |exempt| !exempt)
+    }
+
+    /// Exempt choices made at `point`: the exploit's.
+    pub fn exempt(&self, point: GuessPoint) -> usize {
+        self.count(point, None, |exempt| exempt)
+    }
+
     /// Percent of the choices at `point` that were `kind`.
     pub fn share(&self, point: GuessPoint, kind: MixKind) -> f64 {
-        let of_kind: usize = self.at(point).iter().map(|spar| spar.iter().filter(|&&k| k == kind).count()).sum();
-        of_kind as f64 * 100.0 / self.made(point).max(1) as f64
+        self.count(point, Some(kind), |_| true) as f64 * 100.0 / self.made(point).max(1) as f64
+    }
+
+    /// Percent of the free choices at `point` that were `kind`.
+    pub fn free_share(&self, point: GuessPoint, kind: MixKind) -> f64 {
+        self.free_of(point, kind) as f64 * 100.0 / self.free(point).max(1) as f64
     }
 
     /// Percent of the choices at `point` that repeated the one before it
     /// in the same spar.
     pub fn repeats(&self, point: GuessPoint) -> f64 {
+        self.repeats_where(point, |_| true)
+    }
+
+    /// Percent of the pairs in a row at `point` that `counts` that repeat.
+    fn repeats_where(&self, point: GuessPoint, counts: impl Fn(Pair) -> bool) -> f64 {
         let (same, pairs) = self.at(point).iter().fold((0, 0), |(same, pairs), spar| {
-            (same + spar.windows(2).filter(|w| w[0] == w[1]).count(), pairs + spar.len().saturating_sub(1))
+            let counted = spar.windows(2).filter(|w| counts(w));
+            counted.fold((same, pairs), |(same, pairs), w| (same + usize::from(w[0].0 == w[1].0), pairs + 1))
         });
         same as f64 * 100.0 / pairs.max(1) as f64
     }
 
     /// How often each kind followed each ([`MixKind::ALL`]'s order, the
-    /// one before first) at `point`, within a spar.
-    pub fn transitions(&self, point: GuessPoint) -> [[usize; 3]; 3] {
-        let mut counts = [[0; 3]; 3];
+    /// one before first) at `point`, within a spar: `[free, exempt]` by
+    /// whether the follower was free.
+    pub fn transitions(&self, point: GuessPoint) -> [[[usize; 3]; 3]; 2] {
+        let mut counts = [[[0; 3]; 3]; 2];
         for spar in self.at(point) {
             for pair in spar.windows(2) {
-                counts[pair[0] as usize][pair[1] as usize] += 1;
+                counts[usize::from(pair[1].1)][pair[0].0 as usize][pair[1].0 as usize] += 1;
             }
         }
         counts
@@ -430,12 +473,47 @@ impl Guesses {
         let chance: f64 = MixKind::ALL.iter().map(|&kind| (self.share(point, kind) / 100.0).powi(2)).sum();
         self.repeats(point) - chance * 100.0
     }
+
+    /// [`Guesses::excess_repeats`] over free choices, by the maintainer's
+    /// ruling "exclude exploit repeats": a pair in a row counts only where
+    /// its second choice was free, and the chance baseline reads the free
+    /// choices' shares.
+    pub fn free_excess(&self, point: GuessPoint) -> f64 {
+        self.free_repeats_where(point, |pair| !pair[1].1)
+    }
+
+    /// [`Guesses::free_excess`] over the pairs both of whose choices were
+    /// free: an exempt choice before a free one is left out too.
+    pub fn excess_between_free(&self, point: GuessPoint) -> f64 {
+        self.free_repeats_where(point, |pair| !pair[0].1 && !pair[1].1)
+    }
+
+    fn free_repeats_where(&self, point: GuessPoint, counts: impl Fn(Pair) -> bool) -> f64 {
+        let chance: f64 = MixKind::ALL.iter().map(|&kind| (self.free_share(point, kind) / 100.0).powi(2)).sum();
+        self.repeats_where(point, counts) - chance * 100.0
+    }
+
+    /// The choices of `other` added to these.
+    pub fn extend(&mut self, other: Guesses) {
+        for (into, from) in self.choices.iter_mut().zip(other.choices) {
+            into.extend(from);
+        }
+    }
 }
 
 impl std::fmt::Display for Guesses {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         for point in GuessPoint::ALL {
-            write!(f, "{point:?}: {} made, repeats {:.1}% (excess {:+.1}),", self.made(point), self.repeats(point), self.excess_repeats(point))?;
+            write!(
+                f,
+                "{point:?}: {} made ({} free, {} exempt), repeats {:.1}% (excess {:+.1}, free {:+.1}),",
+                self.made(point),
+                self.free(point),
+                self.exempt(point),
+                self.repeats(point),
+                self.excess_repeats(point),
+                self.free_excess(point)
+            )?;
             for kind in MixKind::ALL {
                 write!(f, " {kind:?} {:.1}%", self.share(point, kind))?;
             }
@@ -466,13 +544,14 @@ pub fn guesses(spars: &Spars) -> Option<Guesses> {
                     made[at] = 0;
                 }
                 let spar = guesses.choices[at].last_mut().unwrap();
+                let last = own.last(point).map(|kind| (kind, own.last_exempt(point)));
                 if now > made[at] {
-                    spar.push(own.last(point).expect("a choice made"));
+                    spar.push(last.expect("a choice made"));
                     made[at] = now;
                 } else if now > 0 && now == made[at] {
                     // A hold noted for the moment, then a commitment there
                     // in its place: one choice, the last.
-                    if let (Some(noted), Some(last)) = (spar.last_mut(), own.last(point)) {
+                    if let (Some(noted), Some(last)) = (spar.last_mut(), last) {
                         *noted = last;
                     }
                 }
