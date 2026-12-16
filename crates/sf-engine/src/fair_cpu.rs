@@ -1636,7 +1636,10 @@ impl FairCpu {
     /// sample fights only: play, netplay and recordings never call it, and
     /// salt 0 changes nothing. Before it has seen the fight the salt waits
     /// in its generator (always 0 until then) and is folded into the seed it
-    /// takes from the fight; after, it re-keys the generator's state.
+    /// takes from the fight; after, it re-keys the generator's state. Only in
+    /// a build with the `test-seams` feature, which the crate's own tests
+    /// turn on: a shipped build has no such seam.
+    #[cfg(feature = "test-seams")]
     #[doc(hidden)]
     pub fn salt(&mut self, salt: u64) {
         if salt == 0 {

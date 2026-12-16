@@ -2366,22 +2366,37 @@ impl PowerOnMachine {
     }
 
     /// Stirs `salt` into the random numbers of every Fair CPU the machine
-    /// holds ([`crate::fair_cpu::FairCpu::salt`]), and of Player 2's before
-    /// it first plays: a seam for the tests' sample fights, so that clones of
-    /// one fight are independent samples. Play, netplay and recordings never
-    /// call it; salt 0 changes nothing.
+    /// holds ([`crate::fair_cpu::FairCpu::salt`]), and only those: a seam
+    /// for the tests' sample fights, so that clones of one fight are
+    /// independent samples. A test that salts a fight before Player 2's
+    /// Fair CPU first plays seats it first ([`Self::seat_fair_cpu`]). Play,
+    /// netplay and recordings never call it; salt 0 changes nothing. Only
+    /// with the `test-seams` feature (the crate's own tests).
+    #[cfg(feature = "test-seams")]
     #[doc(hidden)]
     pub fn salt_fair_cpus(&mut self, salt: u64) {
         if salt == 0 {
             return;
         }
-        self.fair_cpu.get_or_insert_with(crate::fair_cpu::FairCpu::new).salt(salt);
+        if let Some(cpu) = self.fair_cpu.as_mut() {
+            cpu.salt(salt);
+        }
         for cpu in self.dramatic_cpu.iter_mut().flat_map(|cpus| cpus.iter_mut()) {
             cpu.salt(salt);
         }
         if let Some(cpu) = self.p1_fair_cpu.as_mut() {
             cpu.salt(salt);
         }
+    }
+
+    /// Seats Player 2's Fair CPU before it first plays, as its first frame
+    /// would, so that a test may salt it ([`Self::salt_fair_cpus`]). Where
+    /// the match settings give it no pad the machine drops it on its first
+    /// frame, as ever. Only with the `test-seams` feature.
+    #[cfg(feature = "test-seams")]
+    #[doc(hidden)]
+    pub fn seat_fair_cpu(&mut self) {
+        self.fair_cpu.get_or_insert_with(crate::fair_cpu::FairCpu::new);
     }
 
     /// The Dramatic boss's Fair CPU and solo Ally 2's, in a Dramatic fight.

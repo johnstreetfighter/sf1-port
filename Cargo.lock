@@ -3314,6 +3314,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sf-compare",
+ "sf-engine",
  "sf-relay",
  "sf-video",
 ]

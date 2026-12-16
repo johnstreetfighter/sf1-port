@@ -449,6 +449,7 @@ fn a_fair_cpu_fight_played_from_its_route_book_stays_in_step_under_rollback() {
     // book are in hand. Every window run is checked under rollback.
     let (routes, windows) = spans::span(4, 0u32, |window, routes| {
         let mut initial = base.clone();
+        initial.seat_fair_cpu();
         initial.salt_fair_cpus(spans::salt(u64::from(window)));
         *routes += stays_in_step(&assets, &initial, FRAMES);
     }, |&routes| routes >= 3);

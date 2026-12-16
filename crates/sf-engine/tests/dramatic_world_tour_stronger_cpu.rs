@@ -627,6 +627,7 @@ fn specials_fighting(assets: &Assets, make: &dyn Fn() -> Fight, fighting: u32, f
     let mut started = first;
     let salted = |index: u64| {
         let mut fight = make();
+        fight.seat_fair_cpu();
         fight.salt_fair_cpus(spans::salt(index));
         fight
     };
@@ -795,6 +796,7 @@ fn under_pure_footsies_a_fighter_whose_book_has_plain_normal_routes_takes_only_t
         for mission in [None, Some(footsies)] {
             let salted = |index: u64| {
                 let mut fight = tour_fight(&assets, mission, Revision::Sf3Ng);
+                fight.seat_fair_cpu();
                 fight.salt_fair_cpus(spans::salt(index));
                 fight
             };

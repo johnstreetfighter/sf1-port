@@ -16,5 +16,12 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 clap = { workspace = true }
 
+[features]
+# Seams for the crate's own tests only (the tests' salt for a fight's Fair
+# CPUs): never on in a shipped build. The dev-dependency on this crate below
+# turns it on for every test build: cargo test, cargo suite and nextest.
+test-seams = []
+
 [dev-dependencies]
 png = { workspace = true }
+sf-engine = { path = ".", features = ["test-seams"] }

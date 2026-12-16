@@ -1059,10 +1059,21 @@ impl Fight {
     }
 
     /// The tests' salt for the fight's Fair CPUs
-    /// ([`PowerOnMachine::salt_fair_cpus`]): never called in play.
+    /// ([`PowerOnMachine::salt_fair_cpus`]): never called in play, and only
+    /// with the `test-seams` feature.
+    #[cfg(feature = "test-seams")]
     #[doc(hidden)]
     pub fn salt_fair_cpus(&mut self, salt: u64) {
         self.machine.salt_fair_cpus(salt);
+    }
+
+    /// The tests' seat for Player 2's Fair CPU before it first plays
+    /// ([`PowerOnMachine::seat_fair_cpu`]), and only with the `test-seams`
+    /// feature.
+    #[cfg(feature = "test-seams")]
+    #[doc(hidden)]
+    pub fn seat_fair_cpu(&mut self) {
+        self.machine.seat_fair_cpu();
     }
 
     /// The flag picked, once known.

@@ -25,9 +25,11 @@ pub fn index(window: u32, per: usize, start: usize) -> u64 {
     u64::from(window) * per as u64 + start as u64
 }
 
-/// `m` with its Fair CPUs salted for sample `index`.
+/// `m` with its Fair CPUs salted for sample `index`, Player 2's seated
+/// first if it has not yet played.
 pub fn salted(m: &PowerOnMachine, index: u64) -> PowerOnMachine {
     let mut m = m.clone();
+    m.seat_fair_cpu();
     m.salt_fair_cpus(salt(index));
     m
 }
