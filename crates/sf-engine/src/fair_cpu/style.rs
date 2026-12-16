@@ -140,7 +140,7 @@ impl std::fmt::Debug for StyleKnob {
 macro_rules! styles {
     ($(
         $(#[doc = $doc:literal])*
-        $field:ident: $ty:ty = [$home:expr, $rushdown:expr, $zoning:expr, $footsies:expr, $turtle:expr, $grappler:expr] in $min:literal ..= $max:literal;
+        $field:ident ($name:ident): $ty:ty = [$home:expr, $rushdown:expr, $zoning:expr, $footsies:expr, $turtle:expr, $grappler:expr] in $min:literal ..= $max:literal;
     )*) => {
         /// A play style's numbers ([`StyleNumbers::of`]).
         #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -164,6 +164,13 @@ macro_rules! styles {
             }
         }
 
+        /// A style number by name, as a fighter's own adjustment names it:
+        /// one per row of the table, in its order.
+        #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+        pub enum StyleKnobName {
+            $( $name, )*
+        }
+
         /// Every style number, in the table's order, with its range.
         pub const STYLE_KNOBS: &[StyleKnob] = &[$(
             StyleKnob {
@@ -183,38 +190,45 @@ const WHIFF: Option<Focus> = Some(Focus::Whiff);
 const WALK_IN: Option<Focus> = Some(Focus::WalkIn);
 
 styles! {
-    //                          HOME  RUSH  ZONE  FOOT  TURT  GRAP
+    //                                  HOME  RUSH  ZONE  FOOT  TURT  GRAP
     /// Pixels it holds off from where its level fights (negative: closer).
-    range: i16 =               [   0,    0,    0,    0,    0,    0] in -60..=60;
+    range (Range): i16 =              [   0,    0,    0,    0,    0,    0] in -60..=60;
     /// Percent: walking in, against walking back and holding ground.
-    aggression: u16 =          [ 100,  100,  100,  100,  100,  100] in 0..=200;
+    aggression (Aggression): u16 =    [ 100,  100,  100,  100,  100,  100] in 0..=200;
     /// Percent: jump-ins and advancing specials, against guarding before
     /// it sees anything.
-    risk: u16 =                [ 100,  100,  100,  100,  100,  100] in 0..=200;
+    risk (Risk): u16 =                [ 100,  100,  100,  100,  100,  100] in 0..=200;
     /// Percent: its projectiles.
-    projectile: u16 =          [ 100,  100,  100,  100,  100,  100] in 0..=200;
+    projectile (Projectile): u16 =    [ 100,  100,  100,  100,  100,  100] in 0..=200;
     /// Percent: its throws.
-    throw: u16 =               [ 100,  100,  100,  100,  100,  100] in 0..=200;
+    throw (Throw): u16 =              [ 100,  100,  100,  100,  100,  100] in 0..=200;
     /// Percent: waiting, and its anti-air answers.
-    patience: u16 =            [ 100,  100,  100,  100,  100,  100] in 0..=200;
+    patience (Patience): u16 =        [ 100,  100,  100,  100,  100,  100] in 0..=200;
     /// Percent: staying on him after a guarded attack.
-    pressure: u16 =            [ 100,  100,  100,  100,  100,  100] in 0..=200;
+    pressure (Pressure): u16 =        [ 100,  100,  100,  100,  100,  100] in 0..=200;
     /// What it watches for when no game plan step names a focus.
-    focus: Option<Focus> =     [None, ATTACK, JUMP, WHIFF, JUMP, WALK_IN] in 0..=6;
+    focus (Focus): Option<Focus> =    [None, ATTACK, JUMP, WHIFF, JUMP, WALK_IN] in 0..=6;
     /// Percent of a style number above 100 that adds one point to a game
     /// plan's score, for each kind of thing the plan does.
-    plan_swing: u16 =          [   4,    4,    4,    4,    4,    4] in 1..=50;
+    plan_swing (PlanSwing): u16 =     [   4,    4,    4,    4,    4,    4] in 1..=50;
 }
 
 /// A fighter's own adjustment to one number of one style: where tuning
-/// needs it, `knob` (a [`STYLE_KNOBS`] name) takes `value` for `fighter`
-/// playing `style`, in every era style.
+/// needs it, `knob` takes `value` for `fighter` playing `style`, in every
+/// era style.
 #[derive(Clone, Copy, Debug)]
 pub struct Adjustment {
     pub fighter: TournamentFighter,
     pub style: PlayStyle,
-    pub knob: &'static str,
+    pub knob: StyleKnobName,
     pub value: i64,
+}
+
+impl StyleKnobName {
+    /// Its row of [`STYLE_KNOBS`].
+    pub fn knob(self) -> &'static StyleKnob {
+        &STYLE_KNOBS[self as usize]
+    }
 }
 
 /// Every fighter's own adjustments. None yet: PS5 to PS7 and the tuner
@@ -226,9 +240,7 @@ impl StyleNumbers {
     pub fn for_fighter(style: PlayStyle, fighter: Option<TournamentFighter>) -> StyleNumbers {
         let mut numbers = StyleNumbers::of(style);
         for adjustment in ADJUSTMENTS.iter().filter(|a| Some(a.fighter) == fighter && a.style == style) {
-            if let Some(knob) = StyleNumbers::knob(adjustment.knob) {
-                (knob.set)(&mut numbers, adjustment.value);
-            }
+            (adjustment.knob.knob().set)(&mut numbers, adjustment.value);
         }
         numbers
     }
@@ -355,8 +367,22 @@ mod tests {
             assert_eq!(StyleNumbers::of(style).out_of_range(), Vec::<&str>::new(), "{style:?}");
         }
         for adjustment in ADJUSTMENTS {
-            assert!(StyleNumbers::knob(adjustment.knob).is_some(), "{adjustment:?}");
             assert_eq!(StyleNumbers::for_fighter(adjustment.style, Some(adjustment.fighter)).out_of_range(), Vec::<&str>::new());
+        }
+    }
+
+    /// A fighter's adjustment names its number by type: each name is the
+    /// row of its own number.
+    #[test]
+    fn each_style_knob_name_is_its_own_row() {
+        let names = [StyleKnobName::Range, StyleKnobName::Aggression, StyleKnobName::Risk, StyleKnobName::Projectile,
+            StyleKnobName::Throw, StyleKnobName::Patience, StyleKnobName::Pressure, StyleKnobName::Focus, StyleKnobName::PlanSwing];
+        assert_eq!(names.len(), STYLE_KNOBS.len());
+        for name in names {
+            let snake: String = format!("{name:?}").chars().enumerate()
+                .flat_map(|(at, c)| if c.is_ascii_uppercase() && at > 0 { vec!['_', c.to_ascii_lowercase()] } else { vec![c.to_ascii_lowercase()] })
+                .collect();
+            assert_eq!(name.knob().name, snake, "{name:?}");
         }
     }
 

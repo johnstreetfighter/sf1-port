@@ -76,7 +76,7 @@ pub use game::{EraAct, Judged, ResetKind, Situation};
 pub use habit::{GrabAnswer, GuardAnswer, Habits, JumpFrom, RiseAnswer, ShotAnswer, Spot};
 pub use mix::{GuessPoint, MixKind, OwnChoices, MIX_KEPT};
 use era::Tactics;
-pub use style::{Adjustment, PlayStyle, StyleKnob, StyleNumbers, ADJUSTMENTS, STYLE_KNOBS};
+pub use style::{Adjustment, PlayStyle, StyleKnob, StyleKnobName, StyleNumbers, ADJUSTMENTS, STYLE_KNOBS};
 pub use tuning::{Knob, KnobValue, Tuning, KNOBS};
 
 use crate::config::{CoreToggles, RulesetPreset};
@@ -1555,8 +1555,14 @@ enum Started {
     Single(Choice),
 }
 
-/// The throw among a guessing point's plans, in their index's place.
-const THROW_NOT_PLAN: u8 = u8::MAX;
+/// What [`FairCpu::start`] weighs: one of its game plans (its index in
+/// the table), or, at close range, the plain throw beside them (PS1,
+/// `#387`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Candidate {
+    Plan(u8),
+    Throw,
+}
 
 /// Routes of one book whose drops the CPU remembers.
 const ROUTE_SLOTS: usize = 32;
@@ -2612,14 +2618,14 @@ impl FairCpu {
         let table = game::plans(ctx.kit.fighter, ctx.family);
         let baseline = self.stronger(ctx) && ctx.baseline_rules();
         let pressure = |plan: &game::GamePlan| plan.pressure() || (baseline && plan.situation == Situation::ItHit);
-        let mut best: Option<(u8, i32)> = None;
+        let mut best: Option<(Candidate, i32)> = None;
         let gap = view.gap();
         let felt = self.felt(step, view);
         let pressed_enough = self.pressed_enough(&ctx.tune);
         // At a guessing point it mixes among its strong plans on purpose
         // (PS1, `#387`), weighing each without noise.
         let point = if self.mixes(ctx) { mix::GuessPoint::of(self.judged.situation, view.dist() <= ctx.tune.throw_range) } else { None };
-        let mut weighed: Vec<(u8, mix::MixKind, i32)> = Vec::new();
+        let mut weighed: Vec<(Candidate, mix::MixKind, i32)> = Vec::new();
         // Up close the throw is one of its options there, scored as its
         // single choices score it.
         let throw = if point == Some(mix::GuessPoint::Close) { self.throw_score(view, ctx, true) } else { None };
@@ -2669,12 +2675,12 @@ impl FairCpu {
                 // Its play style's weight (PS3, `#389`): nothing for HOME.
                 let style = ctx.style_numbers.plan_bonus(plan);
                 if point.is_some() {
-                    weighed.push((index as u8, mix::plan_kind(plan), plan.score + corner + habit + repeat + style));
+                    weighed.push((Candidate::Plan(index as u8), mix::plan_kind(plan), plan.score + corner + habit + repeat + style));
                     continue;
                 }
                 let score = plan.score + corner + habit + repeat + style + self.rng.below(12) as i32;
                 if best.is_none_or(|(_, top)| score > top) {
-                    best = Some((index as u8, score));
+                    best = Some((Candidate::Plan(index as u8), score));
                 }
             }
         }
@@ -2683,7 +2689,7 @@ impl FairCpu {
             // throw plan of its own here (a command throw): as before mixing,
             // its plans come first and the single throw after.
             if let Some(score) = throw.filter(|_| !weighed.iter().any(|o| o.1 == mix::MixKind::Throw)) {
-                weighed.push((THROW_NOT_PLAN, mix::MixKind::Throw, score));
+                weighed.push((Candidate::Throw, mix::MixKind::Throw, score));
             }
             let options: Vec<_> = weighed.iter().map(|&(_, kind, score)| (kind, score)).collect();
             let beaten = self.habits.beaten_by(point, ctx.tune);
@@ -2694,12 +2700,15 @@ impl FairCpu {
         if !self.rng.chance(ctx.tune.quality) {
             return Started::Nothing;
         }
-        if plan == THROW_NOT_PLAN {
-            if let Some(point) = point {
-                self.own_choices.record(point, mix::MixKind::Throw);
+        let plan = match plan {
+            Candidate::Plan(plan) => plan,
+            Candidate::Throw => {
+                if let Some(point) = point {
+                    self.own_choices.record(point, mix::MixKind::Throw);
+                }
+                return Started::Single(Choice::Throw);
             }
-            return Started::Single(Choice::Throw);
-        }
+        };
         // How often its fighter takes a plan at all in this style (SC15,
         // `#207`): a fighter whose game is its specials leaves more to its
         // single choices.
