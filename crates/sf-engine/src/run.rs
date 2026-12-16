@@ -2038,6 +2038,14 @@ impl PowerOnMachine {
         // The two fighting players' structs (as the three-rounds rule reads
         // them) and the rounds each has won, at `+8`.
         context.round_decides_match = self.round_decides_match();
+        // The clock's three digits, while a round is fought (the round's
+        // fight loop reloads it first): its round posture reads it (PS2,
+        // `#388`).
+        context.clock = self.in_fight().then(|| {
+            let at = (crate::tasks::TIME_DIGITS - crate::fighter::WORK_BASE) as usize;
+            let digit = |i: usize| u16::from(self.program.work[at + i].min(9));
+            digit(0) * 100 + digit(1) * 10 + digit(2)
+        });
         // The round of the match: its first is a new match (SC9, `#201`).
         context.round = self.program.work[(crate::tasks::ROUND_NO - crate::fighter::WORK_BASE) as usize];
         // Who it faces, so it takes no route recorded failing on him (SC13).

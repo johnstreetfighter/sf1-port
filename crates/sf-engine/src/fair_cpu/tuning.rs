@@ -228,6 +228,42 @@ table! {
     /// strikes still lead his routes.
     mix_close_exploit: u32 = [0, 40, 35, 30] in 0..=99;
 
+    // ---- Round posture (PS2, `#388`; [`super::posture`]) ----
+    /// Life-bar points (of 48) ahead at which protecting a lead begins,
+    /// and at which the lead counts in full.
+    posture_lead: u16 = [6, 6, 6, 6] in 1..=48;
+    posture_lead_full: u16 = [20, 20, 20, 20] in 1..=48;
+    /// The clock (seconds shown) at which protecting a lead begins, and at
+    /// which the time counts in full.
+    posture_late: u16 = [40, 40, 40, 40] in 0..=99;
+    posture_late_full: u16 = [15, 15, 15, 15] in 0..=99;
+    /// Life-bar points behind at which chasing begins, and at which the
+    /// deficit counts in full.
+    posture_behind: u16 = [1, 1, 1, 1] in 1..=48;
+    posture_behind_full: u16 = [16, 16, 16, 16] in 1..=48;
+    /// The clock at which chasing begins, and at which the time counts in
+    /// full.
+    posture_chase: u16 = [40, 40, 40, 40] in 0..=99;
+    posture_chase_full: u16 = [10, 10, 10, 10] in 0..=99;
+    /// Percent the posture's strength is taken to on a round that can
+    /// decide the match (either side has a round won, or it is the third),
+    /// up to full.
+    posture_decider: u16 = [150, 150, 150, 150] in 100..=300;
+    /// What protecting a lead plays at full strength, in a style's numbers
+    /// ([`super::StyleNumbers`]): pixels held off, and percents of
+    /// aggression, risk, patience and pressure.
+    protect_range: i16 = [40, 40, 40, 40] in -60..=60;
+    protect_aggression: u16 = [20, 20, 20, 20] in 0..=200;
+    protect_risk: u16 = [20, 20, 20, 20] in 0..=200;
+    protect_patience: u16 = [180, 180, 180, 180] in 0..=200;
+    protect_pressure: u16 = [30, 30, 30, 30] in 0..=200;
+    /// What chasing a deficit plays at full strength.
+    chase_range: i16 = [-40, -40, -40, -40] in -60..=60;
+    chase_aggression: u16 = [180, 180, 180, 180] in 0..=200;
+    chase_risk: u16 = [160, 160, 160, 160] in 0..=200;
+    chase_patience: u16 = [40, 40, 40, 40] in 0..=200;
+    chase_pressure: u16 = [180, 180, 180, 180] in 0..=200;
+
     // ---- Habit memory ----
     /// Percent of the habit memory it leans on (0: notes but never uses).
     habit_uses: u16 = [0, 50, 75, 100] in 0..=100;

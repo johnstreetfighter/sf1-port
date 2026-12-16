@@ -24,7 +24,14 @@
 //!   an attack;
 //! - **pressed_on:** of those, the ones after which it began another
 //!   attack or a throw within [`PRESS_WINDOW`] frames of the blocked
-//!   attack ending, which is its pressure after a blocked attack.
+//!   attack ending, which is its pressure after a blocked attack;
+//! - **advancing / backing:** frames its fighter, free and on the ground,
+//!   moved toward the opponent or away from him;
+//! - **postured:** frames a round posture held for it (PS2, `#388`).
+//!
+//! A staged spar ([`fingerprint_staged`]) sets its first round's clock,
+//! life bars and round lamps once the round's fight loop runs, holds them
+//! there if the stage is held, and counts that round only.
 //!
 //! These are approximations read once a frame, like the measuring run's.
 
@@ -36,7 +43,7 @@ use std::sync::{Arc, OnceLock};
 use sf_engine::combo::throw::THROW_MOVE;
 use sf_engine::data_bank::DataBank;
 use sf_engine::era::{Loadout, Revision};
-use sf_engine::fair_cpu::{perceive, GuessPoint, MixKind, Percept, PlayStyle};
+use sf_engine::fair_cpu::{perceive, GuessPoint, Level, MixKind, Percept, PlayStyle, Posture, Tuning};
 use sf_engine::measure::{sparring_machine, MeasureSpec};
 use sf_engine::roster::TournamentFighter;
 use sf_engine::run::PowerOnMachine;
@@ -141,6 +148,14 @@ pub struct Fingerprint {
     pub guard_frames: u32,
     pub blocked: u32,
     pub pressed_on: u32,
+    /// Frames its fighter, free and on the ground, moved toward the
+    /// opponent (walking in, dashing) or away from him (PS2, `#388`).
+    pub advancing: u32,
+    pub backing: u32,
+    /// Live frames on which a round posture held for the CPU, as its
+    /// level's numbers read the frame (PS2, `#388`): its life lead, the
+    /// clock and the round lamps.
+    pub postured: u32,
     /// Rounds the CPU's side ended with more health than the partner's.
     pub rounds_won: u32,
     pub rounds: u32,
@@ -165,6 +180,15 @@ impl Fingerprint {
         f64::from(self.guard_frames) * 100.0 / f64::from(self.live_frames.max(1))
     }
 
+    /// Percent of live frames it walked or dashed in, and backed off.
+    pub fn advance(&self) -> f64 {
+        f64::from(self.advancing) * 100.0 / f64::from(self.live_frames.max(1))
+    }
+
+    pub fn back_off(&self) -> f64 {
+        f64::from(self.backing) * 100.0 / f64::from(self.live_frames.max(1))
+    }
+
     /// Percent of blocked attacks it pressed on after.
     pub fn pressure(&self) -> f64 {
         f64::from(self.pressed_on) * 100.0 / f64::from(self.blocked.max(1))
@@ -176,7 +200,7 @@ impl std::fmt::Display for Fingerprint {
         write!(
             f,
             "spars {} live {} avg-dist {:.1} jumps/min {:.2} throws/min {:.2} shots/min {:.2} pokes/min {:.2} guard% {:.1} \
-             pressure% {:.1} ({}/{}) rounds {}/{} digest {:016x}",
+             pressure% {:.1} ({}/{}) in% {:.1} back% {:.1} postured {} rounds {}/{} digest {:016x}",
             self.spars,
             self.live_frames,
             self.average_distance(),
@@ -188,6 +212,9 @@ impl std::fmt::Display for Fingerprint {
             self.pressure(),
             self.pressed_on,
             self.blocked,
+            self.advance(),
+            self.back_off(),
+            self.postured,
             self.rounds_won,
             self.rounds,
             self.digest,
@@ -288,10 +315,82 @@ fn step(m: &mut PowerOnMachine, (dirs, buttons): (u8, u8)) {
 /// before its first frame (to pick a style, say). `None` without the local
 /// ROM set and art pack. Call it on a deep stack ([`deep`]).
 pub fn fingerprint_with(spars: &Spars, setup: impl Fn(&mut PowerOnMachine)) -> Option<Fingerprint> {
+    fingerprint_from(spars, setup, None)
+}
+
+/// The seconds the round's clock shows on `m`.
+pub fn clock(m: &PowerOnMachine) -> u16 {
+    use sf_engine::fighter::WORK_BASE;
+    use sf_engine::tasks::TIME_DIGITS;
+    let at = (TIME_DIGITS - WORK_BASE) as usize;
+    m.work_ram()[at..at + 3].iter().fold(0, |n, &d| n * 10 + u16::from(d.min(9)))
+}
+
+/// A round set up as the round posture tests set one (PS2, `#388`): when
+/// the first round goes live, the clock shows `clock` and the CPU's and
+/// the partner's life bars hold `cpu` and `partner` points of 48, and the
+/// CPU has won `cpu_rounds` rounds (one makes this round one that can
+/// decide the match). A held stage is set again every frame of the round,
+/// so neither life nor the clock moves: the round is fought in that state
+/// throughout, whatever lands.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Stage {
+    pub clock: u8,
+    pub cpu: u16,
+    pub partner: u16,
+    pub cpu_rounds: u8,
+    pub held: bool,
+}
+
+/// The counts over `spars`, each spar's first round set up as `stage`
+/// once it is live and counted from there to that round's end, with each
+/// spar's Fair CPU salted for sample `salt_from` onward (one salt a spar).
+pub fn fingerprint_staged(spars: &Spars, stage: Stage, salt_from: u64) -> Option<Fingerprint> {
+    fingerprint_from(spars, |_| {}, Some((stage, salt_from)))
+}
+
+/// Set the clock and both life bars on `m` (an era style's fight keeps
+/// its life in finer units; the bars follow them).
+pub fn set_stage(m: &mut PowerOnMachine, stage: Stage) {
+    let mut snap = m.save_snapshot();
+    stage_snapshot(&mut snap, stage);
+    m.restore_snapshot(&snap);
+}
+
+/// [set_stage] on a machine's snapshot.
+pub fn stage_snapshot(snap: &mut sf_engine::run::PowerOnSnapshot, stage: Stage) {
+    use sf_engine::fighter::{P1_STRUCT, P2_STRUCT, WORK_BASE};
+    use sf_engine::tasks::TIME_DIGITS;
+    let time = (TIME_DIGITS - WORK_BASE) as usize;
+    snap.work[time..time + 3].copy_from_slice(&[stage.clock / 100, stage.clock / 10 % 10, stage.clock % 10]);
+    // Player 1 is the partner, Player 2 the CPU.
+    for (side, (ps, points)) in [(P1_STRUCT, stage.partner), (P2_STRUCT, stage.cpu)].into_iter().enumerate() {
+        let points = points.min(48) as u8;
+        let cells = points.saturating_sub(1) / 4;
+        let at = (ps - WORK_BASE) as usize;
+        snap.work[at] = points - cells * 4;
+        snap.work[at + 1] = cells;
+        let era = &mut snap.toggle_state.era.fighters[side];
+        if era.max_sub_hp != 0 {
+            era.sub_hp = (u32::from(era.max_sub_hp) * u32::from(points) / 48) as u16;
+        }
+    }
+    // Rounds won sit at `+8` of the player's struct (the round lamps).
+    snap.work[(P2_STRUCT + 8 - WORK_BASE) as usize] = stage.cpu_rounds;
+}
+
+fn fingerprint_from(spars: &Spars, setup: impl Fn(&mut PowerOnMachine), staged: Option<(Stage, u64)>) -> Option<Fingerprint> {
     let mut print = Fingerprint { digest: 0xcbf2_9ce4_8422_2325, ..Fingerprint::default() };
+    let tune = Tuning::of(Level::from_difficulty(spars.level));
     for n in 0..spars.spars {
         let mut m = sparring(spars, spars.seed + u64::from(n) * 1_000)?;
         setup(&mut m);
+        if let Some((_, salt_from)) = staged {
+            // As `spans::salted` salts a start: never salt 0, play's own.
+            m.seat_fair_cpu();
+            m.salt_fair_cpus(salt_from + u64::from(n) + 1);
+        }
+        let mut set = false;
         print.spars += 1;
         let mut was: Option<Percept> = None;
         // The attack being watched: whether it was blocked; and the frames
@@ -307,11 +406,27 @@ pub fn fingerprint_with(spars: &Spars, setup: impl Fn(&mut PowerOnMachine)) -> O
                 let bits = dirs.iter().chain(buttons.iter()).fold(0u64, |acc, &b| acc << 1 | u64::from(b));
                 print.digest = (print.digest ^ bits).wrapping_mul(0x100_0000_01b3);
             }
+            if let Some((stage, _)) = staged.filter(|(stage, _)| set && stage.held) {
+                set_stage(&mut m, stage);
+            }
+            if let Some((stage, _)) = staged.filter(|_| !set) {
+                // The round is set up once its fight loop runs (the CPU
+                // has seen it begin): the clock is reloaded by then.
+                if m.fair_cpu().is_some_and(|cpu| cpu.last_view().fighting) {
+                    set_stage(&mut m, stage);
+                    set = true;
+                }
+                continue;
+            }
             let v = perceive(m.state.frame, true, m.work_ram(), &m.state.objectram, Side::P2);
             if v.fighting != live {
                 if !v.fighting && live {
                     print.rounds += 1;
                     print.rounds_won += u32::from(health.0 > health.1);
+                    if set {
+                        // A staged spar counts its staged round only.
+                        break;
+                    }
                 }
                 live = v.fighting;
                 was = None;
@@ -326,6 +441,11 @@ pub fn fingerprint_with(spars: &Spars, setup: impl Fn(&mut PowerOnMachine)) -> O
             }
             health = (v.me.health, v.foe.health);
             print.live_frames += 1;
+            if m.fair_cpu().is_some_and(|cpu| cpu.last_view().fighting)
+                && Posture::read(v.me.health, v.foe.health, Some(clock(&m)), m.round_decides_match(), &tune).acts()
+            {
+                print.postured += 1;
+            }
             print.distance += u64::from((v.foe.x - v.me.x).unsigned_abs());
             print.guard_frames += u32::from(v.me.guarding());
             let before = was.unwrap_or(v);
@@ -342,6 +462,14 @@ pub fn fingerprint_with(spars: &Spars, setup: impl Fn(&mut PowerOnMachine)) -> O
             }
             if attack_began && v.me.normal() && !v.me.jumping() {
                 print.pokes += 1;
+            }
+            // Its own ground movement, free and on its feet.
+            if was.is_some() && v.me.free() && before.me.free() && v.me.x != before.me.x {
+                if (v.me.x - before.me.x).signum() == (v.foe.x - v.me.x).signum() {
+                    print.advancing += 1;
+                } else {
+                    print.backing += 1;
+                }
             }
             // Pressure after a blocked attack.
             if attack_began {

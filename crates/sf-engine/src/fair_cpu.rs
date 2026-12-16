@@ -67,6 +67,7 @@ mod focus;
 mod game;
 mod habit;
 mod mix;
+mod posture;
 mod style;
 mod tuning;
 pub(crate) use era::EraControl;
@@ -75,6 +76,7 @@ pub use focus::Focus;
 pub use game::{EraAct, Judged, ResetKind, Situation};
 pub use habit::{GrabAnswer, GuardAnswer, Habits, JumpFrom, RiseAnswer, ShotAnswer, Spot};
 pub use mix::{GuessPoint, MixKind, OwnChoices, MIX_KEPT};
+pub use posture::{Posture, Stance};
 use era::Tactics;
 pub use style::{Adjustment, PlayStyle, StyleKnob, StyleKnobName, StyleNumbers, ADJUSTMENTS, STYLE_KNOBS};
 pub use tuning::{Knob, KnobValue, Tuning, KNOBS};
@@ -215,6 +217,16 @@ impl Level {
     /// (ADR-0034), plays no style and answers `false` here, so its CPU
     /// plays HOME whatever the CPU STYLE rows say.
     pub const fn plays_styles(self) -> bool {
+        match self {
+            Level::Easy | Level::Normal | Level::Hard | Level::VeryHard => true,
+        }
+    }
+
+    /// The level takes a round posture (PS2, `#388`; [`posture`]). Every
+    /// level up to Very Difficult does, by the spec. Whether Superhuman,
+    /// when it comes (ADR-0034), does is the maintainer's to rule: the spec
+    /// gives it no style, mixing or drift, and says nothing of the posture.
+    pub const fn takes_posture(self) -> bool {
         match self {
             Level::Easy | Level::Normal | Level::Hard | Level::VeryHard => true,
         }
@@ -911,6 +923,11 @@ pub struct Context {
     /// Super meter carries from round to round in this engine, so a round
     /// that cannot end the match is no reason to spend it.
     pub(crate) round_decides_match: bool,
+    /// The seconds the round's clock shows while a round is being fought
+    /// (`None` outside one, and in a context not built from a fight): with
+    /// the life bars and the round lamps, what its round posture reads
+    /// (PS2, `#388`).
+    pub(crate) clock: Option<u16>,
     /// The opponent's whole health in an era style's finer units (a route
     /// book's damage is in them): how much a health bar point of his is.
     foe_max_sub_hp: u16,
@@ -963,6 +980,7 @@ impl Context {
             meters: [0; 2],
             meter_full: false,
             round_decides_match: false,
+            clock: None,
             foe_max_sub_hp: crate::era_fight::FULL_SUB_HP,
             foe: None,
             round: 0,
@@ -974,11 +992,19 @@ impl Context {
         }
     }
 
+    /// [`Self::for_stronger_in`] with no round posture.
+    #[cfg(test)]
+    pub(crate) fn for_stronger(&self) -> Context {
+        self.for_stronger_in(Posture::NEITHER)
+    }
+
     /// The context the stronger play decides from: its fighter's specials
     /// as it reads them and his tools ([`cast`]), and, under a mission
     /// that allows only normals and throws, without them
-    /// ([`Self::normals_and_throws`]).
-    pub(crate) fn for_stronger(&self) -> Context {
+    /// ([`Self::normals_and_throws`]); its play style's numbers, with the
+    /// round posture `posture` over them (PS2, `#388`): the posture
+    /// outranks the style.
+    pub(crate) fn for_stronger_in(&self, posture: Posture) -> Context {
         let mut context = *self;
         if let Some((style, blockstun)) = self.baseline {
             context.family = Some(style.family);
@@ -995,9 +1021,21 @@ impl Context {
         if let Some(kit) = self.strong_kit {
             context.kit = kit;
         }
-        // Its play style weights its numbers (PS3, `#389`).
-        context.tune = self.style_numbers.tune(context.tune);
+        // Its play style weights its numbers (PS3, `#389`), under its
+        // round posture (PS2, `#388`).
+        context.style_numbers = posture.over(self.style_numbers, &self.tune);
+        context.tune = context.style_numbers.tune(context.tune);
         context.normals_and_throws()
+    }
+
+    /// The round posture it takes on `view` (PS2, `#388`): from the life
+    /// bars the frame shows, the clock and the round lamps, by its level's
+    /// numbers. None at a level that takes none.
+    pub(crate) fn posture(&self, view: &Percept) -> Posture {
+        if !self.level.takes_posture() {
+            return Posture::NEITHER;
+        }
+        Posture::read(view.me.health, view.foe.health, self.clock, self.round_decides_match, &self.tune)
     }
 
     /// The context playing `style`, with its fighter's numbers for it
@@ -1891,17 +1929,27 @@ impl FairCpu {
         // keeps to it (SC23, `#215`).
         // Its fighter's specials as the stronger play reads them (SC15,
         // `#207`).
+        let delay = ctx.delays.reaction;
+        let view = step.checked_sub(delay).and_then(|f| self.shown(f, step, ctx.delays, stronger));
+        // Its round posture (PS2, `#388`), from the frame it sees: above
+        // its style. None outside a round, and none for the old play.
+        let posture = match view {
+            Some((view, _)) if stronger && in_fight && view.fighting => ctx.posture(&view),
+            _ => Posture::NEITHER,
+        };
         let limited;
         let ctx = if stronger
-            && (ctx.pure_footsies || ctx.strong_kit.is_some() || ctx.baseline.is_some() || ctx.play_style != PlayStyle::Home)
+            && (posture.acts()
+                || ctx.pure_footsies
+                || ctx.strong_kit.is_some()
+                || ctx.baseline.is_some()
+                || ctx.play_style != PlayStyle::Home)
         {
-            limited = ctx.for_stronger();
+            limited = ctx.for_stronger_in(posture);
             &limited
         } else {
             ctx
         };
-        let delay = ctx.delays.reaction;
-        let view = step.checked_sub(delay).and_then(|f| self.shown(f, step, ctx.delays, stronger));
         let pad = match view {
             Some((view, action_frame)) if in_fight && view.fighting => {
                 // The first round's start is a new match, in every mode:
@@ -2699,6 +2747,19 @@ let worked = self.plan_worked.get(index).copied().unwrap_or(0);
             return Started::Nothing;
         }
         let plan = match plan {
+            // Below 100, its aggression lets a plan that starts by walking
+            // in or attacking go by as often as it falls short, outside a
+            // guessing point, and it plays its single choices instead (PS2,
+            // `#388`: a lead protected). At 100 or more, as every style is
+            // today, nothing is drawn.
+            Candidate::Plan(plan)
+                if point.is_none()
+                    && ctx.style_numbers.aggression < 100
+                    && table[usize::from(plan)].steps.first().is_some_and(|step| step.act.commits())
+                    && !self.rng.chance(u32::from(ctx.style_numbers.aggression)) =>
+            {
+                return Started::Nothing;
+            }
             Candidate::Plan(plan) => plan,
             Candidate::Throw => {
                 if let Some(point) = point {

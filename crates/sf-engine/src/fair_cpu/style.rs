@@ -8,8 +8,10 @@
 //! adjusts them here, and a tuner reaches them through [`STYLE_KNOBS`] or
 //! serde. Percents are against the level's own play: 100 changes nothing.
 //! - **range:** pixels it holds off from where its level fights (negative:
-//!   closer in);
+//!   closer in), and guards before it sees anything from;
 //! - **aggression:** walking in, against walking back and holding ground;
+//!   below 100, a game plan that starts by walking in or attacking goes by
+//!   as often as it falls short, outside a guessing point (PS2, `#388`);
 //! - **risk:** jump-ins and advancing specials, against guarding before it
 //!   sees anything;
 //! - **projectile:** its projectiles, in neutral and in answer;
@@ -301,6 +303,8 @@ impl StyleNumbers {
         if self.range != 0 {
             t.approach_slack = clamp(t.approach_slack.saturating_sub(self.range), "approach_slack");
             t.retreat_close_gap = clamp(t.retreat_close_gap.saturating_add(self.range), "retreat_close_gap");
+            // It guards before it sees anything from as far as it holds.
+            t.guard_gap = clamp(t.guard_gap.saturating_add(self.range), "guard_gap");
         }
         t
     }
