@@ -305,6 +305,10 @@ _Avoid_: profile (see Habit memory), personality, AI mode, era style (a ruleset'
 The play style a fighter plays when none is picked, from his kit and lore: every CPU in Arcade and Ranked plays it.
 _Avoid_: default style, main style
 
+**Guessing point**:
+A moment where the opponent has to guess what the Fair CPU does next: his wake-up, its own blocked attack, and strike or throw at close range. There it chooses among its strong options on purpose, and remembers its own recent choices there; how readable it stays depends on its level.
+_Avoid_: mix-up (the opponent's own), okizeme, read, 50/50
+
 **Round posture**:
 The stance the life lead, the time left and the round count set for a Fair CPU: protect a lead, chase a deficit, or neither. It outranks the play style.
 _Avoid_: mode, phase, situation (the moment's judgment), game plan
