@@ -547,10 +547,13 @@ fn sf6_fighters_use_native_catches_teleport_charges_and_the_crane() {
     ] {
         for (slot, own) in expected {
             let charging = own == OwnStep::Tool(Tool::Charge);
-            let Some(s) = watch(fighter, 1, 30_000, Trial {
+            // Windows of 30,000 frames (spans), up to four, until the native
+            // start is in hand and, for a command throw, a catch (PS1,
+            // `#387`: about three catches a window, none in one of ten).
+            let Some(s) = watch_spanning(fighter, 1, 30_000, 4, Trial {
                 pad: if fighter == Birdie && !charging { guarding } else if matches!(fighter, Birdie | Lee) { idle } else { sparring },
                 setup: if matches!(fighter, Birdie | Lee) { Some(charge_room) } else if fighter == Geki { Some(far) } else { None }, ..Trial::default()
-            }) else { return };
+            }, move |s| s.starts.iter().any(|s| s.id == slot && s.own == Some(own)) && (own != OwnStep::Tool(Tool::CommandThrow) || s.command_catches > 0)) else { return };
             assert!(s.starts.iter().any(|s| s.id == slot && s.own == Some(own)), "{fighter:?}: {own:?} starts native{slot:x}: {s:?}");
             if own == OwnStep::Tool(Tool::CommandThrow) { assert!(s.command_catches > 0, "{fighter:?}: reserved command damage and THROWN victim: {s:?}"); }
             if fighter == Gen { assert!(s.crane > 0 && s.mantis == 0, "Gen changes to Crane and stays there: {s:?}"); }
