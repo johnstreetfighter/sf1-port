@@ -1058,6 +1058,13 @@ impl Fight {
         &self.machine
     }
 
+    /// The tests' salt for the fight's Fair CPUs
+    /// ([`PowerOnMachine::salt_fair_cpus`]): never called in play.
+    #[doc(hidden)]
+    pub fn salt_fair_cpus(&mut self, salt: u64) {
+        self.machine.salt_fair_cpus(salt);
+    }
+
     /// The flag picked, once known.
     pub fn country(&self) -> Option<u8> {
         self.country
