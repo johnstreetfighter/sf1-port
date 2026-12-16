@@ -24,6 +24,9 @@ use sf_video::art_pack::ArtPack;
 use sf_video::callouts::Side;
 use sf_video::romset::load_assets;
 
+#[path = "support/spans.rs"]
+mod spans;
+
 const ROMS: &str = "../../tools/reference/local/roms/sf";
 const PACK: &str = "../../assets/sf1-port-art";
 const MANIFEST: &str = "../../tools/reference/rom-manifest.json";
@@ -332,8 +335,27 @@ fn fighters_use_their_own_command_throws_teleports_and_charge_moves() {
         (TournamentFighter::Lee, &[(Tool::Charge, 0x20)]),
     ];
     for (fighter, tools) in cases {
-        let Some(used) = deep(move || tool_moves(fighter, Revision::St, tools)) else { return };
-        eprintln!("{fighter:?}: {used:?}");
+        // Windows of the two fights, each with seeds of its own (spans), up
+        // to four, until every tool's floors are in hand and its rates have
+        // 20 steps to be read over (the rates are read over every window
+        // run, never cut short on what they show).
+        let enough = move |used: &HashMap<Tool, ToolUse>| tools.iter().all(|(tool, _)| {
+            let u = used.get(tool).copied().unwrap_or_default();
+            u.steps >= 20 && (*tool != Tool::CommandThrow || u.grabbed >= 2)
+        });
+        let Some((used, windows)) = deep(move || {
+            let ((present, used), windows) = spans::span(4, (true, HashMap::new()), |window, (present, used)| match tool_moves(fighter, Revision::St, tools, window) {
+                Some(more) => {
+                    for (tool, u) in more {
+                        let e: &mut ToolUse = used.entry(tool).or_default();
+                        (e.steps, e.came, e.grabbed) = (e.steps + u.steps, e.came + u.came, e.grabbed + u.grabbed);
+                    }
+                }
+                None => *present = false,
+            }, |(present, used)| !present || enough(used));
+            present.then_some((used, windows))
+        }) else { return };
+        eprintln!("{fighter:?} over {windows} windows: {used:?}");
         for (tool, _) in tools {
             let ToolUse { steps, came, grabbed } = used.get(tool).copied().unwrap_or_default();
             assert!(steps >= 3, "{fighter:?} took its {tool:?} {steps} times: {used:?}");
@@ -364,9 +386,12 @@ struct ToolUse {
 /// A fighter being thrown, as he is drawn (`combo::throw::THROWN_MOVE`).
 const THROWN_MOVE: u8 = 0x3e;
 
-fn tool_moves(fighter: TournamentFighter, revision: Revision, moves: &'static [(Tool, u8)]) -> Option<HashMap<Tool, ToolUse>> {
+/// Window `window`'s two fights: seeds 1 and 2 in window 0, and a pair of
+/// their own in each later one.
+fn tool_moves(fighter: TournamentFighter, revision: Revision, moves: &'static [(Tool, u8)], window: u32) -> Option<HashMap<Tool, ToolUse>> {
     let mut used: HashMap<Tool, ToolUse> = HashMap::new();
     for (seed, pad) in [(1, guarding_pad as fn(u32, &Percept) -> (u8, u8)), (2, sparring_pad)] {
+        let seed = seed + 1_000_000 * u64::from(window);
         // The tool of the step taken, the frame, and whether its move came
         // out and he was thrown since.
         let mut on: Option<(Tool, u32, bool, bool)> = None;
