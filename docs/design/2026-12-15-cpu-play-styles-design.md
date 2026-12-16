@@ -130,6 +130,7 @@ At a guessing point, the CPU chooses between several good options on purpose. Ex
 - The style tilts the weights: GRAPPLER throws more at a guessing point, TURTLE guards more on its own wake-up.
 - Mixing scales by level *(grilled, 2026-12-15)*: Easy stays fairly readable, because learning a CPU's habits is how a newer player wins; each level up mixes more and tracks its own habits better.
   - "Easy repeats, Very Hard near chance" *(ruled 2026-12-16, PS1)*: Easy has habits it repeats (it leans toward its last choice), so its last choice tells a player its next more often than its mix alone would. Each level up leans less that way. Very Hard leans away from its own history only as far as keeps it near chance, because leaning harder makes it predictably alternate.
+  - "Exclude exploit repeats" *(ruled 2026-12-16, PS1)*: readability is judged on its free choices, not on the repeats it makes while exploiting a habit of his ("exploit until he adapts"). Close range is measured over every choice, since few of its choices there are the exploit's. Its own blocked attack and his wake-up are measured over pairs in a row whose two choices are both free, against the chance the free choices' own mix gives. His wake-up is checked only at levels with a real choice there (Easy always holds back).
 
 ### Input speed and mistakes by difficulty
 
