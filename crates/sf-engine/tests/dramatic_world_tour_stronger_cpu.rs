@@ -564,9 +564,20 @@ struct Specials {
     unrecovered: Vec<u32>,
 }
 
+/// Whether the CPU's fighter (Player 2) faces left on the frame just run:
+/// the facing the engine reads its stick against. Its own delayed view
+/// shows its facing some frames late. Just after a side switch it has not
+/// yet seen (a throw that carries it over him, its own back throw), the
+/// two disagree, and the crouching guard it holds toward his old side
+/// reads as down and back one way and down and forward the other: such a
+/// frame is read as no motion. A stick down and forward both ways is.
+fn facing_left_now(m: &PowerOnMachine) -> bool {
+    sf_engine::fair_cpu::perceive(m.state.frame, true, m.work_ram(), &m.state.objectram, sf_video::callouts::Side::P2).me.facing_left
+}
+
 fn specials(assets: &Assets, fight: &mut Fight, frames: u32) -> Specials {
     let mut found = Specials::default();
-    let mut recent: VecDeque<u16> = VecDeque::new();
+    let mut recent: VecDeque<bool> = VecDeque::new();
     for i in 0..frames {
         fight.step(assets, p1_script(i), PlayerInputs::default(), false);
         if found.unrecovered.is_empty() {
@@ -574,10 +585,14 @@ fn specials(assets: &Assets, fight: &mut Fight, frames: u32) -> Specials {
         }
         let Some(cpu) = fight.machine().fair_cpu() else { continue };
         let pad = cpu.pad();
-        let forward = if cpu.last_view().me.facing_left { LEFT } else { RIGHT };
+        // The facing its stick is read against: its fighter's on this frame, as
+        // the engine reads it, where its own view shows it the same.
+        let facing_left = facing_left_now(fight.machine());
+        let forward = if facing_left { LEFT } else { RIGHT };
+        let switched_unseen = facing_left != cpu.last_view().me.facing_left;
         if pad & BUTTONS != 0 {
             found.buttons += 1;
-            if recent.iter().any(|&p| p & 0xf == DOWN | forward) {
+            if recent.iter().any(|&down_forward| down_forward) {
                 found.motions += 1;
             }
         }
@@ -591,7 +606,8 @@ fn specials(assets: &Assets, fight: &mut Fight, frames: u32) -> Specials {
             let route = book.routes.get(index).expect("the current route belongs to that book");
             found.special_routes += u32::from(!route.normals_only());
         }
-        recent.push_back(pad);
+        // Down and forward as its fighter faced on that frame.
+        recent.push_back(!switched_unseen && pad & 0xf == DOWN | forward);
         if recent.len() > 6 {
             recent.pop_front();
         }
@@ -616,7 +632,7 @@ fn specials_fighting(assets: &Assets, make: &dyn Fn() -> Fight, fighting: u32, f
     };
     let mut fight = salted(started);
     let (mut live_frames, mut fight_live, mut idle_run, mut raw) = (0u32, 0u32, 0u32, 0u32);
-    let mut recent: VecDeque<u16> = VecDeque::new();
+    let mut recent: VecDeque<bool> = VecDeque::new();
     while live_frames < fighting && raw < 40_000 {
         fight.step(assets, p1_script(raw), PlayerInputs::default(), false);
         raw += 1;
@@ -640,10 +656,14 @@ fn specials_fighting(assets: &Assets, make: &dyn Fn() -> Fight, fighting: u32, f
         live_frames += 1;
         fight_live += 1;
         let pad = cpu.pad();
-        let forward = if cpu.last_view().me.facing_left { LEFT } else { RIGHT };
+        // The facing its stick is read against: its fighter's on this frame, as
+        // the engine reads it, where its own view shows it the same.
+        let facing_left = facing_left_now(fight.machine());
+        let forward = if facing_left { LEFT } else { RIGHT };
+        let switched_unseen = facing_left != cpu.last_view().me.facing_left;
         if pad & BUTTONS != 0 {
             found.buttons += 1;
-            if recent.iter().any(|&p| p & 0xf == DOWN | forward) {
+            if recent.iter().any(|&down_forward| down_forward) {
                 found.motions += 1;
             }
         }
@@ -657,7 +677,8 @@ fn specials_fighting(assets: &Assets, make: &dyn Fn() -> Fight, fighting: u32, f
             let route = book.routes.get(index).expect("the current route belongs to that book");
             found.special_routes += u32::from(!route.normals_only());
         }
-        recent.push_back(pad);
+        // Down and forward as its fighter faced on that frame.
+        recent.push_back(!switched_unseen && pad & 0xf == DOWN | forward);
         if recent.len() > 6 {
             recent.pop_front();
         }
@@ -667,8 +688,10 @@ fn specials_fighting(assets: &Assets, make: &dyn Fn() -> Fight, fighting: u32, f
     found
 }
 
-/// Windows of 2,400 fighting frames the mission check pools.
-const SPECIALS_WINDOWS: u32 = 2;
+/// Windows of 2,400 fighting frames the mission check pools: eight, as
+/// one window of SF1+ under the mission reads anywhere from about 45 to 90
+/// presses (PS1, `#387`), about 67 over the eight.
+const SPECIALS_WINDOWS: u32 = 8;
 
 #[test]
 fn a_world_tour_mission_of_normals_and_throws_is_kept_to_by_the_stronger_play() {
