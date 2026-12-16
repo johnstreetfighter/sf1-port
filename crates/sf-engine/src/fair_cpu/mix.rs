@@ -37,13 +37,16 @@
 //!   The play style tilts each ([`StyleNumbers::mix_tilt`]: 100, HOME's
 //!   everywhere, tilts nothing). One is drawn by weight ([`kind_weights`]).
 //! - **Strikes lead up close** (the maintainer's ruling): at close range,
-//!   with a strike and a throw to choose between, a throw weighs as a
+//!   with a strike and a strong throw to choose between (scored within
+//!   [`Tuning::mix_band`] of the best strike), a throw weighs as a
 //!   strike scored alike times [`Tuning::mix_close_throw`] percent against
 //!   the strike's rest (about a quarter at the top level), and each leans
 //!   away from its repeats there beyond its share, or toward it when short
 //!   ([`share_lean`]), so it mixes at its share and not at even odds. Where
 //!   his habits say he keeps losing to throws, the share is
-//!   [`Tuning::mix_close_exploit`]'s, and throws are not leaned away from.
+//!   [`Tuning::mix_close_exploit`]'s, whatever the throw scores (his habits
+//!   make it strong), and throws are not leaned away from. A weak throw
+//!   has no share: it is an option like any other, weighed as it scores.
 //!   A style's throw number tilts it after. Easy's share of 0 weighs them
 //!   as they score.
 //! - Within the kind drawn he has already had to guess, so it takes the
@@ -297,14 +300,20 @@ pub(super) fn kind_weights(options: &[(MixKind, i32)], point: GuessPoint, tune: 
 }
 
 /// The share of strike-or-throw choices throws take up close (the
-/// maintainer's ruling, strikes lead): [`Tuning::mix_close_throw`], or
-/// [`Tuning::mix_close_exploit`] where his habits say he keeps losing to
-/// throws. `None` elsewhere, at a level that weighs them as they score (a
-/// share of 0), or without both a strike and a throw to choose between.
+/// maintainer's ruling, strikes lead): [`Tuning::mix_close_throw`] where
+/// the throw is a strong option, scored within [`Tuning::mix_band`] of the
+/// best strike, or [`Tuning::mix_close_exploit`] where his habits say he
+/// keeps losing to throws (which makes it strong, whatever it scores).
+/// `None` elsewhere, at a level that weighs them as they score (a share of
+/// 0), without both a strike and a throw to choose between, or with only a
+/// weak throw, which weighs as it scores.
 fn close_share(options: &[(MixKind, i32)], point: GuessPoint, tune: &Tuning, beaten: [bool; 3]) -> Option<u32> {
-    let share = if beaten[MixKind::Throw as usize] { tune.mix_close_exploit } else { tune.mix_close_throw };
+    let exploit = beaten[MixKind::Throw as usize];
+    let share = if exploit { tune.mix_close_exploit } else { tune.mix_close_throw };
     let raw = raw_best(options);
-    (point == GuessPoint::Close && share > 0 && raw[MixKind::Strike as usize] > 0 && raw[MixKind::Throw as usize] > 0).then_some(share.min(99))
+    let (strike, throw) = (raw[MixKind::Strike as usize], raw[MixKind::Throw as usize]);
+    let strong = exploit || throw >= strike - tune.mix_band.max(0);
+    (point == GuessPoint::Close && share > 0 && strike > 0 && throw > 0 && strong).then_some(share.min(99))
 }
 
 /// Up close, what a kind of `share` percent leans away from: its repeats
@@ -472,20 +481,28 @@ mod tests {
         assert!(best[2] > 0, "{best:?}");
     }
 
-    /// The maintainer's ruling, strikes lead up close: a throw weighs its
-    /// level's share against a strike, however each scores, and its exploit
-    /// share where he keeps losing to throws; Easy and the other guessing
-    /// points weigh them as they score.
+    /// The maintainer's ruling, strikes lead up close: a strong throw
+    /// (within the level's band of the best strike) weighs its level's share
+    /// against a strike, however far above it scores, and its exploit share
+    /// where he keeps losing to throws, however it scores; a weak throw
+    /// weighs as it scores, outside the band nothing. Easy and the other
+    /// guessing points weigh them as they score.
     #[test]
-    fn up_close_throws_take_the_levels_share_unless_he_keeps_losing_to_them() {
+    fn up_close_a_strong_throw_takes_the_levels_share_and_its_exploit_share_where_he_keeps_losing_to_them() {
         let home = StyleNumbers::of(PlayStyle::Home);
         let own = OwnChoices::default();
         let share = |w: [u64; 3]| w[1] * 1000 / (w[0] + w[1]);
-        for options in [[(MixKind::Strike, 60), (MixKind::Throw, 60)], [(MixKind::Strike, 60), (MixKind::Throw, 90)], [(MixKind::Strike, 60), (MixKind::Throw, 44)]] {
-            for level in [Level::Normal, Level::Hard, Level::VeryHard] {
-                let tune = Tuning::of(level);
+        for level in [Level::Normal, Level::Hard, Level::VeryHard] {
+            let tune = Tuning::of(level);
+            let edge = 60 - tune.mix_band;
+            for throw in [60, 90, edge, edge - 1, 30] {
+                let options = [(MixKind::Strike, 60), (MixKind::Throw, throw)];
                 let w = kind_weights(&options, GuessPoint::Close, &tune, &home, &own, [false; 3]);
-                assert!(share(w).abs_diff(u64::from(tune.mix_close_throw) * 10) <= 1, "{level:?} {options:?} {w:?}");
+                if throw >= edge {
+                    assert!(share(w).abs_diff(u64::from(tune.mix_close_throw) * 10) <= 1, "{level:?} {options:?} {w:?}");
+                } else {
+                    assert_eq!(w[1], 0, "a weak throw weighs as it scores, outside the band: {level:?} {options:?} {w:?}");
+                }
                 let beaten = kind_weights(&options, GuessPoint::Close, &tune, &home, &own, [false, true, false]);
                 assert!(share(beaten).abs_diff(u64::from(tune.mix_close_exploit) * 10) <= 1, "{level:?} {options:?} {beaten:?}");
                 assert!(tune.mix_close_exploit > tune.mix_close_throw);
