@@ -2906,16 +2906,29 @@ fn a_route_is_cut_at_a_marked_point_into_a_bait_whose_guard_meets_his_reversal()
     // moment: his Shoryuken meets the guard and never hits it. Summed over
     // a few fights, the habit memory wiped every frame.
     let book = book(TournamentFighter::Ryu, Revision::Sf6, Loadout::Standard).unwrap();
+    //
+    // The twenty starts, and up to three more windows of twenty (the same
+    // idle offsets, 2251 frames later each), until five reversals out of a
+    // bait after a hit are in hand (PS1, `#387`: the twenty held four, each
+    // met on its guard and punished, once throws up close took their share).
+    // A route dropped in its walk in, for an attack seen coming, pressed
+    // nothing to tell it by.
+    let pressed = |r: &ResetSeen| r.run.pads.iter().any(|&(_, b)| b != 0);
+    let reversals_in_hand = |all: &[ResetSeen]| all.iter().filter(|r| pressed(r) && r.kind == Some(ResetKind::Bait) && r.hit && r.reversal).count();
     let mut all = Vec::new();
-    for m in starts_from(true, 4, &HOVER_STARTS) {
-        all.extend(resets_seen(&mut m.clone(), 12_000, true, reversal_out_of_hits()).0);
+    for window in 0..4 {
+        if window > 0 && reversals_in_hand(&all) >= 5 {
+            break;
+        }
+        let idle: Vec<u32> = HOVER_STARTS.iter().map(|&i| i + window * 2251).collect();
+        for m in starts_from(true, 4, &idle) {
+            all.extend(resets_seen(&mut m.clone(), 12_000, true, reversal_out_of_hits()).0);
+        }
     }
     if !roms_present() {
         return;
     }
-    // A route dropped in its walk in, for an attack seen coming, pressed
-    // nothing to tell it by.
-    let all: Vec<ResetSeen> = all.into_iter().filter(|r| r.run.pads.iter().any(|&(_, b)| b != 0)).collect();
+    let all: Vec<ResetSeen> = all.into_iter().filter(pressed).collect();
     let baits: Vec<&ResetSeen> = all.iter().filter(|r| r.kind == Some(ResetKind::Bait)).collect();
     for r in &baits {
         eprintln!("bait cut {:?} hit {} reversal {} guarded {:?} cpu hit {} punished {}", marked_cut(&r.run, book).map(|(route, steps)| (route.name(), steps)), r.hit, r.reversal, r.guarded, r.cpu_hit, r.punished);
