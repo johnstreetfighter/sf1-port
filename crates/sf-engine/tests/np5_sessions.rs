@@ -69,9 +69,13 @@ fn online(session: &mut GameSession) {
     session.drain_net_commands();
 }
 
+/// Two peers and the network between them. The peers live on the heap: a
+/// session is about 100 KB, and a pair kept on the stack through the
+/// helpers that build it left a test within a few KB of the test thread's
+/// 2 MiB stack.
 #[derive(Clone)]
 struct Pair {
-    peers: [GameSession; 2],
+    peers: Box<[GameSession; 2]>,
     bus: VirtualNetBus,
     packets: Vec<(usize, NetPacket)>,
     drop_votes: usize,
@@ -83,7 +87,7 @@ struct Pair {
 impl Pair {
     fn new(peers: [GameSession; 2]) -> Self {
         Self {
-            peers,
+            peers: Box::new(peers),
             bus: VirtualNetBus::new(VirtualNetConfig {
                 latency_ms: 17,
                 ..VirtualNetConfig::default()
@@ -382,7 +386,7 @@ fn mixed_era_locks_apply_native_rules_on_both_online_peers() {
         pair.idle();
     }
     assert!(pair.peers.iter().all(ready), "both peers enter the real fight loop");
-    for peer in &pair.peers {
+    for peer in pair.peers.iter() {
         let states = peer.fight_machine().unwrap().era_fighters();
         assert_eq!(
             states
@@ -403,7 +407,7 @@ fn mixed_era_locks_apply_native_rules_on_both_online_peers() {
     for _ in 0..30 {
         pair.idle();
     }
-    for peer in &pair.peers {
+    for peer in pair.peers.iter() {
         assert_eq!(peer.screen(), "fight");
         let states = peer.fight_machine().unwrap().era_fighters();
         assert_eq!(states[0].sf6_drive_points(), None);
