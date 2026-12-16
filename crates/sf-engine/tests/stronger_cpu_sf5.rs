@@ -977,13 +977,14 @@ fn sf5_critical_art_and_ex_pay_their_actual_native_costs() {
 #[test]
 fn sf5_defence_uses_real_blockstun_and_ce_shift_evades_actual_contact() {
     let style = Style::ce(TournamentFighter::Birdie, Loadout::Skill1Trigger1);
-    // Windows of 40,000 frames (spans), up to four, until a V-Reversal is
-    // in hand.
+    // Windows of 40,000 frames (spans), up to eight, until a V-Reversal is
+    // in hand: one is rare here (a single window has often had none), and
+    // since PS1 (#387) the first falls in the seventh window.
     let Some(guard) = watch_spanning(
         style,
         1,
         40_000,
-        4,
+        8,
         Trial {
             fill_v: true,
             meter: Some(0),
