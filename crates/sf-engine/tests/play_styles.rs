@@ -10,7 +10,7 @@
 #[path = "support/fingerprint.rs"]
 mod fingerprint;
 
-use fingerprint::{data, deep, fingerprint, guesses, partner_pad, Spars};
+use fingerprint::{data, deep, fingerprint, guesses, partner_pad, Guesses, Spars};
 use sf_engine::config::{MatchConfig, RulesetPreset};
 use sf_engine::era::{Loadout, Revision, StylePick};
 use sf_engine::fair_cpu::{perceive, GuessPoint, Level, MixKind, PlayStyle};
@@ -286,9 +286,23 @@ const SWITCH_OFF_DIGESTS: [u64; 8] = [
 #[test]
 fn very_difficult_mixes_strike_and_throw_up_close_and_is_harder_to_read_than_easy() {
     deep(|| {
-        let at = |level| Spars { frames: 3_000, ..Spars::mirror(TournamentFighter::Ryu, (Revision::Sf6, Loadout::Standard), level, 600) };
-        let Some(easy) = guesses(&at(1)) else { return };
-        let very = guesses(&at(4)).unwrap();
+        // Pooled over four windows of 600 spars, each window's seeds its
+        // own, the same windows at each level: one window reads Very
+        // Difficult's excess anywhere from about -1 to -7 points (PS1,
+        // `#387`), so a single one says little of either level.
+        let pooled = |level| -> Option<Guesses> {
+            let mut all = Guesses::default();
+            for window in 0..GUESS_WINDOWS {
+                let spars = Spars { frames: 3_000, seed: 1 + window * 1_000_000, ..Spars::mirror(TournamentFighter::Ryu, (Revision::Sf6, Loadout::Standard), level, 600) };
+                let found = guesses(&spars)?;
+                for (into, from) in all.choices.iter_mut().zip(found.choices) {
+                    into.extend(from);
+                }
+            }
+            Some(all)
+        };
+        let Some(easy) = pooled(1) else { return };
+        let very = pooled(4).unwrap();
         eprintln!("Easy: {easy}
 Very Difficult: {very}");
         let point = GuessPoint::Close;
@@ -301,6 +315,9 @@ Very Difficult: {very}");
         assert!(easy_excess > very_excess, "Easy {easy} is easier to read than Very Difficult {very}");
     });
 }
+
+/// Windows of spars the up-close mixing check pools.
+const GUESS_WINDOWS: u64 = 4;
 
 /// The most points of excess repetition, either way, Very Difficult may
 /// show up close.
