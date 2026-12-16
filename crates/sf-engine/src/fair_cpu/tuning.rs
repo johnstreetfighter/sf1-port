@@ -190,8 +190,12 @@ table! {
     mix_memory: u8 = [1, 2, 3, 4] in 0..=4;
     /// Score points taken from an option for each of those choices that
     /// was of its kind, before the strong options are found: it leans away
-    /// from repeating itself, against what has worked.
-    mix_avoid: i32 = [2, 5, 8, 12] in 0..=40;
+    /// from repeating itself, against what has worked. Below 0 it adds them:
+    /// it leans toward repeating itself. By the maintainer's ruling, "Easy
+    /// repeats, Very Hard near chance": Easy has habits a player can learn
+    /// to punish, each level up fewer, and Very Hard leans away only as far
+    /// as keeps it near chance (more would make it predictably alternate).
+    mix_avoid: i32 = [-8, -5, -4, 3] in -40..=40;
     /// Percent of strike-or-throw choices up close that are throws (the
     /// maintainer's ruling: strikes lead, throws about a quarter): a throw
     /// weighs as a strike scored alike, times this share, and each leans

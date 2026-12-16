@@ -18,7 +18,8 @@
 //!   of its own last [`Tuning::mix_memory`] choices at that kind of
 //!   guessing point that was of its kind: what has worked still scores up
 //!   (the stronger play's `leans_on_what_works`), and repeating itself
-//!   scores down, in the same points.
+//!   scores down, in the same points. A level whose number is below 0
+//!   gains them instead: it leans toward what it just did, a habit.
 //! - **Exploit until he adapts** (the maintainer's ruling): an option of a
 //!   kind its habit memory says he keeps losing to there
 //!   ([`super::habit::Habits::beaten_by`]: a throw on one who never techs)
@@ -53,10 +54,14 @@
 //!   own there (a command throw), as its plans came before its single
 //!   choices before mixing.
 //!
-//! **By level**, in the tuning table: Easy's band is narrow, its weights
-//! steep, and it remembers only its last choice and leans little away from
-//! it, so it stays readable; each level up mixes among more, more evenly,
-//! and tracks more of its own choices harder. A level that does not mix on
+//! **By level**, in the tuning table, by the maintainer's ruling "Easy
+//! repeats, Very Hard near chance": Easy's band is narrow, its weights
+//! steep, and it remembers only its last choice and leans toward it, so it
+//! has habits a player can learn and punish. Each level up mixes among
+//! more, more evenly, and leans less toward its repeats; Very Hard leans a
+//! little away from them, only as far as keeps its last choice telling a
+//! reader next to nothing of its next: leaning harder against its own
+//! history would make it predictably alternate. A level that does not mix on
 //! purpose ([`super::Level::mixes`]: Superhuman, when it comes) takes its
 //! best option as before.
 //!
@@ -206,7 +211,8 @@ impl OwnChoices {
 
 /// Each option's score less what it leans away from: [`Tuning::mix_avoid`]
 /// for each of its own last [`Tuning::mix_memory`] choices at `point` of
-/// the option's kind. An option scored at nothing or below stays out, and
+/// the option's kind (a number below 0 adds, a habit). An option scored at
+/// nothing or below stays out, and
 /// one of a kind `beaten` says he keeps losing to keeps its score.
 fn avoided(options: &[(MixKind, i32)], point: GuessPoint, tune: &Tuning, own: &OwnChoices, beaten: [bool; 3]) -> Vec<i32> {
     options
@@ -216,7 +222,7 @@ fn avoided(options: &[(MixKind, i32)], point: GuessPoint, tune: &Tuning, own: &O
                 return score;
             }
             let repeats = own.remembered(point, kind, tune.mix_memory) as i32;
-            (score - tune.mix_avoid.max(0) * repeats).max(1)
+            (score - tune.mix_avoid * repeats).max(1)
         })
         .collect()
 }
@@ -296,12 +302,13 @@ fn close_share(options: &[(MixKind, i32)], point: GuessPoint, tune: &Tuning, bea
 
 /// Up close, what a kind of `share` percent leans away from: its repeats
 /// among its remembered choices there beyond its share of them, or toward
-/// it, as many short ([`Tuning::mix_avoid`] points each). A kind he keeps
-/// losing to (`beaten`) is never leaned away from.
+/// it, as many short ([`Tuning::mix_avoid`] points each; a number below 0
+/// leans the other way, toward the kind it has been choosing). A kind he
+/// keeps losing to (`beaten`) is never leaned away from.
 fn share_lean(own: &OwnChoices, point: GuessPoint, kind: MixKind, share: u32, tune: &Tuning, beaten: bool) -> i32 {
     let memory = usize::from(tune.mix_memory).min(MIX_KEPT).min(usize::from(own.made(point)));
     let over = own.remembered(point, kind, memory as u8) as i32 * 100 - memory as i32 * share as i32;
-    let lean = tune.mix_avoid.max(0) * over / 100;
+    let lean = tune.mix_avoid * over / 100;
     if beaten { lean.min(0) } else { lean }
 }
 
@@ -421,6 +428,24 @@ mod tests {
         assert!(throws_win[0] < 60 && throws_win[1] == 60, "{throws_win:?}");
     }
 
+    /// The maintainer's ruling, "Easy repeats, Very Hard near chance":
+    /// Easy leans toward the kind it chose last (a habit to learn and
+    /// punish), each level up less, and Very Hard a little away from its
+    /// repeats.
+    #[test]
+    fn easy_leans_toward_its_last_choice_and_very_hard_away() {
+        let home = StyleNumbers::of(PlayStyle::Home);
+        let options = [(MixKind::Strike, 60), (MixKind::Throw, 60)];
+        let mut own = OwnChoices::default();
+        own.record(GuessPoint::Wakeup, MixKind::Throw);
+        let easy = kind_weights(&options, GuessPoint::Wakeup, &Tuning::of(Level::Easy), &home, &own, [false; 3]);
+        assert!(easy[1] > easy[0], "Easy throws again: {easy:?}");
+        let very = kind_weights(&options, GuessPoint::Wakeup, &Tuning::of(Level::VeryHard), &home, &own, [false; 3]);
+        assert!(very[0] > very[1], "Very Hard leans away: {very:?}");
+        let avoid = [Level::Easy, Level::Normal, Level::Hard, Level::VeryHard].map(|level| Tuning::of(level).mix_avoid);
+        assert!(avoid[0] < 0 && avoid.windows(2).all(|w| w[0] <= w[1]), "{avoid:?}");
+    }
+
     /// Holding back is mixed in only where it is its best option anyway, or
     /// he keeps losing to it: repeated attacks do not turn into waits.
     #[test]
@@ -481,8 +506,9 @@ mod tests {
         assert_eq!(share_lean(&own, GuessPoint::Close, MixKind::Throw, 25, &tune, false), 0);
         own.record(GuessPoint::Close, MixKind::Strike);
         own.record(GuessPoint::Close, MixKind::Strike);
-        assert_eq!(share_lean(&own, GuessPoint::Close, MixKind::Strike, 75, &tune, false), 12);
-        assert_eq!(share_lean(&own, GuessPoint::Close, MixKind::Throw, 25, &tune, false), -12);
+        assert!(tune.mix_avoid > 0);
+        assert_eq!(share_lean(&own, GuessPoint::Close, MixKind::Strike, 75, &tune, false), tune.mix_avoid);
+        assert_eq!(share_lean(&own, GuessPoint::Close, MixKind::Throw, 25, &tune, false), -tune.mix_avoid);
         for _ in 0..MIX_KEPT {
             own.record(GuessPoint::Close, MixKind::Throw);
         }

@@ -259,42 +259,39 @@ const SWITCH_OFF_DIGESTS: [u64; 8] = [
 ];
 
 /// Ticket #387 (`PS1`): at a guessing point the stronger play mixes on
-/// purpose. Over many spars, strike or throw at close range, Very
-/// Difficult's choices spread across its strong options (a strike and a
-/// throw each a good share), and its last choice tells a reader less about
-/// its next than Easy's does.
+/// purpose, and by the maintainer's ruling, "Easy repeats, Very Hard near
+/// chance", each level up is harder to read. Over many spars, strike or
+/// throw at close range:
+/// - Very Difficult's choices spread across its strong options (a strike
+///   and a throw each a good share);
+/// - what a reader can exploit is how far the last choice moves the next
+///   one from the mix itself: the observed same-kind-as-last rate less the
+///   rate independent draws at the level's own observed shares give
+///   (p² + (1 − p)², its excess repetition). Raw repeats would not do:
+///   strikes lead up close, and two kinds drawn independently at 75/25
+///   repeat about 62% of the time with no habit at all;
+/// - Easy has habits it repeats, the classic readable CPU a player learns
+///   to punish: its excess is at least [`EASY_HABIT`] points;
+/// - Very Difficult sits near chance: its excess is within
+///   [`NEAR_CHANCE`] points either way, so it neither repeats nor
+///   predictably alternates;
+/// - the excess falls from each level to the next.
 ///
-/// PS1 first said Very Difficult "repeats less than Easy". By the
-/// maintainer's ruling strikes lead up close and throws are about a quarter
-/// at the top level, and two kinds drawn independently at 75/25 repeat the
-/// last one about 62% of the time (p² + (1 − p)²); a simulation of the best
-/// mixing at that share still repeats about 52% of the time. So raw repeats
-/// cannot fall below Easy's, which mixes nearer even, and that is not what
-/// PS1 means: it means harder to read. What a reader can exploit is how far
-/// the last choice moves the next one from the mix itself: the observed
-/// same-kind-as-last rate less the rate independent draws at the level's own
-/// observed shares give (its excess repetition). Either sign reads: more
-/// repeats than the mix explains say "again", fewer say "the other one".
-/// Easy leans away from its last choice inside a narrow band, so it runs
-/// below (about 4 points, by alternating); Very Difficult leans toward its
-/// share over its last four and stays near the mix (within about 2 points).
-/// So the claim is on the size of the excess: Very Difficult's is at most
-/// [`EXCESS_MARGIN`] points, and Easy's is greater. Very Difficult makes
-/// about one and a half choices up close in a spar of this length, so the
-/// spars are many enough for its excess to be read within a couple of
-/// points.
+/// Measured over [`GUESS_WINDOWS`] windows each (PS1, `#387`), pooled: Easy
+/// +14.7 (windows +13.6 to +15.7), Normal +10.3 (+8.4 to +11.4), Hard +3.3
+/// (+2.3 to +4.8), Very Difficult +0.2 (-1.1 to +1.7); no window of one
+/// level reaches the next's, so the pooled order cannot be one window's
+/// luck.
 #[test]
-fn very_difficult_mixes_strike_and_throw_up_close_and_is_harder_to_read_than_easy() {
+fn each_level_up_is_harder_to_read_up_close_easy_repeats_and_very_difficult_mixes_near_chance() {
     deep(|| {
-        // Pooled over four windows of 600 spars, each window's seeds its
-        // own, the same windows at each level: one window reads Very
-        // Difficult's excess anywhere from about -1 to -7 points (PS1,
-        // `#387`), so a single one says little of either level.
+        // Pooled over windows of 600 spars, each window's seeds its own,
+        // the same windows at each level: one window reads Very Difficult's
+        // excess a point or two either side of its pooled one.
         let pooled = |level| -> Option<Guesses> {
             let mut all = Guesses::default();
             for window in 0..GUESS_WINDOWS {
-                let spars = Spars { frames: 3_000, seed: 1 + window * 1_000_000, ..Spars::mirror(TournamentFighter::Ryu, (Revision::Sf6, Loadout::Standard), level, 600) };
-                let found = guesses(&spars)?;
+                let found = guesses(&guess_spars(level, window))?;
                 for (into, from) in all.choices.iter_mut().zip(found.choices) {
                     into.extend(from);
                 }
@@ -302,26 +299,62 @@ fn very_difficult_mixes_strike_and_throw_up_close_and_is_harder_to_read_than_eas
             Some(all)
         };
         let Some(easy) = pooled(1) else { return };
-        let very = pooled(4).unwrap();
-        eprintln!("Easy: {easy}
-Very Difficult: {very}");
+        let levels = [easy, pooled(2).unwrap(), pooled(3).unwrap(), pooled(4).unwrap()];
         let point = GuessPoint::Close;
-        assert!(easy.made(point) >= 50 && very.made(point) >= 50, "enough choices to read: {easy} / {very}");
+        for (level, found) in levels.iter().enumerate() {
+            eprintln!("L{}: {found}", level + 1);
+            assert!(found.made(point) >= 50, "enough choices to read at L{}: {found}", level + 1);
+        }
+        let very = &levels[3];
         for kind in [MixKind::Strike, MixKind::Throw] {
             assert!(very.share(point, kind) >= 20.0, "Very Difficult mixes in {kind:?}: {very}");
         }
-        let (easy_excess, very_excess) = (easy.excess_repeats(point).abs(), very.excess_repeats(point).abs());
-        assert!(very_excess <= EXCESS_MARGIN, "Very Difficult's last choice moves its next little beyond its mix: {very}");
-        assert!(easy_excess > very_excess, "Easy {easy} is easier to read than Very Difficult {very}");
+        let excess = levels.each_ref().map(|found| found.excess_repeats(point));
+        assert!(excess[0] >= EASY_HABIT, "Easy repeats its habits: {excess:+.1?}");
+        assert!(excess[3].abs() <= NEAR_CHANCE, "Very Difficult's last choice moves its next little beyond its mix: {excess:+.1?}");
+        assert!(excess.windows(2).all(|w| w[0] > w[1]), "each level up is harder to read: {excess:+.1?}");
     });
+}
+
+/// The up-close mixing of each level, window by window and pooled: the
+/// record for a change to the mixing (`cargo test --profile suite --test
+/// play_styles mixing_report -- --ignored --nocapture`).
+#[test]
+#[ignore]
+fn mixing_report() {
+    deep(|| {
+        let windows: u64 = std::env::var("MIX_WINDOWS").ok().and_then(|w| w.parse().ok()).unwrap_or(GUESS_WINDOWS);
+        for level in 1..=4u8 {
+            let mut all = Guesses::default();
+            let mut each = Vec::new();
+            for window in 0..windows {
+                let Some(found) = guesses(&guess_spars(level, window)) else { return };
+                each.push(found.excess_repeats(GuessPoint::Close));
+                for (into, from) in all.choices.iter_mut().zip(found.choices) {
+                    into.extend(from);
+                }
+            }
+            let each: Vec<String> = each.iter().map(|e| format!("{e:+.1}")).collect();
+            println!("L{level}: windows [{}]\n  pooled {all}", each.join(" "));
+        }
+    });
+}
+
+/// The spars of one window of the up-close mixing check at `level`: Ryu
+/// SF6 mirrors, the window's seeds its own.
+fn guess_spars(level: u8, window: u64) -> Spars {
+    Spars { frames: 3_000, seed: 1 + window * 1_000_000, ..Spars::mirror(TournamentFighter::Ryu, (Revision::Sf6, Loadout::Standard), level, 600) }
 }
 
 /// Windows of spars the up-close mixing check pools.
 const GUESS_WINDOWS: u64 = 4;
 
+/// The fewest points of excess repetition Easy shows up close: its habits.
+const EASY_HABIT: f64 = 5.0;
+
 /// The most points of excess repetition, either way, Very Difficult may
 /// show up close.
-const EXCESS_MARGIN: f64 = 5.0;
+const NEAR_CHANCE: f64 = 3.0;
 
 /// With the switch off there is no mixing: the old play keeps no memory of
 /// its own choices.

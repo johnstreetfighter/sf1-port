@@ -129,6 +129,7 @@ At a guessing point, the CPU chooses between several good options on purpose. Ex
 - It keeps a short memory of what it has done itself at each kind of guessing point, and leans away from repeating it, so a human can't learn one answer.
 - The style tilts the weights: GRAPPLER throws more at a guessing point, TURTLE guards more on its own wake-up.
 - Mixing scales by level *(grilled, 2026-12-15)*: Easy stays fairly readable, because learning a CPU's habits is how a newer player wins; each level up mixes more and tracks its own habits better.
+  - "Easy repeats, Very Hard near chance" *(ruled 2026-12-16, PS1)*: Easy has habits it repeats (it leans toward its last choice), so its last choice tells a player its next more often than its mix alone would. Each level up leans less that way. Very Hard leans away from its own history only as far as keeps it near chance, because leaning harder makes it predictably alternate.
 
 ### Input speed and mistakes by difficulty
 
