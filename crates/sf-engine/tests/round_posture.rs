@@ -6,17 +6,18 @@
 //! counted by the fingerprint harness (`support/fingerprint.rs`): Ryu
 //! mirrors in the SF6 era style at Difficult, each spar's first round set
 //! up once its fight loop runs ([`Stage`]: the clock, both life bars and
-//! the round lamps) and counted to that round's end, each spar's Fair CPU
-//! salted on its own. Local ROMs and the art pack only; each test skips
-//! without them.
+//! the round lamps) and counted from the first frame its Fair CPU decides
+//! from a view of it (its reaction delay later) to the round's end, each
+//! spar's Fair CPU salted on its own. Local ROMs and the art pack only;
+//! each test skips without them.
 
 #[path = "support/fingerprint.rs"]
 mod fingerprint;
 
-use fingerprint::{data, deep, fingerprint, fingerprint_staged, partner_pad, Fingerprint, Spars, Stage};
+use fingerprint::{data, deep, fingerprint, fingerprint_staged, Fingerprint, Spars, Stage};
 use sf_engine::config::MatchConfig;
 use sf_engine::era::{Loadout, Revision, StylePick};
-use sf_engine::fair_cpu::{perceive, Level, Posture, Stance, Tuning};
+use sf_engine::fair_cpu::{perceive, Level, Posture, RoundState, Stance, Tuning};
 use sf_engine::front::cabinet::Players;
 use sf_engine::front::fight::{Fight, FightDips, FightKind, FightSetup};
 use sf_engine::front::PlayerInputs;
@@ -111,8 +112,9 @@ fn net_advance(print: &Fingerprint) -> f64 {
 /// Ticket #388: with a big lead late in the round the stronger CPU
 /// protects it: against level spars at the same time it guards more,
 /// advances less (walks in less, backs off more) and holds off farther.
-/// Measured over 4 windows: guard 4.5% against 2.7%, net advance 7.7
-/// against 10.1, average distance 101.8 against 88.8.
+/// Measured over 4 windows, counted once its delayed view shows the lead:
+/// guard 4.5% against 2.7%, net advance 7.5 against 10.1, average distance
+/// 101.3 against 88.6.
 #[test]
 fn a_big_lead_late_in_a_round_guards_more_and_advances_less() {
     deep(|| {
@@ -132,8 +134,8 @@ fn a_big_lead_late_in_a_round_guards_more_and_advances_less() {
 
 /// Ticket #388: behind with little time left it goes in: against level
 /// spars at the same time it advances more and fights closer. Measured
-/// over 4 windows: net advance 11.7 against 10.1, average distance 82.0
-/// against 88.8.
+/// over 4 windows: net advance 11.7 against 10.1, average distance 81.7
+/// against 88.6.
 #[test]
 fn a_deficit_with_little_time_left_advances_more() {
     deep(|| {
@@ -155,7 +157,8 @@ const MATCH_POINT_LEAD: Stage = Stage { clock: 20, cpu: 48, partner: 36, cpu_rou
 /// Ticket #388: the round count shifts the posture. On a round that can
 /// decide the match (the CPU has a round won, its lamp lit), the same
 /// lead at the same time is protected harder: it holds off farther and
-/// advances less than on a first round.
+/// advances less than on a first round. Measured over 4 windows: average
+/// distance 102.4 against 93.8, net advance 7.6 against 10.0.
 #[test]
 fn match_point_protects_the_same_lead_harder() {
     deep(|| {
@@ -166,11 +169,42 @@ fn match_point_protects_the_same_lead_harder() {
         let [first, deciding] = pooled([MATCH_POINT_LEAD, decider], POOL_LIVE, POOL_MAX);
         eprintln!("first round: {first}\ndeciding: {deciding}");
         let t = Tuning::of(Level::Hard);
-        let read = |decides| Posture::read(MATCH_POINT_LEAD.cpu, MATCH_POINT_LEAD.partner, Some(20), decides, &t);
+        let read = |decides| Posture::read(RoundState { own: MATCH_POINT_LEAD.cpu, foe: MATCH_POINT_LEAD.partner, clock: Some(20), decides }, &t);
         assert_eq!(read(false).stance, Stance::Protect);
         assert!(read(true).strength > read(false).strength, "{:?} {:?}", read(false), read(true));
         assert!(deciding.average_distance() > first.average_distance(), "it holds off farther");
         assert!(net_advance(&deciding) < net_advance(&first), "it advances less: {:.1} against {:.1}", net_advance(&deciding), net_advance(&first));
+    });
+}
+
+/// A smaller deficit, a little later: a chase part of the way.
+const MATCH_POINT_DEFICIT: Stage = Stage { clock: 20, cpu: 36, partner: 48, cpu_rounds: 0, held: true };
+
+/// Ticket #388: on match point the same deficit at the same time is chased
+/// harder (the maintainer's ruling, 2026-12-16): it fights closer and
+/// advances more than on a first round. Its strength is 48 on a first
+/// round and 72 on match point. Measured over 8 windows: average distance
+/// 82.2 against 83.5, net advance 12.3 against 11.2; over 16, 80.9 against
+/// 83.2 and 12.3 against 11.6.
+#[test]
+fn match_point_chases_the_same_deficit_harder() {
+    deep(|| {
+        if data().is_none() {
+            return;
+        }
+        let decider = Stage { cpu_rounds: 1, ..MATCH_POINT_DEFICIT };
+        // The gap is narrower than protecting's, so it pools all its windows.
+        let [first, deciding] = pooled([MATCH_POINT_DEFICIT, decider], 2 * POOL_LIVE, POOL_MAX);
+        eprintln!("first round: {first}
+deciding: {deciding}");
+        let t = Tuning::of(Level::Hard);
+        let read = |decides| {
+            Posture::read(RoundState { own: MATCH_POINT_DEFICIT.cpu, foe: MATCH_POINT_DEFICIT.partner, clock: Some(20), decides }, &t)
+        };
+        assert_eq!(read(false).stance, Stance::Chase);
+        assert!(read(false).strength < read(true).strength && read(true).strength < 100, "{:?} {:?}", read(false), read(true));
+        assert!(deciding.average_distance() < first.average_distance(), "it fights closer");
+        assert!(net_advance(&deciding) > net_advance(&first), "it advances more: {:.1} against {:.1}", net_advance(&deciding), net_advance(&first));
     });
 }
 
@@ -237,10 +271,10 @@ fn the_posture_plays_the_same_every_time() {
     });
 }
 
-/// A Local fight as the front end starts it, Ryu against Ryu in the SF6
-/// era style at Difficult, Player 2 the stronger Fair CPU, stepped until
-/// its round's fight loop runs, then set up as `stage`.
-fn staged_local_fight(stage: Stage) -> Option<Fight> {
+/// A Local fight from power-on as the front end starts it, Ryu against Ryu
+/// in the SF6 era style at Easy, Player 2 the stronger Fair CPU, past
+/// the hidden drive's black: nothing set up but the match settings.
+fn local_fight() -> Option<Fight> {
     let d = data()?;
     let mut config = MatchConfig::definitive();
     config.roster.mode = PlayMode::Versus;
@@ -249,59 +283,59 @@ fn staged_local_fight(stage: Stage) -> Option<Fight> {
     config.roster.what_if_styles = true;
     config.p2_fair_cpu = true;
     config.stronger_cpu = true;
-    config.difficulty = 3;
+    config.difficulty = 1;
     let setup = FightSetup {
         kind: FightKind::Local,
         players: Players::Two,
         config,
         dsw1: FightDips::DSW1,
-        dsw2: FightDips { difficulty: 3, round_time: 100 }.dsw2(),
+        dsw2: FightDips { difficulty: 1, round_time: 100 }.dsw2(),
     };
     let mut fight = Fight::start_banked(&d.rom, setup, Some(0), None, Some(d.bank.clone())).expect("the fight starts");
     fight.set_selected_styles([Some(StylePick::for_revision(Revision::Sf6, Loadout::Standard)); 2]);
     while fight.driving() {
         fight.step(&d.assets, PlayerInputs::default(), PlayerInputs::default(), false);
     }
-    for _ in 0..2_000 {
-        if fight.machine().fair_cpu().is_some_and(|cpu| cpu.last_view().fighting) {
-            let mut snap = fight.save_netplay_snapshot(0);
-            fingerprint::stage_snapshot(&mut snap.machine, stage);
-            fight.restore_netplay_snapshot(&snap);
-            return Some(fight);
-        }
-        fight.step(&d.assets, PlayerInputs::default(), PlayerInputs::default(), false);
-    }
-    panic!("the round's fight loop did not start");
+    Some(fight)
 }
 
-/// Ticket #388: a recorded fight in which the posture acted replays
-/// identically, checksum for checksum. The fight is set up with a lead late
-/// in the round (not held: the round plays on from there), and the posture
-/// holds on most of its frames.
+/// Frames the recorded fight runs: its match, both rounds, ends at about
+/// 9,500.
+const RECORDED_FRAMES: u32 = 10_000;
+
+/// Player 1's directions, as `PlayerInputs::directions` orders them.
+const R: u8 = 1;
+const L: u8 = 2;
+const D: u8 = 4;
+const U: u8 = 8;
+
+/// Ticket #388: a recorded Local fight from power-on in which the posture
+/// acted replays identically from the recording's match settings and pads
+/// alone, checksum for checksum, as the recording checker re-runs the Fair
+/// CPU against a recording (ADR-0025). Nothing is set up mid-fight: at
+/// Easy against a Player 1 who only holds back and guards, the second
+/// round reaches the late clock with the CPU well ahead, and it protects
+/// the lead (976 frames, at up to 90 strength on match point).
 #[test]
 fn a_recorded_fight_where_the_posture_acted_replays_identically() {
     deep(|| {
-        let stage = Stage { held: false, partner: 30, ..PROTECT };
-        let Some(mut fight) = staged_local_fight(stage) else { return };
+        let Some(mut fight) = local_fight() else { return };
         let d = data().unwrap();
-        let t = Tuning::of(Level::Hard);
-        let (mut checksums, mut pads, mut postured) = (Vec::new(), Vec::new(), 0);
-        for i in 0..1_200 {
+        let (mut checksums, mut pads, mut protected) = (Vec::new(), Vec::new(), 0);
+        for _ in 0..RECORDED_FRAMES {
             let m = fight.machine();
             let v = perceive(m.state.frame, true, m.work_ram(), &m.state.objectram, Side::P2);
-            if m.fair_cpu().is_some_and(|cpu| cpu.last_view().fighting)
-                && Posture::read(v.me.health, v.foe.health, Some(fingerprint::clock(m)), m.round_decides_match(), &t).acts()
-            {
-                postured += 1;
-            }
-            let (dirs, buttons) = partner_pad(i, &v);
-            let p1 = PlayerInputs { directions: [1, 2, 4, 8].map(|bit| dirs & bit != 0), buttons: std::array::from_fn(|b| buttons & (1 << b) != 0) };
+            // Player 1 holds back, guarding, throughout.
+            let away = if v.foe.x >= v.me.x { R } else { L };
+            let p1 = PlayerInputs { directions: [R, L, D, U].map(|bit| away == bit), buttons: [false; 6] };
             fight.step(&d.assets, p1, PlayerInputs::default(), false);
             pads.push((encode_inputs(p1), encode_inputs(PlayerInputs::default())));
             checksums.push(fight.state_checksum());
+            let posture = fight.machine().fair_cpu().map_or(Posture::NEITHER, |cpu| cpu.last_posture());
+            protected += u32::from(posture.acts() && posture.stance == Stance::Protect);
         }
-        assert!(postured >= 300, "the posture acted: {postured} frames");
-        let fight = staged_local_fight(stage).unwrap();
+        assert!(protected >= 300, "the posture acted: it protected its lead on {protected} frames");
+        let fight = local_fight().unwrap();
         let style = StylePick::for_revision(Revision::Sf6, Loadout::Standard);
         let recording = MatchReplay {
             id: 388,
@@ -309,7 +343,7 @@ fn a_recorded_fight_where_the_posture_acted_replays_identically() {
             kind: FightKind::Local,
             online: false,
             config: fight.setup().config,
-            dips: FightDips { difficulty: 3, round_time: 100 },
+            dips: FightDips { difficulty: 1, round_time: 100 },
             stage: StagePick::Bank(0),
             flag: Some(0),
             seed: 388,

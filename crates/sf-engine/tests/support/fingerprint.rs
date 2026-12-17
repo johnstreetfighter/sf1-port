@@ -43,7 +43,7 @@ use std::sync::{Arc, OnceLock};
 use sf_engine::combo::throw::THROW_MOVE;
 use sf_engine::data_bank::DataBank;
 use sf_engine::era::{Loadout, Revision};
-use sf_engine::fair_cpu::{perceive, GuessPoint, Level, MixKind, Percept, PlayStyle, Posture, Tuning};
+use sf_engine::fair_cpu::{perceive, GuessPoint, MixKind, Percept, PlayStyle};
 use sf_engine::measure::{sparring_machine, MeasureSpec};
 use sf_engine::roster::TournamentFighter;
 use sf_engine::run::PowerOnMachine;
@@ -152,9 +152,9 @@ pub struct Fingerprint {
     /// opponent (walking in, dashing) or away from him (PS2, `#388`).
     pub advancing: u32,
     pub backing: u32,
-    /// Live frames on which a round posture held for the CPU, as its
-    /// level's numbers read the frame (PS2, `#388`): its life lead, the
-    /// clock and the round lamps.
+    /// Live frames on which the CPU had taken a round posture on its last
+    /// decision (PS2, `#388`; [`sf_engine::fair_cpu::FairCpu::last_posture`]):
+    /// the posture it played, read from the frame its reaction delay showed.
     pub postured: u32,
     /// Rounds the CPU's side ended with more health than the partner's.
     pub rounds_won: u32,
@@ -320,10 +320,7 @@ pub fn fingerprint_with(spars: &Spars, setup: impl Fn(&mut PowerOnMachine)) -> O
 
 /// The seconds the round's clock shows on `m`.
 pub fn clock(m: &PowerOnMachine) -> u16 {
-    use sf_engine::fighter::WORK_BASE;
-    use sf_engine::tasks::TIME_DIGITS;
-    let at = (TIME_DIGITS - WORK_BASE) as usize;
-    m.work_ram()[at..at + 3].iter().fold(0, |n, &d| n * 10 + u16::from(d.min(9)))
+    m.clock()
 }
 
 /// A round set up as the round posture tests set one (PS2, `#388`): when
@@ -343,7 +340,8 @@ pub struct Stage {
 }
 
 /// The counts over `spars`, each spar's first round set up as `stage`
-/// once it is live and counted from there to that round's end, with each
+/// once it is live and counted from the first frame the CPU decides from a
+/// view of the stage (its reaction delay later) to that round's end, with each
 /// spar's Fair CPU salted for sample `salt_from` onward (one salt a spar).
 pub fn fingerprint_staged(spars: &Spars, stage: Stage, salt_from: u64) -> Option<Fingerprint> {
     fingerprint_from(spars, |_| {}, Some((stage, salt_from)))
@@ -381,7 +379,6 @@ pub fn stage_snapshot(snap: &mut sf_engine::run::PowerOnSnapshot, stage: Stage) 
 
 fn fingerprint_from(spars: &Spars, setup: impl Fn(&mut PowerOnMachine), staged: Option<(Stage, u64)>) -> Option<Fingerprint> {
     let mut print = Fingerprint { digest: 0xcbf2_9ce4_8422_2325, ..Fingerprint::default() };
-    let tune = Tuning::of(Level::from_difficulty(spars.level));
     for n in 0..spars.spars {
         let mut m = sparring(spars, spars.seed + u64::from(n) * 1_000)?;
         setup(&mut m);
@@ -391,6 +388,8 @@ fn fingerprint_from(spars: &Spars, setup: impl Fn(&mut PowerOnMachine), staged: 
             m.salt_fair_cpus(salt_from + u64::from(n) + 1);
         }
         let mut set = false;
+        // The frame the stage was set on: the CPU sees it from the next.
+        let mut staged_on = 0;
         print.spars += 1;
         let mut was: Option<Percept> = None;
         // The attack being watched: whether it was blocked; and the frames
@@ -415,6 +414,7 @@ fn fingerprint_from(spars: &Spars, setup: impl Fn(&mut PowerOnMachine), staged: 
                 if m.fair_cpu().is_some_and(|cpu| cpu.last_view().fighting) {
                     set_stage(&mut m, stage);
                     set = true;
+                    staged_on = m.state.frame;
                 }
                 continue;
             }
@@ -439,11 +439,15 @@ fn fingerprint_from(spars: &Spars, setup: impl Fn(&mut PowerOnMachine), staged: 
                 }
                 continue;
             }
+            // A staged round counts from the first frame the CPU decides
+            // from a view of the stage: until its reaction delay has gone
+            // by, it still sees the round as it was before (PS2, `#388`).
+            if set && !m.fair_cpu().is_some_and(|cpu| cpu.last_view().frame > staged_on) {
+                continue;
+            }
             health = (v.me.health, v.foe.health);
             print.live_frames += 1;
-            if m.fair_cpu().is_some_and(|cpu| cpu.last_view().fighting)
-                && Posture::read(v.me.health, v.foe.health, Some(clock(&m)), m.round_decides_match(), &tune).acts()
-            {
+            if m.fair_cpu().is_some_and(|cpu| cpu.last_posture().acts()) {
                 print.postured += 1;
             }
             print.distance += u64::from((v.foe.x - v.me.x).unsigned_abs());

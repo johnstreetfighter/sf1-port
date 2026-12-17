@@ -76,7 +76,7 @@ pub use focus::Focus;
 pub use game::{EraAct, Judged, ResetKind, Situation};
 pub use habit::{GrabAnswer, GuardAnswer, Habits, JumpFrom, RiseAnswer, ShotAnswer, Spot};
 pub use mix::{GuessPoint, MixKind, OwnChoices, MIX_KEPT};
-pub use posture::{Posture, Stance};
+pub use posture::{Posture, RoundState, Stance};
 use era::Tactics;
 pub use style::{Adjustment, PlayStyle, StyleKnob, StyleKnobName, StyleNumbers, ADJUSTMENTS, STYLE_KNOBS};
 pub use tuning::{Knob, KnobValue, Tuning, KNOBS};
@@ -223,9 +223,10 @@ impl Level {
     }
 
     /// The level takes a round posture (PS2, `#388`; [`posture`]). Every
-    /// level up to Very Difficult does, by the spec. Whether Superhuman,
-    /// when it comes (ADR-0034), does is the maintainer's to rule: the spec
-    /// gives it no style, mixing or drift, and says nothing of the posture.
+    /// level up to Very Difficult does, by the spec. Superhuman, when it
+    /// comes (ADR-0034), takes none and answers `false` here (the
+    /// maintainer's ruling, 2026-12-16), as it takes no style, mixing or
+    /// drift.
     pub const fn takes_posture(self) -> bool {
         match self {
             Level::Easy | Level::Normal | Level::Hard | Level::VeryHard => true,
@@ -388,9 +389,10 @@ crate::canonical::canonical_struct!(Body, "Body.v1", {
     present, x, y, facing_left, move_id, state, active, front, hurt, health,
 });
 
-crate::canonical::canonical_struct!(Percept, "Percept.v3", {
+crate::canonical::canonical_struct!(Percept, "Percept.v4", {
     frame, fighting, me, foe, shot, shot_x, shot_half, my_shot, my_shot_dist,
     trap, trap_x, can, can_x, can_left, my_peel, my_can, camera,
+    clock, round_decides_match,
 });
 
 crate::canonical::canonical_struct!(Plan, "Plan.v2", {
@@ -401,11 +403,11 @@ crate::canonical::canonical_struct!(Normal, "Normal.v1", {
     crouch, button, pressed, from, best,
 });
 
-crate::canonical::canonical_struct!(FairCpu, "FairCpu.v10", {
+crate::canonical::canonical_struct!(FairCpu, "FairCpu.v11", {
     seen, rng, seeded, plan, settle, reach, reach_seen, last_normal, shot_range, shot_far, fighter, pad,
     forced_stronger, judge, judged, game, route, recent_routes, route_outcome, route_drops, route_check,
     focus, action_frame, last_view, habits, plan_worked, last_plan, route_landed, out_of_fight, jump_began, jump_met, answered_plan,
-    bait_until, reset_wait, pressure_run, forced_level, own_choices,
+    bait_until, reset_wait, pressure_run, forced_level, own_choices, posture,
 });
 
 crate::canonical::canonical_enum!(Role, "Role.v1";
@@ -535,6 +537,13 @@ pub struct Percept {
     /// the screen scrolls. The CPU feels its own fighter's ground, not his
     /// place on a screen scrolled since by the opponent (#368).
     pub camera: i16,
+    /// The seconds the round's clock shows while a round is being fought
+    /// (`None` outside one), and the round lamps: this round can decide
+    /// the match ([`round_decides_match`]). Its round posture reads them
+    /// with the life bars, from the frame its reaction delay shows (PS2,
+    /// `#388`; ADR-0026).
+    pub clock: Option<u16>,
+    pub round_decides_match: bool,
 }
 
 impl Percept {
@@ -608,6 +617,29 @@ impl Percept {
     }
 }
 
+/// The seconds the round's clock shows: its three digits in work RAM
+/// (`0xff8000..`).
+pub fn clock_shown(work: &[u8]) -> u16 {
+    let at = (crate::tasks::TIME_DIGITS - WORK_BASE) as usize;
+    (0..3).fold(0, |n, i| n * 10 + u16::from(work.get(at + i).copied().unwrap_or(0).min(9)))
+}
+
+/// The round being fought could end the match: either fighting player has
+/// a round won (the three-rounds rule's counts, at `+8` of the structs
+/// whose addresses object RAM holds at 0xffe438 and 0xffe43c), or it is
+/// the third round (`ROUND_NO`). The round lamps and the round call show
+/// it. From work RAM (`0xff8000..`) and object RAM (`0xffe000..`).
+pub fn round_decides_match(work: &[u8], obj: &[u8]) -> bool {
+    let byte = |addr: u32| match addr {
+        0xffe000.. => obj.get((addr - 0xffe000) as usize).copied(),
+        _ => addr.checked_sub(WORK_BASE).and_then(|i| work.get(i as usize).copied()),
+    }
+    .unwrap_or(0);
+    let fighting = |slot: u32| u32::from_be_bytes([0, 1, 2, 3].map(|i| byte(slot + i)));
+    let won = |slot: u32| byte(fighting(slot).wrapping_add(8));
+    won(0xffe438) >= 1 || won(0xffe43c) >= 1 || byte(crate::tasks::ROUND_NO) >= 2
+}
+
 /// Reads one frame from the machine's work RAM (`0xff8000..`) and object RAM
 /// (`0xffe000..`), for the CPU on `side`. Read only; see the module docs for
 /// what it does not read.
@@ -674,7 +706,16 @@ pub fn perceive_fighters(
     let me = body(my_ps);
     let foe = body(foe_ps);
     let camera = u16::from_be_bytes([wb(CAMERA), wb(CAMERA + 1)]) as i16;
-    let mut p = Percept { frame, fighting: in_fight && me.present && foe.present, me, foe, camera, ..Percept::default() };
+    let mut p = Percept {
+        frame,
+        fighting: in_fight && me.present && foe.present,
+        me,
+        foe,
+        camera,
+        clock: in_fight.then(|| clock_shown(work)),
+        round_decides_match: round_decides_match(work, obj),
+        ..Percept::default()
+    };
     // The projectile and effect slots (`0x100 + 0x40 * k`) whose collision
     // flags are live, by their owner's player structure.
     for k in 0..12u32 {
@@ -923,11 +964,6 @@ pub struct Context {
     /// Super meter carries from round to round in this engine, so a round
     /// that cannot end the match is no reason to spend it.
     pub(crate) round_decides_match: bool,
-    /// The seconds the round's clock shows while a round is being fought
-    /// (`None` outside one, and in a context not built from a fight): with
-    /// the life bars and the round lamps, what its round posture reads
-    /// (PS2, `#388`).
-    pub(crate) clock: Option<u16>,
     /// The opponent's whole health in an era style's finer units (a route
     /// book's damage is in them): how much a health bar point of his is.
     foe_max_sub_hp: u16,
@@ -980,7 +1016,6 @@ impl Context {
             meters: [0; 2],
             meter_full: false,
             round_decides_match: false,
-            clock: None,
             foe_max_sub_hp: crate::era_fight::FULL_SUB_HP,
             foe: None,
             round: 0,
@@ -1028,14 +1063,15 @@ impl Context {
         context.normals_and_throws()
     }
 
-    /// The round posture it takes on `view` (PS2, `#388`): from the life
-    /// bars the frame shows, the clock and the round lamps, by its level's
-    /// numbers. None at a level that takes none.
+    /// The round posture it takes on `view`, the frame its reaction delay
+    /// shows (PS2, `#388`; ADR-0026): from the life bars, the clock and the
+    /// round lamps that frame shows, by its level's numbers. None at a
+    /// level that takes none.
     pub(crate) fn posture(&self, view: &Percept) -> Posture {
         if !self.level.takes_posture() {
             return Posture::NEITHER;
         }
-        Posture::read(view.me.health, view.foe.health, self.clock, self.round_decides_match, &self.tune)
+        Posture::read(RoundState::of(view), &self.tune)
     }
 
     /// The context playing `style`, with its fighter's numbers for it
@@ -1550,6 +1586,9 @@ pub struct FairCpu {
     /// Its own choices at each kind of guessing point this match (PS1,
     /// `#387`): what its mixing leans away from repeating.
     own_choices: OwnChoices,
+    /// The round posture it took on its last decision (PS2, `#388`):
+    /// [`Posture::NEITHER`] outside a round and for the old play.
+    posture: Posture,
 }
 
 /// What the Fair CPU watches for, and the frame its last view of the
@@ -1636,6 +1675,7 @@ impl Default for FairCpu {
             bait_until: 0,
             reset_wait: None,
             own_choices: OwnChoices::default(),
+            posture: Posture::NEITHER,
         }
     }
 }
@@ -1719,6 +1759,13 @@ impl FairCpu {
     /// rounds): whose fighter it plays and whom it faces.
     pub fn last_view(&self) -> Percept {
         self.last_view
+    }
+
+    /// The round posture it took on its last decision (PS2, `#388`), from
+    /// the frame its reaction delay showed it: none outside a round, for
+    /// the old play, and at a level that takes none.
+    pub fn last_posture(&self) -> Posture {
+        self.posture
     }
 
     /// What its habit memory holds (SC9, `#201`).
@@ -1937,6 +1984,7 @@ impl FairCpu {
             Some((view, _)) if stronger && in_fight && view.fighting => ctx.posture(&view),
             _ => Posture::NEITHER,
         };
+        self.posture = posture;
         let limited;
         let ctx = if stronger
             && (posture.acts()
@@ -7290,6 +7338,55 @@ mod tests {
         c.round_decides_match = false;
         c.stronger = false;
         assert!(cpu.spends_super(&c, view), "the old play spends whenever it can");
+    }
+
+    /// PS2 (`#388`; ADR-0026): the round posture reads the clock and the
+    /// round lamps from the frame its reaction delay shows, as it reads the
+    /// life bars, never the live ones: a clock that drops into the late
+    /// round, or a lamp that lights, reaches its posture `reaction` frames
+    /// later.
+    #[test]
+    fn the_round_posture_reads_the_clock_and_lamps_its_reaction_delay_shows() {
+        let mut c = ctx(Level::Hard);
+        c.stronger = true;
+        let delay = c.delays.reaction;
+        assert_eq!(delay, 15);
+        // Frames up to 200 show one clock and lamp, those from 201 on another.
+        let play = |lead: u16, before: (u16, bool), after: (u16, bool)| {
+            let mut cpu = FairCpu::seeded(7);
+            let shows = |frame: u32| {
+                let (clock, decides) = if frame <= 200 { before } else { after };
+                Percept {
+                    frame,
+                    fighting: true,
+                    me: body(300),
+                    foe: Body { health: 48 - lead, ..body(420) },
+                    clock: Some(clock),
+                    round_decides_match: decides,
+                    ..Percept::default()
+                }
+            };
+            (1..=260)
+                .map(|step| {
+                    cpu.press(step, true, &c);
+                    cpu.observe(shows(step));
+                    (step, cpu.last_posture())
+                })
+                .collect::<Vec<_>>()
+        };
+        let at = |run: &[(u32, Posture)], step: u32| run.iter().find(|(s, _)| *s == step).unwrap().1;
+        // The clock drops from 99 to 25 on frame 201 with a big lead.
+        let clock = play(36, (99, false), (25, false));
+        for step in 201..201 + delay {
+            assert_eq!(at(&clock, step), Posture::NEITHER, "step {step}: the live clock shows 25, its view still 99");
+        }
+        assert_eq!(at(&clock, 201 + delay).stance, Stance::Protect, "the frame its delay shows has the late clock");
+        // The lamp lights on frame 201 under a partial lead late in a round.
+        let lamp = play(12, (20, false), (20, true));
+        let unlit = at(&lamp, 200 + delay);
+        assert!(unlit.acts(), "{unlit:?}");
+        assert_eq!(at(&lamp, 200 + delay), at(&lamp, 201), "the lit lamp is not seen before its delay");
+        assert!(at(&lamp, 201 + delay).strength > unlit.strength, "then match point acts harder");
     }
 
     #[test]

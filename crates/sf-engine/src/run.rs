@@ -2037,15 +2037,9 @@ impl PowerOnMachine {
             });
         // The two fighting players' structs (as the three-rounds rule reads
         // them) and the rounds each has won, at `+8`.
+        // Its round posture (PS2, `#388`) reads the round lamps and the
+        // clock from its delayed view instead ([`crate::fair_cpu::Percept`]).
         context.round_decides_match = self.round_decides_match();
-        // The clock's three digits, while a round is fought (the round's
-        // fight loop reloads it first): its round posture reads it (PS2,
-        // `#388`).
-        context.clock = self.in_fight().then(|| {
-            let at = (crate::tasks::TIME_DIGITS - crate::fighter::WORK_BASE) as usize;
-            let digit = |i: usize| u16::from(self.program.work[at + i].min(9));
-            digit(0) * 100 + digit(1) * 10 + digit(2)
-        });
         // The round of the match: its first is a new match (SC9, `#201`).
         context.round = self.program.work[(crate::tasks::ROUND_NO - crate::fighter::WORK_BASE) as usize];
         // Who it faces, so it takes no route recorded failing on him (SC13).
@@ -2061,15 +2055,14 @@ impl PowerOnMachine {
     /// structs whose addresses object RAM holds at 0xffe438 and 0xffe43c),
     /// or it is the third round (`ROUND_NO`).
     pub fn round_decides_match(&self) -> bool {
-        // Work RAM runs from 0xff8000, object RAM from 0xffe000.
-        let byte = |addr: u32| match addr {
-            0xffe000.. => self.state.objectram.get((addr - 0xffe000) as usize).copied(),
-            _ => addr.checked_sub(crate::fighter::WORK_BASE).and_then(|i| self.program.work.get(i as usize).copied()),
-        }
-        .unwrap_or(0);
-        let fighting = |slot: u32| u32::from_be_bytes([0, 1, 2, 3].map(|i| byte(slot + i)));
-        let won = |slot: u32| byte(fighting(slot).wrapping_add(8));
-        won(0xffe438) >= 1 || won(0xffe43c) >= 1 || byte(crate::tasks::ROUND_NO) >= 2
+        crate::fair_cpu::round_decides_match(&self.program.work, &self.state.objectram)
+    }
+
+    /// The seconds the round's clock shows now (its three digits; the
+    /// round's fight loop reloads them first), as the Fair CPU's view reads
+    /// them ([`crate::fair_cpu::clock_shown`]).
+    pub fn clock(&self) -> u16 {
+        crate::fair_cpu::clock_shown(&self.program.work)
     }
 
     pub(crate) fn seed_dramatic_cpu(&mut self, seed: u64) {

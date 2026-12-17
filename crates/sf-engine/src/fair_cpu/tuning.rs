@@ -233,21 +233,22 @@ table! {
     /// and at which the lead counts in full.
     posture_lead: u16 = [6, 6, 6, 6] in 1..=48;
     posture_lead_full: u16 = [20, 20, 20, 20] in 1..=48;
-    /// The clock (seconds shown) at which protecting a lead begins, and at
-    /// which the time counts in full.
-    posture_late: u16 = [40, 40, 40, 40] in 0..=99;
-    posture_late_full: u16 = [15, 15, 15, 15] in 0..=99;
+    /// The protect clock: the seconds shown at which protecting a lead
+    /// begins, and at which the time counts in full.
+    posture_protect_clock: u16 = [40, 40, 40, 40] in 0..=99;
+    posture_protect_clock_full: u16 = [15, 15, 15, 15] in 0..=99;
     /// Life-bar points behind at which chasing begins, and at which the
     /// deficit counts in full.
     posture_behind: u16 = [1, 1, 1, 1] in 1..=48;
     posture_behind_full: u16 = [16, 16, 16, 16] in 1..=48;
-    /// The clock at which chasing begins, and at which the time counts in
-    /// full.
-    posture_chase: u16 = [40, 40, 40, 40] in 0..=99;
-    posture_chase_full: u16 = [10, 10, 10, 10] in 0..=99;
+    /// The chase clock: the seconds shown at which chasing begins, and at
+    /// which the time counts in full.
+    posture_chase_clock: u16 = [40, 40, 40, 40] in 0..=99;
+    posture_chase_clock_full: u16 = [10, 10, 10, 10] in 0..=99;
     /// Percent the posture's strength is taken to on a round that can
     /// decide the match (either side has a round won, or it is the third),
-    /// up to full.
+    /// up to full: full replaces the style's numbers, so match point
+    /// raises a partial posture toward full and leaves a full one as it is.
     posture_decider: u16 = [150, 150, 150, 150] in 100..=300;
     /// What protecting a lead plays at full strength, in a style's numbers
     /// ([`super::StyleNumbers`]): pixels held off, and percents of
