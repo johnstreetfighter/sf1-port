@@ -242,8 +242,8 @@ const NEUTRAL_DIGESTS: [u64; 8] = [
 /// Ticket #388: with the stronger play's switch off there is no posture.
 /// The switch-off spars set up with a lead, level life and a deficit late
 /// in the round (each counted to its round's end) take the pads they took
-/// before the posture came in. Checked at 3f918af: that tree, with this
-/// file's staging helper (`fingerprint_staged`) copied onto it and its
+/// before the posture came in. Checked at 3f918af: that tree, with the
+/// harness's staging helper (`fingerprint_staged`) copied onto it and its
 /// posture count left out, gives these three digests for these spars.
 #[test]
 fn the_switch_off_play_takes_no_posture() {
