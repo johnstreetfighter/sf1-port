@@ -84,6 +84,38 @@ fn the_checked_in_league_and_candidates_load_and_can_meet() {
     }
 }
 
+/// PS2 (`#388`): the ladder and tuner files checked in before the round
+/// posture's knobs existed (`tuned/ryu` and the rest) still load, and play
+/// every posture knob at their level's shipped value: a version names only
+/// the knobs it changes.
+#[test]
+fn versions_saved_before_the_posture_knobs_play_them_at_their_defaults() {
+    use sf_engine::fair_cpu::{Level, Tuning, KNOBS};
+    let posture = |name: &str| ["posture_", "protect_", "chase_"].iter().any(|p| name.starts_with(p));
+    let knobs: Vec<_> = KNOBS.iter().filter(|k| posture(k.name)).collect();
+    assert_eq!(knobs.len(), 19, "the posture's knobs");
+    let root = Path::new("../../tools/ladder");
+    let mut dirs = vec![root.join("league"), root.join("candidates")];
+    if let Ok(tuned) = std::fs::read_dir(root.join("tuned")) {
+        dirs.extend(tuned.map(|e| e.unwrap().path()));
+    }
+    let mut checked = 0;
+    for dir in dirs {
+        for file in std::fs::read_dir(&dir).unwrap() {
+            let file = file.unwrap().path();
+            let version: Version = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap_or_else(|e| panic!("{}: {e}", file.display()));
+            assert!(!version.knobs.keys().any(|name| posture(name)), "{}: written before the posture's knobs", file.display());
+            let tune = version.numbers().unwrap_or_else(|e| panic!("{}: {e}", file.display())).tune;
+            let shipped = Tuning::of(Level::from_difficulty(version.level));
+            for knob in &knobs {
+                assert_eq!((knob.get)(&tune), (knob.get)(&shipped), "{}: {}", file.display(), knob.name);
+            }
+            checked += 1;
+        }
+    }
+    assert!(checked >= 8, "{checked} files");
+}
+
 /// CA6 (`#375`): a few generations of the tuner, Ryu against Ken (no art
 /// pack needed), give the same search on one thread and on four, and the
 /// search moves its knobs.
