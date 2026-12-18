@@ -168,6 +168,7 @@ pub(super) fn plan_kind(plan: &GamePlan) -> MixKind {
             | Act::Route(_)
             | Act::Meaty { .. }
             | Act::Shot
+            | Act::LongPoke
             | Act::Tool(_)
             | Act::Era(_) => return MixKind::Strike,
             // A meaty throw is one of the throws taken above.

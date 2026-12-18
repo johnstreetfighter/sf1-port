@@ -416,7 +416,7 @@ crate::canonical::canonical_struct!(Normal, "Normal.v1", {
     crouch, button, pressed, from, best,
 });
 
-crate::canonical::canonical_struct!(FairCpu, "FairCpu.v13", {
+crate::canonical::canonical_struct!(FairCpu, "FairCpu.v14", {
     seen, rng, seeded, plan, settle, reach, reach_seen, last_normal, shot_range, shot_far, fighter, pad,
     forced_stronger, judge, judged, game, route, recent_routes, route_outcome, route_drops, route_check,
     focus, action_frame, last_view, habits, plan_worked, style_worked, last_plan, route_landed, out_of_fight, jump_began, jump_met, answered_plan,
@@ -2763,6 +2763,15 @@ impl FairCpu {
         !self.stronger(ctx) || view.me.health < view.foe.health || ctx.meter_full || ctx.round_decides_match
     }
 
+    /// Its normal that reaches farthest, as far as it knows (standing
+    /// before crouching, the lighter button first, where two reach alike).
+    fn longest_normal(&self) -> (bool, usize) {
+        let normals = [false, true].into_iter().flat_map(|crouch| (0..6).map(move |button| (crouch, button)));
+        normals.fold((false, 0), |best, (crouch, button)| {
+            if self.reach[usize::from(crouch)][button] > self.reach[usize::from(best.0)][best.1] { (crouch, button) } else { best }
+        })
+    }
+
     fn longest_reach(&self) -> i16 {
         self.reach[0].iter().chain(self.reach[1].iter()).copied().max().unwrap_or(60)
     }
@@ -3064,6 +3073,42 @@ impl FairCpu {
                         return Some(self.plan_for(Choice::Special(Role::Projectile), step, view, ctx, false));
                     }
                 }
+                // The zoner's long poke (PS6, `#392`): its range held, its
+                // longest normal pressed once he is at its tip, as its own
+                // place is felt and his seen.
+                (Act::LongPoke, false) => {
+                    self.game = Some(run);
+                    if !self.ready(step, view, stronger) {
+                        return Some(wait);
+                    }
+                    let (crouch, button) = self.longest_normal();
+                    let tip = self.reach[usize::from(crouch)][button] - game::REACH_MARGIN;
+                    // Its range: the tip, and the ground his walk in covers
+                    // before its poke is out, as it sees him late.
+                    let ahead = game::walked(ctx.delays.reaction + game::LONG_POKE_STARTUP);
+                    let range = tip + ahead;
+                    // Seen walking in, it presses that far ahead of him.
+                    let walking_in = self.seen(view.frame.saturating_sub(1)).is_some_and(|was| (view.foe.x - was.foe.x) * view.toward() < 0);
+                    let felt = self.felt(step, view);
+                    let gap = felt.gap();
+                    if gap <= tip + if walking_in { ahead } else { 0 } && !self.judge.coming(view) {
+                        run.acted = true;
+                        run.pressed = step;
+                        self.game = Some(run);
+                        return Some(self.plan_for(Choice::Normal { crouch, button }, step, view, ctx, false));
+                    }
+                    if step > run.began + game::LONG_POKE_WAIT {
+                        Outcome::Nothing
+                    } else if gap > range + game::EDGE_NEAR && !self.judge.coming(view) {
+                        // Out past its range (by more than an edge's near):
+                        // a few frames in, looking again, at two pixels a
+                        // frame as a reach's walk is reckoned.
+                        let frames = u32::from(((gap - range + 1) / 2).clamp(1, game::EDGE_WALK).unsigned_abs());
+                        return Some(walk(true, felt, frames));
+                    } else {
+                        return Some(wait);
+                    }
+                }
                 (Act::Rush, false) => {
                     self.game = Some(run);
                     if !self.ready(step, view, stronger) {
@@ -3078,7 +3123,7 @@ impl FairCpu {
                     return Some(plan);
                 }
                 (Act::Reach { crouch, button }, acted) => {
-                    let reach = self.reach[usize::from(crouch)][button] - 4;
+                    let reach = self.reach[usize::from(crouch)][button] - game::REACH_MARGIN;
                     let felt = self.felt(step, view);
                     // Baseline gap and direction use the same felt own pose;
                     // the opponent still comes from the delayed view.
@@ -3334,6 +3379,13 @@ impl FairCpu {
                     None => Outcome::Nothing,
                 },
                 (Act::Do(Choice::Normal { crouch, button }), true) => {
+                    match self.attack_outcome(run, view, self.reach[usize::from(crouch)][button], ctx) {
+                        Some(outcome) => outcome,
+                        None => return Some(wait),
+                    }
+                }
+                (Act::LongPoke, true) => {
+                    let (crouch, button) = self.longest_normal();
                     match self.attack_outcome(run, view, self.reach[usize::from(crouch)][button], ctx) {
                         Some(outcome) => outcome,
                         None => return Some(wait),

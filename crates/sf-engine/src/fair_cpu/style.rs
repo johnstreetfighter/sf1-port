@@ -35,8 +35,8 @@
 //! stronger play's choices, and the random numbers it draws, are those it
 //! made before styles. Until each fighter's home style is wired (PS8,
 //! `#394`, from `home-styles.json`) HOME plays as the stronger play did.
-//! ZONING, FOOTSIES and TURTLE have their default focus and HOME's numbers
-//! until PS6 and PS7 give them their own.
+//! FOOTSIES has its default focus and HOME's numbers until PS7 gives it its
+//! own.
 //!
 //! **RUSHDOWN and GRAPPLER** (PS5, `#391`) have their own numbers, picked
 //! by PS5 from measured spars, a start until the tuner (CA6, `#375`) sets
@@ -51,9 +51,20 @@
 //! plan that walks in or attacks is weighed by its aggression too
 //! ([`StyleNumbers::own_plan_bonus`]). HOME weighs none of them.
 //!
+//! **ZONING and TURTLE** (PS6, `#392`), picked the same way: ZONING holds
+//! off 40 pixels, walks in, risks and throws less, fires 70% more, waits and
+//! answers jumps half again as much and presses less; its own plans throw
+//! a projectile and wait behind it, walk back out to throwing range, and
+//! hold its ground for a long poke at the tip of its longest normal
+//! ([`super::game::Act::LongPoke`]), which is how Birdie, with no
+//! projectile, zones. TURTLE walks in well under half as much, risks half
+//! as much, waits 60% more and presses half as much, and its own plans
+//! guard: its punishes are the answers it already has to a whiffed or
+//! guarded attack, which it is in place for more often.
+//!
 //! **A fighter's own adjustments** to a style sit in [`ADJUSTMENTS`], one
-//! row per knob changed, for where tuning needs one (Birdie's zoning, say).
-//! None is set yet.
+//! row per knob changed, for where tuning needs one: Birdie's zoning holds
+//! off farther and walks in less (PS6).
 //!
 //! Only the stronger play reads a style: with its switch off the play is
 //! unchanged. Arcade, Ranked and online CPU matches play HOME
@@ -207,20 +218,20 @@ const WALK_IN: Option<Focus> = Some(Focus::WalkIn);
 styles! {
     //                                  HOME  RUSH  ZONE  FOOT  TURT  GRAP
     /// Pixels it holds off from where its level fights (negative: closer).
-    range (Range): i16 =              [   0,  -30,    0,    0,    0,  -30] in -60..=60;
+    range (Range): i16 =              [   0,  -30,   40,    0,    0,  -30] in -60..=60;
     /// Percent: walking in, against walking back and holding ground.
-    aggression (Aggression): u16 =    [ 100,  150,  100,  100,  100,  130] in 0..=200;
+    aggression (Aggression): u16 =    [ 100,  150,   90,  100,   40,  130] in 0..=200;
     /// Percent: jump-ins and advancing specials, against guarding before
     /// it sees anything.
-    risk (Risk): u16 =                [ 100,  100,  100,  100,  100,   80] in 0..=200;
+    risk (Risk): u16 =                [ 100,  100,   70,  100,   50,   80] in 0..=200;
     /// Percent: its projectiles.
-    projectile (Projectile): u16 =    [ 100,  100,  100,  100,  100,   90] in 0..=200;
+    projectile (Projectile): u16 =    [ 100,  100,  170,  100,  100,   90] in 0..=200;
     /// Percent: its throws.
-    throw (Throw): u16 =              [ 100,  100,  100,  100,  100,  170] in 0..=200;
+    throw (Throw): u16 =              [ 100,  100,   80,  100,  100,  170] in 0..=200;
     /// Percent: waiting, and its anti-air answers.
-    patience (Patience): u16 =        [ 100,   50,  100,  100,  100,  100] in 0..=200;
+    patience (Patience): u16 =        [ 100,   50,  150,  100,  160,  100] in 0..=200;
     /// Percent: staying on him after a guarded attack.
-    pressure (Pressure): u16 =        [ 100,  200,  100,  100,  100,  160] in 0..=200;
+    pressure (Pressure): u16 =        [ 100,  200,   70,  100,   50,  160] in 0..=200;
     /// What it watches for when no game plan step names a focus.
     focus (Focus): Option<Focus> =    [None, ATTACK, JUMP, WHIFF, JUMP, WALK_IN] in 0..=6;
     /// Percent of a style number above 100 that adds one point to a game
@@ -246,9 +257,14 @@ impl StyleKnobName {
     }
 }
 
-/// Every fighter's own adjustments. None yet: PS6, PS7 and the tuner
-/// (CA6, `#375`) add them.
-pub const ADJUSTMENTS: &[Adjustment] = &[];
+/// Every fighter's own adjustments: PS7 and the tuner (CA6, `#375`) add
+/// more.
+pub const ADJUSTMENTS: &[Adjustment] = &[
+    // Zoning Birdie (PS6, `#392`) has no projectile to hold him out with:
+    // he holds off as far as a style may, and walks in less.
+    Adjustment { fighter: TournamentFighter::Birdie, style: PlayStyle::Zoning, knob: StyleKnobName::Range, value: 60 },
+    Adjustment { fighter: TournamentFighter::Birdie, style: PlayStyle::Zoning, knob: StyleKnobName::Aggression, value: 70 },
+];
 
 impl StyleNumbers {
     /// `style`'s numbers for `fighter`, with his own adjustments.

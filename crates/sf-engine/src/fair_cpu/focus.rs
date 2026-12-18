@@ -92,13 +92,14 @@ pub(super) fn situation_focus(situation: Situation) -> Focus {
 /// The focus a game plan step sets, from what it does: walking in to reach
 /// him, or stepping and spacing around the edge of his reach (SC6, `#198`),
 /// a whiff; timing an attack or a guard to his rise, a reversal; a
-/// projectile, the jump over it; a guard after giving ground, his walk in;
+/// projectile, or holding its ground for a long poke, the jump over it; a
+/// guard after giving ground, his walk in;
 /// anything else, a button pressed against it.
 pub(super) fn step_focus(step: &Step) -> Focus {
     match step.act {
         Act::Reach { .. } | Act::Do(Choice::Approach) | Act::Edge | Act::Step { .. } | Act::Space(_) => Focus::Whiff,
         Act::Meaty { .. } | Act::MeatyThrow | Act::GuardRise => Focus::Reversal,
-        Act::Do(Choice::Special(super::Role::Projectile)) | Act::Shot => Focus::Jump,
+        Act::Do(Choice::Special(super::Role::Projectile)) | Act::Shot | Act::LongPoke => Focus::Jump,
         Act::Do(Choice::Guard) => Focus::WalkIn,
         Act::Do(_) | Act::JumpIn { .. } | Act::Route(_) | Act::Rush | Act::Tool(_) | Act::Era(_) => Focus::Attack,
     }

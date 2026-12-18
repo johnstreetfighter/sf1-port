@@ -4,6 +4,12 @@
 //! closer and press on more after a guarded attack, GRAPPLER throws far
 //! more than either, and RUSHDOWN pokes far more than GRAPPLER.
 //!
+//! Ticket #392 (`PS6`): ZONING and TURTLE do the same, Birdie (who has no
+//! projectile) among them: ZONING fights farther off than HOME, RUSHDOWN
+//! and GRAPPLER and holds him out with more projectiles and long pokes
+//! than any other style; TURTLE guards more and walks in less than any
+//! other style. ZONING's anti-airs are taken and TURTLE's punishes land.
+//!
 //! Spars on [`sf_engine::measure::sparring_machine`] (a Local fight),
 //! counted by the fingerprint harness (`support/fingerprint.rs`), at
 //! Difficult, in the first 3,000 frames of each match, where drift has had
@@ -33,6 +39,11 @@ const REPORTED: [(TournamentFighter, (Revision, Loadout)); 2] = [
     (TournamentFighter::Birdie, (Revision::Sf6, Loadout::Standard)),
     (TournamentFighter::Geki, (Revision::Sf6, Loadout::Standard)),
 ];
+
+/// The fighters ZONING and TURTLE are checked on: [`CASES`] and Birdie in
+/// SF6, who zones without a projectile.
+const PS6_CASES: [(TournamentFighter, (Revision, Loadout)); 4] =
+    [CASES[0], CASES[1], CASES[2], (TournamentFighter::Birdie, (Revision::Sf6, Loadout::Standard))];
 
 /// The level the styles are measured at: Difficult.
 const LEVEL: u8 = 3;
@@ -64,6 +75,23 @@ const MEATIES: u32 = 150;
 const WAKE_UP_HALF: u32 = 100;
 const WAKE_UP_SHARE: f64 = 0.3;
 
+/// The fewest pixels farther off than HOME, RUSHDOWN and GRAPPLER ZONING
+/// fights on average.
+const FARTHER: f64 = 4.0;
+/// ZONING's projectiles and long pokes per minute, at least this many times
+/// every other style's.
+const ZONES_MORE: f64 = 1.15;
+/// TURTLE's share of live frames guarding, at least this many times every
+/// other style's, and its share walking in, at most this part of theirs.
+const GUARDS_MORE: f64 = 1.5;
+const ADVANCES_LESS: f64 = 0.9;
+/// The least share of the opponent's jumps ZONING answers with an
+/// anti-air, and the fewest of them over [`SPARS`] that hit.
+const ANTI_AIRS_TAKEN: f64 = 0.4;
+const ANTI_AIRS_LANDED: u32 = 20;
+/// The fewest of TURTLE's punishes over [`SPARS`] that hit.
+const PUNISHES_LANDED: u32 = 4;
+
 /// The spars the replay check plays twice, and the frames of each: enough
 /// for a few of each style's own plans, short enough to play twice.
 const REPLAY_SPARS: u32 = 3;
@@ -89,6 +117,45 @@ fn measured() -> Option<&'static [(String, [Fingerprint; 3])]> {
                     let who = format!("{fighter:?} {:?}", revision.0);
                     let prints = [home?, rushdown?, grappler?];
                     eprintln!("{who} HOME: {}\n{who} RUSHDOWN: {}\n{who} GRAPPLER: {}", prints[0], prints[1], prints[2]);
+                    all.push((who, prints));
+                }
+                Some(all)
+            })
+        })
+        .as_deref()
+}
+
+/// A case's name and its fingerprints in each of [`REPORT_STYLES`].
+type StylePrints = (String, [Fingerprint; 5]);
+
+/// HOME's, RUSHDOWN's, ZONING's, TURTLE's and GRAPPLER's fingerprints
+/// ([`REPORT_STYLES`]) for each of [`PS6_CASES`], over [`SPARS`] spars
+/// each, those [`measured`] has taken from it. `None` without the local
+/// ROM set and art pack.
+fn measured_ps6() -> Option<&'static [StylePrints]> {
+    static MEASURED: std::sync::OnceLock<Option<Vec<StylePrints>>> = std::sync::OnceLock::new();
+    MEASURED
+        .get_or_init(|| {
+            let earlier = measured()?;
+            deep(move || {
+                let mut all = Vec::new();
+                for (fighter, revision) in PS6_CASES {
+                    let who = format!("{fighter:?} {:?}", revision.0);
+                    let known = earlier.iter().find(|(w, _)| *w == who).map(|(_, prints)| prints);
+                    let print = |style: PlayStyle, at: usize| match known {
+                        Some(prints) => Some(prints[at]),
+                        None => fingerprint_of(fighter, revision, style, SPARS),
+                    };
+                    let prints = [
+                        print(PlayStyle::Home, 0)?,
+                        print(PlayStyle::Rushdown, 1)?,
+                        fingerprint_of(fighter, revision, PlayStyle::Zoning, SPARS)?,
+                        fingerprint_of(fighter, revision, PlayStyle::Turtle, SPARS)?,
+                        print(PlayStyle::Grappler, 2)?,
+                    ];
+                    for (style, found) in REPORT_STYLES.iter().zip(&prints) {
+                        eprintln!("{who} {style:?}: {found}");
+                    }
                     all.push((who, prints));
                 }
                 Some(all)
@@ -197,7 +264,107 @@ fn rushdown_and_grappler_play_the_same_every_time() {
     });
 }
 
-/// The fingerprints of HOME, RUSHDOWN and GRAPPLER for each of [`CASES`]
+/// Ticket #392: for each of [`PS6_CASES`], over [`SPARS`] spars a style,
+/// ZONING fights at least [`FARTHER`] pixels farther off than HOME,
+/// RUSHDOWN and GRAPPLER, and throws projectiles and long pokes at least
+/// [`ZONES_MORE`] times as often as every other style; TURTLE guards at
+/// least [`GUARDS_MORE`] times as much as every other style and walks in at
+/// most [`ADVANCES_LESS`] as much. HOME takes no style's own plan.
+///
+/// Measured (HOME / ZONING / TURTLE): average distance Ryu SF6 106.8 /
+/// 112.4 / 111.5, Ken SF5 CE 104.3 / 114.3 / 116.3, Geki USF4 89.5 /
+/// 104.7 / 108.3, Birdie SF6 91.8 / 98.4 / 126.7; projectiles and long
+/// pokes a minute 11.0 / 13.5 / 6.5, 11.5 / 14.2 / 8.7, 11.5 / 16.1 / 3.7,
+/// 8.4 / 11.6 / 3.6; guard % 2.1 / 3.2 / 6.8, 3.1 / 3.8 / 8.3, 6.2 / 8.6 /
+/// 14.8, 4.3 / 6.3 / 10.4; walking in % 13.3 / 11.6 / 9.9, 10.9 / 10.1 /
+/// 8.1, 8.7 / 6.6 / 5.6, 9.3 / 8.1 / 6.9. The rest are in the design's PS6
+/// notes. TURTLE is often farther off than ZONING: neither is asserted
+/// against the other's distance.
+#[test]
+fn zoning_and_turtle_leave_their_own_fingerprints() {
+    let Some(measured) = measured_ps6() else { return };
+    for (who, prints) in measured {
+        let [home, rushdown, zoning, turtle, grappler] = prints;
+        for (other, found) in [("HOME", home), ("RUSHDOWN", rushdown), ("GRAPPLER", grappler)] {
+            assert!(
+                zoning.average_distance() >= found.average_distance() + FARTHER,
+                "{who}: ZONING fights farther off than {other}: {:.1} against {:.1}",
+                zoning.average_distance(),
+                found.average_distance()
+            );
+        }
+        let others = |style: PlayStyle| REPORT_STYLES.iter().zip(prints).filter(move |&(&s, _)| s != style);
+        for (other, found) in others(PlayStyle::Zoning) {
+            assert!(
+                zoning.zoning_per_minute() >= found.zoning_per_minute() * ZONES_MORE,
+                "{who}: ZONING holds him out more than {other:?}: {:.2} against {:.2} a minute",
+                zoning.zoning_per_minute(),
+                found.zoning_per_minute()
+            );
+        }
+        for (other, found) in others(PlayStyle::Turtle) {
+            assert!(
+                turtle.guarding() >= found.guarding() * GUARDS_MORE,
+                "{who}: TURTLE guards more than {other:?}: {:.1}% against {:.1}%",
+                turtle.guarding(),
+                found.guarding()
+            );
+            assert!(
+                turtle.advance() <= found.advance() * ADVANCES_LESS,
+                "{who}: TURTLE walks in less than {other:?}: {:.1}% against {:.1}%",
+                turtle.advance(),
+                found.advance()
+            );
+        }
+        assert_eq!(home.own_plans, [0; STYLE_PLAN_SLOTS], "{who}: HOME takes no style's own plan");
+    }
+}
+
+/// Ticket #392: the traits are built. ZONING answers at least
+/// [`ANTI_AIRS_TAKEN`] of his jumps with an anti-air, at least
+/// [`ANTI_AIRS_LANDED`] of them hitting; at least [`PUNISHES_LANDED`] of
+/// TURTLE's punishes (an attack begun while his whiffed or guarded attack
+/// recovers) hit.
+///
+/// Measured (ZONING's anti-airs, hit, of his jumps; TURTLE's punishes,
+/// hit): Ryu SF6 152, 35, 178; 260, 19. Ken SF5 CE 83, 29, 144; 43, 31.
+/// Geki USF4 197, 72, 357; 27, 5. Birdie SF6 521, 127, 420; 315, 87.
+/// Neither is above HOME's for every fighter (see the design's PS6 notes).
+#[test]
+fn zoning_anti_airs_and_turtle_punishes() {
+    let Some(measured) = measured_ps6() else { return };
+    for (who, [_, _, zoning, turtle, _]) in measured {
+        assert!(
+            f64::from(zoning.anti_airs) >= f64::from(zoning.foe_jumps) * ANTI_AIRS_TAKEN && zoning.anti_airs_landed >= ANTI_AIRS_LANDED,
+            "{who}: ZONING's anti-airs {} ({} hit) of {} jumps",
+            zoning.anti_airs,
+            zoning.anti_airs_landed,
+            zoning.foe_jumps
+        );
+        assert!(turtle.punishes >= PUNISHES_LANDED, "{who}: TURTLE's punishes {} ({} hit)", turtle.punish_tries, turtle.punishes);
+    }
+}
+
+/// The same spars play the same pads every time in ZONING and TURTLE,
+/// their own plans included, for a fighter with a projectile and one
+/// without (ADR-0026).
+#[test]
+fn zoning_and_turtle_play_the_same_every_time() {
+    deep(|| {
+        let fighters = [CASES[2], PS6_CASES[3]];
+        for ((fighter, revision), style) in fighters.into_iter().flat_map(|case| [PlayStyle::Zoning, PlayStyle::Turtle].map(|style| (case, style))) {
+            let spars = Spars { frames: REPLAY_FRAMES, ..Spars::mirror(fighter, revision, LEVEL, REPLAY_SPARS) }.in_style(style);
+            let Some(first) = fingerprint(&spars) else { return };
+            assert_eq!(fingerprint(&spars).unwrap(), first, "{fighter:?} {style:?}");
+            assert!(first.own_plans.iter().sum::<u32>() > 0, "{fighter:?} {style:?}: {first}");
+        }
+    });
+}
+
+/// The styles the report prints: every style built so far.
+const REPORT_STYLES: [PlayStyle; 5] = [PlayStyle::Home, PlayStyle::Rushdown, PlayStyle::Zoning, PlayStyle::Turtle, PlayStyle::Grappler];
+
+/// The fingerprints of [`REPORT_STYLES`] for each of [`CASES`]
 /// and [`REPORTED`], printed: the before-and-after record for a change to
 /// either style (`cargo test --profile suite --test style_fingerprints
 /// style_report -- --ignored --nocapture`; `STYLE_SPARS` sets the spars).
@@ -207,7 +374,7 @@ fn style_report() {
     deep(|| {
         let spars = std::env::var("STYLE_SPARS").ok().and_then(|s| s.parse().ok()).unwrap_or(SPARS);
         for (fighter, revision) in CASES.into_iter().chain(REPORTED) {
-            for style in [PlayStyle::Home, PlayStyle::Rushdown, PlayStyle::Grappler] {
+            for style in REPORT_STYLES {
                 let Some(found) = fingerprint_of(fighter, revision, style, spars) else { return };
                 let own: Vec<String> = (0..STYLE_PLAN_SLOTS)
                     .filter_map(|at| FairCpu::own_plan_name(at).map(|(_, name)| (name, found.own_plans[at])))

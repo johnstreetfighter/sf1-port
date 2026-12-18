@@ -410,6 +410,19 @@ pub(super) enum Act {
     /// CPU has seen it ([`EDGE_OUT`] past it). Never back out from a
     /// cornered opponent.
     Edge,
+    /// Hold its range, a few frames' walk in when he is out past it, until
+    /// the opponent, as it sees him, comes to the tip of its
+    /// longest-reaching normal, and press that normal there (PS6, `#392`:
+    /// the zoner's long poke, which meets his walk in rather than walking
+    /// in to poke). Its range is that tip and the ground his walk covers
+    /// before the poke is out ([`LONG_POKE_STARTUP`]). Not there within
+    /// [`LONG_POKE_WAIT`] frames of the plan's start, nothing is pressed
+    /// (the outcome is `Nothing`): so it is only ever a plan's first step.
+    /// Holding its range is no commitment ([`Act::commits`]): an attack of
+    /// his it sees start does not end it (its answers guard one in reach),
+    /// and it does not press into one still coming, but it presses into
+    /// one's recovery.
+    LongPoke,
     /// A short walk in, across the edge of his reach, or back out of it:
     /// an opening he may swing at and whiff. Never back out from a
     /// cornered opponent.
@@ -517,6 +530,26 @@ pub(super) const EDGE_NEAR: i16 = 4;
 pub(super) const EDGE_FRAMES: u32 = 90;
 /// The most frames an [`Act::Edge`] walks before it looks again.
 pub(super) const EDGE_WALK: i16 = 8;
+/// The most frames an [`Act::LongPoke`] holds its range waiting for him
+/// to come to its normal's tip: three seconds, well inside a plan's
+/// [`PLAN_FRAMES`], as a zoner waits out an opponent who keeps away.
+pub(super) const LONG_POKE_WAIT: u32 = 180;
+/// Against an opponent it sees walking in, an [`Act::LongPoke`] presses
+/// farther out than its normal's tip by the ground his walk covers in its
+/// reaction delay (he has walked on since the frame it sees) and in the
+/// frames a long normal takes to start, so it is out as he arrives: a
+/// player reading a walk in presses ahead of it the same way. The start-up
+/// is about eight frames.
+pub(super) const LONG_POKE_STARTUP: u32 = 8;
+
+/// The ground a walk covers in `frames` frames, at [`WALK_SPEED`].
+pub(super) fn walked(frames: u32) -> i16 {
+    i16::try_from(frames).unwrap_or(i16::MAX).saturating_mul(WALK_SPEED)
+}
+/// How far inside a normal's reach, as the CPU knows it, a step that
+/// presses it stands before pressing: a [`Act::Reach`]'s and an
+/// [`Act::LongPoke`]'s margin.
+pub(super) const REACH_MARGIN: i16 = 4;
 /// Frames of an [`Act::Step`]: about 12 to 18 pixels at Ryu's walk, across
 /// the edge of his reach and back.
 pub(super) const STEP_FRAMES: u32 = 4;
@@ -1303,6 +1336,56 @@ const MEATY_THROW_GAP: (i16, i16) = (i16::MIN, 100);
 /// The gaps the grappler walks up from in the open.
 const WALK_UP_GAP: (i16, i16) = (i16::MIN, 170);
 
+/// The zoner's projectile trap (PS6, `#392`): its projectile from where a
+/// jump over it can be met, then standing its ground while it recovers,
+/// watching for the jump to anti-air it (its answer, at its focus) rather
+/// than walking in under him.
+const ZONE_TRAP: [Step; 5] = [
+    step(Act::Shot, always(Some(1))),
+    step(Act::Do(Choice::Wait), always(Some(2))),
+    step(Act::Do(Choice::Wait), always(Some(3))),
+    step(Act::Do(Choice::Wait), always(Some(4))),
+    step(Act::Do(Choice::Wait), always(None)),
+];
+
+/// The zoner let in: walk back out to where his jump over its projectile
+/// lands in front of it as it recovers ([`WATCHED_SHOT_GAPS`]), and throw
+/// it there.
+const ZONE_KEEP_OUT: [Step; 2] = [
+    step(Act::Space(WATCHED_SHOT_GAPS.0), always(Some(1))),
+    step(Act::Shot, always(None)),
+];
+
+/// The zoner let in, with a projectile or without: walk back out to the
+/// gap its projectile is thrown from ([`SHOT_GAP`]), and hold it there.
+const ZONE_HOLD: [Step; 4] = [
+    step(Act::Space(SHOT_GAP), always(Some(1))),
+    step(Act::Do(Choice::Wait), always(Some(2))),
+    step(Act::Do(Choice::Wait), always(Some(3))),
+    step(Act::Do(Choice::Wait), always(None)),
+];
+
+/// The zoner's long poke, the way a fighter without a projectile zones:
+/// hold its range until he walks into the tip of its longest normal and
+/// press it there; guarded or whiffed, give the ground back and guard, so
+/// he must come through its reach again. A hit ends the plan, and what the
+/// hit leads to goes on from there.
+const ZONE_POKE: [Step; 3] = [
+    step(Act::LongPoke, [None, Some(1), Some(1), None, None]),
+    step(Act::Do(Choice::Retreat), always(Some(2))),
+    step(Act::Do(Choice::Guard), always(None)),
+];
+
+/// The turtle waiting for a mistake: a crouching guard held a while, so
+/// what he presses meets it, and his whiff or his guarded attack's recovery
+/// is its turn (its answers punish it, [`super::FairCpu::react`]: the guard
+/// gives way to them).
+const TURTLE_WAIT: [Step; 3] = [
+    step(Act::Do(Choice::Guard), always(Some(1))),
+    step(Act::Do(Choice::Guard), always(Some(2))),
+    step(Act::Do(Choice::Guard), always(None)),
+];
+
 /// A play style's own game plan: its name, the style that takes it, and
 /// the plan.
 pub(super) struct StylePlan {
@@ -1323,8 +1406,9 @@ const fn style_plan(name: &'static str, style: super::PlayStyle, situation: Situ
 pub(super) const STYLE_PLAN_BASE: u8 = 128;
 
 /// The most plans of their own the styles have together, and so the
-/// records of what worked kept for them.
-pub const STYLE_PLAN_SLOTS: usize = 16;
+/// records of what worked kept for them, with room for FOOTSIES (PS7)
+/// beside the five styles built so far.
+pub const STYLE_PLAN_SLOTS: usize = 24;
 
 /// A place a followed plan is kept at, read: one of its fighter's table or
 /// one of the styles' own, each by its index. The place itself stays one
@@ -1352,11 +1436,12 @@ impl PlanPlace {
     }
 }
 
-/// Every style's own plans (PS5, `#391`). Their scores sit beside the
-/// shared plans' (56 to 62 for the plans of a guarded attack and close
-/// neutral), before the style's numbers weigh them ([`super::StyleNumbers::plan_bonus`]).
-pub(super) const STYLE_PLANS: [StylePlan; 12] = {
-    use super::PlayStyle::{Grappler, Rushdown};
+/// Every style's own plans (PS5, `#391`; PS6, `#392`). Their scores sit
+/// beside the shared plans' (56 to 62 for the plans of a guarded attack
+/// and close neutral, 60 to 70 far off), before the style's numbers weigh
+/// them ([`super::StyleNumbers::plan_bonus`]).
+pub(super) const STYLE_PLANS: [StylePlan; 20] = {
+    use super::PlayStyle::{Grappler, Rushdown, Turtle, Zoning};
     [
         // RUSHDOWN: stay on him after a guarded attack, walk back in when
         // pushed out, and meet his rise.
@@ -1374,6 +1459,18 @@ pub(super) const STYLE_PLANS: [StylePlan; 12] = {
         style_plan("meaty short", Grappler, Situation::OpponentKnockedDown, 62, ANY, &GRAPPLE_MEATY, Lean::Meaty, Level::Normal),
         style_plan("walk up command throw", Grappler, Situation::NeutralClose, 62, ANY, &WALK_UP_COMMAND_THROW, Lean::None, Level::Easy),
         style_plan("tick command throw", Grappler, Situation::NeutralClose, 62, ANY, &TICK_COMMAND_THROW, Lean::WalkThrow, Level::Easy),
+        // ZONING: a projectile trap from afar, back out and fire when let
+        // in, and a long poke at the tip of its own reach (its way of
+        // holding him out without a projectile).
+        style_plan("projectile trap", Zoning, Situation::NeutralFar, 66, (SHOT_GAP, i16::MAX), &ZONE_TRAP, Lean::ShotWatch, Level::Easy),
+        style_plan("keep out", Zoning, Situation::NeutralClose, 62, ANY, &ZONE_KEEP_OUT, Lean::None, Level::Easy),
+        style_plan("keep out far", Zoning, Situation::NeutralFar, 62, (i16::MIN, WATCHED_SHOT_GAPS.0), &ZONE_KEEP_OUT, Lean::None, Level::Easy),
+        style_plan("long poke", Zoning, Situation::NeutralClose, 60, ANY, &ZONE_POKE, Lean::None, Level::Easy),
+        style_plan("hold range", Zoning, Situation::NeutralClose, 68, ANY, &ZONE_HOLD, Lean::None, Level::Easy),
+        style_plan("long poke far", Zoning, Situation::NeutralFar, 66, ANY, &ZONE_POKE, Lean::None, Level::Easy),
+        // TURTLE: wait in its guard for his mistake, close in and far off.
+        style_plan("wait close", Turtle, Situation::NeutralClose, 64, ANY, &TURTLE_WAIT, Lean::None, Level::Easy),
+        style_plan("wait far", Turtle, Situation::NeutralFar, 70, ANY, &TURTLE_WAIT, Lean::None, Level::Easy),
     ]
 };
 const _: () = assert!(STYLE_PLANS.len() <= STYLE_PLAN_SLOTS && STYLE_PLAN_SLOTS <= (u8::MAX - STYLE_PLAN_BASE) as usize);
@@ -1505,9 +1602,9 @@ crate::canonical::canonical_enum!(Outcome, "FairCpuOutcome.v1"; Hit => 0, Guard 
 mod tests {
     use super::*;
 
-    /// PS5 (`#391`): a style's own plans sit past every fighter's table, so
-    /// a kept place never names the wrong plan; HOME has none, and the
-    /// others but RUSHDOWN and GRAPPLER none yet.
+    /// PS5 (`#391`) and PS6 (`#392`): a style's own plans sit past every
+    /// fighter's table, so a kept place never names the wrong plan; HOME has
+    /// none, and FOOTSIES none yet.
     #[test]
     fn a_style_has_its_own_plans_past_every_table_and_home_has_none() {
         use super::super::PlayStyle;
@@ -1518,7 +1615,7 @@ mod tests {
         }
         for style in PlayStyle::ALL {
             let own: Vec<_> = style_plans(style).collect();
-            assert_eq!(own.is_empty(), !matches!(style, PlayStyle::Rushdown | PlayStyle::Grappler), "{style:?}");
+            assert_eq!(own.is_empty(), matches!(style, PlayStyle::Home | PlayStyle::Footsies), "{style:?}");
             for (place, plan) in own {
                 assert!(place >= STYLE_PLAN_BASE);
                 let at = plan_at(Some(TournamentFighter::Ryu), Some(EraFamily::Sf6), place).unwrap();
@@ -1526,6 +1623,28 @@ mod tests {
                 assert_eq!(plan.corner_bonus, 0, "no corner bonus");
             }
         }
+    }
+
+    /// PS6 (`#392`): a long poke's wait is timed from its plan's start, so
+    /// it is only ever a plan's first step, and no step goes back to it.
+    #[test]
+    fn a_long_poke_only_ever_starts_a_plan() {
+        use super::super::PlayStyle;
+        let fighters = TournamentFighter::ALL.into_iter().flat_map(|f| crate::era::families(f).into_iter().map(move |family| plans(Some(f), Some(family))));
+        let styles = PlayStyle::ALL.into_iter().flat_map(|style| style_plans(style).map(|(_, plan)| plan));
+        let mut long_pokes = 0;
+        for plan in fighters.flatten().chain(styles) {
+            for (at, step) in plan.steps.iter().enumerate() {
+                if matches!(step.act, Act::LongPoke) {
+                    assert_eq!(at, 0, "{plan:?}");
+                    long_pokes += 1;
+                }
+            }
+            if matches!(plan.steps.first().map(|s| s.act), Some(Act::LongPoke)) {
+                assert!(plan.steps.iter().all(|s| !s.then.contains(&Some(0))), "{plan:?}");
+            }
+        }
+        assert!(long_pokes > 0);
     }
 
     #[test]
