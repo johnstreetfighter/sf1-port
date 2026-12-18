@@ -16,15 +16,19 @@
 //! - **jumps:** jumps begun (the pre-jump crouch first drawn);
 //! - **throws:** throws begun (the 1987 throw move first drawn; an era
 //!   style's command throw drawn as a special is not counted here);
+//! - **command_throws:** its era style's command throws that caught him
+//!   (its side's command-throw damage first pending), PS5's (`#391`);
 //! - **projectiles:** its own projectiles that appeared on screen;
 //! - **pokes:** ground normals begun (an attack in a normal move, not in
 //!   the air), each new normal counted;
 //! - **guard_frames:** frames drawn in the standing or crouching guard;
-//! - **blocked:** its attacks the opponent was drawn guarding during, once
-//!   an attack;
+//! - **blocked:** its normals (moves `0x0d..=0x18`) the opponent was drawn
+//!   guarding during, once a normal (since PS5, `#391`: a guarded special
+//!   is no longer counted, as what follows one is seldom a choice);
 //! - **pressed_on:** of those, the ones after which it began another
-//!   attack or a throw within [`PRESS_WINDOW`] frames of the blocked
-//!   attack ending, which is its pressure after a blocked attack;
+//!   attack, a throw or a command throw within [`PRESS_WINDOW`] frames of
+//!   the blocked normal ending, which is its pressure after a blocked
+//!   attack;
 //! - **advancing / backing:** frames its fighter, free and on the ground,
 //!   moved toward the opponent or away from him;
 //! - **postured:** frames a round posture held for it (PS2, `#388`).
@@ -143,6 +147,8 @@ pub struct Fingerprint {
     pub distance: u64,
     pub jumps: u32,
     pub throws: u32,
+    /// Its era style's command throws that caught him (PS5, `#391`).
+    pub command_throws: u32,
     pub projectiles: u32,
     pub pokes: u32,
     pub guard_frames: u32,
@@ -189,6 +195,11 @@ impl Fingerprint {
         f64::from(self.backing) * 100.0 / f64::from(self.live_frames.max(1))
     }
 
+    /// Its throws and command throws together, per minute of live round.
+    pub fn grabs_per_minute(&self) -> f64 {
+        self.per_minute(self.throws + self.command_throws)
+    }
+
     /// Percent of blocked attacks it pressed on after.
     pub fn pressure(&self) -> f64 {
         f64::from(self.pressed_on) * 100.0 / f64::from(self.blocked.max(1))
@@ -199,13 +210,14 @@ impl std::fmt::Display for Fingerprint {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(
             f,
-            "spars {} live {} avg-dist {:.1} jumps/min {:.2} throws/min {:.2} shots/min {:.2} pokes/min {:.2} guard% {:.1} \
+            "spars {} live {} avg-dist {:.1} jumps/min {:.2} throws/min {:.2} command-throws/min {:.2} shots/min {:.2} pokes/min {:.2} guard% {:.1} \
              pressure% {:.1} ({}/{}) in% {:.1} back% {:.1} postured {} rounds {}/{} digest {:016x}",
             self.spars,
             self.live_frames,
             self.average_distance(),
             self.per_minute(self.jumps),
             self.per_minute(self.throws),
+            self.per_minute(self.command_throws),
             self.per_minute(self.projectiles),
             self.per_minute(self.pokes),
             self.guarding(),
@@ -398,6 +410,7 @@ fn fingerprint_from(spars: &Spars, setup: impl Fn(&mut PowerOnMachine), staged: 
         let mut since_blocked: Option<u32> = None;
         let mut live = false;
         let mut health = (0, 0);
+        let mut grabbed = false;
         for i in 0..spars.frames {
             let v = perceive(m.state.frame, true, m.work_ram(), &m.state.objectram, Side::P2);
             step(&mut m, partner_pad(i, &v));
@@ -458,9 +471,12 @@ fn fingerprint_from(spars: &Spars, setup: impl Fn(&mut PowerOnMachine), staged: 
             if was.is_some() && matches!(v.me.move_id, 9..=0xb) && !before.me.jumping() {
                 print.jumps += 1;
             }
-            if new_move && was.is_some() && v.me.move_id == THROW_MOVE {
-                print.throws += 1;
-            }
+            let threw = new_move && was.is_some() && v.me.move_id == THROW_MOVE;
+            print.throws += u32::from(threw);
+            let grabbing = m.era_fighters()[1].command_throw_pending();
+            let grabbed_now = was.is_some() && grabbing && !grabbed;
+            print.command_throws += u32::from(grabbed_now);
+            grabbed = grabbing;
             if was.is_some() && v.my_shot && !before.my_shot {
                 print.projectiles += 1;
             }
@@ -476,13 +492,13 @@ fn fingerprint_from(spars: &Spars, setup: impl Fn(&mut PowerOnMachine), staged: 
                 }
             }
             // Pressure after a blocked attack.
-            if attack_began {
+            if attack_began || threw || grabbed_now {
                 if since_blocked.take().is_some() {
                     print.pressed_on += 1;
                 }
                 blocked_now = false;
             }
-            if v.me.attacking() && v.foe.guarding() && !blocked_now {
+            if v.me.attacking() && v.me.normal() && v.foe.guarding() && !blocked_now {
                 blocked_now = true;
                 print.blocked += 1;
             }

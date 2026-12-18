@@ -85,6 +85,7 @@ fn add(into: &mut Fingerprint, from: Fingerprint) {
     into.distance += from.distance;
     into.jumps += from.jumps;
     into.throws += from.throws;
+    into.command_throws += from.command_throws;
     into.projectiles += from.projectiles;
     into.pokes += from.pokes;
     into.guard_frames += from.guard_frames;
