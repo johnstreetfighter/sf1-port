@@ -40,7 +40,18 @@
 //!   before PS5: any attack guarded, a new attack after it (for the
 //!   record of the change);
 //! - **own_plans:** each of the play styles' own game plans it took up
-//!   ([`sf_engine::fair_cpu::FairCpu::own_plan`]), by index.
+//!   ([`sf_engine::fair_cpu::FairCpu::own_plan`]), by index;
+//! - **long_pokes:** of its pokes, those begun with the fighters' centres
+//!   at least [`LONG_POKE`] apart, PS6's (`#392`);
+//! - **anti_airs / anti_airs_landed:** attacks it began on the ground
+//!   while the opponent was in the air, and of those, the ones he was seen
+//!   hit during, PS6's;
+//! - **foe_jumps:** jumps the opponent began, counted as its own are,
+//!   PS6's;
+//! - **punish_tries / punishes:** attacks it began on the ground while the
+//!   opponent, on the ground, was recovering from an attack whose attack
+//!   box had come and gone (a whiff, or one it guarded), and of those, the
+//!   ones he was seen hit during, PS6's.
 //!
 //! A staged spar ([`fingerprint_staged`]) sets its first round's clock,
 //! life bars and round lamps once the round's fight loop runs, holds them
@@ -102,6 +113,11 @@ pub const REST_AFTER: u32 = 30;
 /// Frames after a blocked attack ends within which a new attack counts as
 /// pressing on.
 pub const PRESS_WINDOW: u32 = 40;
+
+/// The centre-to-centre distance from which a poke is a long one (PS6,
+/// `#392`): past every fighter's crouching short and jab, so only the
+/// normals that reach far start from there.
+pub const LONG_POKE: u16 = 70;
 
 const R: u8 = 1;
 const L: u8 = 2;
@@ -178,6 +194,18 @@ pub struct Fingerprint {
     pub old_pressed_on: u32,
     /// Each of the styles' own plans it took up, by index (PS5, `#391`).
     pub own_plans: [u32; STYLE_PLAN_SLOTS],
+    /// Pokes begun from [`LONG_POKE`] or farther (PS6, `#392`).
+    pub long_pokes: u32,
+    /// Attacks begun on the ground against a jump, and those that hit
+    /// (PS6, `#392`).
+    pub anti_airs: u32,
+    pub anti_airs_landed: u32,
+    /// Jumps the opponent began (PS6, `#392`): what its anti-airs answer.
+    pub foe_jumps: u32,
+    /// Attacks begun into his recovery from an attack whose box had come
+    /// and gone, and those that hit (PS6, `#392`).
+    pub punish_tries: u32,
+    pub punishes: u32,
     /// Live frames on which the CPU had taken a round posture on its last
     /// decision (PS2, `#388`; [`sf_engine::fair_cpu::FairCpu::last_posture`]):
     /// the posture it played, read from the frame its reaction delay showed.
@@ -235,6 +263,12 @@ impl Fingerprint {
         f64::from(self.resting) * 100.0 / f64::from(self.live_frames.max(1))
     }
 
+    /// Its projectiles and long pokes together, per minute of live round:
+    /// how much it holds him out with (PS6, `#392`).
+    pub fn zoning_per_minute(&self) -> f64 {
+        self.per_minute(self.projectiles + self.long_pokes)
+    }
+
     /// How many times it took up the styles' own plan named `name`.
     pub fn own_plan(&self, name: &str) -> u32 {
         (0..STYLE_PLAN_SLOTS)
@@ -249,7 +283,8 @@ impl std::fmt::Display for Fingerprint {
         write!(
             f,
             "spars {} live {} avg-dist {:.1} jumps/min {:.2} throws/min {:.2} command-throws/min {:.2} shots/min {:.2} pokes/min {:.2} guard% {:.1} \
-             pressure% {:.1} ({}/{}) old-pressure% {:.1} ({}/{}) in% {:.1} back% {:.1} rest% {:.1} postured {} rounds {}/{} digest {:016x}",
+             pressure% {:.1} ({}/{}) old-pressure% {:.1} ({}/{}) in% {:.1} back% {:.1} rest% {:.1} long-pokes/min {:.2} anti-airs {} ({} hit, of {} jumps) \
+             punishes {} ({} hit) postured {} rounds {}/{} digest {:016x}",
             self.spars,
             self.live_frames,
             self.average_distance(),
@@ -268,6 +303,12 @@ impl std::fmt::Display for Fingerprint {
             self.advance(),
             self.back_off(),
             self.rest(),
+            self.per_minute(self.long_pokes),
+            self.anti_airs,
+            self.anti_airs_landed,
+            self.foe_jumps,
+            self.punish_tries,
+            self.punishes,
             self.postured,
             self.rounds_won,
             self.rounds,
@@ -357,6 +398,13 @@ pub fn partner_pad(i: u32, v: &Percept) -> (u8, u8) {
         },
         _ => (away(v), 0),
     }
+}
+
+/// What an attack it began was, watched for a hit (PS6, `#392`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Answer {
+    AntiAir,
+    Punish,
 }
 
 fn step(m: &mut PowerOnMachine, (dirs, buttons): (u8, u8)) {
@@ -458,6 +506,11 @@ fn fingerprint_from(spars: &Spars, setup: impl Fn(&mut PowerOnMachine), staged: 
         let mut own_run: Option<(usize, Option<u32>)> = None;
         // The frames since it last attacked, threw, jumped or walked in.
         let mut idle = 0u32;
+        // His current attack has shown its attack box; and the CPU's attack
+        // being watched as an anti-air or a punish, until it ends, with
+        // whether it has hit him yet (PS6, `#392`).
+        let mut foe_box_shown = false;
+        let mut answer: Option<(Answer, bool)> = None;
         for i in 0..spars.frames {
             let v = perceive(m.state.frame, true, m.work_ram(), &m.state.objectram, Side::P2);
             step(&mut m, partner_pad(i, &v));
@@ -495,6 +548,8 @@ fn fingerprint_from(spars: &Spars, setup: impl Fn(&mut PowerOnMachine), staged: 
                 old_blocked_now = false;
                 old_since = None;
                 idle = 0;
+                foe_box_shown = false;
+                answer = None;
             }
             if !v.fighting {
                 if m.match_over() {
@@ -532,6 +587,42 @@ fn fingerprint_from(spars: &Spars, setup: impl Fn(&mut PowerOnMachine), staged: 
             }
             if attack_began && v.me.normal() && !v.me.jumping() {
                 print.pokes += 1;
+                print.long_pokes += u32::from((v.foe.x - v.me.x).unsigned_abs() >= LONG_POKE);
+            }
+            // Anti-airs and punishes (PS6, `#392`): an attack begun on the
+            // ground against his jump, or into his recovery from an attack
+            // whose box had come and gone; watched to its end for a hit.
+            let foe_new_move = was.is_none() || before.foe.move_id != v.foe.move_id;
+            if was.is_some() && matches!(v.foe.move_id, 9..=0xb) && !before.foe.jumping() {
+                print.foe_jumps += 1;
+            }
+            if !v.foe.attacking() || foe_new_move {
+                foe_box_shown = false;
+            }
+            let recovering = v.foe.attacking() && !v.foe.active && !v.foe.jumping() && foe_box_shown;
+            foe_box_shown |= v.foe.attacking() && v.foe.active;
+            if attack_began {
+                answer = None;
+                if !before.me.jumping() && !v.me.jumping() {
+                    if v.foe.jumping() {
+                        print.anti_airs += 1;
+                        answer = Some((Answer::AntiAir, false));
+                    } else if recovering {
+                        print.punish_tries += 1;
+                        answer = Some((Answer::Punish, false));
+                    }
+                }
+            }
+            if let Some((kind, hit)) = answer.as_mut() {
+                if !v.me.attacking() {
+                    answer = None;
+                } else if v.foe.reacting() && !*hit {
+                    *hit = true;
+                    match kind {
+                        Answer::AntiAir => print.anti_airs_landed += 1,
+                        Answer::Punish => print.punishes += 1,
+                    }
+                }
             }
             // Its own ground movement, free and on its feet.
             let on_feet = was.is_some() && v.me.free() && before.me.free();
