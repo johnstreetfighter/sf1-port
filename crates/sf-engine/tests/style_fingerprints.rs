@@ -15,7 +15,7 @@ mod fingerprint;
 
 use fingerprint::{deep, fingerprint, Fingerprint, Spars};
 use sf_engine::era::{Loadout, Revision};
-use sf_engine::fair_cpu::PlayStyle;
+use sf_engine::fair_cpu::{FairCpu, PlayStyle, STYLE_PLAN_SLOTS};
 use sf_engine::roster::TournamentFighter;
 
 /// The fighters the styles are checked on: two without a command throw
@@ -51,9 +51,50 @@ const THROWS_MORE: f64 = 1.5;
 /// RUSHDOWN's pokes per minute, at least this many times GRAPPLER's.
 const POKES_MORE: f64 = 1.2;
 
+/// RUSHDOWN's share of live frames spent resting, at most this part of
+/// HOME's.
+const RESTS_LESS: f64 = 0.9;
+/// The fewest times over [`SPARS`] RUSHDOWN takes up its frame trap after
+/// a guarded attack (its own "press on"), and its meaty.
+const FRAME_TRAPS: u32 = 8;
+const MEATIES: u32 = 150;
+/// The fewest times over [`SPARS`] GRAPPLER takes up each half of its
+/// wake-up guess, its meaty throw and its meaty short, and the least share
+/// of the two together each has.
+const WAKE_UP_HALF: u32 = 100;
+const WAKE_UP_SHARE: f64 = 0.3;
+
+/// The spars the replay check plays twice, and the frames of each: enough
+/// for a few of each style's own plans, short enough to play twice.
+const REPLAY_SPARS: u32 = 3;
+const REPLAY_FRAMES: u32 = 2_000;
+
 /// `style`'s fingerprint for `fighter` in `revision`: `spars` mirrors.
-fn print(fighter: TournamentFighter, revision: (Revision, Loadout), style: PlayStyle, spars: u32) -> Option<Fingerprint> {
+fn fingerprint_of(fighter: TournamentFighter, revision: (Revision, Loadout), style: PlayStyle, spars: u32) -> Option<Fingerprint> {
     fingerprint(&Spars::mirror(fighter, revision, LEVEL, spars).in_style(style))
+}
+
+/// HOME's, RUSHDOWN's and GRAPPLER's fingerprints for each of [`CASES`],
+/// over [`SPARS`] spars each: measured once for every test here. `None`
+/// without the local ROM set and art pack.
+fn measured() -> Option<&'static [(String, [Fingerprint; 3])]> {
+    static MEASURED: std::sync::OnceLock<Option<Vec<(String, [Fingerprint; 3])>>> = std::sync::OnceLock::new();
+    MEASURED
+        .get_or_init(|| {
+            deep(|| {
+                let mut all = Vec::new();
+                for (fighter, revision) in CASES {
+                    let [home, rushdown, grappler] =
+                        [PlayStyle::Home, PlayStyle::Rushdown, PlayStyle::Grappler].map(|style| fingerprint_of(fighter, revision, style, SPARS));
+                    let who = format!("{fighter:?} {:?}", revision.0);
+                    let prints = [home?, rushdown?, grappler?];
+                    eprintln!("{who} HOME: {}\n{who} RUSHDOWN: {}\n{who} GRAPPLER: {}", prints[0], prints[1], prints[2]);
+                    all.push((who, prints));
+                }
+                Some(all)
+            })
+        })
+        .as_deref()
 }
 
 /// Ticket #391: for each of [`CASES`], over [`SPARS`] spars a style,
@@ -64,44 +105,82 @@ fn print(fighter: TournamentFighter, revision: (Revision, Loadout), style: PlayS
 /// often as GRAPPLER. The measured numbers are in the design's PS5 notes.
 #[test]
 fn rushdown_and_grappler_leave_their_own_fingerprints() {
-    deep(|| {
-        for (fighter, revision) in CASES {
-            let Some(home) = print(fighter, revision, PlayStyle::Home, SPARS) else { return };
-            let rush = print(fighter, revision, PlayStyle::Rushdown, SPARS).unwrap();
-            let grap = print(fighter, revision, PlayStyle::Grappler, SPARS).unwrap();
-            let who = format!("{fighter:?} {:?}", revision.0);
-            eprintln!("{who} HOME: {home}\n{who} RUSHDOWN: {rush}\n{who} GRAPPLER: {grap}");
-            for (style, found) in [("RUSHDOWN", &rush), ("GRAPPLER", &grap)] {
-                assert!(
-                    found.average_distance() <= home.average_distance() - CLOSER,
-                    "{who}: {style} fights closer than HOME: {:.1} against {:.1}",
-                    found.average_distance(),
-                    home.average_distance()
-                );
-                assert!(
-                    found.pressure() >= home.pressure() + PRESSES_MORE,
-                    "{who}: {style} presses on more than HOME: {:.1}% against {:.1}%",
-                    found.pressure(),
-                    home.pressure()
-                );
-            }
-            for (other, found) in [("HOME", &home), ("RUSHDOWN", &rush)] {
-                assert!(
-                    grap.grabs_per_minute() >= found.grabs_per_minute() * THROWS_MORE,
-                    "{who}: GRAPPLER throws more than {other}: {:.2} against {:.2} a minute",
-                    grap.grabs_per_minute(),
-                    found.grabs_per_minute()
-                );
-            }
-            let pokes = |f: &Fingerprint| f.per_minute(f.pokes);
+    let Some(measured) = measured() else { return };
+    for (who, [home, rushdown, grappler]) in measured {
+        for (style, found) in [("RUSHDOWN", rushdown), ("GRAPPLER", grappler)] {
             assert!(
-                pokes(&rush) >= pokes(&grap) * POKES_MORE,
-                "{who}: RUSHDOWN pokes more than GRAPPLER: {:.1} against {:.1} a minute",
-                pokes(&rush),
-                pokes(&grap)
+                found.average_distance() <= home.average_distance() - CLOSER,
+                "{who}: {style} fights closer than HOME: {:.1} against {:.1}",
+                found.average_distance(),
+                home.average_distance()
+            );
+            assert!(
+                found.pressure() >= home.pressure() + PRESSES_MORE,
+                "{who}: {style} presses on more than HOME: {:.1}% against {:.1}%",
+                found.pressure(),
+                home.pressure()
             );
         }
-    });
+        for (other, found) in [("HOME", home), ("RUSHDOWN", rushdown)] {
+            assert!(
+                grappler.grabs_per_minute() >= found.grabs_per_minute() * THROWS_MORE,
+                "{who}: GRAPPLER throws more than {other}: {:.2} against {:.2} a minute",
+                grappler.grabs_per_minute(),
+                found.grabs_per_minute()
+            );
+        }
+        let pokes = |f: &Fingerprint| f.per_minute(f.pokes);
+        assert!(
+            pokes(rushdown) >= pokes(grappler) * POKES_MORE,
+            "{who}: RUSHDOWN pokes more than GRAPPLER: {:.1} against {:.1} a minute",
+            pokes(rushdown),
+            pokes(grappler)
+        );
+    }
+}
+
+/// PS5 review: RUSHDOWN rests less than HOME, its share of live frames in
+/// a rest (free, with nothing begun and no step toward him for half a
+/// second) at most [`RESTS_LESS`] of HOME's; and it takes up its frame
+/// trap after a guarded attack at least [`FRAME_TRAPS`] times and its
+/// meaty at least [`MEATIES`] times over [`SPARS`] spars.
+///
+/// Measured (rest %, HOME / RUSHDOWN; frame traps; meaties): Ryu SF6
+/// 18.6 / 14.4, 71, 754; Ken SF5 CE 19.1 / 15.0, 17, 646; Geki USF4
+/// 16.4 / 13.5, 19, 381.
+#[test]
+fn rushdown_rests_less_and_uses_its_frame_traps_and_meaties() {
+    let Some(measured) = measured() else { return };
+    for (who, [home, rushdown, _]) in measured {
+        assert!(
+            rushdown.rest() <= home.rest() * RESTS_LESS,
+            "{who}: RUSHDOWN rests less than HOME: {:.1}% against {:.1}%",
+            rushdown.rest(),
+            home.rest()
+        );
+        let (traps, meaties) = (rushdown.own_plan("press on"), rushdown.own_plan("meaty"));
+        assert!(traps >= FRAME_TRAPS && meaties >= MEATIES, "{who}: RUSHDOWN's frame traps {traps}, meaties {meaties}");
+        assert_eq!(home.own_plans, [0; STYLE_PLAN_SLOTS], "{who}: HOME takes no style's own plan");
+    }
+}
+
+/// PS5 review: GRAPPLER's wake-up is a real guess: over [`SPARS`] spars it
+/// takes up its meaty throw and its meaty short each at least
+/// [`WAKE_UP_HALF`] times, each at least [`WAKE_UP_SHARE`] of the two.
+///
+/// Measured (meaty throw, meaty short): Ryu SF6 345, 368; Ken SF5 CE 291,
+/// 312; Geki USF4 299, 292.
+#[test]
+fn grapplers_wake_up_is_a_guess_between_a_throw_and_a_strike() {
+    let Some(measured) = measured() else { return };
+    for (who, [_, _, grappler]) in measured {
+        let (throw, strike) = (grappler.own_plan("meaty throw"), grappler.own_plan("meaty short"));
+        let both = f64::from((throw + strike).max(1));
+        assert!(
+            throw.min(strike) >= WAKE_UP_HALF && f64::from(throw.min(strike)) >= both * WAKE_UP_SHARE,
+            "{who}: GRAPPLER's meaty throw {throw}, meaty short {strike}"
+        );
+    }
 }
 
 /// The same spars play the same pads every time in RUSHDOWN and GRAPPLER,
@@ -110,7 +189,7 @@ fn rushdown_and_grappler_leave_their_own_fingerprints() {
 fn rushdown_and_grappler_play_the_same_every_time() {
     deep(|| {
         for style in [PlayStyle::Rushdown, PlayStyle::Grappler] {
-            let spars = Spars { frames: 2_000, ..Spars::mirror(TournamentFighter::Geki, (Revision::Usf4, Loadout::Ultra1), LEVEL, 3) }.in_style(style);
+            let spars = Spars { frames: REPLAY_FRAMES, ..Spars::mirror(TournamentFighter::Geki, (Revision::Usf4, Loadout::Ultra1), LEVEL, REPLAY_SPARS) }.in_style(style);
             let Some(first) = fingerprint(&spars) else { return };
             assert_eq!(fingerprint(&spars).unwrap(), first, "{style:?}");
             assert!(first.throws + first.pokes > 0, "{style:?}: {first}");
@@ -129,8 +208,13 @@ fn style_report() {
         let spars = std::env::var("STYLE_SPARS").ok().and_then(|s| s.parse().ok()).unwrap_or(SPARS);
         for (fighter, revision) in CASES.into_iter().chain(REPORTED) {
             for style in [PlayStyle::Home, PlayStyle::Rushdown, PlayStyle::Grappler] {
-                let Some(found) = print(fighter, revision, style, spars) else { return };
-                println!("{fighter:?} {:?} {style:?}: {found}", revision.0);
+                let Some(found) = fingerprint_of(fighter, revision, style, spars) else { return };
+                let own: Vec<String> = (0..STYLE_PLAN_SLOTS)
+                    .filter_map(|at| FairCpu::own_plan_name(at).map(|(_, name)| (name, found.own_plans[at])))
+                    .filter(|&(_, n)| n > 0)
+                    .map(|(name, n)| format!("{name} {n}"))
+                    .collect();
+                println!("{fighter:?} {:?} {style:?}: {found}; own plans: {}", revision.0, own.join(", "));
             }
         }
     });

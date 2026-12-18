@@ -31,7 +31,16 @@
 //!   attack;
 //! - **advancing / backing:** frames its fighter, free and on the ground,
 //!   moved toward the opponent or away from him;
-//! - **postured:** frames a round posture held for it (PS2, `#388`).
+//! - **postured:** frames a round posture held for it (PS2, `#388`);
+//! - **resting:** frames its fighter, free and on the ground, had begun
+//!   no attack, throw or jump and not walked toward the opponent for more
+//!   than [`REST_AFTER`] frames (a rest, standing or walking back), PS5's
+//!   (`#391`);
+//! - **old_blocked / old_pressed_on:** blocked and pressed_on as counted
+//!   before PS5: any attack guarded, a new attack after it (for the
+//!   record of the change);
+//! - **own_plans:** each of the play styles' own game plans it took up
+//!   ([`sf_engine::fair_cpu::FairCpu::own_plan`]), by index.
 //!
 //! A staged spar ([`fingerprint_staged`]) sets its first round's clock,
 //! life bars and round lamps once the round's fight loop runs, holds them
@@ -47,7 +56,7 @@ use std::sync::{Arc, OnceLock};
 use sf_engine::combo::throw::THROW_MOVE;
 use sf_engine::data_bank::DataBank;
 use sf_engine::era::{Loadout, Revision};
-use sf_engine::fair_cpu::{perceive, GuessPoint, MixKind, Percept, PlayStyle};
+use sf_engine::fair_cpu::{perceive, GuessPoint, MixKind, Percept, PlayStyle, STYLE_PLAN_SLOTS};
 use sf_engine::measure::{sparring_machine, MeasureSpec};
 use sf_engine::roster::TournamentFighter;
 use sf_engine::run::PowerOnMachine;
@@ -85,6 +94,10 @@ const REVIEWS: [&str; 11] = [
     include_str!("../../../../art/review/adon.json"),
     include_str!("../../../../art/review/sagat.json"),
 ];
+
+/// Frames free with nothing begun and no step toward him after which it
+/// is resting: half a second.
+pub const REST_AFTER: u32 = 30;
 
 /// Frames after a blocked attack ends within which a new attack counts as
 /// pressing on.
@@ -158,6 +171,13 @@ pub struct Fingerprint {
     /// opponent (walking in, dashing) or away from him (PS2, `#388`).
     pub advancing: u32,
     pub backing: u32,
+    /// Frames free on the ground in a rest (PS5, `#391`).
+    pub resting: u32,
+    /// Blocked attacks and pressing on as counted before PS5 (`#391`).
+    pub old_blocked: u32,
+    pub old_pressed_on: u32,
+    /// Each of the styles' own plans it took up, by index (PS5, `#391`).
+    pub own_plans: [u32; STYLE_PLAN_SLOTS],
     /// Live frames on which the CPU had taken a round posture on its last
     /// decision (PS2, `#388`; [`sf_engine::fair_cpu::FairCpu::last_posture`]):
     /// the posture it played, read from the frame its reaction delay showed.
@@ -204,6 +224,24 @@ impl Fingerprint {
     pub fn pressure(&self) -> f64 {
         f64::from(self.pressed_on) * 100.0 / f64::from(self.blocked.max(1))
     }
+
+    /// The same, as counted before PS5 (`#391`).
+    pub fn old_pressure(&self) -> f64 {
+        f64::from(self.old_pressed_on) * 100.0 / f64::from(self.old_blocked.max(1))
+    }
+
+    /// Percent of live frames resting.
+    pub fn rest(&self) -> f64 {
+        f64::from(self.resting) * 100.0 / f64::from(self.live_frames.max(1))
+    }
+
+    /// How many times it took up the styles' own plan named `name`.
+    pub fn own_plan(&self, name: &str) -> u32 {
+        (0..STYLE_PLAN_SLOTS)
+            .filter(|&at| sf_engine::fair_cpu::FairCpu::own_plan_name(at).is_some_and(|(_, own)| own == name))
+            .map(|at| self.own_plans[at])
+            .sum()
+    }
 }
 
 impl std::fmt::Display for Fingerprint {
@@ -211,7 +249,7 @@ impl std::fmt::Display for Fingerprint {
         write!(
             f,
             "spars {} live {} avg-dist {:.1} jumps/min {:.2} throws/min {:.2} command-throws/min {:.2} shots/min {:.2} pokes/min {:.2} guard% {:.1} \
-             pressure% {:.1} ({}/{}) in% {:.1} back% {:.1} postured {} rounds {}/{} digest {:016x}",
+             pressure% {:.1} ({}/{}) old-pressure% {:.1} ({}/{}) in% {:.1} back% {:.1} rest% {:.1} postured {} rounds {}/{} digest {:016x}",
             self.spars,
             self.live_frames,
             self.average_distance(),
@@ -224,8 +262,12 @@ impl std::fmt::Display for Fingerprint {
             self.pressure(),
             self.pressed_on,
             self.blocked,
+            self.old_pressure(),
+            self.old_pressed_on,
+            self.old_blocked,
             self.advance(),
             self.back_off(),
+            self.rest(),
             self.postured,
             self.rounds_won,
             self.rounds,
@@ -411,6 +453,11 @@ fn fingerprint_from(spars: &Spars, setup: impl Fn(&mut PowerOnMachine), staged: 
         let mut live = false;
         let mut health = (0, 0);
         let mut grabbed = false;
+        let mut old_blocked_now = false;
+        let mut old_since: Option<u32> = None;
+        let mut own_run: Option<(usize, Option<u32>)> = None;
+        // The frames since it last attacked, threw, jumped or walked in.
+        let mut idle = 0u32;
         for i in 0..spars.frames {
             let v = perceive(m.state.frame, true, m.work_ram(), &m.state.objectram, Side::P2);
             step(&mut m, partner_pad(i, &v));
@@ -445,6 +492,9 @@ fn fingerprint_from(spars: &Spars, setup: impl Fn(&mut PowerOnMachine), staged: 
                 was = None;
                 blocked_now = false;
                 since_blocked = None;
+                old_blocked_now = false;
+                old_since = None;
+                idle = 0;
             }
             if !v.fighting {
                 if m.match_over() {
@@ -484,11 +534,43 @@ fn fingerprint_from(spars: &Spars, setup: impl Fn(&mut PowerOnMachine), staged: 
                 print.pokes += 1;
             }
             // Its own ground movement, free and on its feet.
-            if was.is_some() && v.me.free() && before.me.free() && v.me.x != before.me.x {
-                if (v.me.x - before.me.x).signum() == (v.foe.x - v.me.x).signum() {
+            let on_feet = was.is_some() && v.me.free() && before.me.free();
+            let advanced = on_feet && v.me.x != before.me.x && (v.me.x - before.me.x).signum() == (v.foe.x - v.me.x).signum();
+            if on_feet && v.me.x != before.me.x {
+                if advanced {
                     print.advancing += 1;
                 } else {
                     print.backing += 1;
+                }
+            }
+            let busy = attack_began || threw || grabbed_now || advanced || (was.is_some() && v.me.jumping() && !before.me.jumping());
+            idle = if busy { 0 } else { idle + 1 };
+            print.resting += u32::from(on_feet && idle > REST_AFTER);
+            // The styles' own plans it takes up.
+            let cpu = m.fair_cpu();
+            let run = cpu.and_then(|cpu| cpu.own_plan().map(|at| (at, cpu.game_plan_began())));
+            if let Some((at, _)) = run.filter(|&run| Some(run) != own_run) {
+                print.own_plans[at] += 1;
+            }
+            own_run = run;
+            // Pressure as counted before PS5.
+            if attack_began {
+                if old_since.take().is_some() {
+                    print.old_pressed_on += 1;
+                }
+                old_blocked_now = false;
+            }
+            if v.me.attacking() && v.foe.guarding() && !old_blocked_now {
+                old_blocked_now = true;
+                print.old_blocked += 1;
+            }
+            if old_blocked_now && !v.me.attacking() {
+                old_blocked_now = false;
+                old_since = Some(0);
+            } else if let Some(n) = old_since.as_mut() {
+                *n += 1;
+                if *n > PRESS_WINDOW {
+                    old_since = None;
                 }
             }
             // Pressure after a blocked attack.

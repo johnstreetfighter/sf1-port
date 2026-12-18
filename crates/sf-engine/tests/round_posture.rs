@@ -86,6 +86,12 @@ fn add(into: &mut Fingerprint, from: Fingerprint) {
     into.jumps += from.jumps;
     into.throws += from.throws;
     into.command_throws += from.command_throws;
+    into.resting += from.resting;
+    into.old_blocked += from.old_blocked;
+    into.old_pressed_on += from.old_pressed_on;
+    for (into, from) in into.own_plans.iter_mut().zip(from.own_plans) {
+        *into += from;
+    }
     into.projectiles += from.projectiles;
     into.pokes += from.pokes;
     into.guard_frames += from.guard_frames;
