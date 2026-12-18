@@ -12,6 +12,8 @@ The original game is still inside it, untouched: the 1987 arcade program was tra
 
 **[Download for Windows](https://github.com/johnstreetfighter/sf1-port/releases/latest)** · [Play online](#play-online) · [Controls](#controls)
 
+<a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
+
 The game does not include Capcom's ROM files. You need your own copy of the arcade `sf` ROM set to play.
 
 <p align="center">
