@@ -125,8 +125,9 @@ pub struct Hands {
     pub fails: bool,
 }
 
-/// The hands of each level up to Very Difficult: the table the maintainer
-/// sets (PS11, `#397`).
+/// The hands of each level up to Very Difficult. These are starting data
+/// (the maintainer's ruling, 2026-12-18): PS11 (`#397`) sets the real
+/// values. The answer pause is 0 at every level by the same ruling.
 ///
 /// | level          | step (frames) | buffers | answer cost | wake-up slips | side-switch slips | dropped / early / slow / over-travel / wrong |
 /// |----------------|---------------|---------|-------------|---------------|-------------------|---------------------------------------------|

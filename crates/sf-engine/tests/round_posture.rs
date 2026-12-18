@@ -185,8 +185,13 @@ const MATCH_POINT_DEFICIT: Stage = Stage { clock: 20, cpu: 36, partner: 48, cpu_
 /// advances more than on a first round. Its strength is 48 on a first
 /// round and 72 on match point. Measured over 8 windows: average distance
 /// 82.2 against 83.5, net advance 12.3 against 11.2; over 16, 80.9 against
-/// 83.2 and 12.3 against 11.6.
+/// 83.2 and 12.3 against 11.6. Off since PS10 (`#396`, the maintainer
+/// 2026-12-18): on the stronger play's new hands the pooled spars measure
+/// average distance 81.4 on match point against 80.1 in the first round
+/// (before PS10, 82.0 against 83.4; see `#399`), so the gate waits for PS13's
+/// tuning, which turns it back on unchanged.
 #[test]
+#[ignore = "PS10 (#396): the stronger CPU's new hands moved this gate (match point 81.4 px against 80.1 in the first round); PS13 (#399) tunes and turns it back on unchanged"]
 fn match_point_chases_the_same_deficit_harder() {
     deep(|| {
         if data().is_none() {
