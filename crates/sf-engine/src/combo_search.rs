@@ -383,10 +383,14 @@ pub struct HumanModel {
 
 impl HumanModel {
     /// The model as the maintainer set it on 2026-12-15 ("elite human":
-    /// machine-only only at the physical floor). The checked-in file is
-    /// what the tools read.
+    /// machine-only only at the physical floor), its motion speed read
+    /// from the Fair CPU's human line (PS10, `#396`;
+    /// [`crate::fair_cpu::human_line`]): the fewest frames Very
+    /// Difficult's hands spend on a direction. The checked-in file is
+    /// what the tools read, and a test keeps it equal to this.
     pub fn elite() -> HumanModel {
-        HumanModel { min_window: 1, min_frames_per_direction: 1, min_press_gap: 0, min_same_button_gap: 2, note: String::new() }
+        let line = crate::fair_cpu::human_line();
+        HumanModel { min_window: 1, min_frames_per_direction: line.step.0, min_press_gap: 0, min_same_button_gap: 2, note: String::new() }
     }
 }
 
@@ -1295,6 +1299,15 @@ mod tests {
         assert_eq!(t.tightest_window, Some(1), "the last step's 1 frame; the opener's does not count");
         assert_eq!(t.fastest_motion, Some((4, 3)), "down to forward+HP: 4 frames, 3 directions");
         assert_eq!(t.shortest_gap, Some(4), "LP at 0, HP at 3 + 1 + 4 = 8, LP at 8 + 4 = 12");
+    }
+
+    #[test]
+    fn the_checked_in_model_is_the_elite_model_on_the_fair_cpus_human_line() {
+        // PS10 (`#396`): the motion speed is Very Difficult's fastest step.
+        let file: HumanModel = serde_json::from_str(include_str!("../../../tools/combo_search/human-model.json")).expect("the model parses");
+        assert_eq!(HumanModel { note: String::new(), ..file }, HumanModel::elite());
+        assert_eq!(HumanModel::elite().min_frames_per_direction, crate::fair_cpu::human_line().step.0);
+        assert_eq!(crate::fair_cpu::human_line(), crate::fair_cpu::Hands::of(crate::fair_cpu::Level::VeryHard));
     }
 
     #[test]
