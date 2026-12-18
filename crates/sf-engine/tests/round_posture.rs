@@ -226,17 +226,20 @@ fn a_neutral_round_plays_as_before() {
     });
 }
 
-/// The stronger play's digests of [`PROBES`] before the posture (at
-/// 3f918af).
+/// The stronger play's digests of [`PROBES`] with the posture never
+/// taken. First pinned at 3f918af, before the posture came in; PS10
+/// (`#396`) gave the stronger play new hands, and these are the PS10 tree
+/// with `Context::posture` forced to [`Posture::NEITHER`], which give the
+/// same digests as the tree as it is.
 const NEUTRAL_DIGESTS: [u64; 8] = [
-    0x4043_19fc_7f4f_8381,
+    0xa7d3_44ea_b71b_40e3,
     0x01db_3236_1f50_2047,
-    0xf061_d472_6c22_843f,
-    0xd573_ff99_91e1_aabe,
-    0x86bd_eef3_6e49_f4c0,
-    0xf53c_a6cf_53d0_7553,
-    0xc780_b65d_b59a_2c34,
-    0x4728_a41a_9929_fde4,
+    0xda4c_4f71_acb5_f76a,
+    0xd83b_cc99_eee2_c65b,
+    0xf507_a4c1_00eb_1ef6,
+    0x6d51_a593_43d2_9808,
+    0x65bb_09b6_5932_48b1,
+    0xc385_97fb_060b_c745,
 ];
 
 /// Ticket #388: with the stronger play's switch off there is no posture.
