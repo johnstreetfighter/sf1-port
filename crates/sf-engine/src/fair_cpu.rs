@@ -66,6 +66,7 @@ mod era;
 mod focus;
 mod game;
 mod habit;
+mod hands;
 mod mix;
 mod posture;
 mod style;
@@ -74,6 +75,7 @@ pub(crate) use era::EraControl;
 pub use cast::Tool;
 pub use focus::Focus;
 pub use game::{EraAct, Judged, ResetKind, Situation};
+pub use hands::{human_line, EntrySituation, Hands, HandsTally, Slip, HANDS, MACHINE, SLOW_STEP_FRAMES, WALK_IN_FRAMES};
 pub use habit::{GrabAnswer, GuardAnswer, Habits, JumpFrom, RiseAnswer, ShotAnswer, Spot};
 pub use mix::{GuessPoint, MixKind, OwnChoices, MIX_KEPT};
 pub use posture::{Posture, RoundState, Stance};
@@ -228,6 +230,17 @@ impl Level {
     /// maintainer's ruling, 2026-12-16), as it takes no style, mixing or
     /// drift.
     pub const fn takes_posture(self) -> bool {
+        match self {
+            Level::Easy | Level::Normal | Level::Hard | Level::VeryHard => true,
+        }
+    }
+
+    /// The level enters its inputs with human hands (PS10, `#396`;
+    /// [`Hands`]): a motion takes time by its level and can slip. Every
+    /// level up to Very Difficult does. Superhuman, when it comes
+    /// (ADR-0034), answers `false` here: no failed inputs and no motion
+    /// cost beyond the game's own ([`MACHINE`]).
+    pub const fn human_hands(self) -> bool {
         match self {
             Level::Easy | Level::Normal | Level::Hard | Level::VeryHard => true,
         }
@@ -403,11 +416,11 @@ crate::canonical::canonical_struct!(Normal, "Normal.v1", {
     crouch, button, pressed, from, best,
 });
 
-crate::canonical::canonical_struct!(FairCpu, "FairCpu.v11", {
+crate::canonical::canonical_struct!(FairCpu, "FairCpu.v12", {
     seen, rng, seeded, plan, settle, reach, reach_seen, last_normal, shot_range, shot_far, fighter, pad,
     forced_stronger, judge, judged, game, route, recent_routes, route_outcome, route_drops, route_check,
     focus, action_frame, last_view, habits, plan_worked, last_plan, route_landed, out_of_fight, jump_began, jump_met, answered_plan,
-    bait_until, reset_wait, pressure_run, forced_level, own_choices, posture,
+    bait_until, reset_wait, pressure_run, forced_level, own_choices, posture, hands,
 });
 
 crate::canonical::canonical_enum!(Role, "Role.v1";
@@ -1589,6 +1602,9 @@ pub struct FairCpu {
     /// The round posture it took on its last decision (PS2, `#388`):
     /// [`Posture::NEITHER`] outside a round and for the old play.
     posture: Posture,
+    /// What its hands did (PS10, `#396`): the stronger play's motions,
+    /// their steps and their slips. Empty for the old play.
+    hands: HandsTally,
 }
 
 /// What the Fair CPU watches for, and the frame its last view of the
@@ -1675,6 +1691,7 @@ impl Default for FairCpu {
             bait_until: 0,
             reset_wait: None,
             own_choices: OwnChoices::default(),
+            hands: HandsTally::default(),
             posture: Posture::NEITHER,
         }
     }
@@ -1766,6 +1783,12 @@ impl FairCpu {
     /// the old play, and at a level that takes none.
     pub fn last_posture(&self) -> Posture {
         self.posture
+    }
+
+    /// What its hands did (PS10, `#396`): the stronger play's motions,
+    /// their steps, situations and slips, counted over its life.
+    pub fn hands_tally(&self) -> HandsTally {
+        self.hands
     }
 
     /// What its habit memory holds (SC9, `#201`).
@@ -3539,6 +3562,12 @@ let worked = self.plan_worked.get(index).copied().unwrap_or(0);
             }
             if wait > 0 {
                 self.plan.kind = PlanKind::Await { choice, wait: wait - 1 };
+                // A level that buffers holds the anti-air's first
+                // direction while it watches (PS10, `#396`).
+                if self.stronger(ctx) && choice == Choice::Special(Role::AntiAir) && Hands::of(ctx.level).buffers_anti_air {
+                    let felt = self.felt(step, view);
+                    return self.anti_air_first(ctx, !felt.me.facing_left);
+                }
                 return 0;
             }
             // The stronger play enters it facing the way it feels its own
@@ -3683,6 +3712,17 @@ let worked = self.plan_worked.get(index).copied().unwrap_or(0);
             // `reaction` frames late, and the input and the move's start
             // take some more.
             let lead = match choice {
+                // The stronger play's hands (PS10, `#396`): the answer's
+                // pause, the motion at its level's mean speed (less the
+                // first step a level that buffers holds while it watches),
+                // and the move's start.
+                Choice::Special(_) if stronger => {
+                    let hands = Hands::of(level);
+                    let [first, _] = ctx.kit.by_role(Role::AntiAir);
+                    let directions = first.map_or(3, |entry| entry.input.motion.len() as u32);
+                    let held = if hands.buffers_anti_air { hands.mean_step_tenths() / 10 } else { 0 };
+                    u32::from(hands.answer_cost) + hands.motion_frames(directions).saturating_sub(held) + 3
+                }
                 Choice::Special(_) => level.special_cost() as u32 + 10,
                 Choice::Normal { .. } => 7,
                 _ => return Some(self.plan_for(choice, step, view, ctx, true)),
@@ -4180,15 +4220,27 @@ let worked = self.plan_worked.get(index).copied().unwrap_or(0);
             Choice::Special(role) => {
                 let Some(entry) = self.pick_special(ctx.kit.by_role(role)) else { return Plan::default() };
                 self.last_normal = None;
-                let lead = if answer { level.special_cost() } else { 0 };
+                let stronger = self.stronger(ctx);
+                // The stronger play's hands carry the answer's cost in
+                // their motion's speed (PS10, `#396`).
+                let lead = match (answer, stronger) {
+                    (false, _) => 0,
+                    (true, false) => level.special_cost(),
+                    (true, true) => usize::from(Hands::of(level).answer_cost),
+                };
                 // Own facing is felt now; the motion's pressure and the
                 // opponent still come from the delayed view.
-                let facing_left = if self.stronger(ctx) && ctx.baseline_rules() {
+                let facing_left = if stronger && ctx.baseline_rules() {
                     self.felt(step, view).me.facing_left
                 } else {
                     view.me.facing_left
                 };
-                let frames = self.motion(&entry, !facing_left, view, ctx);
+                let frames = if stronger {
+                    let situation = self.entry_situation(step, view, ctx);
+                    self.human_motion(&entry, !facing_left, view, ctx, situation, step)
+                } else {
+                    self.motion(&entry, !facing_left, view, ctx)
+                };
                 let mut pads = vec![0u16; lead];
                 pads.extend(frames);
                 self.settle = settle_after(lead as u32 + 9);
@@ -4244,6 +4296,106 @@ let worked = self.plan_worked.get(index).copied().unwrap_or(0);
             })
             .collect()
     }
+}
+
+impl FairCpu {
+    /// Where the stronger play is entering a special (PS10, `#396`): on
+    /// wake-up if its own fighter was knocked down a moment ago, in a side
+    /// switch if he turned round a moment ago or the opponent it sees is
+    /// in the air right over him, else in neutral. Under baseline rules
+    /// its own fighter is felt, as a player feels his own (as its facing
+    /// is); otherwise all of it comes through the delay, from `view`'s
+    /// frame back.
+    fn entry_situation(&self, step: u32, view: Percept, ctx: &Context) -> EntrySituation {
+        let now = if ctx.baseline_rules() { step.saturating_sub(1) } else { view.frame };
+        let own = |back: u32| self.seen(now.saturating_sub(back)).filter(|p| p.fighting).map(|p| p.me);
+        if (0..=hands::WAKE_UP_FRAMES).any(|back| own(back).is_some_and(|me| game::knocked_down(&me))) {
+            return EntrySituation::WakeUp;
+        }
+        let facing = own(0).map_or(view.me.facing_left, |me| me.facing_left);
+        let turned = (1..=hands::SWITCH_FRAMES).any(|back| own(back).is_some_and(|me| me.present && me.facing_left != facing));
+        let over = view.foe.jumping() && (view.foe.x - view.me.x).abs() < 24;
+        if turned || over {
+            EntrySituation::SideSwitch
+        } else {
+            EntrySituation::Neutral
+        }
+    }
+
+    /// A special's input as the stronger play's hands enter it (PS10,
+    /// `#396`; [`Hands`]): the move list's pads with each step of the
+    /// motion lasting the level's step, drawn once a motion; entered
+    /// cleanly at the tuner's clean rate (lower under pressure) scaled by
+    /// the situation's slips, and otherwise slipped by one of the
+    /// level's slip kinds. An anti-air whose first direction it held while
+    /// it watched goes on from the second.
+    fn human_motion(&mut self, entry: &MoveEntry, facing_right: bool, view: Percept, ctx: &Context, situation: EntrySituation, step: u32) -> Vec<u16> {
+        let hands = Hands::of(ctx.level);
+        let pressure = view.me.health < view.foe.health || view.dist() < 60;
+        let clean = hands.clean(ctx.tune.clean(pressure), situation);
+        let ok = !hands.fails || self.rng.chance(clean);
+        let strength = self.rng.below(3) as usize;
+        let motion_step = hands.draw_step(&mut self.rng);
+        let base = if matches!(entry.recognizer, Recognizer::AlphaMove | Recognizer::FamilyMove) {
+            alpha_motion(entry, facing_right, strength, true)
+        } else {
+            let b = strength + if entry.input.button.kick() { 3 } else { 0 };
+            show_motion(&entry.input.motion, facing_right, b)
+        };
+        let mut pads = hands::retime(&base, motion_step);
+        // Held while it watched the jump (the Await plan it is leaving).
+        let held = hands.buffers_anti_air && matches!(self.plan.kind, PlanKind::Await { .. }) && self.pad & BUTTONS == 0;
+        let buffered = match held.then(|| hands::after_held(&pads, self.pad)).flatten() {
+            Some(rest) => {
+                pads = rest;
+                true
+            }
+            None => false,
+        };
+        let quarter_forward = entry.input.motion == [Dir::Down, Dir::DownForward, Dir::Forward];
+        let slip = if ok {
+            None
+        } else {
+            hands.draw_slip(&mut self.rng, |kind| hands::can_slip(&pads, kind, quarter_forward, motion_step))
+        };
+        if let Some(kind) = slip {
+            let fwd = if facing_right { RIGHT } else { LEFT };
+            pads = hands::slip(&pads, kind, fwd, motion_step);
+        }
+        self.hands.note(step, motion_step, situation, slip, buffered);
+        pads
+    }
+
+    /// The first direction of the anti-air the stronger play would enter,
+    /// as a stick facing the way it feels its fighter face: what a level
+    /// that buffers holds while it watches the jump (PS10, `#396`). None
+    /// for a charge or a move with no step to hold.
+    fn anti_air_first(&self, ctx: &Context, facing_right: bool) -> u16 {
+        let [first, _] = ctx.kit.by_role(Role::AntiAir);
+        match first.and_then(|entry| entry.input.motion.first().copied()) {
+            Some(dir) if !matches!(dir, Dir::ChargeBack | Dir::ChargeDown | Dir::Jump | Dir::Neutral) => stick(dir, facing_right),
+            _ => 0,
+        }
+    }
+}
+
+/// A motion's pads as the move list's Show feeds them (each step
+/// [`hands::BASE_STEP`] frames, the last held, the button on its second
+/// frame for four frames), cleanly.
+fn show_motion(motion: &[Dir], facing_right: bool, b: usize) -> Vec<u16> {
+    let steps = motion.len();
+    let last_from = hands::BASE_STEP * steps.saturating_sub(1);
+    let pressed_from = last_from + 1;
+    (0..last_from + 14)
+        .map(|f| {
+            let step = (f / hands::BASE_STEP).min(steps.saturating_sub(1));
+            let mut pad = motion.get(step).map_or(0, |d| stick(*d, facing_right));
+            if (pressed_from..pressed_from + 4).contains(&f) {
+                pad |= button(b);
+            }
+            pad
+        })
+        .collect()
 }
 
 /// A walk of `frames` frames toward the opponent as `view` shows him, or
@@ -4723,7 +4875,13 @@ mod tests {
                     let first = motion.pads[..usize::from(motion.len)].iter().position(|pad| pad & BUTTONS != 0).expect("real native button") as u32;
                     let last = motion.pads[..usize::from(motion.len)].iter().rposition(|pad| pad & BUTTONS != 0).unwrap() as u32;
                     let release = 100 + last + 1;
-                    assert_eq!((first, last, motion.len), (7, 10, 20), "the clean native three-step script from the raw witness");
+                    // Very Difficult's hands (PS10, `#396`) enter this
+                    // motion at the step they drew: the raw witness's
+                    // script at the old three frames a step was (7, 10,
+                    // 20), its delayed view 108.
+                    let s = u32::from(cpu.hands_tally().last_step);
+                    assert!((1..=3).contains(&s), "{s}");
+                    assert_eq!((first, last, u32::from(motion.len)), (2 * s + 1, 2 * s + 4, 2 * s + 14), "the clean native three-step script at its hands' speed");
                     cpu.plan = motion;
                     for offset in 0..u32::from(motion.len) {
                         let step = 100 + offset;
@@ -4732,7 +4890,7 @@ mod tests {
                     }
                     let boundary = 100 + u32::from(motion.len);
                     let delayed = cpu.seen(boundary - context.level.reaction()).unwrap();
-                    assert_eq!(delayed.frame, 108);
+                    assert_eq!(delayed.frame, 100 + 2 * s + 2, "two frames before the button's release");
                     assert!(!delayed.me.attacking());
                     assert!(cpu.seen(boundary - 1).unwrap().me.attacking(), "the native move is already running while its delayed start is unseen");
                     let pending = cpu.follow_game_plan(boundary, delayed, &context).expect("pending special outcome");
@@ -7390,17 +7548,22 @@ mod tests {
     }
 
     #[test]
-    fn a_motion_special_given_in_answer_keeps_its_extra_cost() {
+    fn a_motion_special_given_in_answer_costs_its_hands_pause() {
         for level in [Level::Easy, Level::Normal, Level::Hard, Level::VeryHard] {
             let mut c = ctx(level);
             c.stronger = true;
             let view = percept(100, body(360));
-            let lead = |answer: bool| {
+            let lead = |answer: bool, c: &Context| {
                 let mut cpu = FairCpu::seeded(7);
-                let plan = cpu.plan_for(Choice::Special(Role::AntiAir), 112, view, &c, answer);
+                let plan = cpu.plan_for(Choice::Special(Role::AntiAir), 112, view, c, answer);
                 plan.pads[..usize::from(plan.len)].iter().take_while(|&&pad| pad == 0).count()
             };
-            assert_eq!(lead(true), lead(false) + level.special_cost(), "{level:?}");
+            // The stronger play's answer costs its hands' pause (PS10,
+            // `#396`): the slower motion carries the rest.
+            assert_eq!(lead(true, &c), lead(false, &c) + usize::from(Hands::of(level).answer_cost), "{level:?}");
+            // The old play keeps its extra cost.
+            c.stronger = false;
+            assert_eq!(lead(true, &c), lead(false, &c) + level.special_cost(), "{level:?}");
         }
     }
 
