@@ -29,7 +29,7 @@ PRIVATE_SUFFIXES = SHARED["PRIVATE_SUFFIXES"]
 EXECUTABLE = "sf-game"
 TARGET = "x86_64-unknown-linux-gnu"
 RELEASE_FILES = {"BUILD.txt", "Cargo.lock", "QUICKSTART.txt", "README.md",
-                 "THIRD_PARTY_NOTICES.md", EXECUTABLE, "licenses/README.md"}
+                 "THIRD_PARTY_NOTICES.md", EXECUTABLE, "licenses/README.md", "recomplauncher.json"}
 # The runtime baseline: Ubuntu 22.04.
 MAX_GLIBC = (2, 35)
 MAX_GLIBCXX = (3, 4, 30)

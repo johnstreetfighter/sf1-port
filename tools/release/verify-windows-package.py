@@ -21,7 +21,7 @@ from release_packs import RESERVED_NAME, git, require, tagged_pack_files
 
 
 RELEASE_FILES = {"BUILD.txt", "Cargo.lock", "QUICKSTART.txt", "README.md",
-                 "THIRD_PARTY_NOTICES.md", "sf-game.exe", "licenses/README.md"}
+                 "THIRD_PARTY_NOTICES.md", "sf-game.exe", "licenses/README.md", "recomplauncher.json"}
 PRIVATE_COMPONENTS = {"roms", "captures", "settings.toml", "bindings.toml", "match.toml"}
 PACK_COMPONENTS = {"sf1-port-art", "sf1-port-voice", "sf1-port-music"}
 PRIVATE_SUFFIXES = {".7z", ".bin", ".exe", ".log", ".pdb", ".rom", ".vox", ".wav", ".zip"}

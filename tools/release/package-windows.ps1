@@ -76,7 +76,7 @@ Copy-Item -LiteralPath $npExe -Destination $npPackage
 Copy-Item -LiteralPath (Join-Path $npSource 'shaders') -Destination $npPackage -Recurse
 Invoke-ReleaseCommand python (Join-Path $PSScriptRoot 'release_packs.py') $npSource $npHead $npPackage
 if ($LASTEXITCODE -ne 0) { throw 'Cannot stage the tagged art, voice, and music packs.' }
-foreach ($npFile in @('README.md', 'THIRD_PARTY_NOTICES.md', 'Cargo.lock')) {
+foreach ($npFile in @('README.md', 'THIRD_PARTY_NOTICES.md', 'Cargo.lock', 'recomplauncher.json')) {
     Copy-Item -LiteralPath (Join-Path $npSource $npFile) -Destination $npPackage
 }
 if (Test-Path -LiteralPath (Join-Path $npSource 'docs/netplay.md')) {

@@ -20,7 +20,7 @@ from release_packs import require, stage
 
 TARGET = "x86_64-unknown-linux-gnu"
 BASELINE = "Ubuntu 22.04 (glibc 2.35)"
-SOURCE_FILES = ("README.md", "THIRD_PARTY_NOTICES.md", "Cargo.lock")
+SOURCE_FILES = ("README.md", "THIRD_PARTY_NOTICES.md", "Cargo.lock", "recomplauncher.json")
 EXECUTABLE = "sf-game"
 
 
