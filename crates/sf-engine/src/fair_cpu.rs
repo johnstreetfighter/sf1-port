@@ -75,7 +75,7 @@ pub(crate) use era::EraControl;
 pub use cast::Tool;
 pub use focus::Focus;
 pub use game::{EraAct, Judged, ResetKind, Situation};
-pub use hands::{human_line, EntrySituation, Hands, HandsTally, Slip, HANDS, MACHINE, SLOW_STEP_FRAMES, WALK_IN_FRAMES};
+pub use hands::{human_line, EntrySituation, Hands, HandsTally, Slip, HANDS, MACHINE, SLOW_STEP_FRAMES};
 pub use habit::{GrabAnswer, GuardAnswer, Habits, JumpFrom, RiseAnswer, ShotAnswer, Spot};
 pub use mix::{GuessPoint, MixKind, OwnChoices, MIX_KEPT};
 pub use posture::{Posture, RoundState, Stance};
@@ -823,6 +823,10 @@ fn role(slot: &SpecialSlot) -> Role {
     }
 }
 
+/// The directions an anti-air's motion is reckoned at when its kit has
+/// none to read: a dragon punch's three.
+const ANTI_AIR_DIRECTIONS: usize = 3;
+
 /// What the CPU's fighter has: the specials the registry gives him in this
 /// fight, by role (up to two when a fighter such as Lee, Birdie, Eagle or
 /// Sagat has two specials of one role).
@@ -911,6 +915,12 @@ impl Kit {
             Role::AntiAir => (&mut self.anti_air, &mut self.anti_air_alt),
             Role::Advance => (&mut self.advance, &mut self.advance_alt),
         }
+    }
+
+    /// The directions of its anti-air's motion (the first of its two),
+    /// [`ANTI_AIR_DIRECTIONS`] when it has none to read.
+    fn anti_air_directions(&self) -> usize {
+        self.by_role(Role::AntiAir)[0].map_or(ANTI_AIR_DIRECTIONS, |entry| entry.input.motion.len())
     }
 
     fn by_role(&self, role: Role) -> [Option<MoveEntry>; 2] {
@@ -3718,8 +3728,7 @@ let worked = self.plan_worked.get(index).copied().unwrap_or(0);
                 // and the move's start.
                 Choice::Special(_) if stronger => {
                     let hands = Hands::of(level);
-                    let [first, _] = ctx.kit.by_role(Role::AntiAir);
-                    let directions = first.map_or(3, |entry| entry.input.motion.len() as u32);
+                    let directions = ctx.kit.anti_air_directions() as u32;
                     let held = if hands.buffers_anti_air { hands.mean_step_tenths() / 10 } else { 0 };
                     u32::from(hands.answer_cost) + hands.motion_frames(directions).saturating_sub(held) + 3
                 }
@@ -4237,7 +4246,7 @@ let worked = self.plan_worked.get(index).copied().unwrap_or(0);
                 };
                 let frames = if stronger {
                     let situation = self.entry_situation(step, view, ctx);
-                    self.human_motion(&entry, !facing_left, view, ctx, situation, step)
+                    self.human_motion(&entry, !facing_left, view, ctx, situation)
                 } else {
                     self.motion(&entry, !facing_left, view, ctx)
                 };
@@ -4282,19 +4291,7 @@ let worked = self.plan_worked.get(index).copied().unwrap_or(0);
         }
         let strength = self.rng.below(3) as usize;
         let b = strength + if entry.input.button.kick() { 3 } else { 0 };
-        let steps = motion.len();
-        let last_from = 3 * steps.saturating_sub(1);
-        let pressed_from = if early { last_from.saturating_sub(2) } else { last_from + 1 };
-        (0..last_from + 14)
-            .map(|f| {
-                let step = (f / 3).min(steps.saturating_sub(1));
-                let mut pad = motion.get(step).map_or(0, |d| stick(*d, facing_right));
-                if (pressed_from..pressed_from + 4).contains(&f) {
-                    pad |= button(b);
-                }
-                pad
-            })
-            .collect()
+        show_motion(&motion, facing_right, b, early)
     }
 }
 
@@ -4329,18 +4326,18 @@ impl FairCpu {
     /// the situation's slips, and otherwise slipped by one of the
     /// level's slip kinds. An anti-air whose first direction it held while
     /// it watched goes on from the second.
-    fn human_motion(&mut self, entry: &MoveEntry, facing_right: bool, view: Percept, ctx: &Context, situation: EntrySituation, step: u32) -> Vec<u16> {
+    fn human_motion(&mut self, entry: &MoveEntry, facing_right: bool, view: Percept, ctx: &Context, situation: EntrySituation) -> Vec<u16> {
         let hands = Hands::of(ctx.level);
         let pressure = view.me.health < view.foe.health || view.dist() < 60;
         let clean = hands.clean(ctx.tune.clean(pressure), situation);
-        let ok = !hands.fails || self.rng.chance(clean);
+        let clean_entry = !ctx.level.human_hands() || self.rng.chance(clean);
         let strength = self.rng.below(3) as usize;
         let motion_step = hands.draw_step(&mut self.rng);
         let base = if matches!(entry.recognizer, Recognizer::AlphaMove | Recognizer::FamilyMove) {
             alpha_motion(entry, facing_right, strength, true)
         } else {
             let b = strength + if entry.input.button.kick() { 3 } else { 0 };
-            show_motion(&entry.input.motion, facing_right, b)
+            show_motion(entry.input.motion, facing_right, b, false)
         };
         let mut pads = hands::retime(&base, motion_step);
         // Held while it watched the jump (the Await plan it is leaving).
@@ -4353,16 +4350,13 @@ impl FairCpu {
             None => false,
         };
         let quarter_forward = entry.input.motion == [Dir::Down, Dir::DownForward, Dir::Forward];
-        let slip = if ok {
-            None
-        } else {
-            hands.draw_slip(&mut self.rng, |kind| hands::can_slip(&pads, kind, quarter_forward, motion_step))
-        };
+        let possible = Slip::ALL.map(|kind| hands::can_slip(&pads, kind, quarter_forward, motion_step));
+        let slip = if clean_entry { None } else { hands.draw_slip(&mut self.rng, |kind| possible[kind.index()]) };
         if let Some(kind) = slip {
             let fwd = if facing_right { RIGHT } else { LEFT };
             pads = hands::slip(&pads, kind, fwd, motion_step);
         }
-        self.hands.note(step, motion_step, situation, slip, buffered);
+        self.hands.note(hands::Entered { produces: entry.produces, step: motion_step, situation, clean, possible, slip, buffered });
         pads
     }
 
@@ -4380,15 +4374,17 @@ impl FairCpu {
 }
 
 /// A motion's pads as the move list's Show feeds them (each step
-/// [`hands::BASE_STEP`] frames, the last held, the button on its second
-/// frame for four frames), cleanly.
-fn show_motion(motion: &[Dir], facing_right: bool, b: usize) -> Vec<u16> {
+/// [`crate::moves::STEP_FRAMES`] frames, the last held, the button on its
+/// second frame for four frames), or with the button two frames before
+/// the last step when it is pressed `early`.
+fn show_motion(motion: &[Dir], facing_right: bool, b: usize, early: bool) -> Vec<u16> {
+    use crate::moves::STEP_FRAMES;
     let steps = motion.len();
-    let last_from = hands::BASE_STEP * steps.saturating_sub(1);
-    let pressed_from = last_from + 1;
+    let last_from = STEP_FRAMES * steps.saturating_sub(1);
+    let pressed_from = if early { last_from.saturating_sub(2) } else { last_from + 1 };
     (0..last_from + 14)
         .map(|f| {
-            let step = (f / hands::BASE_STEP).min(steps.saturating_sub(1));
+            let step = (f / STEP_FRAMES).min(steps.saturating_sub(1));
             let mut pad = motion.get(step).map_or(0, |d| stick(*d, facing_right));
             if (pressed_from..pressed_from + 4).contains(&f) {
                 pad |= button(b);
@@ -6540,7 +6536,7 @@ mod tests {
                         let buffered_at_once = what == "jump" && awaiting_at_delay && {
                             let at = delay as usize;
                             let held = b_pads[at];
-                            let n = c.kit.by_role(Role::AntiAir)[0].map_or(3, |entry| entry.input.motion.len());
+                            let n = c.kit.anti_air_directions();
                             let motion_time = (n - 1) * usize::from(Hands::of(level).step.1) + 1;
                             held & (RIGHT | LEFT | DOWN | UP) != 0
                                 && held & BUTTONS == 0

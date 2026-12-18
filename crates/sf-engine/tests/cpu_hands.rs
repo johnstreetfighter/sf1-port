@@ -84,7 +84,7 @@ fn spar(level: u8, style: (Revision, Loadout), index: u64, into: &mut Measured) 
         let after = cpu.hands_tally();
         if after.motions > before.motions {
             assert_eq!(after.motions, before.motions + 1, "one motion a frame");
-            open.push((after.last_step, after.last_slip(), after.last_buffered, Vec::new()));
+            open.push((after.last_step, after.last_slip, after.last_buffered, Vec::new()));
         }
         if let Some(pad) = m.fair_cpu_pad() {
             for (_, _, _, pads) in open.iter_mut().filter(|o| o.3.len() < READ) {

@@ -23,17 +23,17 @@
 //!
 //! **Superhuman** (ADR-0034), when it comes, has no failed inputs and no
 //! motion cost beyond the game's own: [`super::Level::human_hands`]
-//! answers `false` for it and it plays [`MACHINE`].
+//! answers `false` for it and it plays [`MACHINE`], which has no slip
+//! kinds.
 //!
 //! Only the stronger play has these hands. The old play (the switch off)
 //! enters its motions as it always has, and Faithful 1987 plays Capcom's
 //! CPU, so neither changes.
 
 use super::{Level, Rng, BUTTONS, DOWN, LEFT, RIGHT, UP};
-
-/// Frames a step of the motion lasts in the pads the hands start from (the
-/// move list's Show, [`crate::moves`]): each such run is retimed.
-pub(super) const BASE_STEP: usize = 3;
+// Frames a step of the motion lasts in the pads the hands start from (the
+// move list's Show): each such run is retimed.
+use crate::moves::STEP_FRAMES;
 
 /// Where a special is entered: a fireball in neutral comes out more
 /// reliably than a reversal on wake-up, and that more reliably than a
@@ -96,7 +96,7 @@ impl Slip {
 /// after the last direction is 9 to 11).
 pub const SLOW_STEP_FRAMES: usize = 24;
 /// Frames of the walk forward a [`Slip::WrongSpecial`] runs in from.
-pub const WALK_IN_FRAMES: usize = 6;
+const WALK_IN_FRAMES: usize = 6;
 
 /// A level's hands. See the module notes; every number is data.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -121,8 +121,6 @@ pub struct Hands {
     /// Each slip kind's weight, in [`Slip::ALL`]'s order; a kind a motion
     /// cannot make is left out of its draw.
     pub slip_kinds: [u32; 5],
-    /// It can fail an input at all ([`Level::human_hands`]).
-    pub fails: bool,
 }
 
 /// The hands of each level up to Very Difficult. These are starting data
@@ -136,10 +134,10 @@ pub struct Hands {
 /// | Difficult      | 2 to 4        | no      | 0           | 150%          | 200%              | 25 / 30 / 15 / 15 / 15                      |
 /// | Very Difficult | 1 to 3        | yes     | 0           | 150%          | 200%              | 30 / 30 / 10 / 15 / 15                      |
 pub const HANDS: [(Level, Hands); 4] = [
-    (Level::Easy, Hands { step: (4, 8), buffers_anti_air: false, answer_cost: 0, wake_up_slips: 150, side_switch_slips: 200, slip_kinds: [20, 20, 30, 15, 15], fails: true }),
-    (Level::Normal, Hands { step: (3, 6), buffers_anti_air: false, answer_cost: 0, wake_up_slips: 150, side_switch_slips: 200, slip_kinds: [25, 25, 20, 15, 15], fails: true }),
-    (Level::Hard, Hands { step: (2, 4), buffers_anti_air: false, answer_cost: 0, wake_up_slips: 150, side_switch_slips: 200, slip_kinds: [25, 30, 15, 15, 15], fails: true }),
-    (Level::VeryHard, Hands { step: (1, 3), buffers_anti_air: true, answer_cost: 0, wake_up_slips: 150, side_switch_slips: 200, slip_kinds: [30, 30, 10, 15, 15], fails: true }),
+    (Level::Easy, Hands { step: (4, 8), buffers_anti_air: false, answer_cost: 0, wake_up_slips: 150, side_switch_slips: 200, slip_kinds: [20, 20, 30, 15, 15] }),
+    (Level::Normal, Hands { step: (3, 6), buffers_anti_air: false, answer_cost: 0, wake_up_slips: 150, side_switch_slips: 200, slip_kinds: [25, 25, 20, 15, 15] }),
+    (Level::Hard, Hands { step: (2, 4), buffers_anti_air: false, answer_cost: 0, wake_up_slips: 150, side_switch_slips: 200, slip_kinds: [25, 30, 15, 15, 15] }),
+    (Level::VeryHard, Hands { step: (1, 3), buffers_anti_air: true, answer_cost: 0, wake_up_slips: 150, side_switch_slips: 200, slip_kinds: [30, 30, 10, 15, 15] }),
 ];
 
 /// Machine hands: no failed inputs and no motion cost beyond the game's
@@ -152,7 +150,6 @@ pub const MACHINE: Hands = Hands {
     wake_up_slips: 100,
     side_switch_slips: 100,
     slip_kinds: [0; 5],
-    fails: false,
 };
 
 /// The human line: the best human hands, Very Difficult's. The combo
@@ -178,11 +175,24 @@ impl Hands {
         MACHINE
     }
 
+    /// Whether a motion can slip at all: some slip kind has weight.
+    /// [`MACHINE`]'s cannot.
+    pub const fn can_slip(&self) -> bool {
+        let mut i = 0;
+        while i < self.slip_kinds.len() {
+            if self.slip_kinds[i] > 0 {
+                return true;
+            }
+            i += 1;
+        }
+        false
+    }
+
     /// Percent chance a motion goes in cleanly in `situation`, from the
     /// tuner's clean rate in neutral (`neutral`): the situation scales its
-    /// slips. Always 100 for hands that cannot fail.
+    /// slips. Always 100 for hands that cannot slip.
     pub const fn clean(&self, neutral: u32, situation: EntrySituation) -> u32 {
-        if !self.fails {
+        if !self.can_slip() {
             return 100;
         }
         let factor = match situation {
@@ -248,22 +258,53 @@ pub struct HandsTally {
     pub slips: [u32; 5],
     /// Anti-airs entered from a first direction held while it watched.
     pub buffered: u32,
-    /// The last motion: the frame its plan was made on, its step, its
-    /// situation and its slip (0 none, else the kind's index plus 1).
-    pub last_at: u32,
+    /// The last motion (`None` before any): the move it was entering (the
+    /// engine move it makes, [`crate::moves::MoveEntry::produces`]), its
+    /// step, its situation, the percent chance it had of going in cleanly,
+    /// the slip kinds it could make ([`Slip::ALL`]'s order), its slip, and
+    /// whether its first direction was held while it watched.
+    pub last_move: u8,
     pub last_step: u8,
-    pub last_situation: u8,
-    pub last_slip: u8,
+    pub last_situation: Option<EntrySituation>,
+    pub last_clean: u8,
+    pub last_possible: [bool; 5],
+    pub last_slip: Option<Slip>,
     pub last_buffered: bool,
 }
 
-crate::canonical::canonical_struct!(HandsTally, "FairCpuHandsTally.v1", {
+crate::canonical::canonical_enum!(EntrySituation, "FairCpuEntrySituation.v1";
+    Neutral => 0,
+    WakeUp => 1,
+    SideSwitch => 2,
+);
+
+crate::canonical::canonical_enum!(Slip, "FairCpuSlip.v1";
+    Dropped => 0,
+    Early => 1,
+    SlowStep => 2,
+    OverTravel => 3,
+    WrongSpecial => 4,
+);
+
+crate::canonical::canonical_struct!(HandsTally, "FairCpuHandsTally.v2", {
     motions, step_frames, fastest, slowest, by_situation, slipped_by_situation, slips, buffered,
-    last_at, last_step, last_situation, last_slip, last_buffered,
+    last_move, last_step, last_situation, last_clean, last_possible, last_slip, last_buffered,
 });
 
+/// One motion as the hands entered it, for [`HandsTally::note`].
+pub(super) struct Entered {
+    pub produces: u8,
+    pub step: usize,
+    pub situation: EntrySituation,
+    pub clean: u32,
+    pub possible: [bool; 5],
+    pub slip: Option<Slip>,
+    pub buffered: bool,
+}
+
 impl HandsTally {
-    pub(super) fn note(&mut self, at: u32, step: usize, situation: EntrySituation, slip: Option<Slip>, buffered: bool) {
+    pub(super) fn note(&mut self, entered: Entered) {
+        let Entered { produces, step, situation, clean, possible, slip, buffered } = entered;
         let step = step.min(usize::from(u8::MAX)) as u8;
         self.fastest = if self.motions == 0 { step } else { self.fastest.min(step) };
         self.slowest = self.slowest.max(step);
@@ -275,21 +316,13 @@ impl HandsTally {
             self.slips[slip.index()] += 1;
         }
         self.buffered += u32::from(buffered);
-        self.last_at = at;
+        self.last_move = produces;
         self.last_step = step;
-        self.last_situation = situation as u8;
-        self.last_slip = slip.map_or(0, |s| s as u8 + 1);
+        self.last_situation = Some(situation);
+        self.last_clean = clean.min(100) as u8;
+        self.last_possible = possible;
+        self.last_slip = slip;
         self.last_buffered = buffered;
-    }
-
-    /// The last motion's slip.
-    pub fn last_slip(&self) -> Option<Slip> {
-        self.last_slip.checked_sub(1).map(|i| Slip::ALL[usize::from(i)])
-    }
-
-    /// The last motion's situation.
-    pub fn last_situation(&self) -> EntrySituation {
-        EntrySituation::ALL[usize::from(self.last_situation).min(2)]
     }
 }
 
@@ -314,14 +347,14 @@ fn runs(pads: &[u16]) -> Vec<(usize, usize)> {
 }
 
 /// `pads` with each step of the motion before the press that lasts
-/// [`BASE_STEP`] frames (not a charge, nor a jump's set-up) lasting `step`
+/// [`STEP_FRAMES`] frames (not a charge, nor a jump's set-up) lasting `step`
 /// instead.
 pub(super) fn retime(pads: &[u16], step: usize) -> Vec<u16> {
     let runs = runs(pads);
     let end = first_press(pads);
     let mut out = Vec::with_capacity(pads.len());
     for &(start, len) in &runs {
-        let len = if len == BASE_STEP { step } else { len };
+        let len = if len == STEP_FRAMES { step } else { len };
         out.extend(std::iter::repeat_n(pads[start], len));
     }
     out.extend_from_slice(&pads[end..]);
@@ -447,7 +480,8 @@ mod tests {
             let (low, high) = (Hands::of(pair[0]), Hands::of(pair[1]));
             assert!(low.mean_step_tenths() > high.mean_step_tenths(), "{pair:?}");
         }
-        assert!(order.iter().all(|&l| Hands::of(l).fails));
+        assert!(order.iter().all(|&l| l.human_hands() && Hands::of(l).can_slip()));
+        assert!(!MACHINE.can_slip());
         assert_eq!(human_line(), Hands::of(Level::VeryHard));
     }
 

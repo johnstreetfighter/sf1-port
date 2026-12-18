@@ -377,8 +377,9 @@ pub struct MoveInput {
     pub button: ButtonClass,
 }
 
-/// Frames each step of a motion but the last is held when fed.
-const STEP_FRAMES: usize = 3;
+/// Frames each step of a motion but the last is held when fed: the move
+/// list's Show, and the old Fair CPU's motions ([`crate::fair_cpu`]).
+pub(crate) const STEP_FRAMES: usize = 3;
 /// Frames the last step is held when fed: through the button and the walk
 /// cycle's next interruptible frame (`hadoken.md`, "A note on the command's
 /// timing"), and long enough for the back-held motions: the Tatsumaki's
