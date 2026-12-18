@@ -75,7 +75,7 @@ pub(crate) use era::EraControl;
 pub use cast::Tool;
 pub use focus::Focus;
 pub use game::{EraAct, Judged, ResetKind, Situation};
-pub use hands::{human_line, EntrySituation, Hands, HandsTally, Slip, HANDS, MACHINE, SLOW_STEP_FRAMES};
+pub use hands::{human_line, slow_step_frames, EntrySituation, Hands, HandsTally, Slip, HANDS, MACHINE};
 pub use habit::{GrabAnswer, GuardAnswer, Habits, JumpFrom, RiseAnswer, ShotAnswer, Spot};
 pub use mix::{GuessPoint, MixKind, OwnChoices, MIX_KEPT};
 pub use posture::{Posture, RoundState, Stance};
@@ -1017,6 +1017,11 @@ pub struct Context {
     /// stronger play (including the measuring/replay controller override).
     /// Keeping it deferred leaves the old play's context unchanged.
     baseline: Option<(crate::era::StylePick, bool)>,
+    /// The frames the fight's 1987 command trackers give a motion
+    /// ([`crate::moves::tracker_window`]): a rule of the game, as a player
+    /// knows how slow is too slow. The stronger play's hands time a slow
+    /// step and a walked-in wrong special against it (PS10, `#396`).
+    tracker_window: u8,
 }
 
 impl Context {
@@ -1047,6 +1052,7 @@ impl Context {
             tools: cast::Tools::default(),
             own_blockstun: false,
             baseline: None,
+            tracker_window: crate::moves::tracker_window(toggles),
         }
     }
 
@@ -4349,14 +4355,18 @@ impl FairCpu {
             }
             None => false,
         };
-        let quarter_forward = entry.input.motion == [Dir::Down, Dir::DownForward, Dir::Forward];
-        let possible = Slip::ALL.map(|kind| hands::can_slip(&pads, kind, quarter_forward, motion_step));
+        let shape = hands::Shape {
+            step: motion_step,
+            fwd: if facing_right { RIGHT } else { LEFT },
+            quarter_forward: entry.input.motion == [Dir::Down, Dir::DownForward, Dir::Forward],
+            window: entry.recognizer.motion_window(ctx.tracker_window).map(usize::from),
+        };
+        let possible = Slip::ALL.map(|kind| hands::can_slip(&pads, kind, &shape));
         let slip = if clean_entry { None } else { hands.draw_slip(&mut self.rng, |kind| possible[kind.index()]) };
         if let Some(kind) = slip {
-            let fwd = if facing_right { RIGHT } else { LEFT };
-            pads = hands::slip(&pads, kind, fwd, motion_step);
+            pads = hands::slip(&pads, kind, &shape);
         }
-        self.hands.note(hands::Entered { produces: entry.produces, step: motion_step, situation, clean, possible, slip, buffered });
+        self.hands.note(hands::Entered { produces: entry.produces, step: motion_step, window: shape.window, situation, clean, possible, slip, buffered });
         pads
     }
 

@@ -23,6 +23,9 @@ const PROJECTILE_SLOTS: usize = 12;
 const GUARD_POWER_STANDARD: u8 = 60;
 const GUARD_POWER_X_ISM: u8 = 72;
 const GUARD_CRUSH_FRAMES: u8 = 32;
+/// Frames an era style's motion tracker gives a motion from its first
+/// direction (or from a full charge) before it lets it go.
+pub(crate) const MOTION_WINDOW: u8 = 32;
 const GUARD_CRUSH_CAPACITY_LOSS: u8 = 12;
 const ALPHA_COUNTER_GUARD_COST: u8 = GUARD_CRUSH_CAPACITY_LOSS;
 const GUARD_RECOVERY_DELAY: u8 = 60;
@@ -185,7 +188,7 @@ impl MotionTracker {
                 self.charge_frames = self.charge_frames.saturating_add(1);
                 if self.charge_frames as usize >= CHARGE_FRAMES {
                     self.position = 1;
-                    self.remaining = 32;
+                    self.remaining = MOTION_WINDOW;
                 }
                 self.previous = direction;
                 return;
@@ -204,13 +207,13 @@ impl MotionTracker {
         if pattern.get(position).map(|dir| dir.bits()) == Some(direction) {
             self.position += 1;
             if position == 0 {
-                self.remaining = 32;
+                self.remaining = MOTION_WINDOW;
             } else if usize::from(self.position) == pattern.len() {
                 self.remaining = finish_window;
             }
         } else if !first.is_charge() && direction == first.bits() {
             self.position = 1;
-            self.remaining = 32;
+            self.remaining = MOTION_WINDOW;
         }
     }
 
@@ -268,7 +271,7 @@ impl MotionTracker {
         if self.position == 0 {
             self.position = 1;
             self.spin_last = cardinal;
-            self.remaining = 32;
+            self.remaining = MOTION_WINDOW;
         } else if self.position < 4 && self.spin_last != cardinal {
             let turn = (cardinal + 4 - self.spin_last) % 4;
             let spin = match turn {
@@ -278,7 +281,7 @@ impl MotionTracker {
             };
             if spin == 0 || (self.spin_direction != 0 && self.spin_direction != spin) {
                 self.position = 1;
-                self.remaining = 32;
+                self.remaining = MOTION_WINDOW;
             } else {
                 self.position += 1;
                 if self.position == 4 {

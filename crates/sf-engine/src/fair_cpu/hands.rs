@@ -71,15 +71,19 @@ pub enum Slip {
     Dropped,
     /// The button comes before the last direction.
     Early,
-    /// A step held too long ([`SLOW_STEP_FRAMES`]), so the motion times
-    /// out.
+    /// A middle step held past the whole motion window of the input
+    /// reader the move goes through (the 1987 trackers' window in the
+    /// fight, an era style's tracker's), so the motion times out.
     SlowStep,
     /// The stick rolls on past the last direction into an up diagonal: a
     /// jump.
     OverTravel,
     /// A walk forward runs into the motion (forward, down, down-forward
     /// and the button): a quarter circle forward comes out as the other
-    /// special a forward start makes, a dragon punch where he has one.
+    /// special a forward start makes, a dragon punch where he has one. The
+    /// walk is as long as the motion window leaves room for (up to six
+    /// frames), and a motion too slow to leave a frame of it
+    /// cannot make this slip.
     WrongSpecial,
 }
 
@@ -91,12 +95,33 @@ impl Slip {
     }
 }
 
-/// Frames a slow step is held: past every motion window the eras' input
-/// readers give a step (SSF2T's widest is 15 ticks; SF6's button window
-/// after the last direction is 9 to 11).
-pub const SLOW_STEP_FRAMES: usize = 24;
-/// Frames of the walk forward a [`Slip::WrongSpecial`] runs in from.
+/// The most frames of the walk forward a [`Slip::WrongSpecial`] runs in
+/// from.
 const WALK_IN_FRAMES: usize = 6;
+/// Frames the motion window keeps clear before it closes: the press of a
+/// walked-in wrong special comes at least this early. Two were too few
+/// under the 1987 trackers' strict 18 frames (a third of the walked-in
+/// motions gave nothing in the PS10 review's spars); with four every one
+/// read in full gave the dragon punch.
+const WINDOW_MARGIN: usize = 4;
+
+/// What a motion's slips are made against: its step, the stick's
+/// forward, whether it is a quarter circle forward, and the frames the
+/// input reader it goes through gives it from its first direction
+/// ([`crate::moves::Recognizer::motion_window`]; `None` when it reads none).
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Shape {
+    pub step: usize,
+    pub fwd: u16,
+    pub quarter_forward: bool,
+    pub window: Option<usize>,
+}
+
+/// Frames a slow step is held: one past the whole window, so the motion
+/// times out whatever came before it.
+pub const fn slow_step_frames(window: usize) -> usize {
+    window + 1
+}
 
 /// A level's hands. See the module notes; every number is data.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -260,11 +285,14 @@ pub struct HandsTally {
     pub buffered: u32,
     /// The last motion (`None` before any): the move it was entering (the
     /// engine move it makes, [`crate::moves::MoveEntry::produces`]), its
-    /// step, its situation, the percent chance it had of going in cleanly,
-    /// the slip kinds it could make ([`Slip::ALL`]'s order), its slip, and
-    /// whether its first direction was held while it watched.
+    /// step, the motion window of the input reader it went through
+    /// ([`Shape::window`]), its situation, the percent chance it had of
+    /// going in cleanly, the slip kinds it could make ([`Slip::ALL`]'s
+    /// order), its slip, and whether its first direction was held while it
+    /// watched.
     pub last_move: u8,
     pub last_step: u8,
+    pub last_window: Option<u8>,
     pub last_situation: Option<EntrySituation>,
     pub last_clean: u8,
     pub last_possible: [bool; 5],
@@ -286,15 +314,16 @@ crate::canonical::canonical_enum!(Slip, "FairCpuSlip.v1";
     WrongSpecial => 4,
 );
 
-crate::canonical::canonical_struct!(HandsTally, "FairCpuHandsTally.v2", {
+crate::canonical::canonical_struct!(HandsTally, "FairCpuHandsTally.v3", {
     motions, step_frames, fastest, slowest, by_situation, slipped_by_situation, slips, buffered,
-    last_move, last_step, last_situation, last_clean, last_possible, last_slip, last_buffered,
+    last_move, last_step, last_window, last_situation, last_clean, last_possible, last_slip, last_buffered,
 });
 
 /// One motion as the hands entered it, for [`HandsTally::note`].
 pub(super) struct Entered {
     pub produces: u8,
     pub step: usize,
+    pub window: Option<usize>,
     pub situation: EntrySituation,
     pub clean: u32,
     pub possible: [bool; 5],
@@ -304,7 +333,7 @@ pub(super) struct Entered {
 
 impl HandsTally {
     pub(super) fn note(&mut self, entered: Entered) {
-        let Entered { produces, step, situation, clean, possible, slip, buffered } = entered;
+        let Entered { produces, step, window, situation, clean, possible, slip, buffered } = entered;
         let step = step.min(usize::from(u8::MAX)) as u8;
         self.fastest = if self.motions == 0 { step } else { self.fastest.min(step) };
         self.slowest = self.slowest.max(step);
@@ -318,6 +347,7 @@ impl HandsTally {
         self.buffered += u32::from(buffered);
         self.last_move = produces;
         self.last_step = step;
+        self.last_window = window.map(|w| w.min(usize::from(u8::MAX)) as u8);
         self.last_situation = Some(situation);
         self.last_clean = clean.min(100) as u8;
         self.last_possible = possible;
@@ -371,9 +401,8 @@ pub(super) fn after_held(pads: &[u16], held: u16) -> Option<Vec<u16>> {
     }
 }
 
-/// Whether `slip` can be made of `pads` (`step` the motion's step;
-/// `quarter_forward` the motion is down, down-forward, forward).
-pub(super) fn can_slip(pads: &[u16], slip: Slip, quarter_forward: bool, step: usize) -> bool {
+/// Whether `slip` can be made of `pads` shaped as `shape` says.
+pub(super) fn can_slip(pads: &[u16], slip: Slip, shape: &Shape) -> bool {
     let runs = runs(pads);
     let press = first_press(pads);
     let has_press = press < pads.len();
@@ -381,10 +410,21 @@ pub(super) fn can_slip(pads: &[u16], slip: Slip, quarter_forward: bool, step: us
     match slip {
         Slip::Dropped => runs.len() >= 2 && motion_directions(pads) >= 3,
         Slip::Early => has_press && runs.len() >= 2,
-        Slip::SlowStep => runs.len() >= 2 && runs[..runs.len() - 1].iter().any(|&(_, len)| len == step),
+        Slip::SlowStep => shape.window.is_some() && runs.len() >= 2 && runs[..runs.len() - 1].iter().any(|&(_, len)| len == shape.step),
         Slip::OverTravel => has_press && last_dir & (LEFT | RIGHT) != 0 && last_dir & UP == 0,
-        Slip::WrongSpecial => has_press && quarter_forward,
+        Slip::WrongSpecial => has_press && shape.quarter_forward && walk_in(pads, shape).is_some(),
     }
+}
+
+/// The frames of walk a wrong special runs in from: as many as
+/// [`WALK_IN_FRAMES`] the window leaves room for, the press still
+/// [`WINDOW_MARGIN`] frames inside it; `None` for none.
+fn walk_in(pads: &[u16], shape: &Shape) -> Option<usize> {
+    let press = first_press(pads);
+    let rest = pads[..press].iter().filter(|&&p| p != shape.fwd).count();
+    let room = shape.window?.checked_sub(WINDOW_MARGIN + rest)?;
+    let walk = WALK_IN_FRAMES.min(room);
+    (walk >= 1).then_some(walk)
 }
 
 /// The distinct stick positions of the motion, up to and including the
@@ -399,9 +439,10 @@ fn motion_directions(pads: &[u16]) -> usize {
     dirs.len()
 }
 
-/// `pads` slipped as `slip` makes them (`fwd` the stick's forward). The
-/// pad gives whatever that makes.
-pub(super) fn slip(pads: &[u16], slip: Slip, fwd: u16, step: usize) -> Vec<u16> {
+/// `pads` slipped as `slip` makes them, shaped as `shape` says ([`can_slip`]
+/// allowed it). The pad gives whatever that makes.
+pub(super) fn slip(pads: &[u16], slip: Slip, shape: &Shape) -> Vec<u16> {
+    let Shape { step, fwd, .. } = *shape;
     let runs = runs(pads);
     let press = first_press(pads);
     match slip {
@@ -423,12 +464,13 @@ pub(super) fn slip(pads: &[u16], slip: Slip, fwd: u16, step: usize) -> Vec<u16> 
                 .collect()
         }
         Slip::SlowStep => {
-            // The second-to-last step held too long (the first if that is
-            // all there is).
+            // The second-to-last step held past the window (the first if
+            // that is all there is).
             let candidates: Vec<_> = runs[..runs.len() - 1].iter().filter(|&&(_, len)| len == step).collect();
             let &&(start, len) = candidates.last().expect("can_slip checked a step");
+            let window = shape.window.expect("can_slip checked a window");
             let mut out = pads[..start].to_vec();
-            out.extend(std::iter::repeat_n(pads[start], SLOW_STEP_FRAMES.max(len)));
+            out.extend(std::iter::repeat_n(pads[start], slow_step_frames(window).max(len)));
             out.extend_from_slice(&pads[start + len..]);
             out
         }
@@ -446,7 +488,7 @@ pub(super) fn slip(pads: &[u16], slip: Slip, fwd: u16, step: usize) -> Vec<u16> 
             // A walk forward first, and the press on down-forward: the
             // forward that ends the motion never comes on its own.
             let down_fwd = DOWN | fwd;
-            let mut out = vec![fwd; WALK_IN_FRAMES];
+            let mut out = vec![fwd; walk_in(pads, shape).expect("can_slip checked the room")];
             out.extend(pads[..press].iter().filter(|&&p| p != fwd));
             out.extend(pads[press..].iter().map(|&p| if p & DIRS == fwd { down_fwd | (p & BUTTONS) } else { p }));
             out
@@ -511,6 +553,10 @@ mod tests {
         assert_eq!(retime(&charge, 1), charge);
     }
 
+    fn shape(step: usize, window: Option<usize>) -> Shape {
+        Shape { step, fwd: RIGHT, quarter_forward: true, window }
+    }
+
     #[test]
     fn each_slip_kind_makes_its_mistake() {
         let pads = retime(&qcf(), 2);
@@ -519,22 +565,46 @@ mod tests {
             d.dedup();
             d
         };
+        let s = shape(2, Some(28));
         for kind in Slip::ALL {
-            assert!(can_slip(&pads, kind, true, 2), "{kind:?}");
+            assert!(can_slip(&pads, kind, &s), "{kind:?}");
         }
-        assert_eq!(dirs(&slip(&pads, Slip::Dropped, RIGHT, 2)), vec![DOWN, RIGHT]);
-        let early = slip(&pads, Slip::Early, RIGHT, 2);
+        assert_eq!(dirs(&slip(&pads, Slip::Dropped, &s)), vec![DOWN, RIGHT]);
+        let early = slip(&pads, Slip::Early, &s);
         assert!(early[first_press(&early)] & DIRS != RIGHT, "the press comes before forward");
-        let slow = slip(&pads, Slip::SlowStep, RIGHT, 2);
-        assert!(runs(&slow).iter().any(|&(_, len)| len == SLOW_STEP_FRAMES));
-        let over = slip(&pads, Slip::OverTravel, RIGHT, 2);
+        let slow = slip(&pads, Slip::SlowStep, &s);
+        assert!(runs(&slow).iter().any(|&(_, len)| len == slow_step_frames(28)));
+        assert!(first_press(&slow) > 28 + 1, "the press comes after the window has closed");
+        let over = slip(&pads, Slip::OverTravel, &s);
         assert_eq!(over[first_press(&over)] & DIRS, UP | RIGHT, "pressed on the jump's diagonal");
-        let wrong = slip(&pads, Slip::WrongSpecial, RIGHT, 2);
+        let wrong = slip(&pads, Slip::WrongSpecial, &s);
         assert_eq!(dirs(&wrong), vec![RIGHT, DOWN, DOWN | RIGHT]);
         assert_eq!(wrong[first_press(&wrong)], DOWN | RIGHT | B);
+        assert_eq!(runs(&wrong)[0], (0, WALK_IN_FRAMES));
         // A charge motion back then forward cannot be over-travelled into
         // anything but up-forward, nor walked into a dragon punch.
-        assert!(!can_slip(&pads, Slip::WrongSpecial, false, 2));
+        assert!(!can_slip(&pads, Slip::WrongSpecial, &Shape { quarter_forward: false, ..s }));
+        // Without a window to time out of or walk into, neither slip.
+        assert!(!can_slip(&pads, Slip::SlowStep, &shape(2, None)));
+        assert!(!can_slip(&pads, Slip::WrongSpecial, &shape(2, None)));
+    }
+
+    #[test]
+    fn a_walked_in_wrong_special_is_pressed_inside_the_window() {
+        // The 1987 trackers' own 18 frames: Easy's slowest steps leave no
+        // room for a walk, a faster one a short walk.
+        let slow = retime(&qcf(), 8);
+        assert!(!can_slip(&slow, Slip::WrongSpecial, &shape(8, Some(18))));
+        let seven = retime(&qcf(), 7);
+        assert!(!can_slip(&seven, Slip::WrongSpecial, &shape(7, Some(18))));
+        let six = retime(&qcf(), 6);
+        let wrong = slip(&six, Slip::WrongSpecial, &shape(6, Some(18)));
+        assert_eq!(runs(&wrong)[0], (0, 2), "two frames of walk");
+        assert_eq!(first_press(&wrong), 18 - WINDOW_MARGIN);
+        // Under the lenient 28 frames the whole walk fits.
+        let wrong = slip(&slow, Slip::WrongSpecial, &shape(8, Some(28)));
+        assert_eq!(runs(&wrong)[0], (0, WALK_IN_FRAMES));
+        assert!(first_press(&wrong) <= 28 - WINDOW_MARGIN);
     }
 
     #[test]

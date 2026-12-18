@@ -213,10 +213,11 @@ deciding: {deciding}");
     });
 }
 
-/// Ticket #388: a round where no posture holds plays as before. The
-/// stronger play's spars of [`PROBES`], two each of 2,000 frames (the
-/// clock never runs below 67 in them), take the very pads they took before
-/// the posture came in, and no posture held on any frame of them.
+/// Ticket #388: a round where no posture holds plays as if there were no
+/// posture. The stronger play's spars of [`PROBES`], two each of 2,000
+/// frames (the clock never runs below 67 in them), take the very pads the
+/// same tree takes with the posture never taken ([`NEUTRAL_DIGESTS`]), and
+/// no posture held on any frame of them.
 #[test]
 fn a_neutral_round_plays_as_before() {
     deep(|| {
@@ -232,16 +233,21 @@ fn a_neutral_round_plays_as_before() {
 }
 
 /// The stronger play's digests of [`PROBES`] with the posture never
-/// taken. First pinned at 3f918af, before the posture came in; PS10
-/// (`#396`) gave the stronger play new hands, and these are the PS10 tree
-/// with `Context::posture` forced to [`Posture::NEITHER`], which give the
-/// same digests as the tree as it is.
+/// taken: they pin the PS10 tree (`#396`), whose new hands change the
+/// stronger play's pads. First pinned at 3f918af, before the posture came
+/// in, the digests then matched the tree from before the posture. Since
+/// PS10 there is no tree without the posture to take them from, so each
+/// re-pin is checked this way: the tree with `Context::posture` forced to
+/// return [`Posture::NEITHER`] gives these same eight digests as the tree as
+/// it is (last re-pinned and checked at PS10's review fixes, 2026-12-18,
+/// when the slow step and the walked-in wrong special came to fit the
+/// motion window).
 const NEUTRAL_DIGESTS: [u64; 8] = [
     0xa7d3_44ea_b71b_40e3,
     0x01db_3236_1f50_2047,
-    0xda4c_4f71_acb5_f76a,
-    0xd83b_cc99_eee2_c65b,
-    0xf507_a4c1_00eb_1ef6,
+    0xc089_a877_f804_b8c9,
+    0x5d25_edc8_bc4b_485b,
+    0xc2ae_489c_9869_e096,
     0x6d51_a593_43d2_9808,
     0x65bb_09b6_5932_48b1,
     0xc385_97fb_060b_c745,

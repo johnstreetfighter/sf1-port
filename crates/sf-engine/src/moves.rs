@@ -825,6 +825,22 @@ impl Recognizer {
         }
     }
 
+    /// Frames the recognizer gives a motion from its first direction
+    /// before it lets it go, in a fight whose 1987 trackers run
+    /// `tracker_window` frames ([`tracker_window`]); an era style's
+    /// trackers run [`crate::era_fight::MOTION_WINDOW`]. None for one with
+    /// no motion window the move list reads: a command normal, or a
+    /// challenger's own command.
+    pub const fn motion_window(&self, tracker_window: u8) -> Option<u8> {
+        match self {
+            Recognizer::Tracker(_) => Some(tracker_window),
+            Recognizer::EraMotion { .. } | Recognizer::AlphaCounter | Recognizer::AlphaMove | Recognizer::FamilyMove => {
+                Some(crate::era_fight::MOTION_WINDOW)
+            }
+            Recognizer::CommandNormal | Recognizer::OwnCommand => None,
+        }
+    }
+
     /// The recognizer's state for the first (P1) player structure.
     pub fn read_p1(&self, work: &[u8]) -> RecognizerState {
         self.read(work, P1_STRUCT)
@@ -837,7 +853,7 @@ impl Recognizer {
         let state = self.read(machine.work, player_struct);
         let counted = state.counted();
         let Recognizer::Tracker(tracker) = self else {
-            return recognizer_view(machine, player_struct, toggles, state, 0, [None; 2], 32);
+            return recognizer_view(machine, player_struct, toggles, state, 0, [None; 2], crate::era_fight::MOTION_WINDOW);
         };
         let pattern = |stage: u8| {
             machine.rom.get(tracker.pattern_address() + usize::from(stage)).and_then(|&code| Dir::from_pattern(code))
