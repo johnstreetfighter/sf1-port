@@ -6508,10 +6508,18 @@ mod tests {
                         let mut b = a;
                         let shown = 81;
                         let mut first_diff = None;
+                        // B's pads, and whether it was waiting to meet the
+                        // jump on the frame its delay shows it (PS10).
+                        let mut b_pads = Vec::new();
+                        let mut awaiting_at_delay = false;
                         for f in shown..shown + 120 {
                             let (pa, pb) = (a.press(f, true, &c), b.press(f, true, &c));
                             if pa != pb && first_diff.is_none() {
                                 first_diff = Some(f);
+                            }
+                            b_pads.push(pb);
+                            if f == shown + delay {
+                                awaiting_at_delay = matches!(b.plan.kind, PlanKind::Await { .. });
                             }
                             a.observe(percept(f, body(440)));
                             b.observe(percept(f, shown_body));
@@ -6520,7 +6528,27 @@ mod tests {
                         let Some(f) = first_diff else { continue };
                         let why = format!("{preset:?} {level:?} seed {seed}: the {what}");
                         assert!(f >= shown + delay, "{why}: answered on {f}, shown on {shown}");
-                        let at_once = if what == "step in" { f < shown + level.unfocused_reaction() } else { f == shown + delay };
+                        // A level that buffers (PS10, `#396`; the
+                        // maintainer, 2026-12-18) holds its anti-air's
+                        // first direction from the frame its delay shows
+                        // the jump, a pad the twin walking forward may be
+                        // giving too. Its jump counts as answered at its
+                        // delay when that held input begins at the delay
+                        // and the motion, once it moves on, completes
+                        // within the level's motion time: (n - 1) x the
+                        // most frames a step + 1, from the hands' table.
+                        let buffered_at_once = what == "jump" && awaiting_at_delay && {
+                            let at = delay as usize;
+                            let held = b_pads[at];
+                            let n = c.kit.by_role(Role::AntiAir)[0].map_or(3, |entry| entry.input.motion.len());
+                            let motion_time = (n - 1) * usize::from(Hands::of(level).step.1) + 1;
+                            held & (RIGHT | LEFT | DOWN | UP) != 0
+                                && held & BUTTONS == 0
+                                && b_pads[at..].iter().position(|&pad| pad != held).is_some_and(|moved| {
+                                    b_pads[at + moved..].iter().take(motion_time).any(|&pad| pad & BUTTONS != 0)
+                                })
+                        };
+                        let at_once = if what == "step in" { f < shown + level.unfocused_reaction() } else { f == shown + delay || buffered_at_once };
                         if at_once {
                             *answered_at_once.entry(what).or_insert(0) += 1;
                         }
