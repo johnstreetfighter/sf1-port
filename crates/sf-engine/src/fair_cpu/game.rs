@@ -84,14 +84,22 @@ pub(super) const MEATY_LEAD: u32 = 4;
 /// frame after, once a guard held through the meaty attack's moment has
 /// told the CPU nothing; and it starts [`MEATY_THROW_LEAD`] frames before
 /// that, since it stops two frames before it presses, as every throw does
-/// ([`super::FairCpu::plan_for`]).
+/// ([`super::FairCpu::plan_for`]). (`WAKEUP_INVULN` is a `u8`: widening
+/// it to a `u32` keeps it exactly.)
 pub(super) const THROW_AFTER_RISE: u32 = crate::combo::throw::WAKEUP_INVULN as u32 + 1;
 pub(super) const MEATY_THROW_LEAD: u32 = 2;
 /// The centre-to-centre distance a meaty throw is pressed from: the
 /// game's throw range ([`crate::combo::throw::RANGE`]). A big fighter's
 /// body keeps a mirror of him about that far off (Birdie's, 46 pixels), and
 /// the throw walks the last of it in before it presses.
-pub(super) const THROW_REACH: i16 = crate::combo::throw::RANGE as i16;
+pub(super) const THROW_REACH: i16 = {
+    // A `u16` the engine keeps; checked to fit an `i16` before the cast.
+    assert!(crate::combo::throw::RANGE <= i16::MAX as u16);
+    crate::combo::throw::RANGE as i16
+};
+/// The centre-to-centre distance a throw is pressed from with no walk of
+/// its own first ([`super::FairCpu::plan_for`]): past it the throw walks in.
+pub(super) const THROW_WITHOUT_WALK: i16 = 40;
 /// Frames a guard held over a rise lasts past it, for a reversal to show.
 pub(super) const BAIT_FRAMES: u32 = 24;
 /// Frames before a rising opponent is free at which the guard over his
@@ -1191,11 +1199,17 @@ pub(super) fn repeat_score(tune: impl Into<super::Tuning>, worked: u8, last: boo
 // it needs ([`GamePlan::playable`]), and only by the style it is for, so
 // HOME, and every level that plays no style, never sees them.
 
-/// The gap the grappler walks up to before it throws: a throw from a
-/// centre-to-centre distance of 40 or less is pressed with no walk of its
-/// own ([`super::FairCpu::plan_for`]), and his near edge stands about 20
-/// pixels nearer than his centre.
-pub(super) const THROW_SPACE: i16 = 18;
+/// How far toward the CPU a standing opponent's hurtbox reaches from his
+/// centre, as the walk-up reckons it: one figure for every fighter, set
+/// so the walk-up's gap (18) proved itself in PS5's spars, not measured
+/// fighter by fighter.
+const NEAR_EDGE: i16 = 22;
+
+/// The gap (its centre to his near edge, [`super::Percept`]'s `gap`) the
+/// grappler walks up to before it throws: the gap at which the centres are
+/// [`THROW_WITHOUT_WALK`] apart, so the throw is pressed with no walk of
+/// its own.
+pub(super) const THROW_SPACE: i16 = THROW_WITHOUT_WALK - NEAR_EDGE;
 
 /// The grappler's walk-up: close in to throw range a few frames at a time,
 /// looking again after each (an attack it sees start ends the walk, as any
@@ -1289,20 +1303,54 @@ const MEATY_THROW_GAP: (i16, i16) = (i16::MIN, 100);
 /// The gaps the grappler walks up from in the open.
 const WALK_UP_GAP: (i16, i16) = (i16::MIN, 170);
 
-/// A play style's own game plan: the style that takes it, and the plan.
+/// A play style's own game plan: its name, the style that takes it, and
+/// the plan.
 pub(super) struct StylePlan {
+    pub name: &'static str,
     pub style: super::PlayStyle,
     pub plan: GamePlan,
 }
 
-const fn style_plan(style: super::PlayStyle, situation: Situation, score: i32, gap: (i16, i16), steps: &'static [Step], lean: Lean, from: Level) -> StylePlan {
-    StylePlan { style, plan: plan(situation, score, 0, gap, steps, lean, from) }
+#[allow(clippy::too_many_arguments)]
+const fn style_plan(name: &'static str, style: super::PlayStyle, situation: Situation, score: i32, gap: (i16, i16), steps: &'static [Step], lean: Lean, from: Level) -> StylePlan {
+    StylePlan { name, style, plan: plan(situation, score, 0, gap, steps, lean, from) }
 }
 
 /// Where the style plans begin among the places a followed plan is kept
 /// at ([`Running`]): a place at or past it is one of [`STYLE_PLANS`], one
 /// below it one of its fighter's table ([`plans`], [`PLAN_SLOTS`] at most).
+/// Read a place through [`PlanPlace::of`].
 pub(super) const STYLE_PLAN_BASE: u8 = 128;
+
+/// The most plans of their own the styles have together, and so the
+/// records of what worked kept for them.
+pub const STYLE_PLAN_SLOTS: usize = 16;
+
+/// A place a followed plan is kept at, read: one of its fighter's table or
+/// one of the styles' own, each by its index. The place itself stays one
+/// byte ([`Running`]'s `plan`), so the saved layout of a followed plan, and
+/// what a fighter's plan is kept as, are as before PS5.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum PlanPlace {
+    Table(usize),
+    Style(usize),
+}
+
+impl PlanPlace {
+    /// What `place` names.
+    pub(super) fn of(place: u8) -> Self {
+        match place.checked_sub(STYLE_PLAN_BASE) {
+            Some(at) => Self::Style(usize::from(at)),
+            None => Self::Table(usize::from(place)),
+        }
+    }
+
+    /// The place the style plan at index `at` of [`STYLE_PLANS`] is kept at.
+    const fn style(at: usize) -> u8 {
+        // At most STYLE_PLAN_SLOTS (checked below), so it fits past the base.
+        STYLE_PLAN_BASE + at as u8
+    }
+}
 
 /// Every style's own plans (PS5, `#391`). Their scores sit beside the
 /// shared plans' (56 to 62 for the plans of a guarded attack and close
@@ -1312,37 +1360,42 @@ pub(super) const STYLE_PLANS: [StylePlan; 12] = {
     [
         // RUSHDOWN: stay on him after a guarded attack, walk back in when
         // pushed out, and meet his rise.
-        style_plan(Rushdown, Situation::ItWasBlocked, 62, ANY, &PRESS_ON, Lean::FrameTrap, Level::Normal),
-        style_plan(Rushdown, Situation::NeutralFar, 66, WALK_BACK_IN_GAP, &RUSH_POKE, Lean::None, Level::Easy),
-        style_plan(Rushdown, Situation::NeutralClose, 64, ANY, &RUSH_POKE, Lean::None, Level::Easy),
-        style_plan(Rushdown, Situation::OpponentKnockedDown, 62, ANY, &RUSH_MEATY, Lean::Meaty, Level::Normal),
+        style_plan("press on", Rushdown, Situation::ItWasBlocked, 62, ANY, &PRESS_ON, Lean::FrameTrap, Level::Normal),
+        style_plan("walk back in", Rushdown, Situation::NeutralFar, 66, WALK_BACK_IN_GAP, &RUSH_POKE, Lean::None, Level::Easy),
+        style_plan("poke", Rushdown, Situation::NeutralClose, 64, ANY, &RUSH_POKE, Lean::None, Level::Easy),
+        style_plan("meaty", Rushdown, Situation::OpponentKnockedDown, 62, ANY, &RUSH_MEATY, Lean::Meaty, Level::Normal),
         // GRAPPLER: walk up and throw, tick into a throw, and throw after
         // a guarded attack; with a command throw, the same into it.
-        style_plan(Grappler, Situation::ItWasBlocked, 60, ANY, &RYU_SF6_WALK_THROW, Lean::WalkThrow, Level::Easy),
-        style_plan(Grappler, Situation::NeutralClose, 64, ANY, &WALK_UP_THROW, Lean::None, Level::Easy),
-        style_plan(Grappler, Situation::NeutralFar, 66, WALK_UP_GAP, &WALK_UP_THROW, Lean::None, Level::Easy),
-        style_plan(Grappler, Situation::NeutralClose, 68, ANY, &TICK_THROW, Lean::WalkThrow, Level::Easy),
-        style_plan(Grappler, Situation::OpponentKnockedDown, 62, MEATY_THROW_GAP, &MEATY_THROW, Lean::Meaty, Level::Normal),
-        style_plan(Grappler, Situation::OpponentKnockedDown, 62, ANY, &GRAPPLE_MEATY, Lean::Meaty, Level::Normal),
-        style_plan(Grappler, Situation::NeutralClose, 62, ANY, &WALK_UP_COMMAND_THROW, Lean::None, Level::Easy),
-        style_plan(Grappler, Situation::NeutralClose, 62, ANY, &TICK_COMMAND_THROW, Lean::WalkThrow, Level::Easy),
+        style_plan("throw after a guard", Grappler, Situation::ItWasBlocked, 60, ANY, &RYU_SF6_WALK_THROW, Lean::WalkThrow, Level::Easy),
+        style_plan("walk up close", Grappler, Situation::NeutralClose, 64, ANY, &WALK_UP_THROW, Lean::None, Level::Easy),
+        style_plan("walk up", Grappler, Situation::NeutralFar, 66, WALK_UP_GAP, &WALK_UP_THROW, Lean::None, Level::Easy),
+        style_plan("tick throw", Grappler, Situation::NeutralClose, 68, ANY, &TICK_THROW, Lean::WalkThrow, Level::Easy),
+        style_plan("meaty throw", Grappler, Situation::OpponentKnockedDown, 62, MEATY_THROW_GAP, &MEATY_THROW, Lean::Meaty, Level::Normal),
+        style_plan("meaty short", Grappler, Situation::OpponentKnockedDown, 62, ANY, &GRAPPLE_MEATY, Lean::Meaty, Level::Normal),
+        style_plan("walk up command throw", Grappler, Situation::NeutralClose, 62, ANY, &WALK_UP_COMMAND_THROW, Lean::None, Level::Easy),
+        style_plan("tick command throw", Grappler, Situation::NeutralClose, 62, ANY, &TICK_COMMAND_THROW, Lean::WalkThrow, Level::Easy),
     ]
 };
+const _: () = assert!(STYLE_PLANS.len() <= STYLE_PLAN_SLOTS && STYLE_PLAN_SLOTS <= (u8::MAX - STYLE_PLAN_BASE) as usize);
 
 /// The plans `style` weighs beside its fighter's own, each with its place
 /// ([`STYLE_PLAN_BASE`] on): none for HOME.
 pub(super) fn style_plans(style: super::PlayStyle) -> impl Iterator<Item = (u8, &'static GamePlan)> {
-    STYLE_PLANS.iter().enumerate().filter(move |(_, s)| s.style == style).map(|(at, s)| (STYLE_PLAN_BASE + at as u8, &s.plan))
+    STYLE_PLANS.iter().enumerate().filter(move |(_, s)| s.style == style).map(|(at, s)| (PlanPlace::style(at), &s.plan))
 }
 
 /// The plan kept at `place`: one of its fighter's table in its era style,
 /// or a style's own ([`STYLE_PLAN_BASE`] on).
 pub(super) fn plan_at(fighter: Option<TournamentFighter>, family: Option<EraFamily>, place: u8) -> Option<&'static GamePlan> {
-    if place >= STYLE_PLAN_BASE {
-        STYLE_PLANS.get(usize::from(place - STYLE_PLAN_BASE)).map(|s| &s.plan)
-    } else {
-        plans(fighter, family).get(usize::from(place))
+    match PlanPlace::of(place) {
+        PlanPlace::Table(at) => plans(fighter, family).get(at),
+        PlanPlace::Style(at) => STYLE_PLANS.get(at).map(|s| &s.plan),
     }
+}
+
+/// The step `run` is on, of the plan it follows.
+pub(super) fn step_at(fighter: Option<TournamentFighter>, family: Option<EraFamily>, run: Running) -> Option<&'static Step> {
+    plan_at(fighter, family, run.plan)?.steps.get(usize::from(run.step))
 }
 
 /// The game plans a fighter has in an era style. A pair with none plays

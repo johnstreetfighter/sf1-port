@@ -74,7 +74,7 @@ mod tuning;
 pub(crate) use era::EraControl;
 pub use cast::Tool;
 pub use focus::Focus;
-pub use game::{EraAct, Judged, ResetKind, Situation};
+pub use game::{EraAct, Judged, ResetKind, Situation, STYLE_PLAN_SLOTS};
 pub use hands::{human_line, slow_step_frames, EntrySituation, Hands, HandsTally, Slip, HANDS, MACHINE};
 pub use habit::{GrabAnswer, GuardAnswer, Habits, JumpFrom, RiseAnswer, ShotAnswer, Spot};
 pub use mix::{GuessPoint, MixKind, OwnChoices, MIX_KEPT};
@@ -416,10 +416,10 @@ crate::canonical::canonical_struct!(Normal, "Normal.v1", {
     crouch, button, pressed, from, best,
 });
 
-crate::canonical::canonical_struct!(FairCpu, "FairCpu.v12", {
+crate::canonical::canonical_struct!(FairCpu, "FairCpu.v13", {
     seen, rng, seeded, plan, settle, reach, reach_seen, last_normal, shot_range, shot_far, fighter, pad,
     forced_stronger, judge, judged, game, route, recent_routes, route_outcome, route_drops, route_check,
-    focus, action_frame, last_view, habits, plan_worked, last_plan, route_landed, out_of_fight, jump_began, jump_met, answered_plan,
+    focus, action_frame, last_view, habits, plan_worked, style_worked, last_plan, route_landed, out_of_fight, jump_began, jump_met, answered_plan,
     bait_until, reset_wait, pressure_run, forced_level, own_choices, posture, hands,
 });
 
@@ -1585,6 +1585,9 @@ pub struct FairCpu {
     /// they were taken (a bit each): Very Difficult and Difficult repeat
     /// what keeps working, Normal and Easy put variety first.
     plan_worked: [u8; game::PLAN_SLOTS],
+    /// The same for its play style's own plans (PS5, `#391`), by their
+    /// place among [`game::STYLE_PLANS`].
+    style_worked: [u8; game::STYLE_PLAN_SLOTS],
     last_plan: u8,
     route_landed: u32,
     /// Steps in a row it has been told no round is being fought (to
@@ -1696,6 +1699,7 @@ impl Default for FairCpu {
             last_view: Percept::default(),
             habits: Habits::default(),
             plan_worked: [0; game::PLAN_SLOTS],
+            style_worked: [0; game::STYLE_PLAN_SLOTS],
             last_plan: 0,
             route_landed: 0,
             out_of_fight: u16::MAX,
@@ -1837,15 +1841,35 @@ impl FairCpu {
         self.pressure_run = 0;
         self.answered_plan = None;
         self.plan_worked = [0; game::PLAN_SLOTS];
+        self.style_worked = [0; game::STYLE_PLAN_SLOTS];
         self.last_plan = 0;
         self.route_landed = 0;
+    }
+
+    /// How many times in a row the plan kept at `place` has worked this
+    /// match: one of its fighter's or one of its style's own.
+    fn worked(&self, place: u8) -> u8 {
+        match game::PlanPlace::of(place) {
+            game::PlanPlace::Table(at) => self.plan_worked.get(at),
+            game::PlanPlace::Style(at) => self.style_worked.get(at),
+        }
+        .copied()
+        .unwrap_or(0)
+    }
+
+    /// The record of how the plan kept at `place` has worked.
+    fn worked_mut(&mut self, place: u8) -> Option<&mut u8> {
+        match game::PlanPlace::of(place) {
+            game::PlanPlace::Table(at) => self.plan_worked.get_mut(at),
+            game::PlanPlace::Style(at) => self.style_worked.get_mut(at),
+        }
     }
 
     /// End the game plan being followed, keeping what came of it: whether
     /// it worked, and that it was the last taken.
     fn end_game_plan(&mut self) {
         if let Some(run) = self.game.take() {
-            if let Some(worked) = self.plan_worked.get_mut(usize::from(run.plan)) {
+            if let Some(worked) = self.worked_mut(run.plan) {
                 *worked = if run.hit { worked.saturating_add(1).min(game::WORKED_KEPT) } else { 0 };
             }
             self.last_plan = run.plan + 1;
@@ -1872,7 +1896,7 @@ impl FairCpu {
         let Some((plan, until)) = self.answered_plan else { return };
         let landed = view.foe.reacting() && view.me.attacking();
         if landed || step > until || view.me.reacting() {
-            if let Some(worked) = self.plan_worked.get_mut(usize::from(plan)) {
+            if let Some(worked) = self.worked_mut(plan) {
                 *worked = if landed { worked.saturating_add(1).min(game::WORKED_KEPT) } else { 0 };
             }
             self.answered_plan = None;
@@ -1906,7 +1930,7 @@ impl FairCpu {
     /// `#207`), for its fighter and era style.
     pub fn game_plan_tool(&self, fighter: TournamentFighter, family: crate::era::EraFamily) -> Option<Tool> {
         let run = self.game?;
-        match game::plan_at(Some(fighter), Some(family), run.plan)?.steps.get(usize::from(run.step))?.act {
+        match game::step_at(Some(fighter), Some(family), run)?.act {
             game::Act::Tool(tool) => Some(tool),
             _ => None,
         }
@@ -1916,7 +1940,7 @@ impl FairCpu {
     /// any (SC16, `#208`), for its fighter and era style.
     pub fn game_plan_era(&self, fighter: TournamentFighter, family: crate::era::EraFamily) -> Option<EraAct> {
         let run = self.game?;
-        match game::plan_at(Some(fighter), Some(family), run.plan)?.steps.get(usize::from(run.step))?.act {
+        match game::step_at(Some(fighter), Some(family), run)?.act {
             game::Act::Era(act) => Some(act),
             _ => None,
         }
@@ -1926,6 +1950,21 @@ impl FairCpu {
     /// followed back to back are told apart by it.
     pub fn game_plan_began(&self) -> Option<u32> {
         self.game.map(|run| run.began)
+    }
+
+    /// The play style's own plan it is following (PS5, `#391`), by its
+    /// index among the styles' own ([`FairCpu::own_plan_name`]).
+    pub fn own_plan(&self) -> Option<usize> {
+        match game::PlanPlace::of(self.game?.plan) {
+            game::PlanPlace::Style(at) => Some(at),
+            game::PlanPlace::Table(_) => None,
+        }
+    }
+
+    /// The name of the styles' own plan at `index`, and the style that
+    /// takes it.
+    pub fn own_plan_name(index: usize) -> Option<(PlayStyle, &'static str)> {
+        game::STYLE_PLANS.get(index).map(|plan| (plan.style, plan.name))
     }
 
     /// Whether it is entering a route from its route book.
@@ -2063,11 +2102,7 @@ impl FairCpu {
                         focus::situation_focus(Situation::OpponentKnockedDown)
                     } else {
                         self.game
-                            .and_then(|run| {
-                                game::plan_at(ctx.kit.fighter, ctx.family, run.plan)?
-                                    .steps
-                                    .get(usize::from(run.step))
-                            })
+                            .and_then(|run| game::step_at(ctx.kit.fighter, ctx.family, run))
                             // No step names one: its style's, or the
                             // situation's (PS3, `#389`).
                             .map_or_else(
@@ -2807,11 +2842,14 @@ impl FairCpu {
                     // weighed at all (nor draws on its random numbers).
                     continue;
                 }
-let worked = self.plan_worked.get(index).copied().unwrap_or(0);
+                let worked = self.worked(place);
                 let repeat = game::repeat_score(ctx.tune, worked, usize::from(self.last_plan) == index + 1);
                 // Its play style's weight (PS3, `#389`): nothing for HOME;
                 // and on a plan of the style's own, its aggression (PS5).
-                let own = if place >= game::STYLE_PLAN_BASE { ctx.style_numbers.own_plan_bonus(plan) } else { 0 };
+                let own = match game::PlanPlace::of(place) {
+                    game::PlanPlace::Style(_) => ctx.style_numbers.own_plan_bonus(plan),
+                    game::PlanPlace::Table(_) => 0,
+                };
                 let style = ctx.style_numbers.plan_bonus(plan) + own;
                 if point.is_some() {
                     weighed.push((Candidate::Plan(place), mix::plan_kind(plan), plan.score + corner + habit + repeat + style));
@@ -2840,19 +2878,6 @@ let worked = self.plan_worked.get(index).copied().unwrap_or(0);
             return Started::Nothing;
         }
         let plan = match plan {
-            // Below 100, its aggression lets a plan that starts by walking
-            // in or attacking go by as often as it falls short, outside a
-            // guessing point, and it plays its single choices instead (PS2,
-            // `#388`: a lead protected). At 100 or more, as every style is
-            // today, nothing is drawn.
-            Candidate::Plan(plan)
-                if point.is_none()
-                    && ctx.style_numbers.aggression < 100
-                    && game::plan_at(ctx.kit.fighter, ctx.family, plan).and_then(|p| p.steps.first()).is_some_and(|step| step.act.commits())
-                    && !self.rng.chance(u32::from(ctx.style_numbers.aggression)) =>
-            {
-                return Started::Nothing;
-            }
             Candidate::Plan(plan) => plan,
             Candidate::Throw => {
                 if let Some(point) = point {
@@ -2861,6 +2886,18 @@ let worked = self.plan_worked.get(index).copied().unwrap_or(0);
                 return Started::Single(Choice::Throw);
             }
         };
+        let selected = game::plan_at(ctx.kit.fighter, ctx.family, plan).expect("a plan it weighed");
+        // Below 100, its aggression lets a plan that starts by walking in
+        // or attacking go by as often as it falls short, outside a guessing
+        // point, and it plays its single choices instead (PS2, `#388`: a
+        // lead protected). At 100 or more nothing is drawn.
+        if point.is_none()
+            && ctx.style_numbers.aggression < 100
+            && selected.steps.first().is_some_and(|step| step.act.commits())
+            && !self.rng.chance(u32::from(ctx.style_numbers.aggression))
+        {
+            return Started::Nothing;
+        }
         // How often its fighter takes a plan at all in this style (SC15,
         // `#207`): a fighter whose game is its specials leaves more to its
         // single choices.
@@ -2868,7 +2905,6 @@ let worked = self.plan_worked.get(index).copied().unwrap_or(0);
         if rate < 100 && !self.rng.chance(rate) {
             return Started::Nothing;
         }
-        let selected = game::plan_at(ctx.kit.fighter, ctx.family, plan).expect("a plan it weighed");
         // Joe SF1+ Normal uses its ordinary fallback after a dedicated rise
         // plan wins admission. The poke's own meaty continuation stays intact.
         if self.stronger(ctx)
@@ -2939,9 +2975,11 @@ let worked = self.plan_worked.get(index).copied().unwrap_or(0);
             return None;
         }
         let wait = Plan::of(PlanKind::Idle, &[0]);
+        // The plan stays the same while it is followed; only its step moves.
+        let followed = game::plan_at(ctx.kit.fighter, ctx.family, run.plan);
         // A plan has few steps, and each pass either returns or moves on one.
         for _ in 0..8 {
-            let Some(at) = game::plan_at(ctx.kit.fighter, ctx.family, run.plan).and_then(|plan| plan.steps.get(usize::from(run.step))) else { break };
+            let Some(at) = followed.and_then(|plan| plan.steps.get(usize::from(run.step))) else { break };
             // It does not walk or attack into an attack or a projectile it
             // has seen start: the plan ends, and its answer takes over.
             // (A reach is walked a few frames at a time: each walk is one.)
@@ -2951,7 +2989,7 @@ let worked = self.plan_worked.get(index).copied().unwrap_or(0);
             // an active attack or a projectile still ends the plan.
             let finisher_punish = stronger && (matches!(ctx.family, Some(crate::era::EraFamily::Sf4 | crate::era::EraFamily::Sf5)) || ctx.sf6_cast())
                 && self.judged.situation == Situation::OpponentWhiffed
-                && game::plan_at(ctx.kit.fighter, ctx.family, run.plan).is_some_and(|plan| plan.situation == Situation::OpponentWhiffed)
+                && followed.is_some_and(|plan| plan.situation == Situation::OpponentWhiffed)
                 && matches!(at.act, Act::Era(game::EraAct::Super | game::EraAct::Ultra | game::EraAct::VTrigger))
                 && !view.foe.active;
             let approaching = matches!(at.act, Act::Reach { .. } | Act::Do(Choice::Approach))
@@ -4226,7 +4264,7 @@ let worked = self.plan_worked.get(index).copied().unwrap_or(0);
             Choice::Throw => {
                 self.last_normal = None;
                 let mut pads = Vec::with_capacity(PLAN_CAP);
-                if view.dist() > 40 {
+                if view.dist() > game::THROW_WITHOUT_WALK {
                     let walk = (view.dist() - 38).clamp(2, 34) as usize;
                     pads.extend(std::iter::repeat_n(fwd, walk));
                 }
@@ -6361,6 +6399,60 @@ mod tests {
         assert_eq!(missed.answered_plan, None);
     }
 
+    /// PS5 (`#391`, review): a style's own plan remembers that it worked,
+    /// by its own steps or through an answer, as its fighter's plans do,
+    /// and Very Difficult leans on it for that; a fighter's plan of the
+    /// same number is not touched.
+    #[test]
+    fn a_style_plan_that_worked_is_remembered_and_leaned_on() {
+        let c = sf6_ctx(Level::VeryHard).with_play_style(PlayStyle::Grappler);
+        let mut own = game::style_plans(PlayStyle::Grappler).filter(|(_, plan)| plan.situation == Situation::NeutralClose);
+        let (walk, _) = own.next().expect("a close plan of GRAPPLER's own");
+        let worked = |plan: u8| game::Running { plan, step: 1, acted: true, pressed: 90, began: 80, hit: true };
+        let mut cpu = FairCpu::new();
+        for _ in 0..3 {
+            cpu.game = Some(worked(walk));
+            cpu.end_game_plan();
+        }
+        assert_eq!(cpu.worked(walk), game::WORKED_KEPT, "its own steps hit him");
+        assert_eq!(cpu.plan_worked, [0; game::PLAN_SLOTS], "no fighter's plan is credited");
+        // Through an answer, like SC9's.
+        let mut answered = FairCpu::new();
+        answered.game = Some(game::Running { hit: false, ..worked(walk) });
+        answered.answer_ends_game_plan(100);
+        let mut struck = percept(120, body(280));
+        struck.foe.move_id = 0x31;
+        struck.me.move_id = 0x19;
+        struck.me.state = 0xc1;
+        answered.credit_answer(120, struck);
+        assert_eq!(answered.worked(walk), 1, "its answer landed");
+        // Leaned on: taken far more often once it has worked, out of a
+        // throw's reach (where no guessing point mixes the kinds of plan).
+        let taken = |remembered: bool| {
+            let far = c.tune.throw_range + 8;
+            let view = |f: u32| Percept { frame: f, fighting: true, me: body(200), foe: body(200 + far), ..Percept::default() };
+            (1..=300u64)
+                .filter(|&seed| {
+                    let mut cpu = FairCpu::seeded(seed);
+                    for f in 1..=40 {
+                        cpu.observe(view(f));
+                    }
+                    if remembered {
+                        for _ in 0..3 {
+                            cpu.game = Some(worked(walk));
+                            cpu.end_game_plan();
+                        }
+                        cpu.last_plan = 0;
+                    }
+                    cpu.judged.situation = Situation::NeutralClose;
+                    cpu.start_game_plan(40, view(40), &c) && cpu.game.unwrap().plan == walk
+                })
+                .count()
+        };
+        let (before, after) = (taken(false), taken(true));
+        assert!(after > before * 2 && after > 30, "taken {before} of 300 before it worked, {after} after");
+    }
+
     #[test]
     fn at_easy_a_full_habit_memory_changes_nothing_it_does() {
         // Easy notes but never leans on what it notes (SC9, `#201`): the
@@ -6415,11 +6507,12 @@ mod tests {
             out.finish()
         };
         let plain = FairCpu::new();
-        let mut changed = [plain; 4];
+        let mut changed = [plain; 5];
         changed[0].habits.record(Spot::Rising, RiseAnswer::Button as usize);
         changed[1].plan_worked[3] = 1;
         changed[2].last_plan = 2;
         changed[3].route_landed = 4;
+        changed[4].style_worked[3] = 1;
         let mut answered = plain;
         answered.answered_plan = Some((2, 90));
         for cpu in changed.iter().chain([&answered]) {

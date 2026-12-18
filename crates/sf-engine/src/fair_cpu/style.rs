@@ -327,8 +327,7 @@ impl StyleNumbers {
     /// throws (a throw or a command throw, [`super::mix::throws`]), fires a projectile or jumps in, a point for each
     /// `plan_swing` percent its number for that is above 100.
     pub(super) fn plan_bonus(&self, plan: &GamePlan) -> i32 {
-        let swing = i32::from(self.plan_swing.max(1));
-        let lean = |percent: u16| (i32::from(percent) - 100) / swing;
+        let lean = |percent: u16| self.lean(percent);
         let does = |f: fn(Act) -> bool| plan.steps.iter().any(|step| f(step.act));
         let mut bonus = 0;
         if plan.pressure() {
@@ -346,6 +345,13 @@ impl StyleNumbers {
         bonus
     }
 
+    /// The points a style number of `percent` adds to a plan's score: one
+    /// for each `plan_swing` percent above 100, one taken away for each
+    /// below.
+    fn lean(&self, percent: u16) -> i32 {
+        (i32::from(percent) - 100) / i32::from(self.plan_swing.max(1))
+    }
+
     /// What this style adds to one of its own game plans' score (PS5,
     /// `#391`; [`super::game::STYLE_PLANS`]), beside [`Self::plan_bonus`]:
     /// for a plan that starts by walking in or attacking, a point for each
@@ -354,9 +360,8 @@ impl StyleNumbers {
     /// rush off. The shared plans never take this: HOME, which has no
     /// plans of its own, plays as before.
     pub(super) fn own_plan_bonus(&self, plan: &GamePlan) -> i32 {
-        let swing = i32::from(self.plan_swing.max(1));
         if plan.steps.first().is_some_and(|step| step.act.commits()) {
-            (i32::from(self.aggression) - 100) / swing
+            self.lean(self.aggression)
         } else {
             0
         }

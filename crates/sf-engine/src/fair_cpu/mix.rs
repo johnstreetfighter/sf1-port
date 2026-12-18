@@ -152,10 +152,11 @@ pub(super) fn throws(act: Act) -> bool {
 /// plan of nothing else holds back.
 pub(super) fn plan_kind(plan: &GamePlan) -> MixKind {
     for step in plan.steps {
+        if throws(step.act) {
+            return MixKind::Throw;
+        }
         match step.act {
             Act::GuardRise => return MixKind::Hold,
-            Act::MeatyThrow => return MixKind::Throw,
-            act if throws(act) => return MixKind::Throw,
             Act::Do(choice) => {
                 let kind = choice_kind(choice);
                 if kind != MixKind::Hold {
@@ -169,7 +170,8 @@ pub(super) fn plan_kind(plan: &GamePlan) -> MixKind {
             | Act::Shot
             | Act::Tool(_)
             | Act::Era(_) => return MixKind::Strike,
-            Act::Edge | Act::Step { .. } | Act::Space(_) | Act::Rush => {}
+            // A meaty throw is one of the throws taken above.
+            Act::MeatyThrow | Act::Edge | Act::Step { .. } | Act::Space(_) | Act::Rush => {}
         }
     }
     MixKind::Hold
