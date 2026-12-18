@@ -483,3 +483,115 @@ fn each_slip_makes_its_mistake_in_play() {
         }
     });
 }
+
+/// Motions in each situation ([`EntrySituation::ALL`]'s order) and those
+/// that slipped.
+#[derive(Clone, Copy, Debug, Default)]
+struct BySituation {
+    entered: [u32; 3],
+    slipped: [u32; 3],
+}
+
+impl BySituation {
+    fn fold(&mut self, before: &HandsTally, after: &HandsTally) {
+        for k in 0..3 {
+            self.entered[k] += after.by_situation[k] - before.by_situation[k];
+            self.slipped[k] += after.slipped_by_situation[k] - before.slipped_by_situation[k];
+        }
+    }
+
+    fn clean_rate(&self, situation: EntrySituation) -> f64 {
+        let k = situation.index();
+        100.0 * (1.0 - f64::from(self.slipped[k]) / f64::from(self.entered[k].max(1)))
+    }
+}
+
+/// Wake-up and side-switch moments staged from, the clones run from each,
+/// the frames each clone plays, and the motions in each situation that
+/// are enough.
+const STAGE_MOMENTS: usize = 24;
+const CLONES: u64 = 500;
+const STAGE_FRAMES: u32 = 24;
+const ENOUGH_IN_SITUATION: u32 = 2_000;
+
+/// Ticket #396: a neutral fireball goes in cleanly more often than a
+/// wake-up reversal, and that more often than a special in a side switch,
+/// in play at every level. Pooled spars give the neutral motions and some
+/// of the others; the wake-ups and side switches are then staged from the
+/// spars' own moments of them: each replayed to two frames before such a
+/// motion was planned and cloned, every clone salted for a sample of its
+/// own and played on for a moment.
+#[test]
+fn entry_is_cleaner_in_neutral_than_on_wake_up_than_in_a_side_switch() {
+    deep(|| {
+        if data().is_none() {
+            return;
+        }
+        for level in 1..=4u8 {
+            let mut pool = BySituation::default();
+            // The spars, and the moments a wake-up or side-switch motion was
+            // planned on in them.
+            let mut moments: [Vec<(u64, (Revision, Loadout), u32)>; 2] = Default::default();
+            let mut window = 0;
+            while window < MAX_WINDOWS && (pool.entered[0] < ENOUGH_IN_SITUATION || moments.iter().any(|m| m.len() < STAGE_MOMENTS)) {
+                for (s, &style) in STYLES.iter().enumerate() {
+                    let index = spans::index(window, STYLES.len(), s) + 396_000;
+                    let mut m = machine(level, style, false, index).expect("the spar runs");
+                    for i in 0..FRAMES {
+                        let before = m.fair_cpu().map(|cpu| cpu.hands_tally()).unwrap_or_default();
+                        play(&mut m, i);
+                        let Some(after) = m.fair_cpu().map(|cpu| cpu.hands_tally()) else { continue };
+                        pool.fold(&before, &after);
+                        if after.motions > before.motions {
+                            match after.last_situation {
+                                Some(EntrySituation::WakeUp) => moments[0].push((index, style, i)),
+                                Some(EntrySituation::SideSwitch) => moments[1].push((index, style, i)),
+                                _ => {}
+                            }
+                        }
+                        if m.match_over() {
+                            break;
+                        }
+                    }
+                }
+                window += 1;
+            }
+            let spars = pool;
+            // Staged: each moment replayed and cloned, until both
+            // situations have enough.
+            let mut salt = 0u64;
+            for (k, situation) in [(0, EntrySituation::WakeUp), (1, EntrySituation::SideSwitch)] {
+                for &(index, style, at) in moments[k].iter().take(STAGE_MOMENTS) {
+                    if pool.entered[situation.index()] >= ENOUGH_IN_SITUATION {
+                        break;
+                    }
+                    let mut m = machine(level, style, false, index).expect("the spar runs");
+                    for i in 0..at.saturating_sub(2) {
+                        play(&mut m, i);
+                    }
+                    for _ in 0..CLONES {
+                        let mut c = m.clone();
+                        salt += 1;
+                        c.salt_fair_cpus(spans::salt(1_000_000 + salt));
+                        let before = c.fair_cpu().map(|cpu| cpu.hands_tally()).unwrap_or_default();
+                        for i in at.saturating_sub(2)..at.saturating_sub(2) + STAGE_FRAMES {
+                            play(&mut c, i);
+                        }
+                        let after = c.fair_cpu().map(|cpu| cpu.hands_tally()).unwrap_or_default();
+                        pool.fold(&before, &after);
+                    }
+                }
+            }
+            let [n, w, s] = EntrySituation::ALL.map(|at| pool.clean_rate(at));
+            eprintln!(
+                "level {level}: {window} windows ({spars:?}), {} wake-up and {} side-switch moments staged; clean {n:.1}% neutral, {w:.1}% wake-up, {s:.1}% side switch of {:?} ({:?} slipped)",
+                moments[0].len().min(STAGE_MOMENTS),
+                moments[1].len().min(STAGE_MOMENTS),
+                pool.entered,
+                pool.slipped
+            );
+            assert!(pool.entered.iter().all(|&e| e >= ENOUGH_IN_SITUATION), "level {level}: {pool:?}");
+            assert!(n > w && w > s, "level {level}: clean {n:.1}% neutral, {w:.1}% wake-up, {s:.1}% side switch: {pool:?}");
+        }
+    });
+}
