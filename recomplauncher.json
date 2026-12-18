@@ -1,0 +1,91 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "repo": "johnstreetfighter/sf1-port",
+  "inputs": [
+    {
+      "id": "game",
+      "label": "Your arcade ROM set: MAME's sf set (Street Fighter, US set 1, six-button), as sf.zip, sf.7z or a folder of its ROM files.",
+      "help": "Keep the original ROM file names. Other regional sets are refused when the game starts.",
+      "formats": [{ "type": "file", "extensions": ["zip", "7z"] }, { "type": "folder" }]
+    }
+  ],
+  "start": {
+    "program": ["sf-game.exe", "sf-game"],
+    "args": ["--roms", "{input:game}"]
+  },
+  "saves": [
+    "{data}/settings.toml",
+    "{data}/match_config.toml",
+    "{data}/bindings.toml",
+    "{data}/world_tour.toml",
+    "{data}/replays",
+    "{data}/shaders/saved"
+  ],
+  "config": [
+    {
+      "id": "main",
+      "format": "toml",
+      "file": [{ "path": "{data}/settings.toml" }]
+    }
+  ],
+  "folders": {
+    "logs": [{ "path": "{data}" }]
+  },
+  "settings": [
+    {
+      "id": "mode", "label": "Mode", "group": "Video",
+      "help": "Fullscreen fills your screen without a border. Windowed uses Window scale.",
+      "choices": [
+        { "label": "Fullscreen", "set": { "fullscreen": "true" } },
+        { "label": "Windowed", "set": { "fullscreen": "false" } }
+      ],
+      "defaults": { "fullscreen": "true" }
+    },
+    {
+      "id": "scale", "label": "Window scale", "group": "Video",
+      "help": "How many times the arcade's picture the window is. The game stops at the largest that fits your screen.",
+      "choices": [
+        { "label": "2x", "set": { "scale": "2" } },
+        { "label": "3x", "set": { "scale": "3" } },
+        { "label": "4x", "set": { "scale": "4" } },
+        { "label": "5x", "set": { "scale": "5" } }
+      ],
+      "defaults": { "scale": "3", "fullscreen": "true" },
+      "when": { "fullscreen": "false" }
+    },
+    {
+      "id": "aspect", "label": "Aspect", "group": "Video",
+      "help": "The shape of the picture. True 4:3 is the cabinet's screen. Fill uses the screen's full height.",
+      "choices": [
+        { "label": "True 4:3", "set": { "aspect": "\"true_4_3\"" } },
+        { "label": "4:3 integer", "set": { "aspect": "\"integer_4_3\"" } },
+        { "label": "Square pixels", "set": { "aspect": "\"square\"" } },
+        { "label": "Fill", "set": { "aspect": "\"fill\"" } }
+      ],
+      "defaults": { "aspect": "\"true_4_3\"" }
+    },
+    {
+      "id": "vsync", "label": "V-Sync", "group": "Video",
+      "help": "Waits for your screen's refresh, so the picture never tears.",
+      "choices": [
+        { "label": "On", "set": { "vsync": "true" } },
+        { "label": "Off", "set": { "vsync": "false" } }
+      ],
+      "defaults": { "vsync": "true" }
+    },
+    {
+      "id": "master", "label": "Master volume", "group": "Sound",
+      "slider": { "key": "master", "min": 0, "max": 10, "step": 1, "format": "%d" },
+      "defaults": { "master": "10" }
+    }
+  ],
+  "system": {
+    "windows": { "version": "10" },
+    "linux": { "glibc": "2.35" }
+  },
+  "looks": {
+    "allowed": false,
+    "reason": "The game has its own CRT looks: Settings, Video, CRT LOOK."
+  }
+}
