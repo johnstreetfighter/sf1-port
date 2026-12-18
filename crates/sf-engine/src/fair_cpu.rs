@@ -1899,14 +1899,14 @@ impl FairCpu {
     /// for its fighter and era style.
     pub fn game_plan_situation(&self, fighter: TournamentFighter, family: crate::era::EraFamily) -> Option<Situation> {
         let run = self.game?;
-        Some(game::plans(Some(fighter), Some(family)).get(usize::from(run.plan))?.situation)
+        Some(game::plan_at(Some(fighter), Some(family), run.plan)?.situation)
     }
 
     /// The tool the step of its game plan it is on uses, if any (SC15,
     /// `#207`), for its fighter and era style.
     pub fn game_plan_tool(&self, fighter: TournamentFighter, family: crate::era::EraFamily) -> Option<Tool> {
         let run = self.game?;
-        match game::plans(Some(fighter), Some(family)).get(usize::from(run.plan))?.steps.get(usize::from(run.step))?.act {
+        match game::plan_at(Some(fighter), Some(family), run.plan)?.steps.get(usize::from(run.step))?.act {
             game::Act::Tool(tool) => Some(tool),
             _ => None,
         }
@@ -1916,7 +1916,7 @@ impl FairCpu {
     /// any (SC16, `#208`), for its fighter and era style.
     pub fn game_plan_era(&self, fighter: TournamentFighter, family: crate::era::EraFamily) -> Option<EraAct> {
         let run = self.game?;
-        match game::plans(Some(fighter), Some(family)).get(usize::from(run.plan))?.steps.get(usize::from(run.step))?.act {
+        match game::plan_at(Some(fighter), Some(family), run.plan)?.steps.get(usize::from(run.step))?.act {
             game::Act::Era(act) => Some(act),
             _ => None,
         }
@@ -2064,8 +2064,7 @@ impl FairCpu {
                     } else {
                         self.game
                             .and_then(|run| {
-                                game::plans(ctx.kit.fighter, ctx.family)
-                                    .get(usize::from(run.plan))?
+                                game::plan_at(ctx.kit.fighter, ctx.family, run.plan)?
                                     .steps
                                     .get(usize::from(run.step))
                             })
@@ -2762,7 +2761,12 @@ impl FairCpu {
         // Up close the throw is one of its options there, scored as its
         // single choices score it.
         let throw = if point == Some(mix::GuessPoint::Close) { self.throw_score(view, ctx, true) } else { None };
-        for (index, plan) in table.iter().enumerate() {
+        // Beside its fighter's plans, its play style's own (PS5, `#391`):
+        // none for HOME, and none for a pair with no plans of its own.
+        let style_plans = if table.is_empty() { None } else { Some(game::style_plans(ctx.play_style)) };
+        let candidates = table.iter().enumerate().map(|(index, plan)| (index as u8, plan)).chain(style_plans.into_iter().flatten());
+        for (place, plan) in candidates {
+            let index = usize::from(place);
             if plan.situation == self.judged.situation
                 && (!plan.cornered_only || self.judged.foe_cornered)
                 && (plan.gap.0..=plan.gap.1).contains(&gap)
@@ -2805,15 +2809,17 @@ impl FairCpu {
                 }
 let worked = self.plan_worked.get(index).copied().unwrap_or(0);
                 let repeat = game::repeat_score(ctx.tune, worked, usize::from(self.last_plan) == index + 1);
-                // Its play style's weight (PS3, `#389`): nothing for HOME.
-                let style = ctx.style_numbers.plan_bonus(plan);
+                // Its play style's weight (PS3, `#389`): nothing for HOME;
+                // and on a plan of the style's own, its aggression (PS5).
+                let own = if place >= game::STYLE_PLAN_BASE { ctx.style_numbers.own_plan_bonus(plan) } else { 0 };
+                let style = ctx.style_numbers.plan_bonus(plan) + own;
                 if point.is_some() {
-                    weighed.push((Candidate::Plan(index as u8), mix::plan_kind(plan), plan.score + corner + habit + repeat + style));
+                    weighed.push((Candidate::Plan(place), mix::plan_kind(plan), plan.score + corner + habit + repeat + style));
                     continue;
                 }
                 let score = plan.score + corner + habit + repeat + style + self.rng.below(12) as i32;
                 if best.is_none_or(|(_, top)| score > top) {
-                    best = Some((Candidate::Plan(index as u8), score));
+                    best = Some((Candidate::Plan(place), score));
                 }
             }
         }
@@ -2842,7 +2848,7 @@ let worked = self.plan_worked.get(index).copied().unwrap_or(0);
             Candidate::Plan(plan)
                 if point.is_none()
                     && ctx.style_numbers.aggression < 100
-                    && table[usize::from(plan)].steps.first().is_some_and(|step| step.act.commits())
+                    && game::plan_at(ctx.kit.fighter, ctx.family, plan).and_then(|p| p.steps.first()).is_some_and(|step| step.act.commits())
                     && !self.rng.chance(u32::from(ctx.style_numbers.aggression)) =>
             {
                 return Started::Nothing;
@@ -2862,7 +2868,7 @@ let worked = self.plan_worked.get(index).copied().unwrap_or(0);
         if rate < 100 && !self.rng.chance(rate) {
             return Started::Nothing;
         }
-        let selected = &table[usize::from(plan)];
+        let selected = game::plan_at(ctx.kit.fighter, ctx.family, plan).expect("a plan it weighed");
         // Joe SF1+ Normal uses its ordinary fallback after a dedicated rise
         // plan wins admission. The poke's own meaty continuation stays intact.
         if self.stronger(ctx)
@@ -2873,7 +2879,7 @@ let worked = self.plan_worked.get(index).copied().unwrap_or(0);
             && selected.steps.first().is_some_and(|step| matches!(step.act, game::Act::Meaty { .. })) {
             return Started::Nothing;
         }
-        self.pressure_run = if pressure(&table[usize::from(plan)]) { self.pressure_run.saturating_add(1) } else { 0 };
+        self.pressure_run = if pressure(selected) { self.pressure_run.saturating_add(1) } else { 0 };
         if let Some(point) = point {
             self.note_choice(point, mix::plan_kind(selected), ctx);
         }
@@ -2932,11 +2938,10 @@ let worked = self.plan_worked.get(index).copied().unwrap_or(0);
             self.end_game_plan();
             return None;
         }
-        let table = game::plans(ctx.kit.fighter, ctx.family);
         let wait = Plan::of(PlanKind::Idle, &[0]);
         // A plan has few steps, and each pass either returns or moves on one.
         for _ in 0..8 {
-            let Some(at) = table.get(usize::from(run.plan)).and_then(|plan| plan.steps.get(usize::from(run.step))) else { break };
+            let Some(at) = game::plan_at(ctx.kit.fighter, ctx.family, run.plan).and_then(|plan| plan.steps.get(usize::from(run.step))) else { break };
             // It does not walk or attack into an attack or a projectile it
             // has seen start: the plan ends, and its answer takes over.
             // (A reach is walked a few frames at a time: each walk is one.)
@@ -2946,7 +2951,7 @@ let worked = self.plan_worked.get(index).copied().unwrap_or(0);
             // an active attack or a projectile still ends the plan.
             let finisher_punish = stronger && (matches!(ctx.family, Some(crate::era::EraFamily::Sf4 | crate::era::EraFamily::Sf5)) || ctx.sf6_cast())
                 && self.judged.situation == Situation::OpponentWhiffed
-                && table[usize::from(run.plan)].situation == Situation::OpponentWhiffed
+                && game::plan_at(ctx.kit.fighter, ctx.family, run.plan).is_some_and(|plan| plan.situation == Situation::OpponentWhiffed)
                 && matches!(at.act, Act::Era(game::EraAct::Super | game::EraAct::Ultra | game::EraAct::VTrigger))
                 && !view.foe.active;
             let approaching = matches!(at.act, Act::Reach { .. } | Act::Do(Choice::Approach))
@@ -3224,6 +3229,33 @@ let worked = self.plan_worked.get(index).copied().unwrap_or(0);
                     Some(outcome) => outcome,
                     None => return Some(wait),
                 },
+                // The grappler's meaty throw (PS5, `#391`): walked up to
+                // throw range while he is down, thrown as he rises.
+                (Act::MeatyThrow, false) => {
+                    // When he rises, kept while it waits (nothing is
+                    // pressed yet): once he is seen up the knockdown's
+                    // length is no longer read.
+                    if let Some(rise) = self.judge.rise_at() {
+                        run.pressed = rise;
+                    }
+                    if step + game::MEATY_THROW_LEAD < run.pressed + game::THROW_AFTER_RISE {
+                        return Some(self.close_in(run, step, view, game::THROW_SPACE, None, ctx));
+                    }
+                    self.game = Some(run);
+                    if !self.ready(step, view, stronger) {
+                        return Some(wait);
+                    }
+                    // His centre as seen from its own as felt: within the
+                    // game's throw range, or the moment is lost.
+                    if self.felt(step, view).dist() > game::THROW_REACH {
+                        Outcome::Nothing
+                    } else {
+                        run.acted = true;
+                        run.pressed = step;
+                        self.game = Some(run);
+                        return Some(self.plan_for(Choice::Throw, step, view, ctx, false));
+                    }
+                }
                 (Act::GuardRise, false) => {
                     let close = self.reach[0][1] - 4;
                     let rise = self.judge.rise_at();
@@ -7420,9 +7452,10 @@ mod tests {
 
     /// A style's throw number weights command-throw plans as it does plain
     /// throw plans: the one classification its mixing reads
-    /// ([`mix::throws`]). GRAPPLER's own numbers are HOME's until PS5 to
-    /// PS7 set them, so this GRAPPLER has its throw number raised as they
-    /// will; HOME weights nothing.
+    /// ([`mix::throws`]). The style here is HOME's numbers with its throw
+    /// number at 160 and GRAPPLER's focus, as GRAPPLER was before PS5; its
+    /// play style stays HOME, so none of GRAPPLER's own plans is weighed.
+    /// HOME weights nothing.
     #[test]
     fn a_style_that_throws_more_takes_its_command_throw_plans_more() {
         let sf2 = |fighter: TournamentFighter, grappler: bool| {
@@ -7438,8 +7471,11 @@ mod tests {
             c.stronger = true;
             let mut c = c.for_stronger();
             if grappler {
-                c.style_numbers = StyleNumbers::of(PlayStyle::Grappler);
-                c.style_numbers.throw = 160;
+                // HOME's numbers with GRAPPLER's focus and a throw number
+                // of 160: the throw number alone, as before PS5 gave
+                // GRAPPLER the rest of its numbers.
+                let focus = StyleNumbers::of(PlayStyle::Grappler).focus;
+                c.style_numbers = StyleNumbers { throw: 160, focus, ..StyleNumbers::of(PlayStyle::Home) };
             }
             c
         };

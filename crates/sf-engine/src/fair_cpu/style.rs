@@ -35,8 +35,21 @@
 //! stronger play's choices, and the random numbers it draws, are those it
 //! made before styles. Until each fighter's home style is wired (PS8,
 //! `#394`, from `home-styles.json`) HOME plays as the stronger play did.
-//! The five other styles have their default focus and HOME's numbers until
-//! PS5 to PS7 give them their own.
+//! ZONING, FOOTSIES and TURTLE have their default focus and HOME's numbers
+//! until PS6 and PS7 give them their own.
+//!
+//! **RUSHDOWN and GRAPPLER** (PS5, `#391`) have their own numbers, picked
+//! by PS5 from measured spars, a start until the tuner (CA6, `#375`) sets
+//! them:
+//! RUSHDOWN fights 30 pixels closer, walks in more, waits half as much and
+//! takes twice the pressure; GRAPPLER fights as close, walks in a little
+//! more, risks and fires a little less, throws 70% more and presses 60%
+//! more. Where those weights over the shared game plans cannot make a style
+//! show, it weighs a few plans of its own beside them
+//! ([`super::game::STYLE_PLANS`]): RUSHDOWN's pressure that keeps going
+//! after a guard, GRAPPLER's walk-up, tick and meaty throws. A style's own
+//! plan that walks in or attacks is weighed by its aggression too
+//! ([`StyleNumbers::own_plan_bonus`]). HOME weighs none of them.
 //!
 //! **A fighter's own adjustments** to a style sit in [`ADJUSTMENTS`], one
 //! row per knob changed, for where tuning needs one (Birdie's zoning, say).
@@ -194,20 +207,20 @@ const WALK_IN: Option<Focus> = Some(Focus::WalkIn);
 styles! {
     //                                  HOME  RUSH  ZONE  FOOT  TURT  GRAP
     /// Pixels it holds off from where its level fights (negative: closer).
-    range (Range): i16 =              [   0,    0,    0,    0,    0,    0] in -60..=60;
+    range (Range): i16 =              [   0,  -30,    0,    0,    0,  -30] in -60..=60;
     /// Percent: walking in, against walking back and holding ground.
-    aggression (Aggression): u16 =    [ 100,  100,  100,  100,  100,  100] in 0..=200;
+    aggression (Aggression): u16 =    [ 100,  150,  100,  100,  100,  130] in 0..=200;
     /// Percent: jump-ins and advancing specials, against guarding before
     /// it sees anything.
-    risk (Risk): u16 =                [ 100,  100,  100,  100,  100,  100] in 0..=200;
+    risk (Risk): u16 =                [ 100,  100,  100,  100,  100,   80] in 0..=200;
     /// Percent: its projectiles.
-    projectile (Projectile): u16 =    [ 100,  100,  100,  100,  100,  100] in 0..=200;
+    projectile (Projectile): u16 =    [ 100,  100,  100,  100,  100,   90] in 0..=200;
     /// Percent: its throws.
-    throw (Throw): u16 =              [ 100,  100,  100,  100,  100,  100] in 0..=200;
+    throw (Throw): u16 =              [ 100,  100,  100,  100,  100,  170] in 0..=200;
     /// Percent: waiting, and its anti-air answers.
-    patience (Patience): u16 =        [ 100,  100,  100,  100,  100,  100] in 0..=200;
+    patience (Patience): u16 =        [ 100,   50,  100,  100,  100,  100] in 0..=200;
     /// Percent: staying on him after a guarded attack.
-    pressure (Pressure): u16 =        [ 100,  100,  100,  100,  100,  100] in 0..=200;
+    pressure (Pressure): u16 =        [ 100,  200,  100,  100,  100,  160] in 0..=200;
     /// What it watches for when no game plan step names a focus.
     focus (Focus): Option<Focus> =    [None, ATTACK, JUMP, WHIFF, JUMP, WALK_IN] in 0..=6;
     /// Percent of a style number above 100 that adds one point to a game
@@ -233,7 +246,7 @@ impl StyleKnobName {
     }
 }
 
-/// Every fighter's own adjustments. None yet: PS5 to PS7 and the tuner
+/// Every fighter's own adjustments. None yet: PS6, PS7 and the tuner
 /// (CA6, `#375`) add them.
 pub const ADJUSTMENTS: &[Adjustment] = &[];
 
@@ -331,6 +344,22 @@ impl StyleNumbers {
             bonus += lean(self.risk);
         }
         bonus
+    }
+
+    /// What this style adds to one of its own game plans' score (PS5,
+    /// `#391`; [`super::game::STYLE_PLANS`]), beside [`Self::plan_bonus`]:
+    /// for a plan that starts by walking in or attacking, a point for each
+    /// `plan_swing` percent its aggression is above 100 (and one taken
+    /// away below), so a round posture that protects a lead calls its
+    /// rush off. The shared plans never take this: HOME, which has no
+    /// plans of its own, plays as before.
+    pub(super) fn own_plan_bonus(&self, plan: &GamePlan) -> i32 {
+        let swing = i32::from(self.plan_swing.max(1));
+        if plan.steps.first().is_some_and(|step| step.act.commits()) {
+            (i32::from(self.aggression) - 100) / swing
+        } else {
+            0
+        }
     }
 
     /// The percent its mixing at a guessing point tilts an option of

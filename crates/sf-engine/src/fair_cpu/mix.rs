@@ -144,7 +144,7 @@ pub(super) fn choice_kind(choice: Choice) -> MixKind {
 /// A game plan's step that throws: a throw, or a command throw. Its mixing
 /// and its play style's throw number read throws alike.
 pub(super) fn throws(act: Act) -> bool {
-    matches!(act, Act::Do(Choice::Throw) | Act::Tool(Tool::CommandThrow))
+    matches!(act, Act::Do(Choice::Throw) | Act::Tool(Tool::CommandThrow) | Act::MeatyThrow)
 }
 
 /// The kind of a game plan: that of its first step that strikes, throws
@@ -154,6 +154,7 @@ pub(super) fn plan_kind(plan: &GamePlan) -> MixKind {
     for step in plan.steps {
         match step.act {
             Act::GuardRise => return MixKind::Hold,
+            Act::MeatyThrow => return MixKind::Throw,
             act if throws(act) => return MixKind::Throw,
             Act::Do(choice) => {
                 let kind = choice_kind(choice);
