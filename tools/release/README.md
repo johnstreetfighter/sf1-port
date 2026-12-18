@@ -51,7 +51,7 @@ rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File tools/release/pack
 
 The packager reads locked Cargo metadata and copies `sf-game.exe`, the complete
 shader tree, the playable art, voice, and character music packs, the source README/notices,
-dependency license texts, `Cargo.lock`, launch instructions and source/build
+dependency license texts, `Cargo.lock`, `recomplauncher.json`, launch instructions and source/build
 identity. It produces a Windows x86_64 ZIP
 and its SHA-256 sidecar. It rejects a tracked dirty source tree or a checkout that
 does not equal the requested tag. For v1.1.0 onward it also runs the executable's
@@ -123,7 +123,7 @@ python3 tools/release/verify-linux-package.py /path/to/release-packages/sf1-port
 The packager applies the Windows packager's rules to the same tagged source:
 `sf-game`, the complete shader tree, the three playable packs from their
 manifests, the README and notices, dependency license texts for the Linux
-dependency set, `Cargo.lock`, `QUICKSTART.txt` and `BUILD.txt`. The archive is
+dependency set, `Cargo.lock`, `recomplauncher.json`, `QUICKSTART.txt` and `BUILD.txt`. The archive is
 `sf1-port-vX.Y.Z-linux-x86_64.tar.gz`, with root ownership, fixed modes and
 sorted members, and `sf-game` marked executable. Its `QUICKSTART.txt` carries
 the Steam Deck steps: adding `sf-game` as a non-Steam game in Desktop Mode,
