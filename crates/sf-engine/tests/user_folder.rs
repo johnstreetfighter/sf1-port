@@ -59,3 +59,28 @@ fn a_platform_with_nothing_set_uses_the_working_folder() {
         assert_eq!(resolve(platform, with(&[])), PathBuf::from(".").join("sf1-port"));
     }
 }
+
+#[test]
+fn recomplauncher_data_is_the_folder_itself_on_both_platforms() {
+    let folder = resolve(
+        Platform::Windows,
+        with(&[("RECOMPLAUNCHER_DATA", r"D:\Games\sf1-port\recompdata"), ("APPDATA", r"C:\Roaming")]),
+    );
+    assert_eq!(folder, PathBuf::from(r"D:\Games\sf1-port\recompdata"));
+    let folder = resolve(
+        Platform::Unix,
+        with(&[("RECOMPLAUNCHER_DATA", "/home/deck/Games/sf1-port/recompdata"), ("XDG_DATA_HOME", "/mnt/saves"), ("HOME", "/home/deck")]),
+    );
+    assert_eq!(folder, PathBuf::from("/home/deck/Games/sf1-port/recompdata"));
+}
+
+#[test]
+fn an_unset_or_empty_recomplauncher_data_keeps_the_usual_folder() {
+    let windows = PathBuf::from(r"C:\Roaming").join("sf1-port");
+    let linux = PathBuf::from("/home/deck").join(".local").join("share").join("sf1-port");
+    for launcher in [&[][..], &[("RECOMPLAUNCHER_DATA", "")][..]] {
+        let vars = |more: (&'static str, &'static str)| [launcher, &[more][..]].concat();
+        assert_eq!(resolve(Platform::Windows, with(&vars(("APPDATA", r"C:\Roaming")))), windows, "{launcher:?}");
+        assert_eq!(resolve(Platform::Unix, with(&vars(("HOME", "/home/deck")))), linux, "{launcher:?}");
+    }
+}

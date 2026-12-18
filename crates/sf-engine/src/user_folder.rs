@@ -4,6 +4,10 @@
 //! - Windows: `%APPDATA%\sf1-port`.
 //! - Linux and other Unix hosts: `$XDG_DATA_HOME/sf1-port`, which is
 //!   `~/.local/share/sf1-port` unless the desktop names another data home.
+//! - Started by RecompLauncher, on either: the folder `RECOMPLAUNCHER_DATA`
+//!   names, its `recompdata` folder inside the game's folder, so the
+//!   launcher moves, backs up and removes it with the game. Unset or empty,
+//!   the rules above apply.
 //!
 //! A package update replaces the files beside the executable and leaves this
 //! folder alone. With none of the variables set the folder is `sf1-port` in
@@ -14,6 +18,9 @@ use std::path::PathBuf;
 
 /// The folder's name inside the platform's per-user base.
 pub const FOLDER: &str = "sf1-port";
+
+/// The variable RecompLauncher sets to the game's data folder.
+pub const LAUNCHER_DATA: &str = "RECOMPLAUNCHER_DATA";
 
 /// Which rule finds the per-user base.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -42,6 +49,9 @@ pub fn app_dir() -> PathBuf {
 /// through `var`.
 pub fn resolve(platform: Platform, var: impl Fn(&str) -> Option<OsString>) -> PathBuf {
     let set = |name: &str| var(name).filter(|value| !value.is_empty()).map(PathBuf::from);
+    if let Some(folder) = set(LAUNCHER_DATA) {
+        return folder;
+    }
     let base = match platform {
         Platform::Windows => set("APPDATA"),
         // The XDG base directory specification: a relative path is invalid
