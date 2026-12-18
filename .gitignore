@@ -11,6 +11,9 @@ __pycache__/
 # MAME distribution, ROMs, and data-bearing captures stay local.
 /tools/reference/local/
 
+# Raw NB3 candidate sheets, ROM-ruler composites, and scratch art touchups stay local.
+/art/.work/
+
 # Rust build output.
 /target/
 

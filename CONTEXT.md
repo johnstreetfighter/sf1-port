@@ -413,8 +413,8 @@ A pose rebuilt at launch from a fighter's own ROM tiles, reused or pieced togeth
 _Avoid_: kitbash, edit
 
 **Art pack**:
-The local folder of generated poses, kept beside the ROM set and never in the public repository.
-_Avoid_: asset pack, mod
+The git-tracked `assets/sf1-port-art` directory of final packed indexed PNGs (`<fighter>/<pose>.png`, `<fighter>/vs-bust.png`, `title/<piece>.png`, and `stages/<slug>-fg.png` / `-bg.png`) verified by `manifest.json` CRC-32s. Raw NB3 candidate JPEGs, ROM-ruler composites, and scratch touchups stay local in gitignored `/art/.work/` (ADR-0036).
+_Avoid_: asset pack, mod, external-only pack
 
 **Derived pose**:
 A pose in the art pack made from another fighter's approved generated pose, recoloured and fixed by hand, with no new generation, as Ken's throw is made from Ryu's.
@@ -433,8 +433,24 @@ The per-fighter list of moves and their poses that the SF1+ project builds its m
 _Avoid_: sprite sheet, atlas
 
 **Extended sprite bank**:
-The tiles above the ROM's own sprite tiles, loaded only in overhaul modes, where recipes and the art pack's poses live.
+The shared tiles above the ROM's own sprite tiles (`0x3800..=0xffff`), loaded only in overhaul modes, where tournament-fighter recipes live alongside per-fighter sprite art overrides (ADR-0007, ADR-0036).
 _Avoid_: expansion ROM
+
+**Sprite art override**:
+A per-fighter sparse `16x16` `4bpp` tile map and extended `xRGB_444` palette slot above `ALT_PALETTE_BASE = 1024` bound to an `objectram` entry range in `render.rs`, letting each bonus challenger (or mid-round form swap such as Zeku's *Tenpo Kari*) keep a private tile address space without sharing the global `u16` extended sprite bank or 16-row hardware sprite palette RAM (ADR-0036).
+_Avoid_: compositor overlay, global sprite bank slice
+
+**Overlay layer**:
+The optional second `15`-pen `4bpp` `SpriteArt` layer (`indices 16..=30` in a pose's single indexed PNG, generally holding `Cloth`, `Trim`, `Wraps`, and props over `layer 0`'s `#000000` ink, `Skin`, and `Hair`) drawn immediately over the same `<= 24`-entry `objectram` pose grid in `render.rs` at hardware Z-order (ADR-0036).
+_Avoid_: second `objectram` grid, post-text HUD sprite
+
+**Stature bucket**:
+One of four 1987 standing-height tiers (`86..91px` compact/kung-fu, `92..96px` standard martial artist, `98..110px` heavyweight/powerhouse, `116..126px` giant) assigned from a fighter's 1987-era canon body build (`5.8` to `6.1` heads tall) so NB3 reference sheets use only matching 1987 ROM rulers (ADR-0036).
+_Avoid_: SF2 clone stature, mixed-height ruler sheet
+
+**Generation ledger**:
+The committed `art/generations/*.json` provenance files mapping every non-ROM asset in `assets/sf1-port-art` (`manifest.json`) to its exact NB3 prompt, tool parameters, stature bucket, and CRC-32 (or ADR-0029 permission credit), checked in CI so raw candidates and unverified art never land (ADR-0036).
+_Avoid_: raw candidate folder, untracked art drop
 
 **Extended data bank**:
 The bosses' move tables in Ryu's format, with their streams and frame records, held above the ROM's program region and read by the translated 1987 player code only in overhaul fights. It has one fixed slot for every roster slot (forty); Arcade's text lives apart from it, in the Arcade text window.
