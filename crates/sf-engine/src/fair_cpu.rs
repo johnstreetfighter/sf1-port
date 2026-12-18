@@ -3729,15 +3729,12 @@ let worked = self.plan_worked.get(index).copied().unwrap_or(0);
             // take some more.
             let lead = match choice {
                 // The stronger play's hands (PS10, `#396`): the answer's
-                // pause, the motion at its level's mean speed (less the
-                // first step a level that buffers holds while it watches),
-                // and the move's start.
-                Choice::Special(_) if stronger => {
-                    let hands = Hands::of(level);
-                    let directions = ctx.kit.anti_air_directions() as u32;
-                    let held = if hands.buffers_anti_air { hands.mean_step_tenths() / 10 } else { 0 };
-                    u32::from(hands.answer_cost) + hands.motion_frames(directions).saturating_sub(held) + 3
-                }
+                // pause, the motion at its level's mean speed, and the
+                // move's start; less the first step a level that buffers
+                // holds while it watches, when it holds one: a first
+                // direction to hold (not a charge's) and a wait to hold it
+                // in.
+                Choice::Special(_) if stronger => self.anti_air_lead(step, view, ctx, if missed { late } else { 0 }),
                 Choice::Special(_) => level.special_cost() as u32 + 10,
                 Choice::Normal { .. } => 7,
                 _ => return Some(self.plan_for(choice, step, view, ctx, true)),
@@ -4370,13 +4367,35 @@ impl FairCpu {
         pads
     }
 
+    /// Frames the stronger play reckons from choosing an anti-air to its
+    /// start, for a jump seen `late` frames late (PS10, `#396`): the
+    /// answer's pause, the motion at its level's mean speed and the move's
+    /// start, less the first step a level that buffers holds while it
+    /// watches, when it holds one: a first direction to hold (not a
+    /// charge's; [`Self::anti_air_first`]) and a wait to hold it in.
+    fn anti_air_lead(&self, step: u32, view: Percept, ctx: &Context, late: u32) -> u32 {
+        let hands = Hands::of(ctx.level);
+        let directions = ctx.kit.anti_air_directions() as u32;
+        let full = u32::from(hands.answer_cost) + hands.motion_frames(directions) + 3;
+        let held = hands.mean_step_tenths() / 10;
+        let holds = hands.buffers_anti_air
+            && held > 0
+            && self.anti_air_first(ctx, !self.felt(step, view).me.facing_left) != 0
+            && ctx.delays.anti_air_wait(full - held, late).is_some_and(|wait| wait > 0);
+        if holds { full - held } else { full }
+    }
+
     /// The first direction of the anti-air the stronger play would enter,
     /// as a stick facing the way it feels its fighter face: what a level
     /// that buffers holds while it watches the jump (PS10, `#396`). None
-    /// for a charge or a move with no step to hold.
+    /// (0) for a charge or a move with no step to hold, or when its two
+    /// anti-airs begin differently: it does not yet know which it will
+    /// enter.
     fn anti_air_first(&self, ctx: &Context, facing_right: bool) -> u16 {
-        let [first, _] = ctx.kit.by_role(Role::AntiAir);
-        match first.and_then(|entry| entry.input.motion.first().copied()) {
+        let first_dir = |entry: Option<MoveEntry>| entry.and_then(|entry| entry.input.motion.first().copied());
+        let [first, second] = ctx.kit.by_role(Role::AntiAir);
+        match first_dir(first) {
+            Some(dir) if second.is_some() && first_dir(second) != Some(dir) => 0,
             Some(dir) if !matches!(dir, Dir::ChargeBack | Dir::ChargeDown | Dir::Jump | Dir::Neutral) => stick(dir, facing_right),
             _ => 0,
         }
@@ -7579,6 +7598,35 @@ mod tests {
         assert!(unlit.acts(), "{unlit:?}");
         assert_eq!(at(&lamp, 200 + delay), at(&lamp, 201), "the lit lamp is not seen before its delay");
         assert!(at(&lamp, 201 + delay).strength > unlit.strength, "then match point acts harder");
+    }
+
+    #[test]
+    fn an_anti_airs_lead_comes_off_only_by_a_step_actually_held() {
+        // PS10 review (`#396`): Very Difficult holds the anti-air's first
+        // direction while it waits, and its reckoning takes that step off;
+        // not for a charge anti-air, which has nothing to hold, nor when
+        // there is no wait to hold it in.
+        let mut c = ctx(Level::VeryHard);
+        c.stronger = true;
+        let view = percept(100, body(360));
+        let cpu = FairCpu::seeded(7);
+        let hands = Hands::of(Level::VeryHard);
+        let full = hands.motion_frames(c.kit.anti_air_directions() as u32) + 3;
+        let step_held = hands.mean_step_tenths() / 10;
+        assert!(step_held > 0);
+        assert_eq!(cpu.anti_air_lead(112, view, &c, 0), full - step_held, "a dragon punch's forward held");
+        assert_eq!(cpu.anti_air_lead(112, view, &c, ANTI_AIR_MEET), full, "no wait left to hold it in");
+        let mut charge = c;
+        let mut entry = c.kit.by_role(Role::AntiAir)[0].expect("Ryu has an anti-air");
+        entry.input.motion = &[Dir::ChargeDown, Dir::Up];
+        *charge.kit.slots(Role::AntiAir).0 = Some(entry);
+        assert_eq!(cpu.anti_air_first(&charge, true), 0);
+        assert_eq!(cpu.anti_air_lead(112, view, &charge, 0), hands.motion_frames(2) + 3, "a charge holds no step");
+        // Below Very Difficult nothing is held.
+        let mut hard = ctx(Level::Hard);
+        hard.stronger = true;
+        let h = Hands::of(Level::Hard);
+        assert_eq!(cpu.anti_air_lead(112, view, &hard, 0), h.motion_frames(hard.kit.anti_air_directions() as u32) + 3);
     }
 
     #[test]
