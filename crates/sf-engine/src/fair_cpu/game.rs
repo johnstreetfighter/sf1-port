@@ -535,11 +535,10 @@ pub(super) const EDGE_WALK: i16 = 8;
 /// [`PLAN_FRAMES`], as a zoner waits out an opponent who keeps away.
 pub(super) const LONG_POKE_WAIT: u32 = 180;
 /// Against an opponent it sees walking in, an [`Act::LongPoke`] presses
-/// farther out than its normal's tip by the ground his walk covers in its
-/// reaction delay (he has walked on since the frame it sees) and in the
-/// frames a long normal takes to start, so it is out as he arrives: a
-/// player reading a walk in presses ahead of it the same way. The start-up
-/// is about eight frames.
+/// farther out than its normal's tip by the ground his walk covers in the
+/// frames a long normal takes to start (about eight), so it is out as he
+/// arrives where it saw him going. Not by its reaction delay too: it still
+/// sees his walk in that late (the maintainer's PS6 ruling; ADR-0026).
 pub(super) const LONG_POKE_STARTUP: u32 = 8;
 
 /// The ground a walk covers in `frames` frames, at [`WALK_SPEED`].

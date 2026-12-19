@@ -3084,14 +3084,14 @@ impl FairCpu {
                     let (crouch, button) = self.longest_normal();
                     let tip = self.reach[usize::from(crouch)][button] - game::REACH_MARGIN;
                     // Its range: the tip, and the ground his walk in covers
-                    // before its poke is out, as it sees him late.
-                    let ahead = game::walked(ctx.delays.reaction + game::LONG_POKE_STARTUP);
+                    // in its poke's start-up. Seen walking in, it presses
+                    // that far ahead of him; it still sees him its reaction
+                    // delay late (ADR-0026).
+                    let ahead = game::walked(game::LONG_POKE_STARTUP);
                     let range = tip + ahead;
-                    // Seen walking in, it presses that far ahead of him.
-                    let walking_in = self.seen(view.frame.saturating_sub(1)).is_some_and(|was| (view.foe.x - was.foe.x) * view.toward() < 0);
                     let felt = self.felt(step, view);
                     let gap = felt.gap();
-                    if gap <= tip + if walking_in { ahead } else { 0 } && !self.judge.coming(view) {
+                    if gap <= tip + if self.foe_walking_in(view) { ahead } else { 0 } && !self.judge.coming(view) {
                         run.acted = true;
                         run.pressed = step;
                         self.game = Some(run);
@@ -3488,6 +3488,12 @@ impl FairCpu {
             _ => false,
         };
         walk && !self.plan.done() && self.plan.pads[usize::from(self.plan.at)] == forward
+    }
+
+    /// `view` shows the opponent walking in: nearer it than on the frame it
+    /// saw before (seen frames only, ADR-0026).
+    fn foe_walking_in(&self, view: Percept) -> bool {
+        self.seen(view.frame.saturating_sub(1)).is_some_and(|was| (view.foe.x - was.foe.x) * view.toward() < 0)
     }
 
     /// `view` shows the opponent in a ground attack, with no projectile
@@ -6449,6 +6455,50 @@ mod tests {
         missed.credit_answer(100 + ANSWER_WATCH + 1, percept(200, body(280)));
         assert_eq!(missed.plan_worked[12], 0, "nothing landed in time");
         assert_eq!(missed.answered_plan, None);
+    }
+
+    /// PS6 review (`#392`, ADR-0026): a long poke pays its reaction delay
+    /// on his walk in. He stands beyond its range, then walks in; its poke
+    /// is pressed no sooner than its reaction delay after the first frame
+    /// he was within the poke's lead of its tip (the ground his walk covers
+    /// in the poke's start-up), and it is pressed.
+    #[test]
+    fn a_long_poke_presses_no_sooner_than_its_reaction_delay_after_his_walk_in() {
+        let c = sf6_ctx(Level::VeryHard).with_play_style(PlayStyle::Zoning);
+        let (place, _) = game::style_plans(PlayStyle::Zoning)
+            .find(|(_, plan)| plan.situation == Situation::NeutralFar && matches!(plan.steps[0].act, game::Act::LongPoke))
+            .expect("ZONING's long poke from afar");
+        let mut cpu = FairCpu::seeded(3);
+        let (crouch, button) = cpu.longest_normal();
+        let tip = cpu.reach[usize::from(crouch)][button] - game::REACH_MARGIN;
+        let lead = game::walked(game::LONG_POKE_STARTUP);
+        // His near edge 10 pixels inside his centre ([`body`]).
+        let gap_at = |x: i16| x - 10 - 300;
+        let walk_from = 60;
+        let start = 300 + 10 + tip + lead + 20;
+        let foe_x = |f: u32| if f < walk_from { start } else { start - 2 * i16::try_from(f - walk_from).unwrap() };
+        let foe = |f: u32| Body { move_id: if f < walk_from { 1 } else { 2 }, ..body(foe_x(f)) };
+        let within = (walk_from..).find(|&f| gap_at(foe_x(f)) <= tip + lead).unwrap();
+        let mut pressed = None;
+        for f in 1..200u32 {
+            if f == walk_from - 10 {
+                cpu.judged.situation = Situation::NeutralFar;
+                cpu.game = Some(game::Running { plan: place, step: 0, acted: false, pressed: 0, began: f, hit: false });
+                cpu.plan = Plan::default();
+            }
+            cpu.observe(percept(f, foe(f)));
+            let pad = cpu.press(f + 1, true, &c);
+            let poked = cpu.last_normal.is_some_and(|n| (n.crouch, n.button) == (crouch, button));
+            if f >= walk_from - 10 && pad & BUTTONS != 0 && poked && pressed.is_none() {
+                pressed = Some(f + 1);
+            }
+        }
+        let pressed = pressed.expect("the long poke is pressed");
+        assert!(
+            pressed >= within + c.delays.reaction,
+            "pressed on {pressed}; he was within its lead on {within}, seen {} frames late",
+            c.delays.reaction
+        );
     }
 
     /// PS5 (`#391`, review): a style's own plan remembers that it worked,
