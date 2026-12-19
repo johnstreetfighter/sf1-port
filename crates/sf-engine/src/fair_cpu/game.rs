@@ -343,6 +343,15 @@ impl Judge {
         (boxed || boxless) && self.foe_attack_grounded && view.foe.attacking() && !view.foe.jumping()
     }
 
+    /// The opponent's ground attack in `view`, the frame last judged, is
+    /// recovering: its box has come and gone (a whiff, or one the CPU met
+    /// or guarded), or it is one [`Judge::recovering_after_meeting`] knows
+    /// met it (PS6 review, `#392`).
+    pub(super) fn recovering(&self, view: Percept) -> bool {
+        let whiffed = self.foe_attack_shown && self.foe_attack_grounded && !view.foe.active && view.foe.attacking() && !view.foe.jumping();
+        whiffed || self.recovering_after_meeting(view)
+    }
+
     /// The edge of the opponent's reach: the farthest his ground attacks
     /// have been seen to reach from where he stood as each began (capped at
     /// [`EDGE_CAP`]), or a guess until one is seen.
@@ -423,6 +432,17 @@ pub(super) enum Act {
     /// and it does not press into one still coming, but it presses into
     /// one's recovery.
     LongPoke,
+    /// Guard and wait for his mistake (PS6 review, `#392`: the turtle's
+    /// wait and punish): crouch-guarding, a frame at a time, until it sees
+    /// his ground attack, whiffed or guarded, recovering within a punish's
+    /// reach ([`Judge::recovering`], through its reaction delay as all it
+    /// sees), then a punish route, or else what its answers punish a whiff
+    /// with, or a crouching jab up close: from its guard too, where an
+    /// answer punishes only a whiff it did not guard ([`super::FairCpu`]'s
+    /// `react`). His attack it guards does not end the plan: its guard
+    /// answers it and the wait goes on. Nothing within [`PUNISH_WAIT`]
+    /// frames of the plan's start, the outcome is `Nothing`.
+    WaitToPunish,
     /// A short walk in, across the edge of his reach, or back out of it:
     /// an opening he may swing at and whiff. Never back out from a
     /// cornered opponent.
@@ -545,9 +565,22 @@ pub(super) const LONG_POKE_STARTUP: u32 = 8;
 pub(super) fn walked(frames: u32) -> i16 {
     i16::try_from(frames).unwrap_or(i16::MAX).saturating_mul(WALK_SPEED)
 }
+
+/// The frames of walk that cover `ground`, rounded up, at least one and at
+/// most [`EDGE_WALK`]: the few frames a walk goes before it looks again
+/// ([`walked`]'s inverse).
+pub(super) fn walk_frames(ground: i16) -> u8 {
+    let frames = (ground.saturating_add(WALK_SPEED - 1) / WALK_SPEED).clamp(1, EDGE_WALK);
+    u8::try_from(frames).unwrap_or(1)
+}
+/// The most frames from its plan's start an [`Act::WaitToPunish`] guards
+/// waiting for his mistake: three seconds, as long as a long poke waits
+/// ([`LONG_POKE_WAIT`]), inside a plan's [`PLAN_FRAMES`].
+pub(super) const PUNISH_WAIT: u32 = LONG_POKE_WAIT;
 /// How far inside a normal's reach, as the CPU knows it, a step that
-/// presses it stands before pressing: a [`Act::Reach`]'s and an
-/// [`Act::LongPoke`]'s margin.
+/// presses it stands before pressing: the margin of an [`Act::Reach`], an
+/// [`Act::LongPoke`], an [`Act::Meaty`], an [`Act::GuardRise`]'s close
+/// stand and an [`Act::WaitToPunish`]'s normal.
 pub(super) const REACH_MARGIN: i16 = 4;
 /// Frames of an [`Act::Step`]: about 12 to 18 pixels at Ryu's walk, across
 /// the edge of his reach and back.
@@ -1375,15 +1408,9 @@ const ZONE_POKE: [Step; 3] = [
     step(Act::Do(Choice::Guard), always(None)),
 ];
 
-/// The turtle waiting for a mistake: a crouching guard held a while, so
-/// what he presses meets it, and his whiff or his guarded attack's recovery
-/// is its turn (its answers punish it, [`super::FairCpu::react`]: the guard
-/// gives way to them).
-const TURTLE_WAIT: [Step; 3] = [
-    step(Act::Do(Choice::Guard), always(Some(1))),
-    step(Act::Do(Choice::Guard), always(Some(2))),
-    step(Act::Do(Choice::Guard), always(None)),
-];
+/// The turtle waiting for a mistake: guard until his ground attack is seen
+/// to whiff or is guarded, then punish its recovery (PS6 review).
+const TURTLE_PUNISH: [Step; 1] = [step(Act::WaitToPunish, always(None))];
 
 /// A play style's own game plan: its name, the style that takes it, and
 /// the plan.
@@ -1405,8 +1432,9 @@ const fn style_plan(name: &'static str, style: super::PlayStyle, situation: Situ
 pub(super) const STYLE_PLAN_BASE: u8 = 128;
 
 /// The most plans of their own the styles have together, and so the
-/// records of what worked kept for them, with room for FOOTSIES (PS7)
-/// beside the five styles built so far.
+/// records of what worked kept for them: 20 are taken, and the 4 left are
+/// kept for FOOTSIES (PS7, `#393`), should it need plans of its own, so the
+/// saved layout (`FairCpu.v14`) need not change again for them.
 pub const STYLE_PLAN_SLOTS: usize = 24;
 
 /// A place a followed plan is kept at, read: one of its fighter's table or
@@ -1467,9 +1495,10 @@ pub(super) const STYLE_PLANS: [StylePlan; 20] = {
         style_plan("long poke", Zoning, Situation::NeutralClose, 60, ANY, &ZONE_POKE, Lean::None, Level::Easy),
         style_plan("hold range", Zoning, Situation::NeutralClose, 68, ANY, &ZONE_HOLD, Lean::None, Level::Easy),
         style_plan("long poke far", Zoning, Situation::NeutralFar, 66, ANY, &ZONE_POKE, Lean::None, Level::Easy),
-        // TURTLE: wait in its guard for his mistake, close in and far off.
-        style_plan("wait close", Turtle, Situation::NeutralClose, 64, ANY, &TURTLE_WAIT, Lean::None, Level::Easy),
-        style_plan("wait far", Turtle, Situation::NeutralFar, 70, ANY, &TURTLE_WAIT, Lean::None, Level::Easy),
+        // TURTLE: wait in its guard for his mistake and punish it, close in
+        // and far off.
+        style_plan("wait to punish close", Turtle, Situation::NeutralClose, 64, ANY, &TURTLE_PUNISH, Lean::None, Level::Easy),
+        style_plan("wait to punish far", Turtle, Situation::NeutralFar, 70, ANY, &TURTLE_PUNISH, Lean::None, Level::Easy),
     ]
 };
 const _: () = assert!(STYLE_PLANS.len() <= STYLE_PLAN_SLOTS && STYLE_PLAN_SLOTS <= (u8::MAX - STYLE_PLAN_BASE) as usize);

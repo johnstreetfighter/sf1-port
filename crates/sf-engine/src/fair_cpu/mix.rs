@@ -156,7 +156,7 @@ pub(super) fn plan_kind(plan: &GamePlan) -> MixKind {
             return MixKind::Throw;
         }
         match step.act {
-            Act::GuardRise => return MixKind::Hold,
+            Act::GuardRise | Act::WaitToPunish => return MixKind::Hold,
             Act::Do(choice) => {
                 let kind = choice_kind(choice);
                 if kind != MixKind::Hold {

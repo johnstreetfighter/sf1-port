@@ -59,8 +59,8 @@
 //! ([`super::game::Act::LongPoke`]), which is how Birdie, with no
 //! projectile, zones. TURTLE walks in well under half as much, risks half
 //! as much, waits 60% more and presses half as much, and its own plans
-//! guard: its punishes are the answers it already has to a whiffed or
-//! guarded attack, which it is in place for more often.
+//! guard until it sees his ground attack whiff or be guarded, then punish
+//! its recovery ([`super::game::Act::WaitToPunish`], the PS6 review's).
 //!
 //! **A fighter's own adjustments** to a style sit in [`ADJUSTMENTS`], one
 //! row per knob changed, for where tuning needs one: Birdie's zoning holds

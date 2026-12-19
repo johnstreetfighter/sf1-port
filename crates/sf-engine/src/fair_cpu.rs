@@ -2402,10 +2402,13 @@ impl FairCpu {
                     // A threat it answers ends the game plan it was following;
                     // an anti-air that lands is the plan's win.
                     let anti_air = matches!(plan.kind, PlanKind::Await { .. });
+                    // A guard while it waits to punish is the wait's own:
+                    // the plan goes on through it (PS6 review, `#392`).
+                    let waits_on = matches!(plan.kind, PlanKind::Guard { .. }) && self.waiting_to_punish(ctx);
                     self.plan = plan;
                     if anti_air {
                         self.answer_ends_game_plan(step);
-                    } else {
+                    } else if !waits_on {
                         self.end_game_plan();
                     }
                     answered = true;
@@ -2423,6 +2426,12 @@ impl FairCpu {
         if self.route.is_some() {
             // An answer that is a route: a punish.
             return self.next_route_pad(step, view, ctx);
+        }
+        // Waiting to punish, its guard ends as it sees his attack recover
+        // and its own blockstun is over: the wait takes its turn at once
+        // (PS6 review, `#392`).
+        if matches!(self.plan.kind, PlanKind::Guard { .. }) && self.waiting_to_punish(ctx) && self.judge.recovering(view) && !ctx.own_blockstun {
+            self.plan = Plan::default();
         }
         if self.plan.done() {
             if let Some(plan) = self.follow_game_plan(step, view, ctx) {
@@ -2766,9 +2775,48 @@ impl FairCpu {
     /// Its normal that reaches farthest, as far as it knows (standing
     /// before crouching, the lighter button first, where two reach alike).
     fn longest_normal(&self) -> (bool, usize) {
-        let normals = [false, true].into_iter().flat_map(|crouch| (0..6).map(move |button| (crouch, button)));
-        normals.fold((false, 0), |best, (crouch, button)| {
-            if self.reach[usize::from(crouch)][button] > self.reach[usize::from(best.0)][best.1] { (crouch, button) } else { best }
+        let normals = self.reach.iter().zip([false, true]).flat_map(|(row, crouch)| row.iter().enumerate().map(move |(button, &reach)| (reach, crouch, button)));
+        let (_, crouch, button) = normals.fold((i16::MIN, false, 0), |best, normal| if normal.0 > best.0 { normal } else { best });
+        (crouch, button)
+    }
+
+    /// How far off a whiff is punished: its heavy punch's or heavy kick's
+    /// reach, whichever is longer, and the level's slack.
+    fn whiff_punish_reach(&self, t: &Tuning) -> i16 {
+        self.reach[0][2].max(self.reach[0][5]) + t.whiff_slack
+    }
+
+    /// What it punishes a whiff with, from where `view` shows him: a
+    /// cancel, a combo, its anti-air special or a heavy normal.
+    fn whiff_punish(&mut self, view: Percept, ctx: &Context) -> Choice {
+        let t = &ctx.tune;
+        let cancel_role = if ctx.kit.cancels_with(Role::AntiAir) {
+            Some(Role::AntiAir)
+        } else if ctx.kit.cancels_with(Role::Advance) {
+            Some(Role::Advance)
+        } else if ctx.kit.cancels_with(Role::Projectile) && !view.my_shot {
+            Some(Role::Projectile)
+        } else {
+            None
+        };
+        if let Some(role) = cancel_role.filter(|_| ctx.cancels && view.gap() <= self.reach[1][3] && self.rng.chance(t.specials as u32)) {
+            Choice::Cancel { crouch: true, button: 3, role }
+        } else if ctx.true_combos && view.gap() <= t.punish_combo_gap && self.rng.chance(t.punish_combo) {
+            Choice::Combo
+        } else if ctx.kit.anti_air.is_some() && view.gap() < t.punish_anti_air_gap && self.rng.chance(t.specials as u32) {
+            Choice::Special(Role::AntiAir)
+        } else {
+            let button = if self.reach[0][5] >= view.gap() && self.rng.chance(t.punish_kick) { 5 } else { 2 };
+            Choice::Normal { crouch: false, button }
+        }
+    }
+
+    /// It is following a game plan's wait to punish (PS6 review).
+    fn waiting_to_punish(&self, ctx: &Context) -> bool {
+        self.game.is_some_and(|run| {
+            game::plan_at(ctx.kit.fighter, ctx.family, run.plan)
+                .and_then(|plan| plan.steps.get(usize::from(run.step)))
+                .is_some_and(|step| matches!(step.act, game::Act::WaitToPunish) && !run.acted)
         })
     }
 
@@ -3035,7 +3083,7 @@ impl FairCpu {
                         Outcome::Nothing
                     } else {
                         // A few frames at a time, looking again after each.
-                        let frames = ((off.abs() + 1) / 2).clamp(1, game::EDGE_WALK) as u32;
+                        let frames = u32::from(game::walk_frames(off.abs()));
                         if !acted {
                             run.pressed = step;
                         }
@@ -3083,12 +3131,14 @@ impl FairCpu {
                     }
                     let (crouch, button) = self.longest_normal();
                     let tip = self.reach[usize::from(crouch)][button] - game::REACH_MARGIN;
-                    // Its range: the tip, and the ground his walk in covers
-                    // in its poke's start-up. Seen walking in, it presses
-                    // that far ahead of him; it still sees him its reaction
-                    // delay late (ADR-0026).
+                    // Seen walking in, it presses ahead of him by the ground
+                    // his walk covers in its poke's start-up; it still sees
+                    // him its reaction delay late (ADR-0026). It holds its
+                    // range that much farther out again, and by the ground
+                    // his walk covers in that delay, so his walk in is seen
+                    // before he is at its tip.
                     let ahead = game::walked(game::LONG_POKE_STARTUP);
-                    let range = tip + ahead;
+                    let range = tip + ahead + game::walked(ctx.delays.reaction);
                     let felt = self.felt(step, view);
                     let gap = felt.gap();
                     if gap <= tip + if self.foe_walking_in(view) { ahead } else { 0 } && !self.judge.coming(view) {
@@ -3101,12 +3151,58 @@ impl FairCpu {
                         Outcome::Nothing
                     } else if gap > range + game::EDGE_NEAR && !self.judge.coming(view) {
                         // Out past its range (by more than an edge's near):
-                        // a few frames in, looking again, at two pixels a
-                        // frame as a reach's walk is reckoned.
-                        let frames = u32::from(((gap - range + 1) / 2).clamp(1, game::EDGE_WALK).unsigned_abs());
+                        // a few frames in, looking again.
+                        let frames = u32::from(game::walk_frames(gap - range));
                         return Some(walk(true, felt, frames));
                     } else {
                         return Some(wait);
+                    }
+                }
+                // The turtle's wait and punish (PS6 review, `#392`): guard
+                // until it sees his ground attack recovering in reach, then
+                // punish it.
+                (Act::WaitToPunish, false) => {
+                    self.game = Some(run);
+                    let felt = self.felt(step, view);
+                    let me = if stronger && ctx.baseline_rules() { felt.me } else { view.me };
+                    // Its turn: his ground attack seen recovering, its own
+                    // fighter out of blockstun and free or guarding.
+                    let open = self.judge.recovering(view)
+                        && !ctx.own_blockstun
+                        && (me.free() || me.guarding())
+                        && !view.me.attacking()
+                        && self.settled(step, view, stronger);
+                    // A punish route first; else what it punishes a whiff
+                    // with from its guard (where an answer punishes only a
+                    // whiff it did not guard), or a crouching jab up close,
+                    // at the level's quality, as its answers do.
+                    if open && view.gap() <= self.longest_reach() + 2 * i16::from(game::PUNISH_WALK) && self.rng.chance(ctx.tune.quality) {
+                        use crate::route_book::Reach;
+                        let choice = if self.take_route(ctx, felt, &[Reach::Punish, Reach::Ground], game::PUNISH_WALK) {
+                            None
+                        } else if view.gap() <= self.whiff_punish_reach(&ctx.tune) {
+                            Some(self.whiff_punish(view, ctx))
+                        } else if view.gap() <= self.reach[1][0] + ctx.tune.jab_slack {
+                            Some(Choice::Normal { crouch: true, button: 0 })
+                        } else {
+                            None
+                        };
+                        if self.route.is_some() || choice.is_some() {
+                            run.acted = true;
+                            run.pressed = step;
+                            self.game = Some(run);
+                            return Some(match choice {
+                                Some(choice) => self.plan_for(choice, step, view, ctx, true),
+                                None => Plan::default(),
+                            });
+                        }
+                    }
+                    if step > run.began + game::PUNISH_WAIT {
+                        Outcome::Nothing
+                    } else {
+                        // A frame of crouching guard, looking again.
+                        let back = if view.toward() > 0 { LEFT } else { RIGHT };
+                        return Some(Plan::of(PlanKind::Walk, &[back | DOWN]));
                     }
                 }
                 (Act::Rush, false) => {
@@ -3134,7 +3230,7 @@ impl FairCpu {
                         // fighter's can cover more (Ryu's SF6 one about 2.7),
                         // so one walk the whole way in overshot the normal's
                         // reach into the opponent's (SC13, `#205`).
-                        let frames = ((gap - reach + 1) / 2).clamp(1, game::EDGE_WALK) as usize;
+                        let frames = usize::from(game::walk_frames(gap - reach));
                         let toward = if stronger && ctx.baseline_rules() { felt.toward() } else { view.toward() };
                         let forward = if toward > 0 { RIGHT } else { LEFT };
                         if !acted {
@@ -3204,7 +3300,7 @@ impl FairCpu {
                             if step > run.began + game::EDGE_FRAMES {
                                 break;
                             }
-                            let frames = ((felt.dist() - range + 1) / 2).clamp(1, game::EDGE_WALK) as usize;
+                            let frames = usize::from(game::walk_frames(felt.dist() - range));
                             let forward = if view.toward() > 0 { RIGHT } else { LEFT };
                             return Some(Plan::of(PlanKind::Walk, &[forward; PLAN_CAP][..frames]));
                         }
@@ -3274,7 +3370,7 @@ impl FairCpu {
                     // While he is down it walks in; pressed `MEATY_LEAD`
                     // frames before he is expected to be free, or at once
                     // if he is already up.
-                    let reach = self.reach[usize::from(crouch)][button] - 4;
+                    let reach = self.reach[usize::from(crouch)][button] - game::REACH_MARGIN;
                     if let Some(rise) = self.judge.rise_at() {
                         if step + game::MEATY_LEAD < rise {
                             // In the SF2 era style it shimmies at the edge
@@ -3340,7 +3436,7 @@ impl FairCpu {
                     }
                 }
                 (Act::GuardRise, false) => {
-                    let close = self.reach[0][1] - 4;
+                    let close = self.reach[0][1] - game::REACH_MARGIN;
                     let rise = self.judge.rise_at();
                     if let Some(rise) = rise {
                         if step + game::GUARD_LEAD < rise {
@@ -3356,7 +3452,13 @@ impl FairCpu {
                     // walk back. It rises to meet an attack that needs it.
                     return Some(Plan::guard(true, frames));
                 }
-                (Act::Route(_), true) => match self.route_outcome {
+                (Act::WaitToPunish, true) if self.route.is_none() && self.route_outcome.is_none() => {
+                    match self.attack_outcome(run, view, self.longest_reach(), ctx) {
+                        Some(outcome) => outcome,
+                        None => return Some(wait),
+                    }
+                }
+                (Act::Route(_) | Act::WaitToPunish, true) => match self.route_outcome {
                     // Its last attack can still be out as its pads end: what
                     // it meets is seen before the plan goes on.
                     Some(Outcome::Whiff) if view.foe.reacting() => {
@@ -3970,34 +4072,11 @@ impl FairCpu {
                 return Some(self.plan_for(Choice::Normal { crouch: true, button: 0 }, step, view, ctx, true));
             }
         }
-        if whiffed && punish_unlocked && punish_me.free() && self.settled(step, view, stronger) {
-            let reach = self.reach[0][2].max(self.reach[0][5]) + t.whiff_slack;
-            if view.gap() <= reach && self.rng.chance(t.quality) {
-                let cancel_role = if ctx.kit.cancels_with(Role::AntiAir) {
-                    Some(Role::AntiAir)
-                } else if ctx.kit.cancels_with(Role::Advance) {
-                    Some(Role::Advance)
-                } else if ctx.kit.cancels_with(Role::Projectile) && !view.my_shot {
-                    Some(Role::Projectile)
-                } else {
-                    None
-                };
-                let choice = if ctx.cancels
-                    && view.gap() <= self.reach[1][3]
-                    && cancel_role.is_some()
-                    && self.rng.chance(t.specials as u32)
-                {
-                    Choice::Cancel { crouch: true, button: 3, role: cancel_role.unwrap() }
-                } else if ctx.true_combos && view.gap() <= t.punish_combo_gap && self.rng.chance(t.punish_combo) {
-                    Choice::Combo
-                } else if ctx.kit.anti_air.is_some() && view.gap() < t.punish_anti_air_gap && self.rng.chance(t.specials as u32) {
-                    Choice::Special(Role::AntiAir)
-                } else {
-                    let button = if self.reach[0][5] >= view.gap() && self.rng.chance(t.punish_kick) { 5 } else { 2 };
-                    Choice::Normal { crouch: false, button }
-                };
-                return Some(self.plan_for(choice, step, view, ctx, true));
-            }
+        if whiffed && punish_unlocked && punish_me.free() && self.settled(step, view, stronger)
+            && view.gap() <= self.whiff_punish_reach(t) && self.rng.chance(t.quality)
+        {
+            let choice = self.whiff_punish(view, ctx);
+            return Some(self.plan_for(choice, step, view, ctx, true));
         }
         // Under throws (SP19, SP22): an opponent walking into throw range is
         // met with a crouching guard that delays a throw tech.
