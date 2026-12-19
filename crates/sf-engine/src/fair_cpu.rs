@@ -6716,12 +6716,14 @@ mod tests {
     /// past the tip of its longest normal, swing an attack whose box falls
     /// short of it; its first press is a punish (its plan's or its
     /// answer's), no sooner than its reaction delay after the first frame
-    /// of his recovery (his box gone). Under the classic rules: in the SF6
-    /// era style its kit's Drive Parry meets the attack itself first, as it
-    /// is seen, which is a guard, not a punish.
+    /// of his recovery (his box gone), and its long poke was never due. The
+    /// stronger play (whose judge sees the whiff) under the classic rules:
+    /// in the SF6 era style its kit's Drive Parry meets the attack itself
+    /// first, as it is seen, which is a guard, not a punish.
     #[test]
     fn a_footsie_punishes_a_whiff_no_sooner_than_its_reaction_delay_after_it_shows() {
-        let c = ctx(Level::VeryHard).with_play_style(PlayStyle::Footsies);
+        let mut c = ctx(Level::VeryHard).with_play_style(PlayStyle::Footsies);
+        c.stronger = true;
         let (place, _) = game::style_plans(PlayStyle::Footsies)
             .find(|(_, plan)| plan.situation == Situation::NeutralClose && matches!(plan.steps[0].act, game::Act::Footsie))
             .expect("FOOTSIES' footsie close in");
@@ -6753,15 +6755,118 @@ mod tests {
             }
             cpu.observe(percept(f, foe(f)));
             let pad = cpu.press(f + 1, true, &c);
+            // He stands past its long poke's tip, still: the poke is never
+            // due, so what it presses is a punish.
+            let view = cpu.last_view;
+            assert_eq!(cpu.long_poke_due(view, cpu.felt(f + 1, view)), None, "its long poke is not due on {}", f + 1);
             if f >= 40 && pad & BUTTONS != 0 && pressed.is_none() {
                 pressed = Some(f + 1);
-                assert!(cpu.last_normal.is_some() || cpu.route.is_some(), "its first press is a punish: {:?}", cpu.plan);
+                assert_eq!(cpu.judged.situation, Situation::OpponentWhiffed, "its first press is on his whiff: {:?}", cpu.plan);
             }
         }
         let pressed = pressed.expect("the whiff is punished");
         assert!(
             pressed >= recovery + c.delays.reaction,
             "pressed on {pressed}; his recovery began on {recovery}, seen {} frames late",
+            c.delays.reaction
+        );
+    }
+
+    /// PS7 review (`#393`, ADR-0026): a footsie's step in to his whiff pays
+    /// its reaction delay. It holds the edge of his reach; he swings an
+    /// attack that falls short, from a little beyond its punishes' reach
+    /// (by less than a punish walks in); its first step toward him after it
+    /// sees him swing comes no sooner than its reaction delay after his
+    /// recovery first shows. The stronger play, as above.
+    #[test]
+    fn a_footsie_steps_in_to_a_whiff_no_sooner_than_its_reaction_delay_after_it_shows() {
+        let mut c = ctx(Level::VeryHard).with_play_style(PlayStyle::Footsies);
+        c.stronger = true;
+        let (place, _) = game::style_plans(PlayStyle::Footsies)
+            .find(|(_, plan)| plan.situation == Situation::NeutralClose && matches!(plan.steps[0].act, game::Act::Footsie))
+            .expect("FOOTSIES' footsie close in");
+        let mut cpu = FairCpu::seeded(3);
+        // He stands 6 pixels beyond its punishes' reach: within the ground
+        // a punish walks in, and out past its long poke's tip.
+        let gap = cpu.whiff_punish_reach(&c.tune) + 6;
+        assert!(6 <= game::punish_walk());
+        let (crouch, button) = cpu.longest_normal();
+        assert!(gap > cpu.reach[usize::from(crouch)][button] - game::REACH_MARGIN, "out past its long poke's tip");
+        let foe_x = 300 + 10 + gap;
+        let (swing, active, recovery, done) = (60, 66, 70, 100);
+        let foe = |f: u32| {
+            let mut b = body(foe_x);
+            if (swing..done).contains(&f) {
+                // A sweep: guarded low.
+                b.move_id = 0x10;
+                b.state = 0xc6;
+                b.active = (active..recovery).contains(&f);
+                b.front = foe_x - 20;
+            }
+            b
+        };
+        let mut stepped = None;
+        for f in 1..140u32 {
+            if f == 40 {
+                cpu.judged.situation = Situation::NeutralClose;
+                cpu.game = Some(game::Running { plan: place, step: 0, acted: false, pressed: 0, began: f, hit: false });
+                cpu.plan = Plan::default();
+            }
+            cpu.observe(percept(f, foe(f)));
+            let pad = cpu.press(f + 1, true, &c);
+            // Before it sees him swing, it may walk to its place: from
+            // then on, a step toward him is its step in.
+            if f + 1 >= swing + c.delays.reaction && pad & RIGHT != 0 && stepped.is_none() {
+                stepped = Some(f + 1);
+            }
+        }
+        let stepped = stepped.expect("it steps in to the whiff");
+        assert!(
+            stepped >= recovery + c.delays.reaction,
+            "stepped in on {stepped}; his recovery began on {recovery}, seen {} frames late",
+            c.delays.reaction
+        );
+    }
+
+    /// PS7 review (`#393`, ADR-0026): a footsie's long poke pays its
+    /// reaction delay on his walk in, as ZONING's does: pressed no sooner
+    /// than its reaction delay after the first frame he was within the
+    /// poke's lead of its tip, and pressed.
+    #[test]
+    fn a_footsie_long_pokes_no_sooner_than_its_reaction_delay_after_his_walk_in() {
+        let c = sf6_ctx(Level::VeryHard).with_play_style(PlayStyle::Footsies);
+        let (place, _) = game::style_plans(PlayStyle::Footsies)
+            .find(|(_, plan)| plan.situation == Situation::NeutralFar && matches!(plan.steps[0].act, game::Act::Footsie))
+            .expect("FOOTSIES' footsie from afar");
+        let mut cpu = FairCpu::seeded(3);
+        let (crouch, button) = cpu.longest_normal();
+        let tip = cpu.reach[usize::from(crouch)][button] - game::REACH_MARGIN;
+        let lead = game::walked(game::LONG_POKE_STARTUP);
+        let gap_at = |x: i16| x - 10 - 300;
+        let walk_from = 60;
+        let start = 300 + 10 + tip + lead + 20;
+        let foe_x = |f: u32| if f < walk_from { start } else { start - 2 * i16::try_from(f - walk_from).unwrap() };
+        let foe = |f: u32| Body { move_id: if f < walk_from { 1 } else { 2 }, ..body(foe_x(f)) };
+        let within = (walk_from..).find(|&f| gap_at(foe_x(f)) <= tip + lead).unwrap();
+        let mut pressed = None;
+        for f in 1..200u32 {
+            if f == walk_from - 10 {
+                cpu.judged.situation = Situation::NeutralFar;
+                cpu.game = Some(game::Running { plan: place, step: 0, acted: false, pressed: 0, began: f, hit: false });
+                cpu.plan = Plan::default();
+            }
+            cpu.observe(percept(f, foe(f)));
+            let pad = cpu.press(f + 1, true, &c);
+            let poked = cpu.last_normal.is_some_and(|n| (n.crouch, n.button) == (crouch, button));
+            if f >= walk_from - 10 && pad & BUTTONS != 0 && pressed.is_none() {
+                assert!(poked, "its first press is its long poke");
+                pressed = Some(f + 1);
+            }
+        }
+        let pressed = pressed.expect("the long poke is pressed");
+        assert!(
+            pressed >= within + c.delays.reaction,
+            "pressed on {pressed}; he was within its lead on {within}, seen {} frames late",
             c.delays.reaction
         );
     }
