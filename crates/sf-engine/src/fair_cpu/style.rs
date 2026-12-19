@@ -35,8 +35,6 @@
 //! stronger play's choices, and the random numbers it draws, are those it
 //! made before styles. Until each fighter's home style is wired (PS8,
 //! `#394`, from `home-styles.json`) HOME plays as the stronger play did.
-//! FOOTSIES has its default focus and HOME's numbers until PS7 gives it its
-//! own.
 //!
 //! **RUSHDOWN and GRAPPLER** (PS5, `#391`) have their own numbers, picked
 //! by PS5 from measured spars, a start until the tuner (CA6, `#375`) sets
@@ -61,6 +59,13 @@
 //! as much, waits 60% more and presses half as much, and its own plans
 //! guard until it sees his ground attack whiff or be guarded, then punish
 //! its recovery ([`super::game::Act::WaitToPunish`], the PS6 review's).
+//!
+//! **FOOTSIES** (PS7, `#393`), picked the same way: it fires 40% fewer
+//! projectiles and risks less, and its own plans hold the edge of his reach
+//! in a crouching guard, punish what he whiffs there and poke him as he
+//! walks into the tip of its longest normal
+//! ([`super::game::Act::Footsie`]); from afar it plays its fighter's plans
+//! until it is near enough to walk to that edge.
 //!
 //! **A fighter's own adjustments** to a style sit in [`ADJUSTMENTS`], one
 //! row per knob changed, for where tuning needs one: Birdie's zoning holds
@@ -223,9 +228,9 @@ styles! {
     aggression (Aggression): u16 =    [ 100,  150,   90,  100,   40,  130] in 0..=200;
     /// Percent: jump-ins and advancing specials, against guarding before
     /// it sees anything.
-    risk (Risk): u16 =                [ 100,  100,   70,  100,   50,   80] in 0..=200;
+    risk (Risk): u16 =                [ 100,  100,   70,   70,   50,   80] in 0..=200;
     /// Percent: its projectiles.
-    projectile (Projectile): u16 =    [ 100,  100,  170,  100,  100,   90] in 0..=200;
+    projectile (Projectile): u16 =    [ 100,  100,  170,   60,  100,   90] in 0..=200;
     /// Percent: its throws.
     throw (Throw): u16 =              [ 100,  100,   80,  100,  100,  170] in 0..=200;
     /// Percent: waiting, and its anti-air answers.

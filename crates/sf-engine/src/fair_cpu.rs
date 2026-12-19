@@ -416,11 +416,11 @@ crate::canonical::canonical_struct!(Normal, "Normal.v1", {
     crouch, button, pressed, from, best,
 });
 
-crate::canonical::canonical_struct!(FairCpu, "FairCpu.v14", {
+crate::canonical::canonical_struct!(FairCpu, "FairCpu.v15", {
     seen, rng, seeded, plan, settle, reach, reach_seen, last_normal, shot_range, shot_far, fighter, pad,
     forced_stronger, judge, judged, game, route, recent_routes, route_outcome, route_drops, route_check,
     focus, action_frame, last_view, habits, plan_worked, style_worked, last_plan, route_landed, out_of_fight, jump_began, jump_met, answered_plan,
-    bait_until, reset_wait, pressure_run, forced_level, own_choices, posture, hands,
+    bait_until, reset_wait, pressure_run, forced_level, own_choices, posture, hands, walk_step,
 });
 
 crate::canonical::canonical_enum!(Role, "Role.v1";
@@ -1624,6 +1624,12 @@ pub struct FairCpu {
     /// What its hands did (PS10, `#396`): the stronger play's motions,
     /// their steps and their slips. Empty for the old play.
     hands: HandsTally,
+    /// The most ground its own fighter has been felt to cover in one frame
+    /// of walking (PS7, `#393`), in pixels, 0 before it has walked: some
+    /// fighters walk in lumps (Geki's USF4 walk goes 24 to 32 pixels at a
+    /// time), and a footsie holding the edge of his reach steps by it.
+    /// Learned from its own body as each frame shows it, nothing else.
+    walk_step: i16,
 }
 
 /// What the Fair CPU watches for, and the frame its last view of the
@@ -1713,6 +1719,7 @@ impl Default for FairCpu {
             own_choices: OwnChoices::default(),
             hands: HandsTally::default(),
             posture: Posture::NEITHER,
+            walk_step: 0,
         }
     }
 }
@@ -2016,6 +2023,20 @@ impl FairCpu {
         self.pad == 0 && self.game.is_none() && self.route.is_none() && (self.plan.done() || self.plan.kind == PlanKind::Idle)
     }
 
+    /// What one frame of its own walk carried its fighter, felt from the
+    /// last two frames it holds (PS7, `#393`): kept in
+    /// [`Self::walk_step`] when it is the most yet. Its own body only, as
+    /// each frame shows it, measured on the stage (the camera's move taken
+    /// out).
+    fn feel_walk_step(&mut self, step: u32) {
+        let (Some(now), Some(before)) = (self.seen(step.saturating_sub(1)), self.seen(step.saturating_sub(2))) else { return };
+        let walking = |p: &Percept| p.fighting && p.me.present && matches!(p.me.move_id, 2 | 3);
+        if walking(&now) && walking(&before) {
+            let moved = (now.me.x.wrapping_add(now.camera) - before.me.x.wrapping_add(before.camera)).abs();
+            self.walk_step = self.walk_step.max(moved.min(game::WALK_STEP_MOST));
+        }
+    }
+
     /// What frame `frame` showed, if the CPU still holds it.
     fn seen(&self, frame: u32) -> Option<Percept> {
         let p = self.seen[frame as usize % RING];
@@ -2047,8 +2068,10 @@ impl FairCpu {
             self.focus = Focus::default();
             self.action_frame = 0;
             self.last_view = Percept::default();
+            self.walk_step = 0;
             self.new_match();
         }
+        self.feel_walk_step(step);
         let stronger = self.stronger(ctx);
         // A mission that allows only normals and throws: the stronger play
         // keeps to it (SC23, `#215`).
@@ -2811,13 +2834,60 @@ impl FairCpu {
         }
     }
 
-    /// It is following a game plan's wait to punish (PS6 review).
+    /// It is following a game plan's wait to punish (PS6 review), or its
+    /// footsies at the edge of his reach (PS7, `#393`): a guard there is
+    /// the wait's own, and the plan goes on through it.
     fn waiting_to_punish(&self, ctx: &Context) -> bool {
         self.game.is_some_and(|run| {
             game::plan_at(ctx.kit.fighter, ctx.family, run.plan)
                 .and_then(|plan| plan.steps.get(usize::from(run.step)))
-                .is_some_and(|step| matches!(step.act, game::Act::WaitToPunish) && !run.acted)
+                .is_some_and(|step| matches!(step.act, game::Act::WaitToPunish | game::Act::Footsie) && !run.acted)
         })
+    }
+
+    /// A punish of his recovery from a game plan's wait, its `run` kept
+    /// and marked as having acted (PS6 review, `#392`; PS7, `#393`): a
+    /// punish route first; else what it punishes a whiff with from its
+    /// guard (where an answer punishes only a whiff it did not guard), or a
+    /// crouching jab up close, at the level's quality, as its answers do.
+    /// `None` out of a punish's reach, or with nothing that reaches.
+    fn punish_from_wait(&mut self, mut run: game::Running, step: u32, view: Percept, felt: Percept, ctx: &Context) -> Option<Plan> {
+        if !(view.gap() <= self.longest_reach() + 2 * i16::from(game::PUNISH_WALK) && self.rng.chance(ctx.tune.quality)) {
+            return None;
+        }
+        use crate::route_book::Reach;
+        let choice = if self.take_route(ctx, felt, &[Reach::Punish, Reach::Ground], game::PUNISH_WALK) {
+            None
+        } else if view.gap() <= self.whiff_punish_reach(&ctx.tune) {
+            Some(self.whiff_punish(view, ctx))
+        } else if view.gap() <= self.reach[1][0] + ctx.tune.jab_slack {
+            Some(Choice::Normal { crouch: true, button: 0 })
+        } else {
+            None
+        };
+        if self.route.is_none() && choice.is_none() {
+            return None;
+        }
+        run.acted = true;
+        run.pressed = step;
+        self.game = Some(run);
+        Some(match choice {
+            Some(choice) => self.plan_for(choice, step, view, ctx, true),
+            None => Plan::default(),
+        })
+    }
+
+    /// He is, as `view` shows him, at the tip of its longest normal from
+    /// where it feels itself in `felt`, with nothing of his coming (PS6,
+    /// `#392`; PS7, `#393`): its long poke is due. Seen walking in, it
+    /// presses ahead of him by the ground his walk covers in the poke's
+    /// start-up ([`game::LONG_POKE_STARTUP`]), not by its reaction delay
+    /// too: it still sees him that late (ADR-0026).
+    fn long_poke_due(&self, view: Percept, felt: Percept) -> bool {
+        let (crouch, button) = self.longest_normal();
+        let tip = self.reach[usize::from(crouch)][button] - game::REACH_MARGIN;
+        let ahead = game::walked(game::LONG_POKE_STARTUP);
+        felt.gap() <= tip + if self.foe_walking_in(view) { ahead } else { 0 } && !self.judge.coming(view)
     }
 
     fn longest_reach(&self) -> i16 {
@@ -3131,17 +3201,15 @@ impl FairCpu {
                     }
                     let (crouch, button) = self.longest_normal();
                     let tip = self.reach[usize::from(crouch)][button] - game::REACH_MARGIN;
-                    // Seen walking in, it presses ahead of him by the ground
-                    // his walk covers in its poke's start-up; it still sees
-                    // him its reaction delay late (ADR-0026). It holds its
-                    // range that much farther out again, and by the ground
-                    // his walk covers in that delay, so his walk in is seen
-                    // before he is at its tip.
+                    // It holds its range farther out than the tip by the
+                    // poke's lead on his walk in ([`Self::long_poke_due`]),
+                    // and by the ground his walk covers in its reaction
+                    // delay, so his walk in is seen before he is at its tip.
                     let ahead = game::walked(game::LONG_POKE_STARTUP);
                     let range = tip + ahead + game::walked(ctx.delays.reaction);
                     let felt = self.felt(step, view);
                     let gap = felt.gap();
-                    if gap <= tip + if self.foe_walking_in(view) { ahead } else { 0 } && !self.judge.coming(view) {
+                    if self.long_poke_due(view, felt) {
                         run.acted = true;
                         run.pressed = step;
                         self.game = Some(run);
@@ -3172,35 +3240,71 @@ impl FairCpu {
                         && (me.free() || me.guarding())
                         && !view.me.attacking()
                         && self.settled(step, view, stronger);
-                    // A punish route first; else what it punishes a whiff
-                    // with from its guard (where an answer punishes only a
-                    // whiff it did not guard), or a crouching jab up close,
-                    // at the level's quality, as its answers do.
-                    if open && view.gap() <= self.longest_reach() + 2 * i16::from(game::PUNISH_WALK) && self.rng.chance(ctx.tune.quality) {
-                        use crate::route_book::Reach;
-                        let choice = if self.take_route(ctx, felt, &[Reach::Punish, Reach::Ground], game::PUNISH_WALK) {
-                            None
-                        } else if view.gap() <= self.whiff_punish_reach(&ctx.tune) {
-                            Some(self.whiff_punish(view, ctx))
-                        } else if view.gap() <= self.reach[1][0] + ctx.tune.jab_slack {
-                            Some(Choice::Normal { crouch: true, button: 0 })
-                        } else {
-                            None
-                        };
-                        if self.route.is_some() || choice.is_some() {
-                            run.acted = true;
-                            run.pressed = step;
-                            self.game = Some(run);
-                            return Some(match choice {
-                                Some(choice) => self.plan_for(choice, step, view, ctx, true),
-                                None => Plan::default(),
-                            });
-                        }
+                    if let Some(plan) = open.then(|| self.punish_from_wait(run, step, view, felt, ctx)).flatten() {
+                        return Some(plan);
                     }
                     if step > run.began + game::PUNISH_WAIT {
                         Outcome::Nothing
                     } else {
                         // A frame of crouching guard, looking again.
+                        let back = if view.toward() > 0 { LEFT } else { RIGHT };
+                        return Some(Plan::of(PlanKind::Walk, &[back | DOWN]));
+                    }
+                }
+                // Footsies (PS7, `#393`): at the edge of his reach, his
+                // whiff punished and his walk into its own reach poked, all
+                // as it sees him, through its reaction delay.
+                (Act::Footsie, false) => {
+                    self.game = Some(run);
+                    if !self.ready(step, view, stronger) {
+                        return Some(wait);
+                    }
+                    let felt = self.felt(step, view);
+                    let me = if stronger && ctx.baseline_rules() { felt.me } else { view.me };
+                    // His ground attack seen to whiff: its box came and went
+                    // without meeting it ([`Situation::OpponentWhiffed`]).
+                    let whiffed = self.judged.situation == Situation::OpponentWhiffed
+                        && !ctx.own_blockstun
+                        && (me.free() || me.guarding())
+                        && !view.me.attacking()
+                        && self.settled(step, view, stronger);
+                    // Out of its punishes' reach, it steps in to meet his
+                    // recovery, a few frames at a time, looking again.
+                    let short = view.gap() - self.whiff_punish_reach(&ctx.tune);
+                    if whiffed && short > 0 && short <= game::walked(u32::from(game::PUNISH_WALK)) * 2 {
+                        return Some(walk(true, felt, u32::from(game::walk_frames(short))));
+                    }
+                    if let Some(plan) = whiffed.then(|| self.punish_from_wait(run, step, view, felt, ctx)).flatten() {
+                        return Some(plan);
+                    }
+                    if self.long_poke_due(view, felt) {
+                        let (crouch, button) = self.longest_normal();
+                        run.acted = true;
+                        run.pressed = step;
+                        self.game = Some(run);
+                        return Some(self.plan_for(Choice::Normal { crouch, button }, step, view, ctx, false));
+                    }
+                    if step > run.began + game::FOOTSIE_WAIT {
+                        Outcome::Nothing
+                    } else {
+                        // How far off the edge of his reach it stands,
+                        // positive too far out, as an edge's step reckons it.
+                        // It moves only while nothing of his is coming, a
+                        // frame at a time, looking again: walking back as he
+                        // walks in leaves what he starts short of it.
+                        let off = felt.foe_gap() - (self.judge.foe_edge() + game::EDGE_OUT);
+                        let calm = !view.foe.attacking() && !view.shot_coming();
+                        // A fighter who walks in lumps steps in only when
+                        // a lump does not carry it into his reach (past its
+                        // [`game::EDGE_OUT`]); it steps back out as soon as
+                        // he comes in, as any fighter does.
+                        let near = game::EDGE_NEAR.max(self.walk_step - game::EDGE_OUT);
+                        let back = off < -game::EDGE_NEAR && !self.judged.foe_cornered;
+                        if calm && (off > near || back) {
+                            return Some(walk(off > 0, felt, u32::from(game::FOOTSIE_WALK)));
+                        }
+                        // Otherwise a frame of crouching guard, as a wait to
+                        // punish holds, looking again: it holds its place.
                         let back = if view.toward() > 0 { LEFT } else { RIGHT };
                         return Some(Plan::of(PlanKind::Walk, &[back | DOWN]));
                     }
@@ -3452,13 +3556,13 @@ impl FairCpu {
                     // walk back. It rises to meet an attack that needs it.
                     return Some(Plan::guard(true, frames));
                 }
-                (Act::WaitToPunish, true) if self.route.is_none() && self.route_outcome.is_none() => {
+                (Act::WaitToPunish | Act::Footsie, true) if self.route.is_none() && self.route_outcome.is_none() => {
                     match self.attack_outcome(run, view, self.longest_reach(), ctx) {
                         Some(outcome) => outcome,
                         None => return Some(wait),
                     }
                 }
-                (Act::Route(_) | Act::WaitToPunish, true) => match self.route_outcome {
+                (Act::Route(_) | Act::WaitToPunish | Act::Footsie, true) => match self.route_outcome {
                     // Its last attack can still be out as its pads end: what
                     // it meets is seen before the plan goes on.
                     Some(Outcome::Whiff) if view.foe.reacting() => {
@@ -6580,6 +6684,61 @@ mod tests {
         );
     }
 
+    /// PS7 (`#393`, ADR-0026): FOOTSIES' whiff punish pays its reaction
+    /// delay. Holding the edge of his reach (its footsie), it sees him, just
+    /// past the tip of its longest normal, swing an attack whose box falls
+    /// short of it; its first press is a punish (its plan's or its
+    /// answer's), no sooner than its reaction delay after the first frame
+    /// of his recovery (his box gone). Under the classic rules: in the SF6
+    /// era style its kit's Drive Parry meets the attack itself first, as it
+    /// is seen, which is a guard, not a punish.
+    #[test]
+    fn a_footsie_punishes_a_whiff_no_sooner_than_its_reaction_delay_after_it_shows() {
+        let c = ctx(Level::VeryHard).with_play_style(PlayStyle::Footsies);
+        let (place, _) = game::style_plans(PlayStyle::Footsies)
+            .find(|(_, plan)| plan.situation == Situation::NeutralClose && matches!(plan.steps[0].act, game::Act::Footsie))
+            .expect("FOOTSIES' footsie close in");
+        let mut cpu = FairCpu::seeded(3);
+        let (crouch, button) = cpu.longest_normal();
+        let tip = cpu.reach[usize::from(crouch)][button] - game::REACH_MARGIN;
+        // His near edge 10 pixels inside his centre ([`body`]): out past
+        // its poke's tip, inside its punishes' reach.
+        let foe_x = 300 + 10 + tip + 2;
+        assert!(tip + 2 <= cpu.whiff_punish_reach(&c.tune), "a whiff there is in its punishes' reach");
+        let (swing, active, recovery, done) = (60, 66, 70, 100);
+        let foe = |f: u32| {
+            let mut b = body(foe_x);
+            if (swing..done).contains(&f) {
+                b.move_id = 0x10;
+                b.state = 0xc2;
+                b.active = (active..recovery).contains(&f);
+                // Its box reaches 20 pixels toward the CPU: short of it.
+                b.front = foe_x - 20;
+            }
+            b
+        };
+        let mut pressed = None;
+        for f in 1..140u32 {
+            if f == 40 {
+                cpu.judged.situation = Situation::NeutralClose;
+                cpu.game = Some(game::Running { plan: place, step: 0, acted: false, pressed: 0, began: f, hit: false });
+                cpu.plan = Plan::default();
+            }
+            cpu.observe(percept(f, foe(f)));
+            let pad = cpu.press(f + 1, true, &c);
+            if f >= 40 && pad & BUTTONS != 0 && pressed.is_none() {
+                pressed = Some(f + 1);
+                assert!(cpu.last_normal.is_some() || cpu.route.is_some(), "its first press is a punish: {:?}", cpu.plan);
+            }
+        }
+        let pressed = pressed.expect("the whiff is punished");
+        assert!(
+            pressed >= recovery + c.delays.reaction,
+            "pressed on {pressed}; his recovery began on {recovery}, seen {} frames late",
+            c.delays.reaction
+        );
+    }
+
     /// PS5 (`#391`, review): a style's own plan remembers that it worked,
     /// by its own steps or through an answer, as its fighter's plans do,
     /// and Very Difficult leans on it for that; a fighter's plan of the
@@ -6694,6 +6853,9 @@ mod tests {
         changed[2].last_plan = 2;
         changed[3].route_landed = 4;
         changed[4].style_worked[3] = 1;
+        let mut stepped = plain;
+        stepped.walk_step = 32;
+        assert_ne!(hash(&stepped), hash(&plain));
         let mut answered = plain;
         answered.answered_plan = Some((2, 90));
         for cpu in changed.iter().chain([&answered]) {

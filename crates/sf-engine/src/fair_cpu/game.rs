@@ -443,6 +443,26 @@ pub(super) enum Act {
     /// answers it and the wait goes on. Nothing within [`PUNISH_WAIT`]
     /// frames of the plan's start, the outcome is `Nothing`.
     WaitToPunish,
+    /// Fight at the edge of his reach and punish his whiffs (PS7, `#393`:
+    /// footsies). It holds the place an [`Act::Edge`] stands at
+    /// ([`EDGE_OUT`] past the edge of his reach as it has seen it) in a
+    /// crouching guard, a frame at a time, walking back to it
+    /// [`FOOTSIE_WALK`] frames at a time, only while nothing of his is
+    /// coming; it walks back out as he walks in, and a fighter that walks
+    /// in lumps steps in only when its felt step does not carry it into his
+    /// reach (`FairCpu`'s walk step, `FairCpu.v15`). Once it sees his ground
+    /// attack whiff ([`Situation::OpponentWhiffed`], through its reaction
+    /// delay as all it sees), it punishes the recovery as an
+    /// [`Act::WaitToPunish`] does, stepping in first if it is a little out
+    /// of its punishes' reach; once he comes to the tip of its longest
+    /// normal, it presses that normal as an [`Act::LongPoke`] does. Like a
+    /// wait to punish, its guard against his attack does not end the plan,
+    /// and holding its place is no commitment ([`Act::commits`]). Nothing
+    /// within [`FOOTSIE_WAIT`] frames of the plan's start, the outcome is
+    /// `Nothing`: so it is only ever a plan's first step. Its poke guarded
+    /// or whiffed, it goes back to holding its place; one that hits ends
+    /// the plan.
+    Footsie,
     /// A short walk in, across the edge of his reach, or back out of it:
     /// an opening he may swing at and whiff. Never back out from a
     /// cornered opponent.
@@ -577,6 +597,16 @@ pub(super) fn walk_frames(ground: i16) -> u8 {
 /// waiting for his mistake: three seconds, as long as a long poke waits
 /// ([`LONG_POKE_WAIT`]), inside a plan's [`PLAN_FRAMES`].
 pub(super) const PUNISH_WAIT: u32 = LONG_POKE_WAIT;
+/// The most frames from its plan's start an [`Act::Footsie`] holds the
+/// edge of his reach: as long as a long poke waits ([`LONG_POKE_WAIT`]).
+pub(super) const FOOTSIE_WAIT: u32 = LONG_POKE_WAIT;
+/// The frames an [`Act::Footsie`] walks before it looks again: so close
+/// to his reach, a longer walk carries it into what he starts.
+pub(super) const FOOTSIE_WALK: u8 = 1;
+/// The most ground the CPU counts one frame of its own walk as covering
+/// ([`super::FairCpu`]'s `walk_step`, PS7, `#393`): more is a push, a
+/// knockback or a cut, not a walk.
+pub(super) const WALK_STEP_MOST: i16 = 40;
 /// How far inside a normal's reach, as the CPU knows it, a step that
 /// presses it stands before pressing: the margin of an [`Act::Reach`], an
 /// [`Act::LongPoke`], an [`Act::Meaty`], an [`Act::GuardRise`]'s close
@@ -1412,6 +1442,11 @@ const ZONE_POKE: [Step; 3] = [
 /// to whiff or is guarded, then punish its recovery (PS6 review).
 const TURTLE_PUNISH: [Step; 1] = [step(Act::WaitToPunish, always(None))];
 
+/// Footsies (PS7, `#393`): stand at the edge of his reach, punish what he
+/// whiffs there and poke him as he walks into its own; whatever comes of
+/// it, the plan ends, and the next is chosen from there.
+const FOOTSIE: [Step; 1] = [step(Act::Footsie, [None, Some(0), Some(0), None, None])];
+
 /// A play style's own game plan: its name, the style that takes it, and
 /// the plan.
 pub(super) struct StylePlan {
@@ -1432,9 +1467,8 @@ const fn style_plan(name: &'static str, style: super::PlayStyle, situation: Situ
 pub(super) const STYLE_PLAN_BASE: u8 = 128;
 
 /// The most plans of their own the styles have together, and so the
-/// records of what worked kept for them: 20 are taken, and the 4 left are
-/// kept for FOOTSIES (PS7, `#393`), should it need plans of its own, so the
-/// saved layout (`FairCpu.v14`) need not change again for them.
+/// records of what worked kept for them: 22 are taken (FOOTSIES' two, PS7,
+/// `#393`, among them), and 2 are spare.
 pub const STYLE_PLAN_SLOTS: usize = 24;
 
 /// A place a followed plan is kept at, read: one of its fighter's table or
@@ -1463,12 +1497,12 @@ impl PlanPlace {
     }
 }
 
-/// Every style's own plans (PS5, `#391`; PS6, `#392`). Their scores sit
+/// Every style's own plans (PS5, `#391`; PS6, `#392`; PS7, `#393`). Their scores sit
 /// beside the shared plans' (56 to 62 for the plans of a guarded attack
 /// and close neutral, 60 to 70 far off), before the style's numbers weigh
 /// them ([`super::StyleNumbers::plan_bonus`]).
-pub(super) const STYLE_PLANS: [StylePlan; 20] = {
-    use super::PlayStyle::{Grappler, Rushdown, Turtle, Zoning};
+pub(super) const STYLE_PLANS: [StylePlan; 22] = {
+    use super::PlayStyle::{Footsies, Grappler, Rushdown, Turtle, Zoning};
     [
         // RUSHDOWN: stay on him after a guarded attack, walk back in when
         // pushed out, and meet his rise.
@@ -1499,6 +1533,10 @@ pub(super) const STYLE_PLANS: [StylePlan; 20] = {
         // and far off.
         style_plan("wait to punish close", Turtle, Situation::NeutralClose, 64, ANY, &TURTLE_PUNISH, Lean::None, Level::Easy),
         style_plan("wait to punish far", Turtle, Situation::NeutralFar, 70, ANY, &TURTLE_PUNISH, Lean::None, Level::Easy),
+        // FOOTSIES: at the edge of his reach, close in and from afar, but
+        // not from so far that a projectile war is HOME's to play.
+        style_plan("footsies close", Footsies, Situation::NeutralClose, 76, ANY, &FOOTSIE, Lean::None, Level::Easy),
+        style_plan("footsies far", Footsies, Situation::NeutralFar, 76, WALK_BACK_IN_GAP, &FOOTSIE, Lean::None, Level::Easy),
     ]
 };
 const _: () = assert!(STYLE_PLANS.len() <= STYLE_PLAN_SLOTS && STYLE_PLAN_SLOTS <= (u8::MAX - STYLE_PLAN_BASE) as usize);
@@ -1630,9 +1668,9 @@ crate::canonical::canonical_enum!(Outcome, "FairCpuOutcome.v1"; Hit => 0, Guard 
 mod tests {
     use super::*;
 
-    /// PS5 (`#391`) and PS6 (`#392`): a style's own plans sit past every
-    /// fighter's table, so a kept place never names the wrong plan; HOME has
-    /// none, and FOOTSIES none yet.
+    /// PS5 (`#391`), PS6 (`#392`) and PS7 (`#393`): a style's own plans sit
+    /// past every fighter's table, so a kept place never names the wrong
+    /// plan; HOME has none, and every other style some.
     #[test]
     fn a_style_has_its_own_plans_past_every_table_and_home_has_none() {
         use super::super::PlayStyle;
@@ -1643,7 +1681,7 @@ mod tests {
         }
         for style in PlayStyle::ALL {
             let own: Vec<_> = style_plans(style).collect();
-            assert_eq!(own.is_empty(), matches!(style, PlayStyle::Home | PlayStyle::Footsies), "{style:?}");
+            assert_eq!(own.is_empty(), style == PlayStyle::Home, "{style:?}");
             for (place, plan) in own {
                 assert!(place >= STYLE_PLAN_BASE);
                 let at = plan_at(Some(TournamentFighter::Ryu), Some(EraFamily::Sf6), place).unwrap();
@@ -1654,7 +1692,8 @@ mod tests {
     }
 
     /// PS6 (`#392`): a long poke's wait is timed from its plan's start, so
-    /// it is only ever a plan's first step, and no step goes back to it.
+    /// it is only ever a plan's first step, and no step goes back to it; a
+    /// footsie (PS7, `#393`) too is only ever a plan's first step.
     #[test]
     fn a_long_poke_only_ever_starts_a_plan() {
         use super::super::PlayStyle;
@@ -1663,11 +1702,13 @@ mod tests {
         let mut long_pokes = 0;
         for plan in fighters.flatten().chain(styles) {
             for (at, step) in plan.steps.iter().enumerate() {
-                if matches!(step.act, Act::LongPoke) {
+                if matches!(step.act, Act::LongPoke | Act::Footsie) {
                     assert_eq!(at, 0, "{plan:?}");
                     long_pokes += 1;
                 }
             }
+            // A footsie goes back to its holding after a poke guarded or
+            // whiffed, its wait still timed from the plan's start.
             if matches!(plan.steps.first().map(|s| s.act), Some(Act::LongPoke)) {
                 assert!(plan.steps.iter().all(|s| !s.then.contains(&Some(0))), "{plan:?}");
             }
