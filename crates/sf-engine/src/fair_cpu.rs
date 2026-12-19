@@ -2872,7 +2872,7 @@ impl FairCpu {
     /// crouching jab up close, at the level's quality, as its answers do.
     /// `None` out of a punish's reach, or with nothing that reaches.
     fn punish_from_wait(&mut self, mut run: game::Running, step: u32, view: Percept, felt: Percept, ctx: &Context) -> Option<Plan> {
-        if !(view.gap() <= self.longest_reach() + 2 * i16::from(game::PUNISH_WALK) && self.rng.chance(ctx.tune.quality)) {
+        if !(view.gap() <= self.longest_reach() + game::punish_walk() && self.rng.chance(ctx.tune.quality)) {
             return None;
         }
         use crate::route_book::Reach;
@@ -2902,12 +2902,24 @@ impl FairCpu {
     /// `#392`; PS7, `#393`): its long poke is due. Seen walking in, it
     /// presses ahead of him by the ground his walk covers in the poke's
     /// start-up ([`game::LONG_POKE_STARTUP`]), not by its reaction delay
-    /// too: it still sees him that late (ADR-0026).
-    fn long_poke_due(&self, view: Percept, felt: Percept) -> bool {
+    /// too: it still sees him that late (ADR-0026). The normal to press,
+    /// when it is due.
+    fn long_poke_due(&self, view: Percept, felt: Percept) -> Option<(bool, usize)> {
         let (crouch, button) = self.longest_normal();
         let tip = self.reach[usize::from(crouch)][button] - game::REACH_MARGIN;
         let ahead = game::walked(game::LONG_POKE_STARTUP);
-        felt.gap() <= tip + if self.foe_walking_in(view) { ahead } else { 0 } && !self.judge.coming(view)
+        let due = felt.gap() <= tip + if self.foe_walking_in(view) { ahead } else { 0 } && !self.judge.coming(view);
+        due.then_some((crouch, button))
+    }
+
+    /// Its own turn to punish, as a wait to punish and a footsie take it:
+    /// its fighter out of blockstun, free or guarding (as it feels him
+    /// under the stronger play's baseline rules, as it sees him
+    /// otherwise), not attacking as it sees him, and settled.
+    fn free_to_punish(&self, step: u32, view: Percept, felt: Percept, ctx: &Context) -> bool {
+        let stronger = self.stronger(ctx);
+        let me = if stronger && ctx.baseline_rules() { felt.me } else { view.me };
+        !ctx.own_blockstun && (me.free() || me.guarding()) && !view.me.attacking() && self.settled(step, view, stronger)
     }
 
     fn longest_reach(&self) -> i16 {
@@ -3229,7 +3241,7 @@ impl FairCpu {
                     let range = tip + ahead + game::walked(ctx.delays.reaction);
                     let felt = self.felt(step, view);
                     let gap = felt.gap();
-                    if self.long_poke_due(view, felt) {
+                    if self.long_poke_due(view, felt).is_some() {
                         run.acted = true;
                         run.pressed = step;
                         self.game = Some(run);
@@ -3252,23 +3264,16 @@ impl FairCpu {
                 (Act::WaitToPunish, false) => {
                     self.game = Some(run);
                     let felt = self.felt(step, view);
-                    let me = if stronger && ctx.baseline_rules() { felt.me } else { view.me };
-                    // Its turn: his ground attack seen recovering, its own
-                    // fighter out of blockstun and free or guarding.
-                    let open = self.judge.recovering(view)
-                        && !ctx.own_blockstun
-                        && (me.free() || me.guarding())
-                        && !view.me.attacking()
-                        && self.settled(step, view, stronger);
+                    // Its turn: his ground attack seen recovering, and its
+                    // own turn to punish.
+                    let open = self.judge.recovering(view) && self.free_to_punish(step, view, felt, ctx);
                     if let Some(plan) = open.then(|| self.punish_from_wait(run, step, view, felt, ctx)).flatten() {
                         return Some(plan);
                     }
                     if step > run.began + game::PUNISH_WAIT {
                         Outcome::Nothing
                     } else {
-                        // A frame of crouching guard, looking again.
-                        let back = if view.toward() > 0 { LEFT } else { RIGHT };
-                        return Some(Plan::of(PlanKind::Walk, &[back | DOWN]));
+                        return Some(crouch_guard_frame(view));
                     }
                 }
                 // Footsies (PS7, `#393`): at the edge of his reach, his
@@ -3280,25 +3285,20 @@ impl FairCpu {
                         return Some(wait);
                     }
                     let felt = self.felt(step, view);
-                    let me = if stronger && ctx.baseline_rules() { felt.me } else { view.me };
                     // His ground attack seen to whiff: its box came and went
                     // without meeting it ([`Situation::OpponentWhiffed`]).
-                    let whiffed = self.judged.situation == Situation::OpponentWhiffed
-                        && !ctx.own_blockstun
-                        && (me.free() || me.guarding())
-                        && !view.me.attacking()
-                        && self.settled(step, view, stronger);
-                    // Out of its punishes' reach, it steps in to meet his
-                    // recovery, a few frames at a time, looking again.
+                    let whiffed = self.judged.situation == Situation::OpponentWhiffed && self.free_to_punish(step, view, felt, ctx);
+                    // Out of its punishes' reach by no more than the ground
+                    // a wait to punish walks in, it steps in to meet his
+                    // recovery, looking again.
                     let short = view.gap() - self.whiff_punish_reach(&ctx.tune);
-                    if whiffed && short > 0 && short <= game::walked(u32::from(game::PUNISH_WALK)) * 2 {
+                    if whiffed && short > 0 && short <= game::punish_walk() {
                         return Some(walk(true, felt, u32::from(game::walk_frames(short))));
                     }
                     if let Some(plan) = whiffed.then(|| self.punish_from_wait(run, step, view, felt, ctx)).flatten() {
                         return Some(plan);
                     }
-                    if self.long_poke_due(view, felt) {
-                        let (crouch, button) = self.longest_normal();
+                    if let Some((crouch, button)) = self.long_poke_due(view, felt) {
                         run.acted = true;
                         run.pressed = step;
                         self.game = Some(run);
@@ -3319,14 +3319,13 @@ impl FairCpu {
                         // [`game::EDGE_OUT`]); it steps back out as soon as
                         // he comes in, as any fighter does.
                         let near = game::EDGE_NEAR.max(self.walk_step - game::EDGE_OUT);
-                        let back = off < -game::EDGE_NEAR && !self.judged.foe_cornered;
-                        if calm && (off > near || back) {
+                        let give_ground = off < -game::EDGE_NEAR && !self.judged.foe_cornered;
+                        if calm && (off > near || give_ground) {
                             return Some(walk(off > 0, felt, u32::from(game::FOOTSIE_WALK)));
                         }
                         // Otherwise a frame of crouching guard, as a wait to
                         // punish holds, looking again: it holds its place.
-                        let back = if view.toward() > 0 { LEFT } else { RIGHT };
-                        return Some(Plan::of(PlanKind::Walk, &[back | DOWN]));
+                        return Some(crouch_guard_frame(view));
                     }
                 }
                 (Act::Rush, false) => {
@@ -4183,7 +4182,7 @@ impl FairCpu {
             && self.judge.recovering_after_meeting(view)
             && !ctx.own_blockstun
             && punish_unlocked && (punish_me.free() || punish_me.guarding())
-            && view.gap() <= self.longest_reach() + 2 * i16::from(game::PUNISH_WALK)
+            && view.gap() <= self.longest_reach() + game::punish_walk()
             && self.settled(step, view, stronger)
             && self.rng.chance(t.quality)
         {
@@ -4752,6 +4751,14 @@ fn show_motion(motion: &[Dir], facing_right: bool, b: usize, early: bool) -> Vec
             pad
         })
         .collect()
+}
+
+/// A frame of crouching guard, as a wait to punish and a footsie hold
+/// theirs: back from him as `view` shows him, and down; it looks again
+/// after it.
+fn crouch_guard_frame(view: Percept) -> Plan {
+    let back = if view.toward() > 0 { LEFT } else { RIGHT };
+    Plan::of(PlanKind::Walk, &[back | DOWN])
 }
 
 /// A walk of `frames` frames toward the opponent as `view` shows him, or

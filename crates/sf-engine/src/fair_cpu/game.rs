@@ -539,6 +539,15 @@ pub(super) const SETTLED_FRAMES: u32 = 4;
 /// punish a whiff, when the recovering opponent will not wait long.
 pub(super) const NEUTRAL_WALK: u8 = 20;
 pub(super) const PUNISH_WALK: u8 = 6;
+
+/// The ground a punish may walk in before it lands, in pixels: its
+/// [`PUNISH_WALK`] frames at [`WALK_SPEED`] (PS7 review, `#393`). A wait
+/// to punish and its answer to a whiff punish from as far as their
+/// longest normal reaches and this much more; a footsie steps in to that
+/// reach from no farther out than this.
+pub(super) const fn punish_walk() -> i16 {
+    PUNISH_WALK as i16 * WALK_SPEED
+}
 /// Frames before a falling opponent lands at which a punish begins: about
 /// the time a route's opener takes to reach him.
 pub(super) const LANDING_LEAD: i16 = 6;
@@ -1447,8 +1456,10 @@ const ZONE_POKE: [Step; 3] = [
 const TURTLE_PUNISH: [Step; 1] = [step(Act::WaitToPunish, always(None))];
 
 /// Footsies (PS7, `#393`): stand at the edge of his reach, punish what he
-/// whiffs there and poke him as he walks into its own; whatever comes of
-/// it, the plan ends, and the next is chosen from there.
+/// whiffs there and poke him as he walks into its own. A hit ends the
+/// plan, and the next is chosen from there; a poke or punish guarded or
+/// whiffed goes back to holding, until its wait from the plan's start is
+/// over.
 const FOOTSIE: [Step; 1] = [step(Act::Footsie, [None, Some(0), Some(0), None, None])];
 
 /// A play style's own game plan: its name, the style that takes it, and
@@ -1697,18 +1708,19 @@ mod tests {
 
     /// PS6 (`#392`): a long poke's wait is timed from its plan's start, so
     /// it is only ever a plan's first step, and no step goes back to it; a
-    /// footsie (PS7, `#393`) too is only ever a plan's first step.
+    /// footsie's wait is too (PS7, `#393`), so it is only ever a plan's
+    /// first step, though it goes back to itself.
     #[test]
-    fn a_long_poke_only_ever_starts_a_plan() {
+    fn a_long_poke_or_a_footsie_only_ever_starts_a_plan() {
         use super::super::PlayStyle;
         let fighters = TournamentFighter::ALL.into_iter().flat_map(|f| crate::era::families(f).into_iter().map(move |family| plans(Some(f), Some(family))));
         let styles = PlayStyle::ALL.into_iter().flat_map(|style| style_plans(style).map(|(_, plan)| plan));
-        let mut long_pokes = 0;
+        let mut timed = 0;
         for plan in fighters.flatten().chain(styles) {
             for (at, step) in plan.steps.iter().enumerate() {
                 if matches!(step.act, Act::LongPoke | Act::Footsie) {
                     assert_eq!(at, 0, "{plan:?}");
-                    long_pokes += 1;
+                    timed += 1;
                 }
             }
             // A footsie goes back to its holding after a poke guarded or
@@ -1717,7 +1729,7 @@ mod tests {
                 assert!(plan.steps.iter().all(|s| !s.then.contains(&Some(0))), "{plan:?}");
             }
         }
-        assert!(long_pokes > 0);
+        assert!(timed > 0);
     }
 
     #[test]
