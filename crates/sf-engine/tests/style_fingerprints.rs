@@ -10,6 +10,11 @@
 //! than any other style; TURTLE guards more and walks in less than any
 //! other style. ZONING's anti-airs are taken and TURTLE's punishes land.
 //!
+//! Ticket #393 (`PS7`): FOOTSIES fights at mid range, between the close
+//! styles and the far ones, long-pokes more than HOME, ZONING and TURTLE
+//! and punishes his whiffs far more than any other style: checked for Ryu
+//! SF6 and Ken SF5 CE, printed for the rest.
+//!
 //! Spars on [`sf_engine::measure::sparring_machine`] (a Local fight),
 //! counted by the fingerprint harness (`support/fingerprint.rs`), at
 //! Difficult, in the first 3,000 frames of each match, where drift has had
@@ -364,11 +369,124 @@ fn zoning_and_turtle_play_the_same_every_time() {
     });
 }
 
+/// PS7 (`#393`): FOOTSIES replays the same from a seed (ADR-0026), and
+/// takes up its own plans.
+#[test]
+fn footsies_plays_the_same_every_time() {
+    deep(|| {
+        for (fighter, revision) in PS7_CASES {
+            let spars = Spars { frames: REPLAY_FRAMES, ..Spars::mirror(fighter, revision, LEVEL, REPLAY_SPARS) }.in_style(PlayStyle::Footsies);
+            let Some(first) = fingerprint(&spars) else { return };
+            assert_eq!(fingerprint(&spars).unwrap(), first, "{fighter:?}");
+            assert!(first.own_plans.iter().sum::<u32>() > 0, "{fighter:?}: {first}");
+        }
+    });
+}
+
+/// The fighters FOOTSIES is checked on (PS7, `#393`): Ryu SF6 and Ken SF5
+/// CE. Geki USF4 and Birdie SF6 are printed by [`style_report`] only; the
+/// maintainer shipped PS7 with two and left the third to PS13's tuning.
+const PS7_CASES: [(TournamentFighter, (Revision, Loadout)); 2] = [CASES[0], CASES[1]];
+
+/// The fewest pixels FOOTSIES fights farther off on average than both
+/// close styles (RUSHDOWN and GRAPPLER), and nearer than both far ones
+/// (ZONING and TURTLE): mid range. Measured: Ryu SF6 109.5 against
+/// ZONING's 112.4, the nearest it comes.
+const MID_RANGE: f64 = 2.0;
+/// FOOTSIES' long pokes (from the tip of its reach) a minute, at least
+/// this many times HOME's, ZONING's and TURTLE's: the styles that do not
+/// poke up close. Measured 1.73 (Ryu SF6) and 1.63 (Ken SF5 CE) times the
+/// most of them.
+const FOOTSIE_LONG_POKES_MORE: f64 = 1.4;
+/// FOOTSIES' punishes of a whiffed attack, at least this many times every
+/// other style's (measured 2.8 and 6.3 times), and the fewest of them over
+/// [`SPARS`] that hit (measured 124 and 129).
+const WHIFF_PUNISHES_MORE: f64 = 1.5;
+const WHIFF_PUNISHES_LANDED: u32 = 60;
+
+/// FOOTSIES' fingerprints for each of [`PS7_CASES`], over [`SPARS`] spars,
+/// beside the other styles' ([`measured_ps6`]). `None` without the local
+/// ROM set and art pack.
+fn measured_ps7() -> Option<&'static [(String, Fingerprint)]> {
+    static MEASURED: std::sync::OnceLock<Option<Vec<(String, Fingerprint)>>> = std::sync::OnceLock::new();
+    MEASURED
+        .get_or_init(|| {
+            measured_ps6()?;
+            deep(|| {
+                let mut all = Vec::new();
+                for (fighter, revision) in PS7_CASES {
+                    let who = format!("{fighter:?} {:?}", revision.0);
+                    let found = fingerprint_of(fighter, revision, PlayStyle::Footsies, SPARS)?;
+                    eprintln!("{who} Footsies: {found}");
+                    all.push((who, found));
+                }
+                Some(all)
+            })
+        })
+        .as_deref()
+}
+
+/// Ticket #393 (`PS7`): for each of [`PS7_CASES`], over [`SPARS`] spars a
+/// style, FOOTSIES fights at mid range, at least [`MID_RANGE`] pixels
+/// farther off than RUSHDOWN and GRAPPLER and nearer than ZONING and
+/// TURTLE; long-pokes at least [`FOOTSIE_LONG_POKES_MORE`] times as often
+/// as HOME, ZONING and TURTLE; and punishes his whiffs at least
+/// [`WHIFF_PUNISHES_MORE`] times as often as every other style, at least
+/// [`WHIFF_PUNISHES_LANDED`] of them hitting. HOME takes no style's own
+/// plan.
+#[test]
+fn footsies_leaves_its_own_fingerprints() {
+    let (Some(others), Some(footsies)) = (measured_ps6(), measured_ps7()) else { return };
+    for (who, footsies) in footsies {
+        let (_, prints) = others.iter().find(|(w, _)| w == who).expect("the other styles measured");
+        let [home, rushdown, zoning, turtle, grappler] = prints;
+        for (other, found) in [("RUSHDOWN", rushdown), ("GRAPPLER", grappler)] {
+            assert!(
+                footsies.average_distance() >= found.average_distance() + MID_RANGE,
+                "{who}: FOOTSIES fights farther off than {other}: {:.1} against {:.1}",
+                footsies.average_distance(),
+                found.average_distance()
+            );
+        }
+        for (other, found) in [("ZONING", zoning), ("TURTLE", turtle)] {
+            assert!(
+                footsies.average_distance() <= found.average_distance() - MID_RANGE,
+                "{who}: FOOTSIES fights nearer than {other}: {:.1} against {:.1}",
+                footsies.average_distance(),
+                found.average_distance()
+            );
+        }
+        for (other, found) in [("HOME", home), ("ZONING", zoning), ("TURTLE", turtle)] {
+            assert!(
+                footsies.per_minute(footsies.long_pokes) >= found.per_minute(found.long_pokes) * FOOTSIE_LONG_POKES_MORE,
+                "{who}: FOOTSIES long-pokes more than {other}: {:.2} against {:.2} a minute",
+                footsies.per_minute(footsies.long_pokes),
+                found.per_minute(found.long_pokes)
+            );
+        }
+        for (other, found) in REPORT_STYLES.iter().zip(prints) {
+            assert!(
+                f64::from(footsies.whiff_punish_tries) >= f64::from(found.whiff_punish_tries) * WHIFF_PUNISHES_MORE,
+                "{who}: FOOTSIES punishes whiffs more than {other:?}: {} against {}",
+                footsies.whiff_punish_tries,
+                found.whiff_punish_tries
+            );
+        }
+        assert!(
+            footsies.whiff_punishes >= WHIFF_PUNISHES_LANDED,
+            "{who}: FOOTSIES' whiff punishes {} ({} hit)",
+            footsies.whiff_punish_tries,
+            footsies.whiff_punishes
+        );
+        assert_eq!(home.own_plans, [0; STYLE_PLAN_SLOTS], "{who}: HOME takes no style's own plan");
+    }
+}
+
 /// The styles the report prints: every style built so far.
 const REPORT_STYLES: [PlayStyle; 5] = [PlayStyle::Home, PlayStyle::Rushdown, PlayStyle::Zoning, PlayStyle::Turtle, PlayStyle::Grappler];
 
-/// The fingerprints of [`REPORT_STYLES`] for each of [`CASES`]
-/// and [`REPORTED`], printed: the before-and-after record for a change to
+/// The fingerprints of every style for each of [`CASES`] and
+/// [`REPORTED`], printed: the before-and-after record for a change to
 /// either style (`cargo test --profile suite --test style_fingerprints
 /// style_report -- --ignored --nocapture`; `STYLE_SPARS` sets the spars).
 #[test]
@@ -377,7 +495,7 @@ fn style_report() {
     deep(|| {
         let spars = std::env::var("STYLE_SPARS").ok().and_then(|s| s.parse().ok()).unwrap_or(SPARS);
         for (fighter, revision) in CASES.into_iter().chain(REPORTED) {
-            for style in REPORT_STYLES {
+            for style in PlayStyle::ALL {
                 let Some(found) = fingerprint_of(fighter, revision, style, spars) else { return };
                 let own: Vec<String> = (0..STYLE_PLAN_SLOTS)
                     .filter_map(|at| FairCpu::own_plan_name(at).map(|(_, name)| (name, found.own_plans[at])))
