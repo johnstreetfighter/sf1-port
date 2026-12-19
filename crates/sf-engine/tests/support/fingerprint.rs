@@ -54,7 +54,13 @@
 //! - **punish_tries / punishes:** attacks begun the same way within
 //!   [`ANSWER_REACH`] while the opponent, on the ground, was recovering
 //!   from an attack whose attack box had come and gone (a whiff, or one it
-//!   guarded), and of those, the ones that struck him, PS6's.
+//!   guarded), and of those, the ones that struck him, PS6's;
+//! - **whiff_punish_tries / whiff_punishes:** of those punishes, the ones
+//!   into the recovery of an attack that whiffed: whose attack box, while
+//!   it was out, never reached the near edge of the CPU's hurtbox, and
+//!   during which the CPU was never drawn in a hit reaction (a guard pose
+//!   alone is no meeting: it is drawn as soon as an attack is near); and
+//!   of those, the ones that struck him, PS7's (`#393`).
 //!
 //! An answer is credited with a hit only when he goes into a hit reaction
 //! after the frame it began, while it is still going and none of its
@@ -224,6 +230,10 @@ pub struct Fingerprint {
     /// and gone, and those that hit (PS6, `#392`).
     pub punish_tries: u32,
     pub punishes: u32,
+    /// Of those, the punishes of an attack that whiffed, and those that hit
+    /// (PS7, `#393`).
+    pub whiff_punish_tries: u32,
+    pub whiff_punishes: u32,
     /// Live frames on which the CPU had taken a round posture on its last
     /// decision (PS2, `#388`; [`sf_engine::fair_cpu::FairCpu::last_posture`]):
     /// the posture it played, read from the frame its reaction delay showed.
@@ -302,7 +312,7 @@ impl std::fmt::Display for Fingerprint {
             f,
             "spars {} live {} avg-dist {:.1} jumps/min {:.2} throws/min {:.2} command-throws/min {:.2} shots/min {:.2} pokes/min {:.2} guard% {:.1} \
              pressure% {:.1} ({}/{}) old-pressure% {:.1} ({}/{}) in% {:.1} back% {:.1} rest% {:.1} long-pokes/min {:.2} anti-airs {} ({} hit, of {} jumps) \
-             punishes {} ({} hit) postured {} rounds {}/{} digest {:016x}",
+             punishes {} ({} hit) whiff-punishes {} ({} hit) postured {} rounds {}/{} digest {:016x}",
             self.spars,
             self.live_frames,
             self.average_distance(),
@@ -327,6 +337,8 @@ impl std::fmt::Display for Fingerprint {
             self.foe_jumps,
             self.punish_tries,
             self.punishes,
+            self.whiff_punish_tries,
+            self.whiff_punishes,
             self.postured,
             self.rounds_won,
             self.rounds,
@@ -433,6 +445,8 @@ struct Watched {
     kind: Answer,
     hit: bool,
     shot: bool,
+    /// A punish of an attack that whiffed (PS7, `#393`).
+    whiff: bool,
 }
 
 /// From `v.me`'s centre to the near edge of `v.foe`'s hurtbox.
@@ -543,6 +557,11 @@ fn fingerprint_from(spars: &Spars, setup: impl Fn(&mut PowerOnMachine), staged: 
         // being watched as an anti-air or a punish, until it ends, with
         // whether it has hit him yet (PS6, `#392`).
         let mut foe_box_shown = false;
+        // His current attack has met the CPU: its box reached its hurtbox,
+        // or the CPU was drawn in a hit reaction during it (PS7, `#393`):
+        // not a whiff. A guard pose alone is not a meeting (it is drawn as
+        // soon as an attack is near), as the CPU's own judge has it.
+        let mut foe_met = false;
         let mut answer: Option<Watched> = None;
         // Where he stands when on the ground, so his pre-jump crouch is not
         // taken for the air; whether his jump has been answered.
@@ -586,6 +605,7 @@ fn fingerprint_from(spars: &Spars, setup: impl Fn(&mut PowerOnMachine), staged: 
                 old_since = None;
                 idle = 0;
                 foe_box_shown = false;
+                foe_met = false;
                 answer = None;
                 jump_answered = false;
             }
@@ -642,9 +662,17 @@ fn fingerprint_from(spars: &Spars, setup: impl Fn(&mut PowerOnMachine), staged: 
             let airborne = |p: &Percept| p.foe.jumping() && p.foe.y != foe_ground_y;
             if !v.foe.attacking() || foe_new_move {
                 foe_box_shown = false;
+                foe_met = false;
             }
             let recovering = v.foe.attacking() && !v.foe.active && !v.foe.jumping() && foe_box_shown;
+            let whiffed = recovering && !foe_met;
             foe_box_shown |= v.foe.attacking() && v.foe.active;
+            if v.foe.attacking() {
+                let toward_me = if v.me.x >= v.foe.x { 1 } else { -1 };
+                let near = if toward_me > 0 { v.me.hurt.0 } else { v.me.hurt.1 };
+                let reached = v.foe.active && (v.foe.front - near) * toward_me >= 0;
+                foe_met |= reached || v.me.reacting();
+            }
             if let Some(watched) = answer.as_mut() {
                 let struck = v.foe.reacting() && !before.foe.reacting();
                 let its_own = v.me.attacking() && !v.my_shot && !before.my_shot;
@@ -655,7 +683,7 @@ fn fingerprint_from(spars: &Spars, setup: impl Fn(&mut PowerOnMachine), staged: 
                     watched.shot = true;
                 }
                 if !v.me.attacking() || watched.hit {
-                    let Watched { kind, hit, shot } = *watched;
+                    let Watched { kind, hit, shot, whiff } = *watched;
                     answer = None;
                     if !shot {
                         match kind {
@@ -667,6 +695,8 @@ fn fingerprint_from(spars: &Spars, setup: impl Fn(&mut PowerOnMachine), staged: 
                             Answer::Punish => {
                                 print.punish_tries += 1;
                                 print.punishes += u32::from(hit);
+                                print.whiff_punish_tries += u32::from(whiff);
+                                print.whiff_punishes += u32::from(whiff && hit);
                             }
                         }
                     }
@@ -682,7 +712,8 @@ fn fingerprint_from(spars: &Spars, setup: impl Fn(&mut PowerOnMachine), staged: 
                 } else {
                     None
                 };
-                answer = kind.map(|kind| Watched { kind, hit: false, shot: false });
+                let whiff = kind == Some(Answer::Punish) && whiffed;
+                answer = kind.map(|kind| Watched { kind, hit: false, shot: false, whiff });
             }
             // Its own ground movement, free and on its feet.
             let on_feet = was.is_some() && v.me.free() && before.me.free();
