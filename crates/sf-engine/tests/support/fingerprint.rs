@@ -454,7 +454,13 @@ fn gap(v: &Percept) -> i16 {
     if v.foe.x > v.me.x { v.foe.hurt.0 - v.me.x } else { v.me.x - v.foe.hurt.1 }
 }
 
-fn step(m: &mut PowerOnMachine, (dirs, buttons): (u8, u8)) {
+/// The other way: `v.foe`'s attack box is out and its front reaches the
+/// near edge of `v.me`'s hurtbox (PS7, `#393`).
+fn foe_box_reaches(v: &Percept) -> bool {
+    v.foe.active && if v.me.x >= v.foe.x { v.foe.front >= v.me.hurt.0 } else { v.foe.front <= v.me.hurt.1 }
+}
+
+pub fn step(m: &mut PowerOnMachine, (dirs, buttons): (u8, u8)) {
     m.set_p1_direction(dirs & R != 0, dirs & L != 0, dirs & D != 0, dirs & U != 0);
     m.set_p1_buttons(std::array::from_fn(|i| buttons & (1 << i) != 0));
     m.step();
@@ -668,10 +674,7 @@ fn fingerprint_from(spars: &Spars, setup: impl Fn(&mut PowerOnMachine), staged: 
             let whiffed = recovering && !foe_met;
             foe_box_shown |= v.foe.attacking() && v.foe.active;
             if v.foe.attacking() {
-                let toward_me = if v.me.x >= v.foe.x { 1 } else { -1 };
-                let near = if toward_me > 0 { v.me.hurt.0 } else { v.me.hurt.1 };
-                let reached = v.foe.active && (v.foe.front - near) * toward_me >= 0;
-                foe_met |= reached || v.me.reacting();
+                foe_met |= foe_box_reaches(&v) || v.me.reacting();
             }
             if let Some(watched) = answer.as_mut() {
                 let struck = v.foe.reacting() && !before.foe.reacting();

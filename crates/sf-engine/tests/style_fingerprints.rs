@@ -386,7 +386,10 @@ fn footsies_plays_the_same_every_time() {
 /// The fighters FOOTSIES is checked on (PS7, `#393`): Ryu SF6 and Ken SF5
 /// CE. Geki USF4 and Birdie SF6 are printed by [`style_report`] only; the
 /// maintainer shipped PS7 with two and left the third to PS13's tuning.
-const PS7_CASES: [(TournamentFighter, (Revision, Loadout)); 2] = [CASES[0], CASES[1]];
+const PS7_CASES: [(TournamentFighter, (Revision, Loadout)); 2] = [
+    (TournamentFighter::Ryu, (Revision::Sf6, Loadout::Standard)),
+    (TournamentFighter::Ken, (Revision::Sf5Ce, Loadout::Skill1Trigger1)),
+];
 
 /// The fewest pixels FOOTSIES fights farther off on average than both
 /// close styles (RUSHDOWN and GRAPPLER), and nearer than both far ones
@@ -482,7 +485,8 @@ fn footsies_leaves_its_own_fingerprints() {
     }
 }
 
-/// The styles the report prints: every style built so far.
+/// The styles the PS5 and PS6 checks measure, and FOOTSIES' is set
+/// beside: every style but FOOTSIES. ([`style_report`] prints them all.)
 const REPORT_STYLES: [PlayStyle; 5] = [PlayStyle::Home, PlayStyle::Rushdown, PlayStyle::Zoning, PlayStyle::Turtle, PlayStyle::Grappler];
 
 /// The fingerprints of every style for each of [`CASES`] and
