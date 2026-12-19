@@ -43,15 +43,24 @@
 //!   ([`sf_engine::fair_cpu::FairCpu::own_plan`]), by index;
 //! - **long_pokes:** of its pokes, those begun with the fighters' centres
 //!   at least [`LONG_POKE`] apart, PS6's (`#392`);
-//! - **anti_airs / anti_airs_landed:** attacks it began on the ground
-//!   while the opponent was in the air, and of those, the ones he was seen
-//!   hit during, PS6's;
+//! - **anti_airs / anti_airs_landed:** the opponent's jumps it answered,
+//!   once a jump: an attack begun fresh (not a chain or cancel of one
+//!   already going) on the ground, within [`ANSWER_REACH`] of him, while
+//!   he was off the ground (not in his pre-jump crouch), and not a
+//!   projectile; and of those, the ones that struck him while he was off
+//!   the ground, PS6's (`#392`, as the PS6 review corrected them);
 //! - **foe_jumps:** jumps the opponent began, counted as its own are,
 //!   PS6's;
-//! - **punish_tries / punishes:** attacks it began on the ground while the
-//!   opponent, on the ground, was recovering from an attack whose attack
-//!   box had come and gone (a whiff, or one it guarded), and of those, the
-//!   ones he was seen hit during, PS6's.
+//! - **punish_tries / punishes:** attacks begun the same way within
+//!   [`ANSWER_REACH`] while the opponent, on the ground, was recovering
+//!   from an attack whose attack box had come and gone (a whiff, or one it
+//!   guarded), and of those, the ones that struck him, PS6's.
+//!
+//! An answer is credited with a hit only when he goes into a hit reaction
+//! after the frame it began, while it is still going and none of its
+//! projectiles is on screen (or was the frame before), so a projectile
+//! thrown earlier is not taken for it. (Its own attack box flag is not
+//! read: for most era fighters it does not show.)
 //!
 //! A staged spar ([`fingerprint_staged`]) sets its first round's clock,
 //! life bars and round lamps once the round's fight loop runs, holds them
@@ -118,6 +127,15 @@ pub const PRESS_WINDOW: u32 = 40;
 /// `#392`): past every fighter's crouching short and jab, so only the
 /// normals that reach far start from there.
 pub const LONG_POKE: u16 = 70;
+
+/// The moves of a jump, its pre-jump crouch included ([`Body::jumping`]'s).
+pub const JUMP_MOVES: std::ops::RangeInclusive<u8> = 9..=0xb;
+
+/// How near him, from its centre to the near edge of his hurtbox (as the
+/// CPU's own gap is reckoned), an attack begun counts as an answer (PS6
+/// review): a little past the farthest normal the CPUs learn to reach
+/// (Birdie's SF6 standing medium punch, 88).
+pub const ANSWER_REACH: i16 = 92;
 
 const R: u8 = 1;
 const L: u8 = 2;
@@ -407,6 +425,21 @@ enum Answer {
     Punish,
 }
 
+/// An answer being watched to its end: what it is, whether it struck him,
+/// and whether a projectile came of it before it did (then it is no
+/// answer the counts take).
+#[derive(Clone, Copy, Debug)]
+struct Watched {
+    kind: Answer,
+    hit: bool,
+    shot: bool,
+}
+
+/// From `v.me`'s centre to the near edge of `v.foe`'s hurtbox.
+fn gap(v: &Percept) -> i16 {
+    if v.foe.x > v.me.x { v.foe.hurt.0 - v.me.x } else { v.me.x - v.foe.hurt.1 }
+}
+
 fn step(m: &mut PowerOnMachine, (dirs, buttons): (u8, u8)) {
     m.set_p1_direction(dirs & R != 0, dirs & L != 0, dirs & D != 0, dirs & U != 0);
     m.set_p1_buttons(std::array::from_fn(|i| buttons & (1 << i) != 0));
@@ -510,7 +543,11 @@ fn fingerprint_from(spars: &Spars, setup: impl Fn(&mut PowerOnMachine), staged: 
         // being watched as an anti-air or a punish, until it ends, with
         // whether it has hit him yet (PS6, `#392`).
         let mut foe_box_shown = false;
-        let mut answer: Option<(Answer, bool)> = None;
+        let mut answer: Option<Watched> = None;
+        // Where he stands when on the ground, so his pre-jump crouch is not
+        // taken for the air; whether his jump has been answered.
+        let mut foe_ground_y = 0i16;
+        let mut jump_answered = false;
         for i in 0..spars.frames {
             let v = perceive(m.state.frame, true, m.work_ram(), &m.state.objectram, Side::P2);
             step(&mut m, partner_pad(i, &v));
@@ -550,6 +587,7 @@ fn fingerprint_from(spars: &Spars, setup: impl Fn(&mut PowerOnMachine), staged: 
                 idle = 0;
                 foe_box_shown = false;
                 answer = None;
+                jump_answered = false;
             }
             if !v.fighting {
                 if m.match_over() {
@@ -573,7 +611,7 @@ fn fingerprint_from(spars: &Spars, setup: impl Fn(&mut PowerOnMachine), staged: 
             let before = was.unwrap_or(v);
             let new_move = was.is_none() || before.me.move_id != v.me.move_id;
             let attack_began = v.me.attacking() && (!before.me.attacking() || new_move) && was.is_some();
-            if was.is_some() && matches!(v.me.move_id, 9..=0xb) && !before.me.jumping() {
+            if was.is_some() && JUMP_MOVES.contains(&v.me.move_id) && !before.me.jumping() {
                 print.jumps += 1;
             }
             let threw = new_move && was.is_some() && v.me.move_id == THROW_MOVE;
@@ -589,40 +627,62 @@ fn fingerprint_from(spars: &Spars, setup: impl Fn(&mut PowerOnMachine), staged: 
                 print.pokes += 1;
                 print.long_pokes += u32::from((v.foe.x - v.me.x).unsigned_abs() >= LONG_POKE);
             }
-            // Anti-airs and punishes (PS6, `#392`): an attack begun on the
-            // ground against his jump, or into his recovery from an attack
-            // whose box had come and gone; watched to its end for a hit.
+            // Anti-airs and punishes (PS6, `#392`): an attack begun fresh on
+            // the ground within reach, against his jump in the air (once a
+            // jump), or into his recovery from an attack whose box had come
+            // and gone; watched to its end for a hit of its own.
             let foe_new_move = was.is_none() || before.foe.move_id != v.foe.move_id;
-            if was.is_some() && matches!(v.foe.move_id, 9..=0xb) && !before.foe.jumping() {
+            if was.is_some() && JUMP_MOVES.contains(&v.foe.move_id) && !before.foe.jumping() {
                 print.foe_jumps += 1;
+                jump_answered = false;
             }
+            if !v.foe.jumping() {
+                foe_ground_y = v.foe.y;
+            }
+            let airborne = |p: &Percept| p.foe.jumping() && p.foe.y != foe_ground_y;
             if !v.foe.attacking() || foe_new_move {
                 foe_box_shown = false;
             }
             let recovering = v.foe.attacking() && !v.foe.active && !v.foe.jumping() && foe_box_shown;
             foe_box_shown |= v.foe.attacking() && v.foe.active;
-            if attack_began {
-                answer = None;
-                if !before.me.jumping() && !v.me.jumping() {
-                    if v.foe.jumping() {
-                        print.anti_airs += 1;
-                        answer = Some((Answer::AntiAir, false));
-                    } else if recovering {
-                        print.punish_tries += 1;
-                        answer = Some((Answer::Punish, false));
+            if let Some(watched) = answer.as_mut() {
+                let struck = v.foe.reacting() && !before.foe.reacting();
+                let its_own = v.me.attacking() && !v.my_shot && !before.my_shot;
+                if struck && its_own && !watched.shot && (watched.kind == Answer::Punish || airborne(&before)) {
+                    watched.hit = true;
+                }
+                if v.my_shot && !before.my_shot && !watched.hit {
+                    watched.shot = true;
+                }
+                if !v.me.attacking() || watched.hit {
+                    let Watched { kind, hit, shot } = *watched;
+                    answer = None;
+                    if !shot {
+                        match kind {
+                            Answer::AntiAir => {
+                                jump_answered = true;
+                                print.anti_airs += 1;
+                                print.anti_airs_landed += u32::from(hit);
+                            }
+                            Answer::Punish => {
+                                print.punish_tries += 1;
+                                print.punishes += u32::from(hit);
+                            }
+                        }
                     }
                 }
             }
-            if let Some((kind, hit)) = answer.as_mut() {
-                if !v.me.attacking() {
-                    answer = None;
-                } else if v.foe.reacting() && !*hit {
-                    *hit = true;
-                    match kind {
-                        Answer::AntiAir => print.anti_airs_landed += 1,
-                        Answer::Punish => print.punishes += 1,
-                    }
-                }
+            // A new answer is watched from the frame after it began.
+            let fresh = attack_began && !before.me.attacking();
+            if fresh && !before.me.jumping() && !v.me.jumping() && gap(&v) <= ANSWER_REACH {
+                let kind = if airborne(&v) && !jump_answered {
+                    Some(Answer::AntiAir)
+                } else if recovering {
+                    Some(Answer::Punish)
+                } else {
+                    None
+                };
+                answer = kind.map(|kind| Watched { kind, hit: false, shot: false });
             }
             // Its own ground movement, free and on its feet.
             let on_feet = was.is_some() && v.me.free() && before.me.free();
