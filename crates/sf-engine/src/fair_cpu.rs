@@ -1624,8 +1624,8 @@ pub struct FairCpu {
     /// What its hands did (PS10, `#396`): the stronger play's motions,
     /// their steps and their slips. Empty for the old play.
     hands: HandsTally,
-    /// The most ground its own fighter has been felt to cover in one frame
-    /// of walking (PS7, `#393`), in pixels, 0 before it has walked: some
+    /// The ground its own fighter is felt to cover in one frame of a plain
+    /// walk in (PS7, `#393`), in pixels, 0 before it has walked: some
     /// fighters walk in lumps (Geki's USF4 walk goes 24 to 32 pixels at a
     /// time), and a footsie holding the edge of his reach steps by it.
     /// Learned from its own body as each frame shows it, nothing else.
@@ -2023,18 +2023,38 @@ impl FairCpu {
         self.pad == 0 && self.game.is_none() && self.route.is_none() && (self.plan.done() || self.plan.kind == PlanKind::Idle)
     }
 
-    /// What one frame of its own walk carried its fighter, felt from the
-    /// last two frames it holds (PS7, `#393`): kept in
-    /// [`Self::walk_step`] when it is the most yet. Its own body only, as
-    /// each frame shows it, measured on the stage (the camera's move taken
-    /// out).
+    /// What one frame of its own walk in carried its fighter, felt from
+    /// the last two frames it holds (PS7, `#393`; PS7 review): kept in
+    /// [`Self::walk_step`]. Only a plain walk in counts: its fighter drawn
+    /// walking forward in both frames (so not hit, not landing), clear of
+    /// the wall and of the opponent (no push), the camera still, and
+    /// moved. A step as long as the one kept or longer is kept; a shorter
+    /// one brings it down by a quarter of the difference, so a fighter who
+    /// walks in lumps keeps about his longest lump and no one frame holds
+    /// for long. Its own body only, as each frame shows it.
     fn feel_walk_step(&mut self, step: u32) {
         let (Some(now), Some(before)) = (self.seen(step.saturating_sub(1)), self.seen(step.saturating_sub(2))) else { return };
-        let walking = |p: &Percept| p.fighting && p.me.present && matches!(p.me.move_id, 2 | 3);
-        if walking(&now) && walking(&before) {
-            let moved = (now.me.x.wrapping_add(now.camera) - before.me.x.wrapping_add(before.camera)).abs();
-            self.walk_step = self.walk_step.max(moved.min(game::WALK_STEP_MOST));
+        let plain = |p: &Percept| {
+            p.fighting
+                && p.me.present
+                && p.me.move_id == 2
+                && !game::cornered(&p.me)
+                && (!p.foe.present || (p.foe.x - p.me.x).abs() >= game::WALK_CLEAR)
+        };
+        if plain(&now) && plain(&before) && now.camera == before.camera {
+            let moved = (now.me.x - before.me.x).abs();
+            if (1..=game::WALK_STEP_MOST).contains(&moved) {
+                let kept = self.walk_step;
+                self.walk_step = if moved >= kept { moved } else { kept - (kept - moved + 3) / 4 };
+            }
         }
+    }
+
+    /// The ground one frame of its own plain walk in carries its fighter,
+    /// as it has felt it ([`Self::feel_walk_step`]), in pixels; 0 before it
+    /// has walked.
+    pub fn walk_step(&self) -> i16 {
+        self.walk_step
     }
 
     /// What frame `frame` showed, if the CPU still holds it.

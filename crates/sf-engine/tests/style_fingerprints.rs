@@ -511,3 +511,43 @@ fn style_report() {
         }
     });
 }
+
+/// PS7 review (`#393`): the walk step the CPU learns from its own body is
+/// its fighter's real one. Over FOOTSIES spars for Ryu SF6 and Ken SF5 CE
+/// (pushes, hits and corners among them), the step it holds is never more
+/// than the longest frame of its fighter's plain walk in, as the frames
+/// show it here (walking forward in two frames running, the fighters' centres
+/// 96 pixels apart or more, away from the walls, the camera still), and it
+/// comes to that step: Ryu SF6 walks in 1 to 5 pixels a frame, Ken SF5 CE
+/// 2 or in lumps of 8 to 10.
+#[test]
+fn the_learned_walk_step_is_its_fighters_own() {
+    use sf_engine::fair_cpu::perceive;
+    use sf_video::callouts::Side;
+    deep(|| {
+        for (fighter, revision) in PS7_CASES {
+            let spars = Spars::mirror(fighter, revision, LEVEL, 1).in_style(PlayStyle::Footsies);
+            let (mut real, mut learned) = (0i16, 0i16);
+            for n in 0..2u64 {
+                let Some(mut m) = fingerprint::sparring(&spars, spars.seed + n * 1_000) else { return };
+                let mut was: Option<sf_engine::fair_cpu::Percept> = None;
+                for i in 0..spars.frames {
+                    let v = perceive(m.state.frame, true, m.work_ram(), &m.state.objectram, Side::P2);
+                    fingerprint::step(&mut m, fingerprint::partner_pad(i, &v));
+                    let plain = |p: &sf_engine::fair_cpu::Percept| {
+                        p.fighting && p.me.move_id == 2 && (p.foe.x - p.me.x).abs() >= 96 && (155..=359).contains(&p.me.x)
+                    };
+                    if let Some(w) = was.filter(|w| plain(w) && plain(&v) && w.camera == v.camera) {
+                        real = real.max((v.me.x - w.me.x).abs());
+                    }
+                    was = Some(v);
+                    if let Some(cpu) = m.fair_cpu() {
+                        learned = learned.max(cpu.walk_step());
+                    }
+                }
+            }
+            assert!(real > 0, "{fighter:?} walked in");
+            assert_eq!(learned, real, "{fighter:?} {:?}: learned {learned}, its plain walk in {real} a frame", revision.0);
+        }
+    });
+}

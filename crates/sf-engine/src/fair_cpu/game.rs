@@ -157,7 +157,7 @@ pub(super) fn knocked_down(body: &Body) -> bool {
     body.present && (body.move_id == crate::combo::throw::GET_UP_MOVE || (body.move_id >= 0x30 && body.state & 1 != 0))
 }
 
-fn cornered(body: &Body) -> bool {
+pub(super) fn cornered(body: &Body) -> bool {
     body.present && (body.x <= LEFT_WALL + CORNER || body.x >= RIGHT_WALL - CORNER)
 }
 
@@ -604,9 +604,13 @@ pub(super) const FOOTSIE_WAIT: u32 = LONG_POKE_WAIT;
 /// to his reach, a longer walk carries it into what he starts.
 pub(super) const FOOTSIE_WALK: u8 = 1;
 /// The most ground the CPU counts one frame of its own walk as covering
-/// ([`super::FairCpu`]'s `walk_step`, PS7, `#393`): more is a push, a
-/// knockback or a cut, not a walk.
+/// ([`super::FairCpu::walk_step`], PS7, `#393`): more is a cut or a
+/// teleport, not a walk.
 pub(super) const WALK_STEP_MOST: i16 = 40;
+/// How far apart the fighters' centres must be for a frame of its own
+/// walk to count toward its walk step (PS7 review, `#393`): well beyond
+/// where their push boxes meet, so no push is taken for a step.
+pub(super) const WALK_CLEAR: i16 = 96;
 /// How far inside a normal's reach, as the CPU knows it, a step that
 /// presses it stands before pressing: the margin of an [`Act::Reach`], an
 /// [`Act::LongPoke`], an [`Act::Meaty`], an [`Act::GuardRise`]'s close
