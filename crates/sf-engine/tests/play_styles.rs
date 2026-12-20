@@ -285,8 +285,13 @@ const SWITCH_OFF_DIGESTS: [u64; 8] = [
 #[test]
 fn each_level_up_is_harder_to_read_up_close_easy_repeats_and_very_difficult_mixes_near_chance() {
     deep(|| {
-        let Some(easy) = pooled_guesses(1, GUESS_WINDOWS) else { return };
-        let levels = [easy, pooled_guesses(2, GUESS_WINDOWS).unwrap(), pooled_guesses(3, GUESS_WINDOWS).unwrap(), pooled_guesses(4, GUESS_WINDOWS).unwrap()];
+        // Held from drifting (PS9, `#395`, the maintainer 2026-12-20): this
+        // measures one skill, the mix up close, against a scripted partner,
+        // and drift moves Very Difficult's mix off it; mixing with drift on
+        // is left to PS13 (`#399`).
+        let pooled = |level| pooled_guesses_of(level, GUESS_WINDOWS, |level, window| guess_spars(level, window).drift_held());
+        let Some(easy) = pooled(1) else { return };
+        let levels = [easy, pooled(2).unwrap(), pooled(3).unwrap(), pooled(4).unwrap()];
         let point = GuessPoint::Close;
         for (level, found) in levels.iter().enumerate() {
             eprintln!("L{}: {found}", level + 1);
@@ -335,9 +340,14 @@ const READ_WINDOWS: u64 = 8;
 /// reads Very Difficult's excess a point or two either side of its pooled
 /// one.
 fn pooled_guesses(level: u8, windows: u64) -> Option<Guesses> {
+    pooled_guesses_of(level, windows, guess_spars)
+}
+
+/// [`pooled_guesses`] over the spars `spars` gives each level and window.
+fn pooled_guesses_of(level: u8, windows: u64, spars: impl Fn(u8, u64) -> Spars) -> Option<Guesses> {
     let mut all = Guesses::default();
     for window in 0..windows {
-        all.extend(guesses(&guess_spars(level, window))?);
+        all.extend(guesses(&spars(level, window))?);
     }
     Some(all)
 }
