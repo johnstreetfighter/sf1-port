@@ -407,21 +407,27 @@ const FOOTSIE_LONG_POKES_MORE: f64 = 1.4;
 const WHIFF_PUNISHES_MORE: f64 = 1.5;
 const WHIFF_PUNISHES_LANDED: u32 = 60;
 
-/// FOOTSIES' fingerprints for each of [`PS7_CASES`], over [`SPARS`] spars,
-/// beside the other styles' ([`measured_ps6`]). `None` without the local
-/// ROM set and art pack.
-fn measured_ps7() -> Option<&'static [(String, Fingerprint)]> {
-    static MEASURED: std::sync::OnceLock<Option<Vec<(String, Fingerprint)>>> = std::sync::OnceLock::new();
+/// Every style's fingerprints for each of [`PS7_CASES`], over [`SPARS`]
+/// spars each, with the CPU held from drifting (PS9, `#395`; a test seam):
+/// [`REPORT_STYLES`]' beside FOOTSIES'. `None` without the local ROM set
+/// and art pack.
+fn measured_without_drift() -> Option<&'static [(String, [Fingerprint; 5], Fingerprint)]> {
+    static MEASURED: std::sync::OnceLock<Option<Vec<(String, [Fingerprint; 5], Fingerprint)>>> = std::sync::OnceLock::new();
     MEASURED
         .get_or_init(|| {
-            measured_ps6()?;
             deep(|| {
                 let mut all = Vec::new();
                 for (fighter, revision) in PS7_CASES {
                     let who = format!("{fighter:?} {:?}", revision.0);
-                    let found = fingerprint_of(fighter, revision, PlayStyle::Footsies, SPARS)?;
-                    eprintln!("{who} Footsies: {found}");
-                    all.push((who, found));
+                    let held = |style| fingerprint(&Spars::mirror(fighter, revision, LEVEL, SPARS).in_style(style).drift_held());
+                    let mut prints = [Fingerprint::default(); 5];
+                    for (print, style) in prints.iter_mut().zip(REPORT_STYLES) {
+                        *print = held(style)?;
+                        eprintln!("{who} {style:?} without drift: {print}");
+                    }
+                    let footsies = held(PlayStyle::Footsies)?;
+                    eprintln!("{who} Footsies without drift: {footsies}");
+                    all.push((who, prints, footsies));
                 }
                 Some(all)
             })
@@ -436,12 +442,13 @@ fn measured_ps7() -> Option<&'static [(String, Fingerprint)]> {
 /// as HOME, ZONING and TURTLE; and punishes his whiffs at least
 /// [`WHIFF_PUNISHES_MORE`] times as often as every other style, at least
 /// [`WHIFF_PUNISHES_LANDED`] of them hitting. HOME takes no style's own
-/// plan.
+/// plan. Every style here is held from drifting (PS9, `#395`, the
+/// maintainer 2026-12-19): against the sparring partner FOOTSIES drifts
+/// out toward ZONING, off the mid range this measures.
 #[test]
 fn footsies_leaves_its_own_fingerprints() {
-    let (Some(others), Some(footsies)) = (measured_ps6(), measured_ps7()) else { return };
-    for (who, footsies) in footsies {
-        let (_, prints) = others.iter().find(|(w, _)| w == who).expect("the other styles measured");
+    let Some(measured) = measured_without_drift() else { return };
+    for (who, prints, footsies) in measured {
         let [home, rushdown, zoning, turtle, grappler] = prints;
         for (other, found) in [("RUSHDOWN", rushdown), ("GRAPPLER", grappler)] {
             assert!(

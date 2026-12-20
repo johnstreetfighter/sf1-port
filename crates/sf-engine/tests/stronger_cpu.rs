@@ -1054,6 +1054,16 @@ fn starts_from(stronger: bool, difficulty: u8, idle: &[u32]) -> Vec<PowerOnMachi
         .collect()
 }
 
+/// `starts` with each one's Fair CPU held from drifting (PS9, `#395`; a
+/// test seam): for the tests that measure one skill against a scripted
+/// partner who beats one approach, which drift would move it away from.
+fn drift_held(mut starts: Vec<PowerOnMachine>) -> Vec<PowerOnMachine> {
+    for m in &mut starts {
+        m.hold_fair_cpu_drift();
+    }
+    starts
+}
+
 /// Window `window` of `starts`: each start a clone with its Fair CPU
 /// salted by its index across windows, so that every start of every window
 /// is an independent sample of the CPU's random choices.
@@ -1566,7 +1576,10 @@ fn hover(start: &PowerOnMachine, frames: u32) -> Hover {
 const HOVER_STARTS: [u32; 20] = [0, 97, 211, 331, 449, 563, 677, 791, 907, 1013, 1129, 1237, 1361, 1471, 1583, 1693, 1801, 1913, 2029, 2141];
 
 fn hover_sum(stronger: bool) -> Hover {
-    starts_from(stronger, 4, &HOVER_STARTS).iter().map(|m| hover(m, 12_000)).fold(Hover::default(), |a, h| Hover {
+    // Held from drifting (PS9, `#395`, the maintainer 2026-12-19): the
+    // scripted partner beats one approach, and drift moves the CPU off the
+    // footsies this measures.
+    drift_held(starts_from(stronger, 4, &HOVER_STARTS)).iter().map(|m| hover(m, 12_000)).fold(Hover::default(), |a, h| Hover {
         edge_turns: a.edge_turns + h.edge_turns,
         whiffs: a.whiffs + h.whiffs,
         swung_after_turn: a.swung_after_turn + h.swung_after_turn,
@@ -1785,7 +1798,9 @@ fn it_does_not_walk_into_a_projectile_or_an_attack_it_has_seen() {
         (walks, walks_into, shots)
     };
     let mut total = (0u32, Vec::new(), 0u32);
-    for m in starts(true) {
+    // Held from drifting (PS9, `#395`, the maintainer 2026-12-19): drift
+    // holds it off his projectiles, which this needs it to meet.
+    for m in drift_held(starts(true)) {
         let (w, into, s) = run(&m);
         total.0 += w;
         total.1.extend(into);
@@ -2497,7 +2512,10 @@ fn an_opponent_who_always_jumps_its_projectile_meets_fewer_of_them_watched_for_a
     let idle: Vec<u32> = (0..120).map(|k| k * 29).collect();
     let mut runs = [Vec::new(), Vec::new()];
     for (k, forget) in [false, true].into_iter().enumerate() {
-        for mut m in starts_from(true, 4, &idle) {
+        // Held from drifting (PS9, `#395`, the maintainer 2026-12-19): his
+        // jumps over its projectiles would drift it in, off the projectile
+        // game this measures.
+        for mut m in drift_held(starts_from(true, 4, &idle)) {
             runs[k].extend(jumps_over_shots(&mut m, 12_000, forget));
         }
     }
@@ -3037,7 +3055,9 @@ fn the_habit_memory_turns_more_combo_resets_into_throws_against_one_who_never_te
     // 100 (PS1, `#387`: once throws up close take a share of the close
     // choices by the maintainer's ruling, each throw takes fight time a
     // strike would not, and the twenty held 56 routes with its memory).
-    let starts = starts_from(true, 4, &HOVER_STARTS);
+    // Held from drifting (PS9, `#395`, the maintainer 2026-12-19): drift
+    // moves it off the routes whose resets this counts.
+    let starts = drift_held(starts_from(true, 4, &HOVER_STARTS));
     let tally = |forget: bool, window: u32| {
         let (mut routes, mut resets, mut throws) = (0u32, 0u32, 0u32);
         for mut m in salted(&starts, window) {

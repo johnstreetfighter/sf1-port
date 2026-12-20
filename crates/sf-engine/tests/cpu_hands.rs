@@ -152,8 +152,8 @@ fn play(m: &mut PowerOnMachine, i: u32) {
 
 /// The spar machine at `level` in `style`, its 1987 trackers on the ROM's
 /// own strict window when `strict`, its Fair CPU salted for `index`.
-fn machine(level: u8, style: (Revision, Loadout), strict: bool, index: u64) -> Option<PowerOnMachine> {
-    let spars = Spars::mirror(TournamentFighter::Ryu, style, level, 1);
+fn machine(level: u8, style: (Revision, Loadout), strict: bool, index: u64, drift: bool) -> Option<PowerOnMachine> {
+    let spars = Spars { drift, ..Spars::mirror(TournamentFighter::Ryu, style, level, 1) };
     let mut m = sparring(&spars, spars.seed)?;
     if strict {
         m.match_config_mut().toggles.lenient_command_trackers = false;
@@ -172,8 +172,8 @@ fn dragon_punch() -> u8 {
 
 /// One spar, folded into `into`. `specials` are the moves his motions
 /// enter, to tell a special that came out from anything else.
-fn spar(level: u8, style: (Revision, Loadout), strict: bool, index: u64, specials: &BTreeSet<u8>, into: &mut Measured) -> Option<()> {
-    let mut m = machine(level, style, strict, index)?;
+fn spar(level: u8, style: (Revision, Loadout), strict: bool, index: u64, drift: bool, specials: &BTreeSet<u8>, into: &mut Measured) -> Option<()> {
+    let mut m = machine(level, style, strict, index, drift)?;
     let hands = Hands::of(LEVELS[usize::from(level) - 1]);
     let mut open: Vec<Open> = Vec::new();
     let mut last_pad = (0, false);
@@ -309,7 +309,7 @@ fn specials(styles: &[(Revision, Loadout)]) -> BTreeSet<u8> {
     for &style in styles {
         for level in 1..=4u8 {
             for index in 0..4 {
-                let mut m = machine(level, style, false, 395_000 + index).expect("the spar runs");
+                let mut m = machine(level, style, false, 395_000 + index, true).expect("the spar runs");
                 for i in 0..FRAMES {
                     play(&mut m, i);
                     if let Some(t) = m.fair_cpu().map(|cpu| cpu.hands_tally()).filter(|t| t.motions > 0) {
@@ -324,15 +324,15 @@ fn specials(styles: &[(Revision, Loadout)]) -> BTreeSet<u8> {
 
 /// `level`'s measurements in `styles`, pooled over windows until it has
 /// [`ENOUGH`] motions, [`ENOUGH_SLIPS`] slips and [`ENOUGH_SLOW`] slow
-/// steps.
-fn measured_in(level: u8, styles: &[(Revision, Loadout)], strict: bool, specials: &BTreeSet<u8>) -> Measured {
+/// steps, its CPU drifting as in play or, `drift` false, held from it.
+fn measured_in(level: u8, styles: &[(Revision, Loadout)], strict: bool, drift: bool, specials: &BTreeSet<u8>) -> Measured {
     let (pooled, windows) = spans::span(
         MAX_WINDOWS,
         Measured::default(),
         |window, pooled| {
             for (s, &style) in styles.iter().enumerate() {
                 let index = spans::index(window, styles.len(), s) + 396_000;
-                spar(level, style, strict, index, specials, pooled).expect("the spar runs");
+                spar(level, style, strict, index, drift, specials, pooled).expect("the spar runs");
             }
         },
         |pooled| pooled.motions >= ENOUGH && pooled.slip_count() >= ENOUGH_SLIPS && pooled.slips[Slip::SlowStep.index()] >= ENOUGH_SLOW,
@@ -356,7 +356,7 @@ fn the_stronger_cpus_hands_match_their_level_in_real_spars() {
     let Some(levels) = deep(|| {
         data()?;
         let specials = specials(&STYLES);
-        Some([1u8, 2, 3, 4].map(|level| measured_in(level, &STYLES, false, &specials)))
+        Some([1u8, 2, 3, 4].map(|level| measured_in(level, &STYLES, false, true, &specials)))
     }) else {
         return;
     };
@@ -452,7 +452,10 @@ fn each_slip_makes_its_mistake_in_play() {
         for (styles, strict) in [(&STYLES[..], false), (&[ARCADE_1987][..], true)] {
             let (mut clean, mut slipped, mut from_walk, mut wrong_was_dp) = (Outcomes::default(), [Outcomes::default(); 5], Outcomes::default(), 0);
             for level in 1..=4u8 {
-                let m = measured_in(level, styles, strict, &specials);
+                // Held from drifting (PS9, `#395`, the maintainer
+                // 2026-12-19): drift moves where it walks in, and so which
+                // of his specials a slipped motion meets.
+                let m = measured_in(level, styles, strict, false, &specials);
                 clean.add(m.clean);
                 for (a, b) in slipped.iter_mut().zip(m.slipped) {
                     a.add(b);
@@ -536,7 +539,7 @@ fn entry_is_cleaner_in_neutral_than_on_wake_up_than_in_a_side_switch() {
             while window < MAX_WINDOWS && (pool.entered[0] < ENOUGH_IN_SITUATION || moments.iter().any(|m| m.len() < STAGE_MOMENTS)) {
                 for (s, &style) in STYLES.iter().enumerate() {
                     let index = spans::index(window, STYLES.len(), s) + 396_000;
-                    let mut m = machine(level, style, false, index).expect("the spar runs");
+                    let mut m = machine(level, style, false, index, true).expect("the spar runs");
                     for i in 0..FRAMES {
                         let before = m.fair_cpu().map(|cpu| cpu.hands_tally()).unwrap_or_default();
                         play(&mut m, i);
@@ -565,7 +568,7 @@ fn entry_is_cleaner_in_neutral_than_on_wake_up_than_in_a_side_switch() {
                     if pool.entered[situation.index()] >= ENOUGH_IN_SITUATION {
                         break;
                     }
-                    let mut m = machine(level, style, false, index).expect("the spar runs");
+                    let mut m = machine(level, style, false, index, true).expect("the spar runs");
                     for i in 0..at.saturating_sub(2) {
                         play(&mut m, i);
                     }

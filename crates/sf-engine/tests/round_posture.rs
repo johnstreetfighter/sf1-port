@@ -59,18 +59,25 @@ fn window_spars(window: u32, stronger: bool) -> Spars {
     }
 }
 
-/// `stage`'s counts over window `window`, each spar salted on its own.
-fn staged(window: u32, stage: Stage) -> Fingerprint {
-    fingerprint_staged(&window_spars(window, true), stage, u64::from(window * PER_WINDOW)).expect("the local data")
+/// `stage`'s counts over window `window`, each spar salted on its own,
+/// its CPU drifting as in play or held from it (`drift` false).
+fn staged(window: u32, stage: Stage, drift: bool) -> Fingerprint {
+    let spars = Spars { drift, ..window_spars(window, true) };
+    fingerprint_staged(&spars, stage, u64::from(window * PER_WINDOW)).expect("the local data")
 }
 
 /// The counts of each of `stages`, pooled over windows until each holds
 /// `live` live frames, up to `max` windows.
 fn pooled<const N: usize>(stages: [Stage; N], live: u32, max: u32) -> [Fingerprint; N] {
+    pooled_as(stages, live, max, true)
+}
+
+/// [`pooled`], the CPU drifting as in play or held from it.
+fn pooled_as<const N: usize>(stages: [Stage; N], live: u32, max: u32, drift: bool) -> [Fingerprint; N] {
     let mut prints = [Fingerprint::default(); N];
     for window in 0..max {
         for (print, stage) in prints.iter_mut().zip(stages) {
-            add(print, staged(window, stage));
+            add(print, staged(window, stage, drift));
         }
         if prints.iter().all(|p| p.live_frames >= live) {
             break;
@@ -149,7 +156,10 @@ fn a_deficit_with_little_time_left_advances_more() {
         if data().is_none() {
             return;
         }
-        let [chase, level] = pooled([CHASE, LEVEL], POOL_LIVE, POOL_MAX);
+        // Held from drifting (PS9, `#395`, the maintainer 2026-12-19): the
+        // scripted partner beats one approach, and drift moves the CPU off
+        // the posture this measures.
+        let [chase, level] = pooled_as([CHASE, LEVEL], POOL_LIVE, POOL_MAX, false);
         eprintln!("chase: {chase}\nlevel: {level}");
         assert_eq!(chase.postured, chase.live_frames, "the deficit chases throughout");
         assert!(chase.advance() > level.advance(), "it walks in more: {:.1}% against {:.1}%", chase.advance(), level.advance());
@@ -230,7 +240,9 @@ fn a_neutral_round_plays_as_before() {
     deep(|| {
         let mut digests = Vec::new();
         for (fighter, revision, level) in PROBES {
-            let spars = Spars { frames: 2_000, ..Spars::mirror(fighter, revision, level, 2) };
+            // Held from drifting (PS9, `#395`, the maintainer 2026-12-19):
+            // the digests pin the play from before the drift came in.
+            let spars = Spars { frames: 2_000, ..Spars::mirror(fighter, revision, level, 2) }.drift_held();
             let Some(print) = fingerprint(&spars) else { return };
             assert_eq!(print.postured, 0, "{fighter:?} {revision:?} L{level}: {print}");
             digests.push(print.digest);
