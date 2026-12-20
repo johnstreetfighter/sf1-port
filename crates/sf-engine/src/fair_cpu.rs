@@ -80,7 +80,7 @@ pub use habit::{GrabAnswer, GuardAnswer, Habits, JumpFrom, RiseAnswer, ShotAnswe
 pub use mix::{GuessPoint, MixKind, OwnChoices, MIX_KEPT};
 pub use posture::{Posture, RoundState, Stance};
 use era::Tactics;
-pub use style::{Adjustment, PlayStyle, StyleKnob, StyleKnobName, StyleNumbers, ADJUSTMENTS, STYLE_KNOBS};
+pub use style::{home_style, Adjustment, PlayStyle, StyleKnob, StyleKnobName, StyleNumbers, ADJUSTMENTS, CAST_TABLE, STYLE_KNOBS};
 pub use tuning::{Knob, KnobValue, Tuning, KNOBS};
 
 use crate::config::{CoreToggles, RulesetPreset};
@@ -217,7 +217,8 @@ impl Level {
     /// The level plays the style it is given (PS3, `#389`; ADR-0035). Every
     /// level up to Very Difficult does; Superhuman, when it comes
     /// (ADR-0034), plays no style and answers `false` here, so its CPU
-    /// plays HOME whatever the CPU STYLE rows say.
+    /// plays none ([`StyleNumbers::NEUTRAL`]), not even its fighter's home
+    /// style, whatever the CPU STYLE rows say (PS8, `#394`).
     pub const fn plays_styles(self) -> bool {
         match self {
             Level::Easy | Level::Normal | Level::Hard | Level::VeryHard => true,
@@ -970,10 +971,17 @@ pub struct Context {
     /// situations and game plans ([`game`]).
     pub stronger: bool,
     /// The play style it plays (PS3, `#389`) and that style's numbers for
-    /// its fighter ([`Context::with_play_style`]). Only the stronger play
-    /// reads them; HOME changes nothing.
-    pub play_style: PlayStyle,
+    /// its fighter ([`Context::with_play_style`]): a picked style, or for
+    /// HOME its fighter's home style (PS8, `#394`), never HOME itself.
+    /// `None` is no style ([`StyleNumbers::NEUTRAL`]), which changes
+    /// nothing. Only the stronger play reads them.
+    pub play_style: Option<PlayStyle>,
     style_numbers: StyleNumbers,
+    /// The roster fighter it plays, where he is not its kit's fighter: a
+    /// bonus challenger fighting with a tournament fighter's moves (Evil
+    /// Ryu with Ryu's), whose home style is his own
+    /// ([`Context::with_roster_fighter`]).
+    roster: Option<crate::roster::RosterFighter>,
     /// The era style its fighter plays in, where one is in force: game
     /// plans and route books are looked up by fighter and era style.
     family: Option<crate::era::EraFamily>,
@@ -1037,8 +1045,9 @@ impl Context {
             cancels: toggles.cancels,
             throws: toggles.throws,
             stronger: false,
-            play_style: PlayStyle::Home,
-            style_numbers: StyleNumbers::of(PlayStyle::Home),
+            play_style: None,
+            style_numbers: StyleNumbers::NEUTRAL,
+            roster: None,
             family: None,
             style: None,
             meters: [0; 2],
@@ -1104,10 +1113,38 @@ impl Context {
     }
 
     /// The context playing `style`, with its fighter's numbers for it
-    /// (PS3, `#389`). Only the stronger play reads it.
-    pub fn with_play_style(mut self, style: PlayStyle) -> Self {
+    /// (PS3, `#389`). HOME plays its fighter's home style in the era style
+    /// it plays in (PS8, `#394`; [`PlayStyle::played_by`]), so call this
+    /// once its fighter and era style are given. A level that plays no
+    /// style ([`Level::plays_styles`]) plays none, whatever it is given.
+    /// Only the stronger play reads it.
+    pub fn with_play_style(self, style: PlayStyle) -> Self {
+        let fighter = self.roster.or(self.kit.fighter.map(crate::roster::RosterFighter::Tournament));
+        let family = self.family.or(self.baseline.map(|(pick, _)| pick.family));
+        let played = if self.level.plays_styles() { style.played_by(fighter, family) } else { None };
+        self.playing(played)
+    }
+
+    /// The context playing `style` as it is (`None`: no style), with its
+    /// fighter's numbers for it.
+    fn playing(mut self, style: Option<PlayStyle>) -> Self {
         self.play_style = style;
         self.style_numbers = StyleNumbers::for_fighter(style, self.kit.fighter);
+        self
+    }
+
+    /// The context playing no style ([`StyleNumbers::NEUTRAL`]), whatever
+    /// it was given: a developer tool's (the fingerprint harness's
+    /// baseline, [`crate::run::PowerOnMachine::force_cpu_style`]).
+    pub fn without_style(self) -> Self {
+        self.playing(None)
+    }
+
+    /// The context of a CPU playing `fighter`, a bonus challenger who
+    /// fights with its kit's fighter's moves: HOME is then his home style,
+    /// not that fighter's (PS8, `#394`).
+    pub fn with_roster_fighter(mut self, fighter: crate::roster::RosterFighter) -> Self {
+        self.roster = Some(fighter);
         self
     }
 
@@ -2112,7 +2149,7 @@ impl FairCpu {
                 || ctx.pure_footsies
                 || ctx.strong_kit.is_some()
                 || ctx.baseline.is_some()
-                || ctx.play_style != PlayStyle::Home)
+                || ctx.play_style.is_some())
         {
             limited = ctx.for_stronger_in(posture);
             &limited
@@ -2956,8 +2993,8 @@ impl FairCpu {
         // single choices score it.
         let throw = if point == Some(mix::GuessPoint::Close) { self.throw_score(view, ctx, true) } else { None };
         // Beside its fighter's plans, its play style's own (PS5, `#391`):
-        // none for HOME, and none for a pair with no plans of its own.
-        let style_plans = if table.is_empty() { None } else { Some(game::style_plans(ctx.play_style)) };
+        // none for no style, and none for a pair with no plans of its own.
+        let style_plans = if table.is_empty() { None } else { ctx.play_style.map(game::style_plans) };
         let candidates = table.iter().enumerate().map(|(index, plan)| (index as u8, plan)).chain(style_plans.into_iter().flatten());
         for (place, plan) in candidates {
             let index = usize::from(place);
@@ -3003,7 +3040,7 @@ impl FairCpu {
                 }
                 let worked = self.worked(place);
                 let repeat = game::repeat_score(ctx.tune, worked, usize::from(self.last_plan) == index + 1);
-                // Its play style's weight (PS3, `#389`): nothing for HOME;
+                // Its play style's weight (PS3, `#389`): nothing for none;
                 // and on a plan of the style's own, its aggression (PS5).
                 let own = match game::PlanPlace::of(place) {
                     game::PlanPlace::Style(_) => ctx.style_numbers.own_plan_bonus(plan),
@@ -8020,10 +8057,10 @@ mod tests {
 
     /// A style's throw number weights command-throw plans as it does plain
     /// throw plans: the one classification its mixing reads
-    /// ([`mix::throws`]). The style here is HOME's numbers with its throw
-    /// number at 160 and GRAPPLER's focus, as GRAPPLER was before PS5; its
-    /// play style stays HOME, so none of GRAPPLER's own plans is weighed.
-    /// HOME weights nothing.
+    /// ([`mix::throws`]). The style here is no style's numbers with its
+    /// throw number at 160 and GRAPPLER's focus, as GRAPPLER was before
+    /// PS5; it plays no style of its own, so none of GRAPPLER's own plans
+    /// is weighed. No style weights nothing.
     #[test]
     fn a_style_that_throws_more_takes_its_command_throw_plans_more() {
         let sf2 = |fighter: TournamentFighter, grappler: bool| {
@@ -8039,11 +8076,11 @@ mod tests {
             c.stronger = true;
             let mut c = c.for_stronger();
             if grappler {
-                // HOME's numbers with GRAPPLER's focus and a throw number
+                // No style's numbers with GRAPPLER's focus and a throw number
                 // of 160: the throw number alone, as before PS5 gave
                 // GRAPPLER the rest of its numbers.
                 let focus = StyleNumbers::of(PlayStyle::Grappler).focus;
-                c.style_numbers = StyleNumbers { throw: 160, focus, ..StyleNumbers::of(PlayStyle::Home) };
+                c.style_numbers = StyleNumbers { throw: 160, focus, ..StyleNumbers::NEUTRAL };
             }
             c
         };
@@ -8062,7 +8099,7 @@ mod tests {
         let retsu = game::plans(Some(TournamentFighter::Retsu), Some(crate::era::EraFamily::Sf2));
         let plan = retsu.iter().find(|p| p.steps.iter().any(|s| s.act == grab)).expect("Retsu's grab plan");
         let throw = retsu.iter().find(|p| p.steps.iter().any(|s| s.act == game::Act::Do(Choice::Throw))).expect("a throw plan");
-        assert_eq!(sf2(TournamentFighter::Retsu, false).style_numbers.plan_bonus(plan), 0, "HOME weights nothing");
+        assert_eq!(sf2(TournamentFighter::Retsu, false).style_numbers.plan_bonus(plan), 0, "no style weights nothing");
         let numbers = sf2(TournamentFighter::Retsu, true).style_numbers;
         assert!(numbers.plan_bonus(plan) > 0 && numbers.plan_bonus(plan) == numbers.plan_bonus(throw), "a command throw is a throw");
     }

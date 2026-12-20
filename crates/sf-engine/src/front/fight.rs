@@ -1058,6 +1058,13 @@ impl Fight {
         &self.machine
     }
 
+    /// The Fair CPU on `side`'s pad plays `style` whatever the fight's mode
+    /// and CPU STYLE rows say ([`PowerOnMachine::force_cpu_style`], PS8
+    /// `#394`): for developer tools and tests, never set in play.
+    pub fn force_cpu_style(&mut self, side: usize, style: Option<Option<crate::fair_cpu::PlayStyle>>) {
+        self.machine.force_cpu_style(side, style);
+    }
+
     /// The tests' salt for the fight's Fair CPUs
     /// ([`PowerOnMachine::salt_fair_cpus`]): never called in play, and only
     /// with the `test-seams` feature.

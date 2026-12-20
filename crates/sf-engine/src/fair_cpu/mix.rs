@@ -445,7 +445,7 @@ pub(super) fn pick(rng: &mut Rng, options: &[(MixKind, i32)], point: GuessPoint,
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::fair_cpu::{Level, PlayStyle};
+    use crate::fair_cpu::Level;
 
     #[test]
     fn a_kind_reads_back_from_its_code_and_none_from_zero() {
@@ -534,7 +534,7 @@ mod tests {
     /// HOME tilts nothing: its weights are the level's own.
     #[test]
     fn homes_tilt_is_neutral_at_every_point_and_kind() {
-        let home = StyleNumbers::of(PlayStyle::Home);
+        let home = StyleNumbers::NEUTRAL;
         for point in GuessPoint::ALL {
             for kind in MixKind::ALL {
                 assert_eq!(home.mix_tilt(point, kind), 100, "{point:?} {kind:?}");
@@ -566,7 +566,7 @@ mod tests {
     /// repeats.
     #[test]
     fn easy_leans_toward_its_last_choice_and_very_hard_away() {
-        let home = StyleNumbers::of(PlayStyle::Home);
+        let home = StyleNumbers::NEUTRAL;
         let options = [(MixKind::Strike, 60), (MixKind::Throw, 60)];
         let mut own = OwnChoices::default();
         own.record(GuessPoint::Wakeup, MixKind::Throw, false);
@@ -583,7 +583,7 @@ mod tests {
     #[test]
     fn holding_back_is_mixed_in_only_where_it_is_strong() {
         let tune = Tuning::of(Level::VeryHard);
-        let home = StyleNumbers::of(PlayStyle::Home);
+        let home = StyleNumbers::NEUTRAL;
         let options = [(MixKind::Strike, 60), (MixKind::Hold, 58)];
         let mut own = OwnChoices::default();
         for _ in 0..MIX_KEPT {
@@ -605,7 +605,7 @@ mod tests {
     /// guessing points weigh them as they score.
     #[test]
     fn up_close_a_strong_throw_takes_the_levels_share_and_its_exploit_share_where_he_keeps_losing_to_them() {
-        let home = StyleNumbers::of(PlayStyle::Home);
+        let home = StyleNumbers::NEUTRAL;
         let own = OwnChoices::default();
         let share = |w: [u64; 3]| w[1] * 1000 / (w[0] + w[1]);
         for level in [Level::Normal, Level::Hard, Level::VeryHard] {
@@ -663,15 +663,15 @@ mod tests {
         let tune = Tuning::of(Level::VeryHard);
         let options = [(MixKind::Strike, 60), (MixKind::Throw, 60), (MixKind::Hold, 60)];
         let own = OwnChoices::default();
-        let home = kind_weights(&options, GuessPoint::Close, &tune, &StyleNumbers::of(PlayStyle::Home), &own, [false; 3]);
+        let home = kind_weights(&options, GuessPoint::Close, &tune, &StyleNumbers::NEUTRAL, &own, [false; 3]);
         // Strikes lead up close: a throw weighs a third of a strike scored
         // alike at Very Hard (a quarter of the two).
         assert!(home[0].abs_diff(3 * home[1]) <= 3, "{home:?}");
-        let mut grappler = StyleNumbers::of(PlayStyle::Home);
+        let mut grappler = StyleNumbers::NEUTRAL;
         grappler.throw = 150;
         let tilted = kind_weights(&options, GuessPoint::Close, &tune, &grappler, &own, [false; 3]);
         assert!(tilted[1] > home[1] && tilted[0] == home[0]);
-        let mut turtle = StyleNumbers::of(PlayStyle::Home);
+        let mut turtle = StyleNumbers::NEUTRAL;
         turtle.patience = 150;
         let tilted = kind_weights(&options, GuessPoint::Wakeup, &tune, &turtle, &own, [false; 3]);
         assert!(tilted[2] > home[2]);

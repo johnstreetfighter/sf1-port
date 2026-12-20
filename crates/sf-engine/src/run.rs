@@ -1429,6 +1429,12 @@ pub struct PowerOnMachine {
     // Boxed: a whole table inline makes the machine too big for the
     // deepest tests' stacks.
     cpu_numbers: [Option<Box<crate::fair_cpu::Numbers>>; 2],
+    /// The play style each side's Fair CPU plays whatever its mode and its
+    /// CPU STYLE row say, by era side: `Some(None)` for no style (PS8,
+    /// `#394`: the fingerprint harness's baseline, the numbers the styles
+    /// weigh against). A developer tool sets it, no game mode does; like
+    /// `cpu_numbers` it is no part of a snapshot or the gameplay hash.
+    cpu_styles: [Option<Option<crate::fair_cpu::PlayStyle>>; 2],
 }
 
 impl PowerOnMachine {
@@ -1436,7 +1442,7 @@ impl PowerOnMachine {
         use crate::canonical::Canonical;
         let Self {
             state, program, scheduler, io, freeze_vblank_cycles, fair_cpu, dramatic_cpu, p1_fair_cpu,
-            latch_writes: _, overlay: _, cpu_numbers: _,
+            latch_writes: _, overlay: _, cpu_numbers: _, cpu_styles: _,
         } = self;
         let crate::fighter::Program {
             work, match_config, toggle_state, training,
@@ -1498,6 +1504,7 @@ impl PowerOnMachine {
             dramatic_cpu: None,
             p1_fair_cpu: None,
             cpu_numbers: [None, None],
+            cpu_styles: [None, None],
         }
     }
 
@@ -1784,6 +1791,14 @@ impl PowerOnMachine {
         self.cpu_numbers[side] = numbers.map(Box::new);
     }
 
+    /// The Fair CPU on `side`'s pad (0 Player 1, 1 Player 2) plays `style`
+    /// (`None`: no style) whatever its mode and CPU STYLE row say, or, given
+    /// `None` here, what they say again (PS8, `#394`). For developer tools
+    /// and tests: no game mode sets it, and no snapshot keeps it.
+    pub fn force_cpu_style(&mut self, side: usize, style: Option<Option<crate::fair_cpu::PlayStyle>>) {
+        self.cpu_styles[side] = style;
+    }
+
     /// Player 1's pad is the caller's again: the measuring run's Fair CPU
     /// on it is dropped (SC15, `#207`: [`crate::measure::sparring_machine`]).
     pub(crate) fn drop_p1_fair_cpu(&mut self) {
@@ -2022,9 +2037,26 @@ impl PowerOnMachine {
         context.delays = numbers.delays;
         // Dramatic Battle's boss and ally play it too (SC23, `#215`).
         context.stronger = cfg.stronger_cpu;
+        // The roster fighter it plays: a bonus challenger's own table at
+        // his slot names him (BC3a, `#338`), where he fights with
+        // `fighter`'s moves (Evil Ryu with Ryu's); his home style is his
+        // own (PS8, `#394`).
+        let table_at = (ps + 0x12 - crate::fighter::WORK_BASE) as usize;
+        let roster = self.program.work.get(table_at..table_at + 4)
+            .and_then(|bytes| crate::roster::RosterFighter::from_move_table(u32::from_be_bytes(bytes.try_into().unwrap())))
+            .filter(|roster| roster.fight_host() == Some(fighter))
+            .unwrap_or(fighter.into());
+        let context = context.with_roster_fighter(roster);
         // Its play style (PS3, `#389`): its side's CPU STYLE row in Local
-        // and Training, HOME elsewhere. Only the stronger play reads it.
-        let mut context = context.with_play_style(cfg.cpu_style(era_side, level));
+        // and Training, HOME elsewhere, and HOME is its fighter's home
+        // style in its era style (PS8, `#394`). A developer tool may set
+        // another ([`Self::force_cpu_style`]). Only the stronger play
+        // reads it.
+        let mut context = match self.cpu_styles.get(era_side).copied().flatten() {
+            Some(Some(style)) => context.with_play_style(style),
+            Some(None) => context.without_style(),
+            None => context.with_play_style(cfg.cpu_style(era_side, level)),
+        };
         // A World Tour mission that allows only normals and throws, read as
         // the engine reads it (`Bus::world_tour_pure_footsies`): the
         // stronger play keeps to it (SC23).
