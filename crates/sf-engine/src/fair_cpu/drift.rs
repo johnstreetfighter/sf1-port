@@ -94,15 +94,17 @@ pub struct Drift {
     /// Percent of the way it leans: toward going in below 0, toward
     /// holding him out above, from -100 to 100.
     lean: i8,
-    /// The evidence since its last step: exchanges for holding him out
-    /// less those for going in, kept within the level's notice.
+    /// The evidence since its last hold ended: exchanges for holding him
+    /// out less those for going in, kept within the level's notice.
     evidence: i8,
     /// The step before which no step is taken, either way: the hold of its
     /// last.
     held_until: u32,
-    /// The ground its own fighter has covered toward him lately, and his
-    /// toward it, in pixels, each fading by a sixteenth a frame.
+    /// The ground its own fighter has covered toward him lately by its
+    /// own walk, dash or jump, in pixels, fading by a sixteenth a frame.
     own_in: i16,
+    /// The ground he has covered toward it lately by his own walk, dash
+    /// or jump, in pixels, fading as `own_in` does.
     foe_in: i16,
     /// The gap between their centres lately, a running average (an
     /// eighth of the way a frame); 0 before it has watched a frame.
@@ -189,16 +191,21 @@ impl Drift {
             (Approach::In, false) | (Approach::Out, true) => 1,
         };
         let weight = if landed { out(true) } else { 0 } + if taken { out(false) } else { 0 };
-        if weight == 0 {
+        // Within the hold an exchange is no evidence: a step after it
+        // needs the level's notice of fresh exchanges, so nothing saved up
+        // during the hold turns it back on the first one after.
+        if weight == 0 || step < self.held_until {
             return false;
         }
-        let notice = tune.drift_notice.clamp(1, 100) as i8;
+        // The tuning table keeps notice to 1..=20, reach to 0..=100 and
+        // the step to 1..=100.
+        let notice = tune.drift_notice as i8;
         self.evidence = (self.evidence + weight).clamp(-notice, notice);
-        if step < self.held_until || self.evidence.abs() < notice {
+        if self.evidence.abs() < notice {
             return false;
         }
-        let reach = tune.drift_reach.min(100) as i16;
-        let toward = i16::from(self.evidence.signum()) * tune.drift_step.min(100) as i16;
+        let reach = tune.drift_reach as i16;
+        let toward = i16::from(self.evidence.signum()) * tune.drift_step as i16;
         let lean = (i16::from(self.lean) + toward).clamp(-reach, reach) as i8;
         self.evidence = 0;
         if lean == self.lean {
@@ -223,7 +230,8 @@ impl Drift {
         let to = StyleNumbers::for_fighter(pole, fighter);
         let p = i64::from(percent.min(100));
         let mut drifted = numbers;
-        for knob in STYLE_KNOBS.iter().filter(|k| k.name != StyleKnobName::Focus.knob().name && k.name != StyleKnobName::PlanSwing.knob().name) {
+        let kept = [StyleKnobName::Focus as usize, StyleKnobName::PlanSwing as usize];
+        for (_, knob) in STYLE_KNOBS.iter().enumerate().filter(|(at, _)| !kept.contains(at)) {
             let (from, target) = ((knob.get)(&numbers), (knob.get)(&to));
             (knob.set)(&mut drifted, (from + (target - from) * p / 100).clamp(knob.min, knob.max));
         }
@@ -304,7 +312,8 @@ mod tests {
     }
 
     /// However long the evidence runs one way, the lean stops at the
-    /// level's reach, with each step held before the next.
+    /// level's reach, with each step held before the next: holding him
+    /// out, and going in.
     #[test]
     fn the_lean_stops_at_the_levels_reach() {
         for level in LEVELS {
@@ -313,12 +322,18 @@ mod tests {
             let leans = play(&mut drift, &t, &mut 0, t.drift_hold, &vec![(Approach::In, false); 200]);
             assert_eq!(*leans.iter().max().unwrap(), t.drift_reach as i8, "{level:?}: {leans:?}");
             assert_eq!(drift.lean(), t.drift_reach as i8);
+            let mut drift = Drift::NONE;
+            let leans = play(&mut drift, &t, &mut 0, t.drift_hold, &vec![(Approach::In, true); 200]);
+            assert_eq!(*leans.iter().min().unwrap(), -(t.drift_reach as i8), "{level:?} going in: {leans:?}");
+            assert_eq!(drift.lean(), -(t.drift_reach as i8));
         }
     }
 
     /// Inertia: once it has drifted a step, nothing turns it back (or on)
-    /// within the hold, however much evidence comes; after the hold, the
-    /// evidence since the step turns it back.
+    /// within the hold, however much evidence comes, and none of that
+    /// evidence is kept: after the hold, it takes the level's notice of
+    /// fresh exchanges to turn it back, so a reversal is never fired by
+    /// what it saw while it held.
     #[test]
     fn a_step_holds_for_a_while_and_then_drifts_back_when_that_stops_working() {
         for level in LEVELS {
@@ -337,9 +352,12 @@ mod tests {
                 held.extend(play(&mut drift, &t, &mut step, gap, &[(Approach::Out, false)]));
             }
             assert!(held.len() >= notice && held.iter().all(|&l| l == t.drift_step as i8), "{level:?}: held through the hold: {held:?}");
-            // After the hold, the next exchange's evidence turns it back.
+            assert_eq!(drift.evidence(), 0, "{level:?}: nothing saved up in the hold");
+            // After the hold, the level's notice of fresh exchanges turns
+            // it back, and no fewer.
             step = stepped + t.drift_hold;
-            play(&mut drift, &t, &mut step, 10, &[(Approach::Out, false)]);
+            let after = play(&mut drift, &t, &mut step, 10, &vec![(Approach::Out, false); notice]);
+            assert!(after[..notice - 1].iter().all(|&l| l == t.drift_step as i8), "{level:?}: no reversal before the notice: {after:?}");
             assert_eq!(drift.lean(), 0, "{level:?}: back to its style when that stopped working");
         }
     }

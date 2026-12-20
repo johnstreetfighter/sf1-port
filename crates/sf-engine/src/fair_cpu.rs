@@ -988,7 +988,12 @@ pub struct Context {
     pub play_style: PlayStyle,
     style_numbers: StyleNumbers,
     /// The style whose own game plans it weighs: its play style's, or, at
-    /// full drift, its drift's pole's (PS9, `#395`; [`Drift::over`]).
+    /// full drift, its drift's pole's (PS9, `#395`; [`Drift::over`]). It
+    /// sits beside `play_style` rather than replacing it because each
+    /// frame's drift is worked out afresh from the style itself. Only
+    /// [`Context::with_play_style`] sets the two (together); the drifted
+    /// copy [`Context::for_stronger_in`] builds from it is the one place
+    /// that moves `plan_style` alone.
     plan_style: PlayStyle,
     /// The era style its fighter plays in, where one is in force: game
     /// plans and route books are looked up by fighter and era style.
