@@ -235,6 +235,59 @@ fn the_drift_carries_across_a_matchs_rounds() {
     });
 }
 
+/// Two matches back to back on one machine: the drift the first reached
+/// is gone when the second's first round starts, which starts in its
+/// style, and it drifts again from there.
+#[test]
+fn the_next_match_starts_with_no_drift() {
+    deep(|| {
+        let spars = spars(4, 1);
+        let Some(mut m) = sparring(&spars, spars.seed) else { return };
+        // (lean at the first match's end, lean on the second's first live
+        // frame, the most it leaned in the second).
+        let (mut first_end, mut second_start, mut second_most) = (None, None, 0i8);
+        let mut ended = false;
+        for i in 0..60_000u32 {
+            let v = perceive(m.state.frame, true, m.work_ram(), &m.state.objectram, Side::P2);
+            step(&mut m, stuffing_pad(i, &v));
+            let over = m.match_over();
+            let Some(cpu) = m.fair_cpu() else { continue };
+            let lean = cpu.drift().lean();
+            if !ended && over {
+                ended = true;
+                first_end = Some(lean);
+            }
+            if ended && !over && cpu.last_view().fighting {
+                second_start.get_or_insert(lean);
+                second_most = second_most.max(lean);
+                if second_most > 0 {
+                    break;
+                }
+            }
+        }
+        eprintln!("first match ended at {first_end:?}, the second began at {second_start:?} and reached {second_most}");
+        assert!(first_end.is_some_and(|l| l > 0), "the first match drifted: {first_end:?}");
+        assert_eq!(second_start, Some(0), "the second match starts in its style");
+        assert!(second_most > 0, "and drifts again");
+    });
+}
+
+/// The inward lean stops at the level's reach as well: against a partner
+/// who jumps in on it, no level leans in farther than its reach.
+#[test]
+fn the_inward_lean_stays_within_the_levels_reach() {
+    deep(|| {
+        for level in 1..=4 {
+            let Some(traces) = traces(&spars(level, SPARS), true, &jumping_pad) else { return };
+            show(&format!("L{level} jumped on"), &traces);
+            for trace in &traces {
+                assert!(-i16::from(trace.most_in) <= tune(level).drift_reach as i16, "L{level}: within its reach: {trace:?}");
+            }
+            assert!(traces.iter().any(|t| t.most_in < 0), "L{level}: it leaned in");
+        }
+    });
+}
+
 /// Drift is deterministic: the same spars, run twice, drift and play the
 /// same.
 #[test]
