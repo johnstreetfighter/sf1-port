@@ -2390,6 +2390,20 @@ impl PowerOnMachine {
         }
     }
 
+    /// Holds Player 2's Fair CPU from drifting (PS9, `#395`;
+    /// [`crate::fair_cpu::FairCpu::hold_drift`]), seating it first: a seam
+    /// for the tests that measure one skill against a scripted partner.
+    /// Play, netplay and recordings never call it. Only with the
+    /// `test-seams` feature.
+    #[cfg(feature = "test-seams")]
+    #[doc(hidden)]
+    pub fn hold_fair_cpu_drift(&mut self) {
+        self.seat_fair_cpu();
+        if let Some(cpu) = self.fair_cpu.as_mut() {
+            cpu.hold_drift();
+        }
+    }
+
     /// Seats Player 2's Fair CPU before it first plays, as its first frame
     /// would, so that a test may salt it ([`Self::salt_fair_cpus`]). Where
     /// the match settings give it no pad the machine drops it on its first

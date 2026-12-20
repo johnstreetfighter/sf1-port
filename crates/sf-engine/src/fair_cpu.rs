@@ -62,6 +62,7 @@
 //! same fight, RESET POSITIONS included.
 
 mod cast;
+mod drift;
 mod era;
 mod focus;
 mod game;
@@ -73,6 +74,7 @@ mod style;
 mod tuning;
 pub(crate) use era::EraControl;
 pub use cast::Tool;
+pub use drift::{Approach, Drift};
 pub use focus::Focus;
 pub use game::{EraAct, Judged, ResetKind, Situation, STYLE_PLAN_SLOTS};
 pub use hands::{human_line, slow_step_frames, EntrySituation, Hands, HandsTally, Slip, HANDS, MACHINE};
@@ -255,6 +257,17 @@ impl Level {
         }
     }
 
+    /// The level drifts within its style toward what is working against
+    /// this opponent (PS9, `#395`; [`drift`]). Every level up to Very
+    /// Difficult does, each as far as its [`Tuning::drift_reach`];
+    /// Superhuman, when it comes (ADR-0034), has no drift and answers
+    /// `false` here.
+    pub const fn drifts(self) -> bool {
+        match self {
+            Level::Easy | Level::Normal | Level::Hard | Level::VeryHard => true,
+        }
+    }
+
     // The level's shipped numbers (CA5, `#374`): the CPU itself plays its
     // context's [`Tuning`] ([`Context::tune`]), which a tuner may change.
     // These read the shipped tables, for tests and reports.
@@ -416,11 +429,11 @@ crate::canonical::canonical_struct!(Normal, "Normal.v1", {
     crouch, button, pressed, from, best,
 });
 
-crate::canonical::canonical_struct!(FairCpu, "FairCpu.v15", {
+crate::canonical::canonical_struct!(FairCpu, "FairCpu.v16", {
     seen, rng, seeded, plan, settle, reach, reach_seen, last_normal, shot_range, shot_far, fighter, pad,
     forced_stronger, judge, judged, game, route, recent_routes, route_outcome, route_drops, route_check,
     focus, action_frame, last_view, habits, plan_worked, style_worked, last_plan, route_landed, out_of_fight, jump_began, jump_met, answered_plan,
-    bait_until, reset_wait, pressure_run, forced_level, own_choices, posture, hands, walk_step,
+    bait_until, reset_wait, pressure_run, forced_level, own_choices, posture, hands, walk_step, drift, drift_held,
 });
 
 crate::canonical::canonical_enum!(Role, "Role.v1";
@@ -974,6 +987,9 @@ pub struct Context {
     /// reads them; HOME changes nothing.
     pub play_style: PlayStyle,
     style_numbers: StyleNumbers,
+    /// The style whose own game plans it weighs: its play style's, or, at
+    /// full drift, its drift's pole's (PS9, `#395`; [`Drift::over`]).
+    plan_style: PlayStyle,
     /// The era style its fighter plays in, where one is in force: game
     /// plans and route books are looked up by fighter and era style.
     family: Option<crate::era::EraFamily>,
@@ -1039,6 +1055,7 @@ impl Context {
             stronger: false,
             play_style: PlayStyle::Home,
             style_numbers: StyleNumbers::of(PlayStyle::Home),
+            plan_style: PlayStyle::Home,
             family: None,
             style: None,
             meters: [0; 2],
@@ -1056,19 +1073,20 @@ impl Context {
         }
     }
 
-    /// [`Self::for_stronger_in`] with no round posture.
+    /// [`Self::for_stronger_in`] with no drift and no round posture.
     #[cfg(test)]
     pub(crate) fn for_stronger(&self) -> Context {
-        self.for_stronger_in(Posture::NEITHER)
+        self.for_stronger_in(Drift::NONE, Posture::NEITHER)
     }
 
     /// The context the stronger play decides from: its fighter's specials
     /// as it reads them and his tools ([`cast`]), and, under a mission
     /// that allows only normals and throws, without them
-    /// ([`Self::normals_and_throws`]); its play style's numbers, with the
-    /// round posture `posture` over them (PS2, `#388`): the posture
-    /// outranks the style.
-    pub(crate) fn for_stronger_in(&self, posture: Posture) -> Context {
+    /// ([`Self::normals_and_throws`]); its play style's numbers as its
+    /// `drift` moves them (PS9, `#395`), with the round posture `posture`
+    /// over them (PS2, `#388`): the posture outranks the style and its
+    /// drift.
+    pub(crate) fn for_stronger_in(&self, drift: Drift, posture: Posture) -> Context {
         let mut context = *self;
         if let Some((style, blockstun)) = self.baseline {
             context.family = Some(style.family);
@@ -1085,9 +1103,11 @@ impl Context {
         if let Some(kit) = self.strong_kit {
             context.kit = kit;
         }
-        // Its play style weights its numbers (PS3, `#389`), under its
-        // round posture (PS2, `#388`).
-        context.style_numbers = posture.over(self.style_numbers, &self.tune);
+        // Its play style weights its numbers (PS3, `#389`), as its drift
+        // moves them (PS9, `#395`), under its round posture (PS2, `#388`).
+        let (drifted, plan_style) = drift.over(self.play_style, self.style_numbers, self.kit.fighter);
+        context.plan_style = plan_style;
+        context.style_numbers = posture.over(drifted, &self.tune);
         context.tune = context.style_numbers.tune(context.tune);
         context.normals_and_throws()
     }
@@ -1108,6 +1128,7 @@ impl Context {
     pub fn with_play_style(mut self, style: PlayStyle) -> Self {
         self.play_style = style;
         self.style_numbers = StyleNumbers::for_fighter(style, self.kit.fighter);
+        self.plan_style = style;
         self
     }
 
@@ -1630,6 +1651,14 @@ pub struct FairCpu {
     /// time), and a footsie holding the edge of his reach steps by it.
     /// Learned from its own body as each frame shows it, nothing else.
     walk_step: i16,
+    /// Its drift this match (PS9, `#395`; [`drift`]): how far it leans
+    /// from its style toward going in or holding him out, and the evidence
+    /// for it. None for the old play and at a level that does not drift.
+    drift: Drift,
+    /// A seam for the tests that measure one skill against a scripted
+    /// partner ([`Self::hold_drift`]): it does not drift. Always false in
+    /// play; only a `test-seams` build can set it.
+    drift_held: bool,
 }
 
 /// What the Fair CPU watches for, and the frame its last view of the
@@ -1720,6 +1749,8 @@ impl Default for FairCpu {
             hands: HandsTally::default(),
             posture: Posture::NEITHER,
             walk_step: 0,
+            drift: Drift::NONE,
+            drift_held: false,
         }
     }
 }
@@ -1764,6 +1795,23 @@ impl FairCpu {
         z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
         z ^= z >> 31;
         self.rng = Rng((self.rng.0 ^ z) | u64::from(self.seeded));
+    }
+
+    /// Holds it from drifting (PS9, `#395`): a seam for the tests that
+    /// measure one skill or style against a scripted partner, which drift
+    /// would move off what they measure. Every new match still starts
+    /// without drift; this keeps it so. Play, netplay and recordings never
+    /// call it, and only a `test-seams` build has it.
+    #[cfg(feature = "test-seams")]
+    #[doc(hidden)]
+    pub fn hold_drift(&mut self) {
+        self.drift_held = true;
+        self.drift = Drift::NONE;
+    }
+
+    /// Whether it drifts at `level`: the level drifts and no test holds it.
+    fn drifting(&self, level: Level) -> bool {
+        level.drifts() && !self.drift_held
     }
 
     /// Play the stronger game whatever the match's switch says. `false`
@@ -1840,10 +1888,16 @@ impl FairCpu {
         self.stronger(ctx) && ctx.level.mixes()
     }
 
+    /// Its drift this match (PS9, `#395`): every match starts with none.
+    pub fn drift(&self) -> Drift {
+        self.drift
+    }
+
     /// Forget this match: the habit memory, its own choices at guessing
-    /// points, and what has worked.
+    /// points, what has worked, and its drift (PS9, `#395`).
     fn new_match(&mut self) {
         self.habits = Habits::default();
+        self.drift = Drift::NONE;
         self.own_choices = OwnChoices::default();
         self.pressure_run = 0;
         self.answered_plan = None;
@@ -2106,15 +2160,18 @@ impl FairCpu {
             _ => Posture::NEITHER,
         };
         self.posture = posture;
+        // Its drift (PS9, `#395`): none at a level that does not drift.
+        let drift = if self.drifting(ctx.level) { self.drift } else { Drift::NONE };
         let limited;
         let ctx = if stronger
             && (posture.acts()
+                || drift.toward().is_some()
                 || ctx.pure_footsies
                 || ctx.strong_kit.is_some()
                 || ctx.baseline.is_some()
                 || ctx.play_style != PlayStyle::Home)
         {
-            limited = ctx.for_stronger_in(posture);
+            limited = ctx.for_stronger_in(drift, posture);
             &limited
         } else {
             ctx
@@ -2318,6 +2375,16 @@ impl FairCpu {
                 let blocked = !was_blocked && self.judged.situation == Situation::ItWasBlocked;
                 let shots = [ctx.kit.projectile, ctx.kit.projectile_alt].map(|entry| entry.map(|entry| entry.produces));
                 self.habits.watch(&view, &before, &shots, blocked);
+                // Where they fight, and an exchange it sees, its hit or his
+                // beginning: its drift's evidence (PS9, `#395`).
+                if self.drifting(ctx.level) {
+                    let landed = view.foe.reacting() && !before.foe.reacting();
+                    let taken = view.me.reacting() && !before.me.reacting();
+                    if landed || taken {
+                        self.drift.exchange(landed, taken, step, &ctx.tune);
+                    }
+                    self.drift.watch(&view, &before);
+                }
                 if !view.foe.jumping() {
                     self.jump_met = false;
                 } else if !before.foe.jumping() {
@@ -2957,7 +3024,8 @@ impl FairCpu {
         let throw = if point == Some(mix::GuessPoint::Close) { self.throw_score(view, ctx, true) } else { None };
         // Beside its fighter's plans, its play style's own (PS5, `#391`):
         // none for HOME, and none for a pair with no plans of its own.
-        let style_plans = if table.is_empty() { None } else { Some(game::style_plans(ctx.play_style)) };
+        // At full drift, its drift's pole's (PS9, `#395`).
+        let style_plans = if table.is_empty() { None } else { Some(game::style_plans(ctx.plan_style)) };
         let candidates = table.iter().enumerate().map(|(index, plan)| (index as u8, plan)).chain(style_plans.into_iter().flatten());
         for (place, plan) in candidates {
             let index = usize::from(place);
@@ -6642,6 +6710,38 @@ mod tests {
         assert!(cpu.habits().is_empty());
     }
 
+    /// PS9 (`#395`): the drift lasts the whole match, across its rounds,
+    /// and starts fresh at the next, as the habit memory does: every level
+    /// starts each match in its style.
+    #[test]
+    fn the_drift_starts_fresh_every_match_and_lasts_all_its_rounds() {
+        let mut c = sf6_ctx(Level::VeryHard);
+        c.stronger = true;
+        let mut cpu = FairCpu::new();
+        let mut at = 1;
+        let pause = |cpu: &mut FairCpu, c: &Context, at: &mut u32, frames: u32| {
+            for f in *at..*at + frames {
+                cpu.press(f + 1, false, c);
+            }
+            *at += frames;
+        };
+        fight_frames(&mut cpu, &mut c, 0, at, at + 60);
+        at += 60;
+        let t = Tuning::of(Level::VeryHard);
+        for n in 0..u32::from(t.drift_notice) {
+            cpu.drift.exchange(false, true, at + n * 10 + 5, &t);
+        }
+        assert_ne!(cpu.drift().lean(), 0, "it drifted: {:?}", cpu.drift());
+        let drifted = cpu.drift();
+        pause(&mut cpu, &c, &mut at, BETWEEN_FIGHTS as u32 + 30);
+        fight_frames(&mut cpu, &mut c, 1, at, at + 60);
+        at += 60;
+        assert_eq!(cpu.drift().lean(), drifted.lean(), "kept into the match's second round");
+        pause(&mut cpu, &c, &mut at, BETWEEN_FIGHTS as u32 + 30);
+        fight_frames(&mut cpu, &mut c, 0, at, at + 60);
+        assert_eq!((cpu.drift().lean(), cpu.drift().evidence()), (0, 0), "the next match starts in its style: {:?}", cpu.drift());
+    }
+
     #[test]
     fn a_game_plan_won_through_an_answer_counts_as_having_worked() {
         // SC9 (`#201`): the stand-and-watch plan's win is the anti-air its
@@ -6990,7 +7090,10 @@ mod tests {
         assert_ne!(hash(&stepped), hash(&plain));
         let mut answered = plain;
         answered.answered_plan = Some((2, 90));
-        for cpu in changed.iter().chain([&answered]) {
+        // PS9 (`#395`): the drift.
+        let mut drifting = plain;
+        drifting.drift.exchange(false, true, 40, &Tuning::of(Level::Hard));
+        for cpu in changed.iter().chain([&answered, &drifting]) {
             assert_ne!(hash(cpu), hash(&plain));
         }
     }

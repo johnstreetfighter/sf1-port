@@ -265,6 +265,24 @@ table! {
     chase_patience: u16 = [40, 40, 40, 40] in 0..=200;
     chase_pressure: u16 = [180, 180, 180, 180] in 0..=200;
 
+    // ---- Drift (PS9, `#395`; [`super::drift`]) ----
+    /// Percent of the way toward a pole style its drift may lean: Easy
+    /// only partway, so it always reads as its style; Very Difficult all
+    /// the way.
+    drift_reach: u16 = [25, 50, 75, 100] in 0..=100;
+    /// Exchanges of evidence one way, less those the other, before it
+    /// drifts a step: the higher levels notice sooner.
+    drift_notice: u8 = [6, 5, 4, 3] in 1..=20;
+    /// Percent of the way one step of drift goes.
+    drift_step: u16 = [25, 25, 25, 25] in 1..=100;
+    /// Frames a step of drift holds, in which it takes no other step
+    /// either way.
+    drift_hold: u32 = [600, 600, 600, 600] in 0..=3600;
+    /// Pixels between their centres within which an exchange neither
+    /// fighter walked into is one fought going in; farther, holding him
+    /// out.
+    drift_close: i16 = [100, 100, 100, 100] in 0..=200;
+
     // ---- Habit memory ----
     /// Percent of the habit memory it leans on (0: notes but never uses).
     habit_uses: u16 = [0, 50, 75, 100] in 0..=100;
