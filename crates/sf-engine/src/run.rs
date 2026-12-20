@@ -1969,7 +1969,8 @@ impl PowerOnMachine {
         // measuring run's, SC11 `#203`); otherwise the match's.
         let level = forced.unwrap_or(Level::from_difficulty(cfg.difficulty));
         // A rating-ladder version plays numbers of its own (CA1, `#370`).
-        let numbers = self.cpu_numbers.get(era_side).and_then(|n| n.as_deref().copied()).unwrap_or(crate::fair_cpu::Numbers::of(level));
+        let ladder = self.cpu_numbers.get(era_side).and_then(|n| n.as_deref().copied());
+        let numbers = ladder.unwrap_or(crate::fair_cpu::Numbers::of(level));
         let tune = numbers.tune;
         let mut context = if crate::era_fight::EraRules::from(cfg).enabled && era.fighter == Some(fighter)
             && !matches!(era.style.family, crate::era::EraFamily::Sf1987 | crate::era::EraFamily::Sf1Plus)
@@ -2023,8 +2024,14 @@ impl PowerOnMachine {
         // Dramatic Battle's boss and ally play it too (SC23, `#215`).
         context.stronger = cfg.stronger_cpu;
         // Its play style (PS3, `#389`): its side's CPU STYLE row in Local
-        // and Training, HOME elsewhere. Only the stronger play reads it.
-        let mut context = context.with_play_style(cfg.cpu_style(era_side, level));
+        // and Training, HOME elsewhere. Only the stronger play reads it. A
+        // rating-ladder version plays its own, at a level that plays
+        // styles, with the style numbers it sets (PS12, `#398`).
+        let style = match ladder {
+            Some(numbers) if level.plays_styles() => numbers.style,
+            _ => cfg.cpu_style(era_side, level),
+        };
+        let mut context = context.with_play_style(style).with_style_knobs(&numbers.style_knobs);
         // A World Tour mission that allows only normals and throws, read as
         // the engine reads it (`Bus::world_tour_pure_footsies`): the
         // stronger play keeps to it (SC23).

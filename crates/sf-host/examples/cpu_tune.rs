@@ -96,6 +96,8 @@ fn run() -> Result<(), String> {
             [d.reaction, d.unfocused]
         })),
         knobs: shipped.changed(&space.tuning(x)),
+        style: start.style,
+        style_knobs: start.style_knobs.clone(),
         note,
     };
 

@@ -82,7 +82,7 @@ pub use habit::{GrabAnswer, GuardAnswer, Habits, JumpFrom, RiseAnswer, ShotAnswe
 pub use mix::{GuessPoint, MixKind, OwnChoices, MIX_KEPT};
 pub use posture::{Posture, RoundState, Stance};
 use era::Tactics;
-pub use style::{Adjustment, PlayStyle, StyleKnob, StyleKnobName, StyleNumbers, ADJUSTMENTS, STYLE_KNOBS};
+pub use style::{Adjustment, PlayStyle, StyleKnob, StyleKnobName, StyleNumbers, ADJUSTMENTS, STYLE_KNOBS, STYLE_KNOB_COUNT};
 pub use tuning::{Knob, KnobValue, Tuning, KNOBS};
 
 use crate::config::{CoreToggles, RulesetPreset};
@@ -333,17 +333,24 @@ impl Level {
 const ANTI_AIR_MEET: u32 = 32;
 
 /// What a Fair CPU plays at: its tunable numbers and its delays (CA1,
-/// `#370`: a rating-ladder version is one of these).
+/// `#370`: a rating-ladder version is one of these), and the play style it
+/// plays with any of that style's numbers set over its fighter's own
+/// (PS12, `#398`: a ladder version rates a style).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Numbers {
     pub tune: Tuning,
     pub delays: Delays,
+    /// Its play style, at a level that plays styles.
+    pub style: PlayStyle,
+    /// Its style's numbers it plays differently, by their place in
+    /// [`STYLE_KNOBS`]: `None` keeps the style's own for its fighter.
+    pub style_knobs: [Option<i64>; STYLE_KNOB_COUNT],
 }
 
 impl Numbers {
-    /// `level`'s shipped numbers.
+    /// `level`'s shipped numbers, in HOME.
     pub const fn of(level: Level) -> Numbers {
-        Numbers { tune: Tuning::of(level), delays: Delays::of(level) }
+        Numbers { tune: Tuning::of(level), delays: Delays::of(level), style: PlayStyle::Home, style_knobs: [None; STYLE_KNOB_COUNT] }
     }
 }
 
@@ -1134,6 +1141,17 @@ impl Context {
         self.play_style = style;
         self.style_numbers = StyleNumbers::for_fighter(style, self.kit.fighter);
         self.plan_style = style;
+        self
+    }
+
+    /// The context with its style's numbers set where `knobs` gives one,
+    /// by place in [`STYLE_KNOBS`] (PS12, `#398`: a ladder version's).
+    pub fn with_style_knobs(mut self, knobs: &[Option<i64>; STYLE_KNOB_COUNT]) -> Self {
+        for (knob, value) in STYLE_KNOBS.iter().zip(knobs) {
+            if let Some(value) = *value {
+                (knob.set)(&mut self.style_numbers, value);
+            }
+        }
         self
     }
 

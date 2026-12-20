@@ -244,6 +244,9 @@ styles! {
     plan_swing (PlanSwing): u16 =     [   4,    4,    4,    4,    4,    4] in 1..=50;
 }
 
+/// How many style numbers there are: the rows of [`STYLE_KNOBS`].
+pub const STYLE_KNOB_COUNT: usize = STYLE_KNOBS.len();
+
 /// A fighter's own adjustment to one number of one style: where tuning
 /// needs it, `knob` takes `value` for `fighter` playing `style`, in every
 /// era style.

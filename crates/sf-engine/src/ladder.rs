@@ -38,7 +38,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::data_bank::DataBank;
 use crate::era::{Loadout, Revision};
-use crate::fair_cpu::{Delays, Level, Numbers, Tuning};
+use crate::fair_cpu::{Delays, Level, Numbers, PlayStyle, Tuning, STYLE_KNOBS, STYLE_KNOB_COUNT};
 use crate::measure::{measure_match_tuned, MeasureSpec};
 use crate::roster::TournamentFighter;
 
@@ -60,6 +60,14 @@ pub struct Version {
     /// Knobs it plays differently from its level's shipped table, by name.
     #[serde(default)]
     pub knobs: BTreeMap<String, i64>,
+    /// The play style it plays (PS12, `#398`), at a level that plays
+    /// styles: HOME unless it names one.
+    #[serde(default, skip_serializing_if = "is_home")]
+    pub style: PlayStyle,
+    /// Its style's numbers it plays differently from its fighter's own
+    /// for that style, by name ([`crate::fair_cpu::STYLE_KNOBS`]).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub style_knobs: BTreeMap<String, i64>,
     /// What it is, for the report.
     #[serde(default)]
     pub note: String,
@@ -69,15 +77,39 @@ fn yes() -> bool {
     true
 }
 
+fn is_home(style: &PlayStyle) -> bool {
+    *style == PlayStyle::Home
+}
+
 impl Version {
     /// The shipped CPU at `level`.
     pub fn shipped(level: u8) -> Version {
-        Version { name: format!("shipped-{level}"), level, stronger: true, delays: None, knobs: BTreeMap::new(), note: String::new() }
+        Version {
+            name: format!("shipped-{level}"),
+            level,
+            stronger: true,
+            delays: None,
+            knobs: BTreeMap::new(),
+            style: PlayStyle::Home,
+            style_knobs: BTreeMap::new(),
+            note: String::new(),
+        }
     }
 
-    /// Everything it plays at: its [`Self::tuning`] and its delays.
+    /// Everything it plays at: its [`Self::tuning`], its delays, and its
+    /// style with the style knobs it sets. A style knob with no such name,
+    /// or outside its range, is refused.
     pub fn numbers(&self) -> Result<Numbers, String> {
         let tune = self.tuning()?;
+        let mut style_knobs = [None; STYLE_KNOB_COUNT];
+        for (name, &value) in &self.style_knobs {
+            let at = STYLE_KNOBS.iter().position(|k| k.name == name).ok_or_else(|| format!("{}: no style knob named {name}", self.name))?;
+            let knob = &STYLE_KNOBS[at];
+            if !(knob.min..=knob.max).contains(&value) {
+                return Err(format!("{}: {name} = {value} is outside {}..={}", self.name, knob.min, knob.max));
+            }
+            style_knobs[at] = Some(value);
+        }
         let mut delays = Delays::of(Level::from_difficulty(self.level));
         if let Some([reaction, unfocused]) = self.delays {
             if reaction == 0 || unfocused < reaction {
@@ -85,7 +117,7 @@ impl Version {
             }
             delays = Delays { reaction, unfocused };
         }
-        Ok(Numbers { tune, delays })
+        Ok(Numbers { tune, delays, style: self.style, style_knobs })
     }
 
     /// Its numbers: the level's shipped table with its knobs set. A knob
@@ -540,6 +572,29 @@ mod tests {
         assert!(check(&[Version::shipped(4), old(4)]).is_ok());
         assert!(check(&[Version::shipped(4), Version::shipped(2)]).is_ok());
         assert!(check(&[Version::shipped(4), Version::shipped(4)]).unwrap_err().contains("named"));
+    }
+
+    /// PS12 (`#398`): a version may play a style, and set that style's
+    /// numbers by name over its fighter's own; bad ones are refused, and a
+    /// version that names neither is written as before.
+    #[test]
+    fn a_version_plays_its_style_with_its_style_knobs_and_refuses_bad_ones() {
+        use crate::fair_cpu::{PlayStyle, STYLE_KNOBS};
+        let shipped = Version::shipped(3).numbers().unwrap();
+        assert_eq!(shipped.style, PlayStyle::Home);
+        assert!(shipped.style_knobs.iter().all(Option::is_none));
+        let v: Version = serde_json::from_str(r#"{"name":"flat","level":3,"style":"Rushdown","style_knobs":{"pressure":100,"range":0}}"#).unwrap();
+        let n = v.numbers().unwrap();
+        assert_eq!(n.style, PlayStyle::Rushdown);
+        let at = |name: &str| STYLE_KNOBS.iter().position(|k| k.name == name).unwrap();
+        assert_eq!((n.style_knobs[at("pressure")], n.style_knobs[at("range")]), (Some(100), Some(0)));
+        assert_eq!(n.style_knobs.iter().flatten().count(), 2, "only the knobs it names");
+        assert_eq!(n.tune, Tuning::of(Level::Hard), "the level's table");
+        let bad = |json: &str| serde_json::from_str::<Version>(json).unwrap().numbers().unwrap_err();
+        assert!(bad(r#"{"name":"x","level":3,"style":"Zoning","style_knobs":{"colour":1}}"#).contains("no style knob"));
+        assert!(bad(r#"{"name":"x","level":3,"style":"Zoning","style_knobs":{"pressure":201}}"#).contains("outside"));
+        let json = serde_json::to_string(&Version::shipped(3)).unwrap();
+        assert!(!json.contains("style"), "a HOME version is written as before: {json}");
     }
 
     #[test]

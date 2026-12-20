@@ -54,6 +54,43 @@ fn a_versions_own_numbers_reach_its_matches() {
     assert_ne!(base, other, "the weak version's numbers changed its matches");
 }
 
+/// PS12 (`#398`): a version's play style reaches its matches, and so do
+/// the style numbers it sets: one match of Ryu against Ken at Difficult
+/// plays differently with Player 2 in RUSHDOWN, and again with RUSHDOWN's
+/// pressure set back to HOME's, and the same as HOME with HOME named.
+#[test]
+fn a_versions_style_and_style_knobs_reach_its_matches() {
+    use sf_engine::era::{Loadout, Revision};
+    use sf_engine::measure::{measure_match_tuned, MeasureSpec};
+    let Some((rom, data)) = rom() else { return };
+    let spec = MeasureSpec {
+        fighters: [TournamentFighter::Ryu, TournamentFighter::Ken],
+        styles: [(Revision::Sf1Plus, Loadout::Standard); 2],
+        difficulty: [3; 2],
+        seed: 5,
+        stronger: [true; 2],
+    };
+    let report = |p2: &str| {
+        let version: Version = serde_json::from_str(p2).unwrap();
+        let numbers = Some(version.numbers().unwrap());
+        std::thread::Builder::new()
+            .stack_size(256 << 20)
+            .spawn({
+                let (rom, data) = (rom.clone(), data.clone());
+                move || measure_match_tuned(&rom, Some(data), &spec, [Some(Version::shipped(3).numbers().unwrap()), numbers]).unwrap()
+            })
+            .unwrap()
+            .join()
+            .unwrap()
+    };
+    let home = report(r#"{"name":"home","level":3}"#);
+    assert_eq!(report(r#"{"name":"home","level":3,"style":"Home"}"#), home);
+    let rushdown = report(r#"{"name":"rush","level":3,"style":"Rushdown"}"#);
+    assert_ne!(rushdown, home, "RUSHDOWN plays another match");
+    let eased = report(r#"{"name":"eased","level":3,"style":"Rushdown","style_knobs":{"pressure":100,"aggression":100}}"#);
+    assert_ne!(eased, rushdown, "its style knobs change its play");
+}
+
 /// Every version checked in under `tools/ladder` loads, and the league and
 /// each candidate can all meet, and so can each fighter's tuned levels and
 /// their field (`tuned/<fighter>`, CA6).
