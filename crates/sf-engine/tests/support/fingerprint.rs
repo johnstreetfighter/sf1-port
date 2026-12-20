@@ -166,6 +166,10 @@ pub struct Spars {
     pub spars: u32,
     pub frames: u32,
     pub seed: u64,
+    /// Whether its Fair CPU drifts (PS9, `#395`), as in play; a test that
+    /// measures one skill or style against a scripted partner may hold it
+    /// ([`Self::drift_held`]).
+    pub drift: bool,
 }
 
 impl Spars {
@@ -183,7 +187,14 @@ impl Spars {
             spars,
             frames: 3_000,
             seed: 1,
+            drift: true,
         }
+    }
+
+    /// The same spars with the CPU held from drifting (PS9, `#395`;
+    /// `PowerOnMachine::hold_fair_cpu_drift`, a test seam).
+    pub fn drift_held(self) -> Self {
+        Spars { drift: false, ..self }
     }
 
     /// The same spars in `style`.
@@ -392,6 +403,9 @@ pub fn sparring(spars: &Spars, seed: u64) -> Option<PowerOnMachine> {
     };
     let mut machine = sparring_machine(&data.rom, Some(data.bank.clone()), &spec).expect("the fight starts");
     machine.match_config_mut().cpu_styles[1] = spars.style;
+    if !spars.drift {
+        machine.hold_fair_cpu_drift();
+    }
     Some(machine)
 }
 
@@ -427,6 +441,42 @@ pub fn partner_pad(i: u32, v: &Percept) -> (u8, u8) {
             _ => (0, 0),
         },
         _ => (away(v), 0),
+    }
+}
+
+/// How near the CPU, centre to centre, the stuffing partner sweeps (PS9,
+/// `#395`): about the reach of a sweep, so it seldom whiffs one.
+pub const STUFF_GAP: i16 = 72;
+
+/// A partner who beats going in (PS9, `#395`): he crouch-guards where he
+/// stands, sweeps the CPU as it comes within [`STUFF_GAP`], and swings a
+/// crouching heavy punch up at it when it jumps near him. He never comes
+/// in, so holding him out costs the CPU nothing.
+pub fn stuffing_pad(i: u32, v: &Percept) -> (u8, u8) {
+    let gap = (v.foe.x - v.me.x).abs();
+    if v.me.jumping() && gap < 110 {
+        if i % 6 < 2 { (D, HP) } else { (D, 0) }
+    } else if gap <= STUFF_GAP && v.me.present && !v.foe.attacking() {
+        if i % 6 < 2 { (D, HK) } else { (D, 0) }
+    } else {
+        (D | away(v), 0)
+    }
+}
+
+/// A partner who beats holding him out (PS9, `#395`): from a jump's reach
+/// he jumps in at the CPU with a heavy kick, and from farther he walks in;
+/// up close he crouch-guards. So a CPU that keeps him out is jumped on.
+pub fn jumping_pad(i: u32, v: &Percept) -> (u8, u8) {
+    let gap = (v.foe.x - v.me.x).abs();
+    if v.foe.jumping() {
+        // In the air: the heavy kick on the way down.
+        if i % 4 < 2 { (0, HK) } else { (0, 0) }
+    } else if gap < 70 {
+        (D | away(v), 0)
+    } else if gap < 150 {
+        if i % 8 < 3 { (U | toward(v), 0) } else { (0, 0) }
+    } else {
+        (toward(v), 0)
     }
 }
 
