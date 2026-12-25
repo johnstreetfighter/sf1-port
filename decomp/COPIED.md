@@ -41,6 +41,16 @@ Inside that scope no guard is weaker. Each plant below was made in a lifted crat
 
 The copied tests look for the ROM set and the MAME recordings under `decomp/tools/reference/local/`, which `decomp/.gitignore` keeps out of git. A test that finds them missing prints a line starting `skipping:` and returns, so nextest counts it as a pass. `cargo data-skips` (`tools/data-skips`) reads the two passes' JUnit files and prints how many tests did that, by package. `--list` names each one and its reason, and `--deny` exits with a failure if any skipped. With no data here, 458 of the copied crates' 656 tests skip. The 21 `#[ignore]`d tests, which need captures that `tools/reference/milestone0.py` makes, are nextest's own skips.
 
+## The run with the recordings (DF5, #447)
+
+On the maintainer's desktop, `decomp/tools/reference/local/` is made of links to sf1-decomp's own data, so nothing is copied:
+- `roms` and `coverage` are junctions to sf1-decomp's `tools/reference/local/roms` and `coverage`.
+- `captures` is a real folder that holds one junction per capture, to `D:\sf1-decomp-captures-kept` (264 captures) and `D:\sf1-decomp-captures` (the boot and sound-test captures, 10). The 264 64-byte `.key` files are copied into it.
+
+The folder holds junctions, so it must never be removed with a forced or recursive delete. That would follow the junctions and delete the recordings. Unlink each junction first.
+
+On `bfbd8dc`, all 674 copied tests ran, the 21 `#[ignore]`d ones included (`--run-ignored all`). All 674 passed, 0 failed, and nextest skipped none. One test skipped for missing data: `full_game_audit`'s `local_ledger_json_confirms_zero_untranslated_and_complete_note_dispositions`. It reads `local/coverage/ledger.json`, which only sf1-port's translation-era `tools/reference/coverage_ledger.py` writes. sf1-decomp never had that script, and the maintainer ruled the test a leftover. So `cargo data-skips --deny` fails on that one test until a later ticket settles it.
+
 ## The three optional fixes only sf1-decomp has
 
 The three are: a knock-out on the last tick of TIME counts, shurikens are aimed, and bonus blocks pay in full. They are off, as every optional fix is by default (`OptionalFixes::faithful()`). Nothing in the shipped game reaches them. `sf-runner`, the only place a player could switch them on, is not sf1-port's host.

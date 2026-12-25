@@ -1,6 +1,11 @@
 # Project handoff
 
-- **DF4 (#446), 2026-12-25, on the desktop: the copied guard tests pass here, and a run now says how many tests skipped for missing data. Not pushed yet.**
+- **DF5 (#447), 2026-12-25, on the desktop: the copy is still the lifted engine sf1-decomp proved.** The run was on `bfbd8dc`, with sf1-decomp's recordings linked under `decomp/tools/reference/local/` (junctions; `decomp/COPIED.md` gives the layout). Never delete that folder recursively or with force; unlink each junction first.
+  - **Result:** all 674 copied tests ran, the 21 `#[ignore]`d ones included. All 674 passed, 0 failed, and nextest skipped none. That covers the 68000, Z80 and YM2151 differential tests, the MAME comparisons, the RAM round trip and the byte-index ledger.
+  - **One test skipped for missing data:** `full_game_audit`'s ledger.json check. Its input only comes from sf1-port's translation-era `coverage_ledger.py`. The maintainer ruled it a leftover, so `cargo data-skips --deny` fails on it until a later ticket settles it.
+  - The counts are on #442. Next: DF6 (#448).
+
+- **DF4 (#446), 2026-12-25, on the desktop: the copied guard tests pass here, and a run now says how many tests skipped for missing data. Pushed (`bfbd8dc`) and closed.**
   - **The guards:** they read paths relative to their own crates, so their scans already stay in `decomp/`. Two checks changed scope, and `decomp/COPIED.md` lists both:
     - `milestone0_audit` scans `workspace-v1.2.0.toml`. After DF3 it had quietly stopped scanning the manifest.
     - The lockfile tests check only the packages the copied crates reach. The translation's `sf-audio` builds ymfm and is outside them.
