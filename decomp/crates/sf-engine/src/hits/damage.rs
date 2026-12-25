@@ -1,0 +1,216 @@
+//! What a hit does: the points, the health, and the move the fighter that
+//! is hit goes into, all by the hit's damage entry.
+
+use crate::display::{decimal, hud};
+use crate::fighter::Bus;
+use crate::fighters::player::{Player, PlayerId};
+use crate::fighters::state::{FighterSlot, LastHit};
+use crate::fighters::values::{Action, Move, State};
+use crate::flow::layout::FULL_CELLS;
+use crate::flow::numbers;
+use crate::scheduler::state::Mode;
+
+/// A damage entry, by offset: its points (where they are in [`POINTS`]),
+/// the quarters of health it takes, and the moves the fighter goes into,
+/// if it has health left and if not: standing, crouching, in a jump.
+pub(super) mod entry {
+    pub(in crate::hits) const POINTS: u32 = 0;
+    pub(in crate::hits) const DAMAGE: u32 = 1;
+    pub(in crate::hits) const REACTIONS: u32 = 2;
+    pub(in crate::hits) const KNOCK_OUTS: u32 = 5;
+}
+pub(super) const ENTRY_SIZE: u32 = 8;
+/// How much further on the entry of a hit in the inner box is, and those
+/// of the next strength.
+pub(super) const INNER_HIT: u32 = ENTRY_SIZE;
+pub(super) const STRENGTH_ENTRIES: i32 = 2 * ENTRY_SIZE as i32;
+
+/// The scores a hit can add, of seven digits.
+const POINTS: u32 = 0x146d6;
+const POINT_DIGITS: usize = 7;
+
+/// The text column's tiles of a cell of the health bar, by the quarters
+/// left of it, from none.
+const HEALTH_TILES: u32 = 0x3c0a6;
+const TEXT: u32 = 0x80_0000;
+
+/// The moves a hit starts, from these numbers on, and their records: the
+/// stream's low word, the action, the sound.
+const FIRST_REACTION: Move = Move(0x30);
+const FIRST_KNOCK_OUT: Move = Move(0x40);
+const RECORD_SIZE: i32 = 4;
+const RECORD_ACTION: u32 = 2;
+const RECORD_SOUND: u32 = 3;
+/// The records, the reactions' and the knock-outs': Ryu's and Ken's, and
+/// the numbers of the opponents' tables that point to
+/// one for each of the CPU's fighters.
+const RYU_RECORDS: [u32; 2] = [0x44662, 0x446ca];
+const KEN_RECORDS: [u32; 2] = [0x4473a, 0x4479c];
+const CPU_RECORDS: [u32; 2] = [13, 14];
+
+/// The sounds of the landing from a hit in the air, and of the fall.
+const THROWN_SOUND: u8 = 0x19;
+const FALL_SOUND: u8 = 9;
+
+impl Bus<'_> {
+    /// A hit of a player's: the points, the damage, the reaction, a new
+    /// top score, the spark.
+    pub(super) fn land(
+        &mut self,
+        me: FighterSlot,
+        other: FighterSlot,
+        spark: u32,
+        entry: u32,
+        guarded: bool,
+    ) {
+        self.score_hit(me, entry);
+        self.damage(me, self.entry_damage(entry, guarded), guarded);
+        self.react(me, other, entry);
+        numbers::check_top_score(self, self.player_of(me));
+        self.spawn_effect(me, spark);
+    }
+
+    pub(super) fn score_hit(&mut self, me: FighterSlot, entry: u32) {
+        self.add_score(me, self.rb(entry + entry::POINTS));
+        hud::draw_player_score(self, self.player_of(me));
+    }
+
+    /// Add the score at `points` in the table to that of the fighter's
+    /// player, but not in the attract mode's demo.
+    ///
+    /// ROM: maincpu 0x3b9f0..0x3ba0e (pass 2)
+    pub(crate) fn add_score(&mut self, me: FighterSlot, points: u8) {
+        if self.game.system.mode == Mode::Attract {
+            return;
+        }
+        let points: [u8; POINT_DIGITS] = self.digits(POINTS + points as u32);
+        let id = self.player_of(me);
+        decimal::add(&mut self.player_mut(id).score[..POINT_DIGITS], &points);
+    }
+
+    /// Take `quarters` of health from the opponent of the fighter `me`,
+    /// down to none, and draw what is left.
+    ///
+    /// ROM: maincpu 0x3c034..0x3c0a6 (pass 2)
+    pub(super) fn damage(&mut self, me: FighterSlot, quarters: u8, guarded: bool) {
+        let target = self.opponent_of(me);
+        let quarters = if guarded {
+            self.chip(target, quarters)
+        } else {
+            quarters
+        };
+        self.player_mut(target).health.take(quarters);
+        self.draw_health(target);
+    }
+
+    /// Draw the cell of the health bar that is partly left, and the empty
+    /// ones after it.
+    fn draw_health(&mut self, player: PlayerId) {
+        let Player {
+            health, health_bar, ..
+        } = *self.player(player);
+        let bar = TEXT + u32::from(health_bar);
+        let empty = self.rw(HEALTH_TILES);
+        self.ww(
+            bar + 2 * u32::from(health.cells),
+            self.rw(HEALTH_TILES + 2 * u32::from(health.quarters)),
+        );
+        for cell in health.cells + 1..=FULL_CELLS {
+            self.ww(bar + 2 * cell as u32, empty);
+        }
+    }
+
+    pub(super) fn has_health(&self, player: PlayerId) -> bool {
+        self.player(player).health.points() != 0
+    }
+
+    /// The fighter `other` is hit by `me`: it turns to it and goes into
+    /// the move the damage entry has for its posture, or falls if it has
+    /// no health left. What it was doing is cut short.
+    ///
+    /// ROM: maincpu 0x4451a..0x44860 (pass 2)
+    pub(super) fn react(&mut self, me: FighterSlot, other: FighterSlot, entry: u32) {
+        self.turn_to(other, me);
+        let hit = self.fighter(other);
+        self.game.fighters.last_hit = LastHit {
+            code: hit.cells[0].code,
+            mv: hit.mv,
+            action: hit.action,
+        };
+        let player = self.player_of(other);
+        self.end_air_corrections(player);
+        let falls = !self.has_health(player);
+        let (moves, first) = if falls {
+            (entry::KNOCK_OUTS, FIRST_KNOCK_OUT)
+        } else {
+            (entry::REACTIONS, FIRST_REACTION)
+        };
+        let number = self.rb(entry + moves + self.posture(other));
+        let record = self
+            .records(player, falls)
+            .wrapping_add_signed((i32::from(number) - i32::from(first.0)) * RECORD_SIZE);
+        let action = Action(self.rb(record + RECORD_ACTION));
+        self.fighter_mut(other).mv = Move(number);
+        let stream = self.rw(record);
+        // A player's word is signed, the CPU's is not, kept deliberately:
+        // every player's stream is low enough for either.
+        let stream = if player.is_person() {
+            stream as i16 as u32
+        } else {
+            stream as u32
+        };
+        self.fighter_mut(other).stream = stream;
+        self.fighter_mut(other).action = action;
+        if falls {
+            self.fighter_mut(other).state = State::KNOCKED_OUT;
+            self.fighter_mut(other).landing_sound = FALL_SOUND;
+        } else {
+            self.fighter_mut(other).state = State::RUNNING;
+            if action.has(Action::RISING) {
+                self.fighter_mut(other).landing_sound = THROWN_SOUND;
+            }
+        }
+        self.queue_sound(self.rb(record + RECORD_SOUND) as u16);
+        self.cut_short(other);
+    }
+
+    /// Which of an entry's three moves the fighter goes into.
+    fn posture(&self, fighter: FighterSlot) -> u32 {
+        match self.fighter(fighter).action.posture() {
+            Action::LOW => 1,
+            Action::RISING => 2,
+            _ => 0,
+        }
+    }
+
+    /// Where the records of a player's reactions, or knock-outs, are. The
+    /// CPU's wait ends.
+    fn records(&mut self, player: PlayerId, falls: bool) -> u32 {
+        let falls = falls as usize;
+        if !player.is_person() {
+            self.game.players.range.wait = 0;
+            return self.opponent_table(CPU_RECORDS[falls]);
+        }
+        if self.kens_side(player) {
+            KEN_RECORDS[falls]
+        } else {
+            RYU_RECORDS[falls]
+        }
+    }
+
+    /// Hold the pose the fighter has for two frames more at the most, and
+    /// go on to the new stream. If the hold is over already, it is the
+    /// steps left that are cut to two, kept deliberately.
+    fn cut_short(&mut self, fighter: FighterSlot) {
+        const MOST: u8 = 2;
+        self.fighter_mut(fighter).hold = 0;
+        let hold = self.fighter(fighter).hold_left;
+        if hold != 0 {
+            self.fighter_mut(fighter).repeats = 0;
+            self.fighter_mut(fighter).hold_left = hold.min(MOST);
+        } else {
+            let fighter = self.fighter_mut(fighter);
+            fighter.repeats = fighter.repeats.min(MOST);
+        }
+    }
+}

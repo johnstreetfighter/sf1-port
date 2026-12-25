@@ -1,0 +1,222 @@
+# maincpu: the gaps between the code bytes, from the first to the last, and how each was decided.
+# Written by tools/reference/code_map.py; docs/reference/code-data-split.md explains the rules.
+# start end kind rule
+3b28c 3b29a code decision: an A6 check ending in a deliberate F-line trap ($ffff at 0x3b296), beside the task exit
+3b29c 3b29e code nothing references it, and it decodes whole as instructions
+3b2ca 3b2e4 code nothing references it, and it decodes whole as instructions
+3b450 3b454 data the code refers to it at 3b450
+3b506 3b50a data the code refers to it at 3b506
+3b54a 3b552 code nothing references it, and it decodes whole as instructions
+3b55a 3b562 code nothing references it, and it decodes whole as instructions
+3b58a 3b5a2 code nothing references it, and it decodes whole as instructions
+3b74e 3b77a code nothing references it, and it decodes whole as instructions
+3b900 3b904 code nothing references it, and it decodes whole as instructions
+3b90c 3b914 code nothing references it, and it decodes whole as instructions
+3b91c 3b928 code nothing references it, and it decodes whole as instructions
+3b930 3b934 code nothing references it, and it decodes whole as instructions
+3b944 3b964 code nothing references it, and it decodes whole as instructions
+3b97c 3b9b4 code nothing references it, and it decodes whole as instructions
+3ba4a 3ba84 code nothing references it, and it decodes whole as instructions
+3bac2 3bada code nothing references it, and it decodes whole as instructions
+3bb06 3bb0e code nothing references it, and it decodes whole as instructions
+3bb34 3bb48 code nothing references it, and it decodes whole as instructions
+3bc36 3bc3e code nothing references it, and it decodes whole as instructions
+3bdce 3bde6 code nothing references it, and it decodes whole as instructions
+3bea8 3beb4 code nothing references it, and it decodes whole as instructions
+3bfbc 3bfe4 data the code refers to it at 3bfbc
+3c0a6 3c0b0 data the code refers to it at 3c0a6
+3c16a 3c172 data the code refers to it at 3c16a
+3c188 3c190 data the code refers to it at 3c188
+3c296 3ccae data the code refers to it at 3c296, 3c300, 3cc9a
+3cdc8 3ce30 data the code refers to it at 3cdc8, 3cde0
+3cebc 3dec2 data the code refers to it at 3cebc, 3cebe, 3cebf
+3e024 3e04c data the code refers to it at 3e024, 3e038
+3e2ea 3e2ee data the code refers to it at 3e2ea
+3e316 3e326 data the code refers to it at 3e316
+3e38a 3e39a data the code refers to it at 3e38a
+3e820 3e83c data the code refers to it at 3e820, 3e834, 3e838
+3e8b6 3e8ce data the code refers to it at 3e8b6, 3e8c6, 3e8ca
+3e948 3e960 data the code refers to it at 3e948, 3e958, 3e95c
+3efb0 3efc4 data the code refers to it at 3efb0
+3f278 3f2d0 data the code refers to it at 3f278
+3f544 3f554 data the code refers to it at 3f544
+3f7d8 3f808 data the code refers to it at 3f7d8
+3f822 3f832 data the code refers to it at 3f822
+3f8a4 3f8e4 data a table of addresses nothing references directly
+3f8fa 3f90a data the code refers to it at 3f8fa
+3f97e 3f9ec data the code refers to it at 3f97e, 3f992
+3fa66 3fac6 data the code refers to it at 3fa66
+3fad6 3fae6 data the code refers to it at 3fad6
+3fb52 3fba2 data nothing references it, and it does not decode whole
+3fc62 3fc8a data the code refers to it at 3fc62
+3fd52 3fd8e data the code refers to it at 3fd52, 3fd66, 3fd7a
+3feea 3fef2 data the code refers to it at 3fef1
+3ff18 3ff2c data the code refers to it at 3ff18
+3ffb8 4001c data the code refers to it at 3ffb8
+40064 4006c data the code refers to it at 40064
+400d8 400dc data the code refers to it at 400d8
+4010c 40118 data the code refers to it at 4010c
+40140 4014c data the code refers to it at 40140
+4018a 4019a data the code refers to it at 4018a
+401f0 40240 data nothing references it, and it does not decode whole
+40250 40260 data the code refers to it at 40250
+4029e 402ee data nothing references it, and it does not decode whole
+4038e 40392 data the code refers to it at 4038e
+403a2 403a6 data the code refers to it at 403a2
+403ba 403d4 data the code refers to it at 403ba, 403be, 403c9
+404cc 4050c data the code refers to it at 404cc
+405b6 405c6 data the code refers to it at 405b6, 405be
+406de 406ee data the code refers to it at 406de, 406e6
+40802 40812 data the code refers to it at 40802, 4080a
+40884 40894 data the code refers to it at 40884, 4088c
+40976 4098e data the code refers to it at 40976, 4097e, 40986
+40a6e 40a86 data the code refers to it at 40a7e
+40f18 40f1c data the code refers to it at 40f1b
+4101e 4103e data the code refers to it at 4101e
+4107a 4108a data the code refers to it at 4107a
+410d0 410f4 data the code refers to it at 410d0
+4110a 41132 data the code refers to it at 4110a, 4112a
+412aa 4141a data the code refers to it at 412aa
+414bc 414f0 data the code refers to it at 414bc
+41518 41558 data the code refers to it at 41518, 41538
+4159e 41740 data the code refers to it at 4159e, 415b4
+4192e 41932 code nothing references it, and it decodes whole as instructions
+41936 4193a data the code refers to it at 41936
+41bea 41bee data the code refers to it at 41bed
+41cf0 41d10 data the code refers to it at 41cf0
+41d96 41db2 data the code refers to it at 41d96
+41dc8 41de6 data the code refers to it at 41dc8, 41de0
+41f5e 41fe6 data the code refers to it at 41f5e
+421e6 421ea code nothing references it, and it decodes whole as instructions
+421ee 421f2 data the code refers to it at 421ee
+42358 423b8 data the code refers to it at 42358
+4280a 42832 data the code refers to it at 4280a
+42a3e 42a5e data the code refers to it at 42a3e, 42a4e
+42a88 42a98 data the code refers to it at 42a88
+42ac0 42ad0 data the code refers to it at 42ac0
+4333a 43348 code nothing references it, and it decodes whole as instructions
+4338e 43396 data the code refers to it at 4338e
+4340a 43410 data the code refers to it at 4340a
+4345e 43476 data the code refers to it at 4345e, 43466
+434d0 434d6 data the code refers to it at 434d0
+43524 4352c data the code refers to it at 4352b
+43572 4357a data the code refers to it at 43579
+435ba 435c2 data the code refers to it at 435c1
+43602 4360a data the code refers to it at 43609
+4364a 43652 data the code refers to it at 43651
+436a8 436b8 data the code refers to it at 436a8, 436b0
+436e8 43748 data the code refers to it at 436e8
+43778 437d8 data the code refers to it at 43778
+437ee 4380e data the code refers to it at 437ee, 437fe
+4384a 438ea data nothing references it, and it does not decode whole
+44662 44696 data the code refers to it at 44662
+446ca 446f6 data the code refers to it at 446ca
+4473a 4476e data the code refers to it at 4473a
+4479c 447c8 data the code refers to it at 4479c
+44a08 44a0c code nothing references it, and it decodes whole as instructions
+44c1c 452e0 data the code refers to it at 44c1c, 44c7c, 44c90, 44ca4
+45320 45324 code nothing references it, and it decodes whole as instructions
+45386 453b6 data the code refers to it at 45386, 4539e
+453f6 453fa code nothing references it, and it decodes whole as instructions
+4545c 4548c data the code refers to it at 4545c, 45474
+454ae 454c6 code nothing references it, and it decodes whole as instructions
+45620 45624 data the code refers to it at 45620
+456a0 456a4 code nothing references it, and it decodes whole as instructions
+4594c 4596e code nothing references it, and it decodes whole as instructions
+45a18 45a34 data the code refers to it at 45a18, 45a1c, 45a24
+45a6a 45a7a data the code refers to it at 45a6a
+45b6e 45b7e data the code refers to it at 45b6e
+45bfc 45c0c data the code refers to it at 45bfc
+45c88 45c98 data the code refers to it at 45c88
+45d16 45d26 data the code refers to it at 45d16
+45de0 45e10 data the code refers to it at 45de0
+45eca 45efa data the code refers to it at 45eca
+45f52 45f5a data the code refers to it at 45f52
+45fa8 45fae data the code refers to it at 45fa8
+46012 4602a data the code refers to it at 46012, 4601a
+460a8 460b8 data the code refers to it at 460a8
+46154 46164 data the code refers to it at 46154
+46240 46250 data the code refers to it at 46240
+462e0 46300 data the code refers to it at 462e0
+4637e 4638e data the code refers to it at 4637e
+46462 46492 data the code refers to it at 46462
+464f0 46500 data the code refers to it at 464f0, 464f8
+4655e 4656e data the code refers to it at 4655e, 46566
+465cc 465dc data the code refers to it at 465cc, 465d4
+4663a 4664a data the code refers to it at 4663a, 46642
+466a8 466b8 data the code refers to it at 466a8, 466b0
+46716 46726 data the code refers to it at 46716, 4671e
+46784 46794 data the code refers to it at 46784, 4678c
+467f2 46802 data the code refers to it at 467f2, 467fa
+46860 46870 data the code refers to it at 46860, 46868
+468ce 468de data the code refers to it at 468ce, 468d6
+4691e 4692e data the code refers to it at 4691e, 46926
+4698c 4699c data the code refers to it at 4698c, 46994
+469fa 46a0a data the code refers to it at 469fa, 46a02
+46a68 46a78 data the code refers to it at 46a68, 46a70
+46ad6 46ae6 data the code refers to it at 46ad6, 46ade
+46b44 46b54 data the code refers to it at 46b44, 46b4c
+46bb2 46bc2 data the code refers to it at 46bb2, 46bba
+46c20 46c30 data the code refers to it at 46c20, 46c28
+46c8e 46c9e data the code refers to it at 46c8e, 46c96
+46cfc 46d0c data the code refers to it at 46cfc, 46d04
+46d6a 46d7a data the code refers to it at 46d6a, 46d72
+46dd8 46de8 data the code refers to it at 46dd8, 46de0
+46e46 46e56 data the code refers to it at 46e46, 46e4e
+46eb4 46ec4 data the code refers to it at 46eb4, 46ebc
+46f22 46f32 data the code refers to it at 46f22, 46f2a
+46f90 46fa0 data the code refers to it at 46f90, 46f98
+46ffe 4700e data the code refers to it at 46ffe, 47006
+4706c 4707c data the code refers to it at 4706c, 47074
+470da 470ea data the code refers to it at 470da, 470e2
+47148 47158 data the code refers to it at 47148, 47150
+471b6 471c6 data the code refers to it at 471b6, 471be
+47224 47234 data the code refers to it at 47224, 4722c
+47292 472a2 data the code refers to it at 47292, 4729a
+47300 47310 data the code refers to it at 47300, 47308
+4736e 4737e data the code refers to it at 4736e, 47376
+473dc 473ec data the code refers to it at 473dc, 473e4
+4744a 4745a data the code refers to it at 4744a, 47452
+474b8 474c8 data the code refers to it at 474b8, 474c0
+47526 47536 data the code refers to it at 47526, 4752e
+47594 475a4 data the code refers to it at 47594, 4759c
+47602 47612 data the code refers to it at 47602, 4760a
+47670 47680 data the code refers to it at 47670, 47678
+476de 476ee data the code refers to it at 476de, 476e6
+4774c 4775c data the code refers to it at 4774c, 47754
+477ba 477ca data the code refers to it at 477ba, 477c2
+47828 47838 data the code refers to it at 47828, 47830
+47896 478a6 data the code refers to it at 47896, 4789e
+47904 47914 data the code refers to it at 47904, 4790c
+47972 47982 data the code refers to it at 47972, 4797a
+479e0 479f0 data the code refers to it at 479e0, 479e8
+47a4e 47a5e data the code refers to it at 47a4e, 47a56
+47abc 47acc data the code refers to it at 47abc, 47ac4
+47b2a 47b3a data the code refers to it at 47b2a, 47b32
+47b98 47ba8 data the code refers to it at 47b98, 47ba0
+47c06 47c16 data the code refers to it at 47c06, 47c0e
+47c74 47c84 data the code refers to it at 47c74, 47c7c
+47ce2 47cf2 data the code refers to it at 47ce2, 47cea
+47d50 47d60 data the code refers to it at 47d50, 47d58
+47dbe 47dce data the code refers to it at 47dbe, 47dc6
+47e2c 47e3c data the code refers to it at 47e2c, 47e34
+47e9a 47eaa data the code refers to it at 47e9a, 47ea2
+47f08 47f18 data the code refers to it at 47f08, 47f10
+47f76 47f86 data the code refers to it at 47f76, 47f7e
+47fe4 47ff4 data the code refers to it at 47fe4, 47fec
+48052 48062 data the code refers to it at 48052, 4805a
+480c0 480d0 data the code refers to it at 480c0, 480c8
+4812e 4813e data the code refers to it at 4812e, 48136
+48274 4827c data the code refers to it at 48274
+486c0 486f8 data the code refers to it at 486c0, 486d4
+4874e 4876a data a table of addresses nothing references directly
+488e8 488f8 data the code refers to it at 488e8
+48934 48944 data the code refers to it at 48934
+489d0 489ec data the code refers to it at 489d0
+48d88 48da4 data the code refers to it at 48d88
+48dd6 48dea data decision: the scroll test's five text pointers (0x48db4 reads them): the bsr before them only goes over them, its return address never used
+48f10 48f40 data the code refers to it at 48f10, 48f28
+48fba 48fea data the code refers to it at 48fba, 48fd2
+49060 4906c data the code refers to it at 49060, 49064
+4917a 49196 data the code refers to it at 4917a
+491ee 49284 data the code refers to it at 491ee

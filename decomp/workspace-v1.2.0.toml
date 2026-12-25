@@ -1,0 +1,31 @@
+[workspace]
+resolver = "2"
+members = ["crates/sf-compare", "crates/sf-romset", "crates/sf-audio", "crates/sf-audio-check", "crates/sf-video", "crates/sf-engine", "crates/sf-scenario", "crates/sf-runner", "crates/sf-ledger", "crates/sf-z80-diff", "crates/sf-ym2151-diff", "crates/sf-m68k-diff"]
+
+[workspace.package]
+version = "1.2.0"
+edition = "2021"
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+crc32fast = "1"
+sha1 = "0.10"
+clap = { version = "4", features = ["derive"] }
+# ROM archives: pinned exactly, as in sf1-port.
+zip = { version = "=9.5.1", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+sevenz-rust2 = { version = "=0.25.0", default-features = false }
+
+# Debug builds keep file and line tables only, so test .pdb files stay small.
+[profile.dev]
+debug = "line-tables-only"
+
+# The engine tests emulate whole fights, which is many times slower
+# unoptimized. `cargo suite` (.cargo/config.toml) builds them with this profile
+# into target/suite; overflow checks and debug assertions stay on from dev.
+[profile.suite]
+inherits = "dev"
+opt-level = 2
+debug = 0
+# Optimized test caches otherwise retain many GiB per version/lockfile change.
+incremental = false

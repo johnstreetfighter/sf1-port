@@ -1,0 +1,13 @@
+[package]
+name = "lifted-audio"
+version = "1.2.0"
+edition.workspace = true
+description = "The 1987 game's sound: both translated sound-CPU programs and the sound chips (the YM2151 and two MSM5205)"
+
+[features]
+# What only tests use: the state in the original's RAM layout, the timed runs
+# and comparisons with MAME (`check`, crates/sf-audio-check), and the faults
+# and counts the negative controls need. No product build turns it on.
+projection = []
+# The differential harness's view of the translated routines (crates/sf-z80-diff).
+seam = ["projection"]

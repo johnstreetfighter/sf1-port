@@ -1,0 +1,21 @@
+# audiocpu: the gaps between the code bytes, from the first to the last, and how each was decided.
+# Written by tools/reference/code_map.py; docs/reference/code-data-split.md explains the rules.
+# start end kind rule
+000c 0018 data the code refers to it at 000e
+001e 0020 data padding (ff)
+0027 0028 data padding (ff)
+002f 0030 data padding (ff)
+0034 0038 data padding (ff)
+005b 0066 data decision: ASCII text (a signature with a date) between the IRQ and NMI handlers
+0117 0155 code decision: two arithmetic subroutines (an 8-bit divide and a multiply), each ending in ret
+02a7 02b5 data jump table after an rst $30
+0675 06f5 data the code refers to it at 0675
+0701 0801 data the code refers to it at 0701, 07ff
+0863 0883 data jump table after an rst $30
+0985 0989 code decision: call 0x0a1a; ret: an entry beside its run neighbours 0x0981 and 0x0989
+09b3 09c8 code decision: an effect-stream handler: call 0x0a1a, then counts in (ix+0x2f), as its neighbours do
+0a08 0a10 code decision: ex af,af'; call 0x0a10; ex af,af'; jp 0x009d: the pair of the run entry at 0x0a04
+0a2a 0a9b data the code refers to it at 0a2a, 0a32, 0a3a
+0cd6 0d56 data the code refers to it at 0cd6
+0d62 0e62 data the code refers to it at 0d62
+0e69 0e75 data jump table after an rst $30

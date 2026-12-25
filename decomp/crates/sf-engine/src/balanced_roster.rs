@@ -1,0 +1,330 @@
+//! Balanced roster tuning.
+//!
+//! The per-fighter and per-move adjustments the Balanced roster switch
+//! applies on top of the 1987 data, as plain tables the engine reads at
+//! two points: when a stream frame loads ([`frame_patch`]), when a hit
+//! lands ([`cpu_damage`], [`shoto_entry_damage`]). With the switch off
+//! none of these are read, so every value is the ROM's.
+//!
+//! Every row names its reason. "audit" is sf1-port's audit of the ROM's
+//! boxes: boxes over nothing, boxes past the drawing, point hurtboxes
+//! mid-move, critical boxes outside the hurtbox, dormant CPU attack frames.
+//! Damage is set within the bands of a 48-point life bar: lights 3–5,
+//! mediums 6–8, heavies 8–11, specials 9–12. Animations and which moves exist are
+//! never touched: only boxes, steps, durations, flags and damage.
+
+use crate::fighters::values::FrameFlags;
+
+/// A box in a frame record's order: `[dy, hh, dx, hw]` (signed bytes,
+/// facing right; the engine flips `dx` for a fighter facing left).
+pub type Box4 = [i8; 4];
+
+/// What Balanced roster changes in one stream frame record (or the move
+/// header of the same pose) once it has loaded.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FramePatch {
+    /// Where the ROM has the frame, and whose it is.
+    pub frame: u32,
+    pub name: &'static str,
+    /// The inner of the boxes it can be hit in.
+    pub tight: Option<Box4>,
+    /// The outer one.
+    pub loose: Option<Box4>,
+    /// The box its attack hits in.
+    pub attack: Option<Box4>,
+    /// The body's reach to the front, which keeps the two fighters apart.
+    pub body_front: Option<u8>,
+    /// The frame's hold, a frame less than it lasts.
+    pub duration: Option<u8>,
+    /// Flags it has as well as the ROM's.
+    pub(crate) flags_or: FrameFlags,
+    /// Why, against the audit or the research.
+    pub reason: &'static str,
+}
+
+const fn patch(frame: u32, name: &'static str, reason: &'static str) -> FramePatch {
+    FramePatch {
+        frame,
+        name,
+        tight: None,
+        loose: None,
+        attack: None,
+        body_front: None,
+        duration: None,
+        flags_or: FrameFlags::NONE,
+        reason,
+    }
+}
+
+impl FramePatch {
+    const fn tight(mut self, b: Box4) -> Self {
+        self.tight = Some(b);
+        self
+    }
+    const fn loose(mut self, b: Box4) -> Self {
+        self.loose = Some(b);
+        self
+    }
+    const fn attack(mut self, b: Box4) -> Self {
+        self.attack = Some(b);
+        self
+    }
+    const fn body_front(mut self, w: u8) -> Self {
+        self.body_front = Some(w);
+        self
+    }
+    const fn duration(mut self, d: u8) -> Self {
+        self.duration = Some(d);
+        self
+    }
+    const fn flags_or(mut self, f: FrameFlags) -> Self {
+        self.flags_or = f;
+        self
+    }
+}
+
+/// The boxes of Joe as he stands, which his guard takes.
+pub const JOE_STANDING_TIGHT: Box4 = [36, 8, -4, 8];
+/// See [`JOE_STANDING_TIGHT`].
+pub const JOE_STANDING_LOOSE: Box4 = [0, 40, -8, 16];
+
+const SHOTO_JUMP_BACK: &str = "audit: critical box outside the hurtbox (jump back): the tight box's dx brought inside the hurtbox";
+const SHOTO_TATSU: &str = "audit: hurtbox 27 px past the drawing (Tatsumaki / jump HK): trimmed to the drawn body";
+const LEE_AIR: &str = "audit: point hurtbox mid-move (Lee's jumping attacks): his standing hurtbox restored";
+const LEE_LAND: &str = "audit: critical box at the hurtbox's edge (Lee's jump landing): hurtbox grown to hold it";
+const GEN_HW: &str = "audit: hurtbox narrower than the drawing (Gen): half-width 8 -> 16";
+const ADON_BODY: &str = "audit: drawing outgrows the hurtbox (Adon): hurtbox moved over the drawn body";
+
+/// Every frame the balanced roster changes.
+pub const FRAME_PATCHES: &[FramePatch] = &[
+    // ---- Joe's standing guard --------------------------------------------
+    patch(0x0e370, "Joe's guard", "play: Joe's block pose's hurtbox covered only his lower two thirds, so standing punches passed over his guard; it takes his standing hurtbox")
+        .tight(JOE_STANDING_TIGHT)
+        .loose(JOE_STANDING_LOOSE),
+    // ---- Geki's normals up close -----------------------------------------
+    patch(0x0bb9a, "Geki's front kick", "play: Geki's front kick fell 2 px short of a guarding Ken at the closest spacing; its reach grows to his jab's")
+        .attack([12, 8, 36, 16]),
+    patch(0x0afd2, "Geki's walk forward, the first frame", "play, audit: Geki's forward walk draws him 24 px ahead of where he stands (x-offset +24), and its body kept that drawing apart from Ken, so he stopped 24 px short and every normal from the closest spacing whiffed a guard; the body's front edge pulls back by the offset, and the 64 px critical box matches his stance")
+        .tight([16, 8, 8, 8])
+        .body_front(0),
+    patch(0x0aff2, "Geki's walk forward, the second frame", "play: the walk's second frame draws him 16 px ahead; its body's front edge pulls back by the offset")
+        .body_front(8),
+    // ---- audit: attack box over nothing ---------------------------------
+    patch(0x01178, "Ryu's sweep", "audit: attack box over nothing (Ryu's sweep): moved onto the drawn leg, reach kept")
+        .attack([-16, 8, 24, 16]),
+    patch(0x03256, "Ken's sweep", "audit: attack box over nothing (Ken's sweep): moved onto the drawn leg, reach kept")
+        .attack([-16, 8, 24, 16]),
+    // ---- audit: attack box past the drawing / long reach ------------------
+    patch(0x0cc2c, "Retsu's high kick", "audit: attack box 40 px past the drawing (Retsu's high kick): trimmed to the drawn foot")
+        .attack([36, 8, 32, 12]),
+    // Retsu's jab (audit: 20 px past the drawing) stays as the
+    // ROM has it: any trim leaves it short of a standing guard at the
+    // spacing his jab-into-Kiai-Shot cancel worked at under sf1-port's
+    // cancels rule.
+    patch(0x115f2, "Birdie's low kick", "audit: attack box 22 px past the drawing (Birdie's low kick): trimmed to the drawn boot")
+        .attack([-24, 16, 26, 12]),
+    patch(0x0e792, "Joe's low kick into a straight", "audit: long reach (Joe's low kick into a straight, 104 px): trimmed to 92")
+        .attack([32, 8, 36, 8]),
+    patch(0x14076, "Sagat's high kick", "audit: long reach (Sagat's high kick, 96 px): trimmed to 88")
+        .attack([40, 16, 32, 16]),
+    // ---- audit: point hurtbox mid-move ------------------------------------
+    patch(0x0ba38, "Geki's crouching claw", "audit: point hurtbox mid-move (Geki's crouching claw): his crouching hurtbox restored")
+        .tight([8, 8, 0, 8])
+        .loose([0, 40, 0, 16]),
+    patch(0x0bb0a, "Geki's crouching claw", "audit: point hurtbox mid-move (Geki's crouching claw): his crouching hurtbox restored")
+        .tight([8, 8, 0, 8])
+        .loose([0, 40, 0, 16]),
+    patch(0x0d99c, "Mike's straight", "audit: point hurtbox mid-move (Mike's straight): his standing hurtbox restored")
+        .tight([40, 8, 16, 8])
+        .loose([0, 48, 8, 16]),
+    patch(0x11542, "Birdie's hammer", "audit: point hurtbox mid-move (Birdie's hammer): his standing hurtbox restored")
+        .tight([24, 8, 0, 8])
+        .loose([-4, 60, -8, 16]),
+    patch(0x11bf4, "Birdie's headbutt", "audit: point hurtbox mid-move (Birdie's headbutt): a hurtbox over his drawn body")
+        .loose([-4, 44, 8, 16]),
+    patch(0x0f7ae, "a jumping attack of Lee's", LEE_AIR).tight([24, 8, 0, 8]).loose([-4, 44, -8, 16]),
+    patch(0x0f8da, "a jumping attack of Lee's", LEE_AIR).tight([24, 8, 0, 8]).loose([-4, 44, -8, 16]),
+    patch(0x0f950, "a jumping attack of Lee's", LEE_AIR).tight([24, 8, 0, 8]).loose([-4, 44, -8, 16]),
+    patch(0x0fa7c, "a jumping attack of Lee's", LEE_AIR).tight([24, 8, 0, 8]).loose([-4, 44, -8, 16]),
+    patch(0x0faa2, "a jumping attack of Lee's", LEE_AIR).tight([24, 8, 0, 8]).loose([-4, 44, -8, 16]),
+    patch(0x0faec, "a jumping attack of Lee's", LEE_AIR).tight([24, 8, 0, 8]).loose([-4, 44, -8, 16]),
+    patch(0x0fc3e, "a jumping attack of Lee's", LEE_AIR).tight([24, 8, 0, 8]).loose([-4, 44, -8, 16]),
+    // ---- audit: critical box outside the hurtbox / hurtbox vs drawing -----
+    patch(0x0baa4, "Geki's crouching claw", "audit: critical box 24 px outside the hurtbox (Geki's crouching claw): brought inside")
+        .tight([8, 8, -8, 8])
+        .loose([0, 24, -8, 16]),
+    patch(0x0dba2, "Mike's hook, the recovery", "audit: hurtbox half-height typo (Mike's hook recovery, hh 8 for 44): 84% of the drawing was outside it")
+        .loose([-4, 44, 8, 16]),
+    patch(0x008da, "Ryu's jump back", SHOTO_JUMP_BACK).tight([16, 8, 0, 8]),
+    patch(0x008fa, "Ryu's jump back", SHOTO_JUMP_BACK).tight([16, 8, 0, 8]),
+    patch(0x029b8, "Ken's jump back", SHOTO_JUMP_BACK).tight([16, 8, 0, 8]),
+    patch(0x029d8, "Ken's jump back", SHOTO_JUMP_BACK).tight([16, 8, 0, 8]),
+    patch(0x0f874, "Lee's jump, the landing", LEE_LAND).loose([8, 32, -8, 16]),
+    patch(0x0f894, "Lee's jump, the landing", LEE_LAND).loose([8, 32, -8, 16]),
+    patch(0x0fa16, "Lee's jump, the landing", LEE_LAND).loose([8, 32, -8, 16]),
+    patch(0x0fa36, "Lee's jump, the landing", LEE_LAND).loose([8, 32, -8, 16]),
+    patch(0x014d6, "Ryu's Tatsumaki", SHOTO_TATSU).tight([24, 8, 0, 8]).loose([0, 32, 0, 8]),
+    patch(0x0196a, "Ryu's heavy jump kick", SHOTO_TATSU).tight([24, 8, 0, 8]).loose([0, 32, 0, 8]),
+    patch(0x035b4, "Ken's Tatsumaki", SHOTO_TATSU).tight([24, 8, 0, 8]).loose([0, 32, 0, 8]),
+    patch(0x03a48, "Ken's heavy jump kick", SHOTO_TATSU).tight([24, 8, 0, 8]).loose([0, 32, 0, 8]),
+    patch(0x11422, "Birdie's jab", "audit: hurtbox narrower than the drawing (Birdie's jab): half-width 8 -> 16")
+        .loose([-8, 56, 0, 16]),
+    patch(0x10486, "a move of Gen's", GEN_HW).loose([0, 48, 0, 16]),
+    patch(0x104f0, "a move of Gen's", GEN_HW).loose([-4, 44, 0, 16]),
+    patch(0x10536, "a move of Gen's", GEN_HW).loose([-4, 44, 0, 16]),
+    patch(0x105a6, "a move of Gen's", GEN_HW).loose([0, 48, 0, 16]),
+    patch(0x1068c, "a move of Gen's", GEN_HW).loose([0, 48, 0, 16]),
+    patch(0x1064c, "a move of Gen's", GEN_HW).loose([8, 32, -8, 16]),
+    patch(0x1066c, "a move of Gen's", GEN_HW).loose([8, 32, -8, 16]),
+    patch(0x133fc, "a move of Adon's", ADON_BODY).loose([-8, 40, -8, 16]),
+    patch(0x13442, "a move of Adon's", ADON_BODY).loose([-8, 40, -8, 16]),
+    patch(0x13850, "a move of Adon's", ADON_BODY).loose([-8, 40, -8, 16]),
+    // ---- audit: dormant CPU attack frames --------------------------------
+    patch(0x103d6, "Gen's jab", "audit: dormant attack frame (Gen's CPU jab carries a box and a hit function with its active bit clear): made live")
+        .flags_or(FrameFlags::CAN_HIT),
+    patch(0x13ec6, "Sagat's jab", "audit: dormant attack frame (Sagat's CPU jab): made live")
+        .flags_or(FrameFlags::CAN_HIT),
+    // ---- research: startup ----------------------------------------------
+    patch(0x144b4, "Sagat's Tiger Shot, the wind-up", "research: Sagat's CPU Tiger Shot spawned on tick 9, under the 12-16 tick projectile range; its wind-up holds 10 ticks so it spawns on tick 12, as the Hadoken")
+        .duration(9),
+];
+
+/// The patch for the frame at `frame`, if Balanced roster changes it.
+pub fn frame_patch(frame: u32) -> Option<&'static FramePatch> {
+    FRAME_PATCHES.iter().find(|p| p.frame == frame)
+}
+
+/// What an attack of the CPU's takes: the attack by its hit function in the
+/// ROM, and the health for a hit in the inner box and for any other.
+struct CpuDamage {
+    function: u32,
+    #[allow(dead_code)] // For the reader.
+    name: &'static str,
+    inner: u8,
+    outer: u8,
+}
+
+const fn hit(function: u32, name: &'static str, inner: u8, outer: u8) -> CpuDamage {
+    CpuDamage {
+        function,
+        name,
+        inner,
+        outer,
+    }
+}
+
+/// The research puts a 48-point bar's lights at 3–5, mediums at 6–8,
+/// heavies at 8–11 and specials at 9–12; the late bosses' 1987 entries run
+/// two to three times that, so each is brought into its band. The ROM's
+/// own two numbers are beside each.
+#[rustfmt::skip]
+const CPU_DAMAGE: &[CpuDamage] = &[
+    // Lights: 3-5.
+    hit(0x466b8, "Retsu's jab", 4, 3), // 6, 4
+    hit(0x4692e, "Mike's jab", 5, 4), // 8, 6
+    hit(0x46ae6, "Joe's jab", 4, 3), // 4, 2
+    hit(0x46c9e, "Joe's low kick", 4, 3), // 6, 4
+    hit(0x46e56, "Lee's palm", 4, 3), // 6, 4
+    hit(0x47234, "Gen's jab", 4, 3), // 8, 6
+    hit(0x475a4, "Birdie's jab", 5, 4), // 6, 4
+    hit(0x47ba8, "Eagle's jab", 5, 4), // 12, 10
+    hit(0x47c16, "Adon's jab", 4, 3), // 10, 8
+    hit(0x47e3c, "Adon's low kick", 5, 4), // 14, 12
+    hit(0x47eaa, "Sagat's jab", 5, 4), // 10, 8
+    hit(0x47f86, "Sagat's low kick", 6, 5), // 12, 10
+    // Mediums: 6-8.
+    hit(0x46500, "Geki's crouching claw", 6, 5), // 6, 4
+    hit(0x4656e, "Geki's front kick", 6, 5), // 4, 3
+    hit(0x46794, "Retsu's high/mid kick", 8, 7), // 12, 10
+    hit(0x46b54, "Joe's straight", 7, 6), // 10, 8
+    hit(0x46bc2, "Joe's body punch", 7, 6), // 10, 8
+    hit(0x46ec4, "Lee's straight", 7, 6), // 10, 8
+    hit(0x46fa0, "Lee's side kick", 7, 6), // 10, 8
+    hit(0x472a2, "Gen's straight", 7, 6), // 10, 8
+    hit(0x4737e, "Gen's front kick", 7, 6), // 10, 8
+    hit(0x47612, "Birdie's hook", 8, 7), // 10, 8
+    hit(0x476ee, "Birdie's low kick", 7, 6), // 10, 8
+    hit(0x479f0, "Eagle's low thrust", 7, 6), // 12, 10
+    // Heavies: 8-11.
+    hit(0x46492, "Geki's claw", 9, 7), // 10, 6
+    hit(0x465dc, "Geki's dive claw", 9, 7), // 10, 6
+    hit(0x4664a, "Retsu's palm", 9, 8), // 12, 8
+    hit(0x468de, "Retsu's sweep", 9, 8), // 10, 8
+    hit(0x4699c, "Mike's ducking punch", 10, 9), // 18, 16
+    hit(0x46a78, "Mike's straight", 11, 9), // 18, 16
+    hit(0x46d0c, "Joe's high kick", 9, 8), // 10, 8
+    hit(0x4700e, "Lee's high kick", 9, 8), // 12, 10
+    hit(0x471c6, "Lee's sweep", 9, 8), // 12, 10
+    hit(0x47536, "Gen's sweep", 9, 8), // 14, 12
+    hit(0x47680, "Birdie's hammer", 10, 8), // 12, 10
+    hit(0x47914, "Eagle's sticks", 9, 8), // 14, 12
+    hit(0x47c84, "Adon's body punch", 9, 8), // 14, 12
+    hit(0x47f18, "Sagat's step punch", 10, 8), // 14, 12
+    hit(0x47ff4, "Sagat's high kick", 10, 8), // 14, 12
+];
+
+/// Balanced damage of the attack with this hit function, in the inner box
+/// and out of it; `None` keeps the ROM's value under the specials' cap.
+pub fn cpu_damage(function: u32) -> Option<(u8, u8)> {
+    let hit = CPU_DAMAGE.iter().find(|hit| hit.function == function)?;
+    Some((hit.inner, hit.outer))
+}
+
+/// The cap every other CPU hit (specials, air attacks) takes.
+pub const CPU_DAMAGE_CAP: u8 = 12;
+
+/// The damage entries of Ryu's and Ken's light attacks, a hit's in the
+/// outer box and in the inner one.
+const STANDING_PUNCH: [u32; 2] = [0x45b6e, 0x45b76];
+const CROUCHING_PUNCH: u32 = 0x45de0;
+const CROUCHING_KICK: [u32; 2] = [0x462e0, 0x462e8];
+const JUMPING_PUNCH: u32 = 0x45eca;
+
+/// Balanced damage of a damage entry of Ryu's and Ken's: the 1987 light hits
+/// take 1 or 2 of 48, under the research's light band.
+pub fn shoto_entry_damage(entry: u32) -> Option<u8> {
+    const OUTER: u8 = 3;
+    const INNER: u8 = 4;
+    if [STANDING_PUNCH[1], CROUCHING_KICK[1]].contains(&entry) {
+        Some(INNER)
+    } else if [STANDING_PUNCH[0], CROUCHING_PUNCH, CROUCHING_KICK[0], JUMPING_PUNCH].contains(&entry) {
+        Some(OUTER)
+    } else {
+        None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn each_frame_is_patched_once_and_says_why() {
+        for (i, p) in FRAME_PATCHES.iter().enumerate() {
+            assert!(!p.reason.is_empty());
+            assert!(
+                FRAME_PATCHES[i + 1..].iter().all(|q| q.frame != p.frame),
+                "{:#07x} twice",
+                p.frame
+            );
+            assert!(
+                p.tight.is_some() || p.loose.is_some() || p.attack.is_some() || p.body_front.is_some() || p.duration.is_some() || p.flags_or != FrameFlags::NONE,
+                "{:#07x} changes nothing",
+                p.frame
+            );
+        }
+    }
+
+    #[test]
+    fn the_damage_tables_sit_in_the_researchs_bands() {
+        for f in 0x46400..0x48100u32 {
+            if let Some((crit, other)) = cpu_damage(f) {
+                assert!(other <= crit, "{f:#x}");
+                assert!((3..=11).contains(&other) && (4..=11).contains(&crit), "{f:#x}");
+            }
+        }
+        for e in [0x45b6e, 0x45b76, 0x45de0, 0x462e0, 0x462e8, 0x45eca] {
+            assert!((3..=5).contains(&shoto_entry_damage(e).unwrap()));
+        }
+    }
+}

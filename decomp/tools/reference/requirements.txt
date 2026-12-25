@@ -1,0 +1,2 @@
+# Python packages the reference capture tooling needs (run_scenario.py writes PNGs).
+Pillow>=10

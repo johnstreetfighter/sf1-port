@@ -1,0 +1,4 @@
+# audio2: the gaps between the code bytes, from the first to the last, and how each was decided.
+# Written by tools/reference/code_map.py; docs/reference/code-data-split.md explains the rules.
+# start end kind rule
+002b 0038 data decision: ASCII text (a signature) between the idle loop and the IRQ handler

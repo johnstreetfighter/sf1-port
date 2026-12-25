@@ -1,0 +1,3 @@
+[alias]
+# Run the workspace suite optimized; see [profile.suite] in Cargo.toml.
+suite = "nextest run --cargo-profile suite --workspace --locked --build-jobs 4 --test-threads 8"

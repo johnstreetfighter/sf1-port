@@ -1,0 +1,11 @@
+# MAME distribution, ROMs and data-bearing captures stay local.
+/tools/reference/local/
+
+# Python bytecode.
+__pycache__/
+
+# Rust build output.
+/target/
+
+# MAME config side output from ad-hoc probe runs.
+/cfg/

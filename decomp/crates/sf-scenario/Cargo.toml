@@ -1,0 +1,18 @@
+[package]
+name = "sf-scenario"
+version = "1.2.0"
+edition.workspace = true
+description = "Test tooling: runs the game library on scenarios and recordings, and reads and writes captures and ROM files"
+license = "MIT"
+
+[[bin]]
+name = "sf-scenario"
+path = "src/main.rs"
+
+[dependencies]
+sf-engine = { package = "lifted-engine", path = "../sf-engine", features = ["projection"] }
+sf-video = { package = "lifted-video", path = "../sf-video" }
+sf-compare = { package = "lifted-compare", path = "../sf-compare" }
+crc32fast = { workspace = true }
+serde_json = { workspace = true }
+clap = { workspace = true }

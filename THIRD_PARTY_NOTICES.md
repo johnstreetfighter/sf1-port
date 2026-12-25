@@ -15,6 +15,21 @@ Other dependencies (symphonia, librashader and the rest) are Rust crates
 under their own licences, which Cargo records with each; they are not
 repeated here.
 
+The repository's own code is under the MIT licence in `LICENSE`. Two parts
+of the repository have terms of their own:
+
+- **The lifted sound library's YM2151** (`decomp/crates/sf-audio/src/ym2151.rs` and
+  `ym2151/`, copied from sf1-decomp v1.2.0) is Rust written from what ymfm does. Its
+  terms are ymfm's BSD 3-Clause licence, in
+  `decomp/crates/sf-audio/LICENSE-ymfm`. The translation's sound library
+  (`crates/sf-audio`) builds ymfm itself through the `ymfm-sys` crate,
+  under the same licence.
+- **The screen-look shaders** in `shaders/` are vendored from
+  libretro/slang-shaders and keep their own terms, mostly GPL v2 or later,
+  with some MIT and public-domain files. `shaders/README.md` gives the
+  terms of each file, and the upstream licence files are kept beside the
+  shaders.
+
 | Software | Where | Licence |
 | --- | --- | --- |
 | libopenmpt 0.8.10 | `vendor/libopenmpt/{common,soundlib,sounddsp,libopenmpt}` | BSD-3-Clause |

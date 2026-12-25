@@ -1,0 +1,96 @@
+# Code/data decisions made by hand for regions the rules in
+# tools/reference/code_map.py leave open (docs/reference/code-data-split.md).
+#
+# [[<cpu>.code_region]]  start..end is code: it decodes whole as instructions,
+#                        and reading it shows a routine no recording ran.
+# [[<cpu>.data]]         start..end is data, whatever the walk would say.
+# [[<cpu>.code]]         an entry point to walk from.
+
+# The 68000: the hit functions. A fighter's attack runs its hit function
+# through an address in its move or AI tables, which the walk does not read,
+# and most of the CPU opponents' never ran in a recording. The translation
+# names every one: the keys of `attack` in crates/sf-engine/src/hits/attacks.rs.
+# 0x45b7e and 0x45b88 are of Ryu's and Ken's move 0xe, which no button picks.
+
+[[maincpu.code]]
+why = "a hit function the translation names (attack in hits/attacks.rs)"
+at = [
+    "45af0", "45afa", "45b7e", "45b88", "45c0c", "45c16", "45c98", "45ca2", "45d26", "45d44",
+    "45e10", "45e2e", "45efa", "45f04", "45f5a", "45f64", "4602a", "46034",
+    "460b8", "460d8", "46164", "46184", "461a4", "461c4", "46250", "4625a",
+    "46300", "4630a", "4638e", "46398", "463ae", "463b8", "463ce", "463d8",
+    "46492", "46500", "4656e", "465dc", "4664a", "466b8", "46726", "46794",
+    "46802", "46870", "468de", "4692e", "4699c", "46a0a", "46a78", "46ae6",
+    "46b54", "46bc2", "46c30", "46c9e", "46d0c", "46d7a", "46de8", "46e56",
+    "46ec4", "46f32", "46fa0", "4700e", "4707c", "470ea", "47158", "471c6",
+    "47234", "472a2", "47310", "4737e", "473ec", "4745a", "474c8", "47536",
+    "475a4", "47612", "47680", "476ee", "4775c", "477ca", "47838", "478a6",
+    "47914", "47982", "479f0", "47a5e", "47acc", "47b3a", "47ba8", "47c16",
+    "47c84", "47cf2", "47d60", "47dce", "47e3c", "47eaa", "47f18", "47f86",
+    "47ff4", "48062", "480d0",
+]
+
+# The 68000: code after a table. The code refers to the table, which made the
+# whole gap data.
+
+[[maincpu.code]]
+why = "a collision handler that the effect templates name (0x18494, 0x18730)"
+at = ["43396", "434d6"]
+
+[[maincpu.code]]
+why = "a word drawn as eight hex digits, which nothing calls, after the units of 0x3bf5a"
+at = ["3bfe4"]
+
+# The 68000: a table after a call that never returns.
+
+[[maincpu.data]]
+start = "48dd6"
+end = "48dea"
+why = "the scroll test's five text pointers (0x48db4 reads them): the bsr before them only goes over them, its return address never used"
+
+# The 68000: a check nothing calls. 0x3b28c: cmpa.l #$c00000,A6; beq 0x3b298;
+# dc.w $ffff; rts. When A6 is not 0xc00000 the CPU meets the F-line
+# word and traps through the line-F vector, which the program leaves at
+# 0xffffffff: a deliberate crash. `traps` lists the words that are code
+# although the CPU cannot execute them.
+
+[[maincpu.code_region]]
+start = "3b28c"
+end = "3b29a"
+traps = ["3b296"]
+why = "an A6 check ending in a deliberate F-line trap ($ffff at 0x3b296), beside the task exit"
+
+# The music Z80: Z80 bytes decode as instructions almost always, so its gaps
+# that nothing references were each read and decided.
+
+[[audiocpu.data]]
+start = "005b"
+end = "0066"
+why = "ASCII text (a signature with a date) between the IRQ and NMI handlers"
+
+[[audiocpu.code_region]]
+start = "0117"
+end = "0155"
+why = "two arithmetic subroutines (an 8-bit divide and a multiply), each ending in ret"
+
+[[audiocpu.code_region]]
+start = "0985"
+end = "0989"
+why = "call 0x0a1a; ret: an entry beside its run neighbours 0x0981 and 0x0989"
+
+[[audiocpu.code_region]]
+start = "09b3"
+end = "09c8"
+why = "an effect-stream handler: call 0x0a1a, then counts in (ix+0x2f), as its neighbours do"
+
+[[audiocpu.code_region]]
+start = "0a08"
+end = "0a10"
+why = "ex af,af'; call 0x0a10; ex af,af'; jp 0x009d: the pair of the run entry at 0x0a04"
+
+# The ADPCM Z80.
+
+[[audio2.data]]
+start = "002b"
+end = "0038"
+why = "ASCII text (a signature) between the idle loop and the IRQ handler"

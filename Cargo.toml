@@ -1,6 +1,14 @@
 [workspace]
 resolver = "2"
-members = ["crates/sf-compare", "crates/sf-video", "crates/sf-dev", "crates/sf-host", "crates/sf-game", "crates/sf-engine", "crates/sf-openmpt", "crates/sf-audio", "crates/sf-art", "crates/sf-relay", "tools/mugen-extract"]
+members = [
+    "crates/sf-compare", "crates/sf-video", "crates/sf-dev", "crates/sf-host", "crates/sf-game", "crates/sf-engine", "crates/sf-openmpt", "crates/sf-audio", "crates/sf-art", "crates/sf-relay", "tools/mugen-extract",
+    # The lifted engine: sf1-decomp v1.2.0, copied in by DF3 (#445; ADR-0037).
+    # Four packages clash with the translation's and take `lifted-` names
+    # until cut-over (lifted-engine, lifted-video, lifted-audio,
+    # lifted-compare); the copied crates name them by their plain names
+    # through `package =`.
+    "decomp/crates/sf-compare", "decomp/crates/sf-romset", "decomp/crates/sf-audio", "decomp/crates/sf-audio-check", "decomp/crates/sf-video", "decomp/crates/sf-engine", "decomp/crates/sf-scenario", "decomp/crates/sf-runner", "decomp/crates/sf-ledger", "decomp/crates/sf-z80-diff", "decomp/crates/sf-ym2151-diff", "decomp/crates/sf-m68k-diff",
+]
 
 [workspace.package]
 version = "2.0.0"
@@ -13,6 +21,9 @@ crc32fast = "1"
 sha1 = "0.10"
 png = "0.17"
 clap = { version = "4", features = ["derive"] }
+# The lifted crates' ROM archives, pinned exactly as sf-host pins them.
+zip = { version = "=9.5.1", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+sevenz-rust2 = { version = "=0.25.0", default-features = false }
 
 # Debug builds keep file and line tables only: backtraces and panic locations
 # stay exact, but the variable and type info that made each test's .pdb huge

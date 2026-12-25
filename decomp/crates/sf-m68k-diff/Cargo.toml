@@ -1,0 +1,16 @@
+[package]
+name = "sf-m68k-diff"
+version = "1.2.0"
+edition.workspace = true
+publish = false
+description = "Test tooling: the differential harness that runs an original 68000 routine in a CPU emulator and its Rust translation from the same synthesized states"
+
+# The emulator is a test oracle (ADR-0002, ADR-0005). Only this crate
+# depends on it, and no crate of the game, the sound library or the runner
+# depends on this one; tests/dependencies.rs checks both.
+[dependencies]
+sf-engine = { package = "lifted-engine", path = "../sf-engine", features = ["seam"] }
+m68k = "=0.19.0"
+
+[dev-dependencies]
+sf-romset = { path = "../sf-romset" }

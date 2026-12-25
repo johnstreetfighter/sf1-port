@@ -1,0 +1,26 @@
+[package]
+name = "lifted-engine"
+version = "1.2.0"
+edition.workspace = true
+description = "The 1987 game program: inputs in; frame state, sound commands and save states out, with no file or OS code"
+license = "MIT"
+
+[dependencies]
+sf-video = { package = "lifted-video", path = "../sf-video" }
+
+[features]
+# What only tests use: the state written in the original's RAM layout, and
+# read from it, so that a run can start from a MAME recording and be compared
+# with one (sf-scenario, which turns it on). No product build has it.
+projection = []
+# The differential harness's view of the translated routines
+# (crates/sf-m68k-diff): each routine run from the original's registers and
+# memory. Test code only.
+seam = ["projection"]
+
+[dev-dependencies]
+# The scenario tests read recordings and ROM files through sf-scenario.
+sf-scenario = { path = "../sf-scenario" }
+sf-compare = { package = "lifted-compare", path = "../sf-compare" }
+crc32fast = { workspace = true }
+serde_json = { workspace = true }

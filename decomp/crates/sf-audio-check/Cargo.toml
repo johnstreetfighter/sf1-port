@@ -1,0 +1,12 @@
+[package]
+name = "sf-audio-check"
+version = "1.2.0"
+edition.workspace = true
+description = "Test support for sf-audio: reads reference audio-probe captures and runs the service sound-test checks against them"
+
+[dependencies]
+# The RAM projection is for test code only; this crate is test support.
+sf-audio = { package = "lifted-audio", path = "../sf-audio", features = ["projection"] }
+
+[dev-dependencies]
+sf-romset = { path = "../sf-romset" }

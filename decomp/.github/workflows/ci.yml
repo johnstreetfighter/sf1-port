@@ -1,0 +1,84 @@
+# Automated builds (#6): on every push and pull request, build the workspace
+# and run every test that needs no ROM data on Windows and Linux, check that
+# the runner starts and reports a missing ROM set cleanly, and run the
+# capture tooling's Python tests. No Capcom data is in the repo, so the tests
+# that need the ROM set or MAME recordings skip themselves here; they run
+# locally (see the README's Tests section).
+name: Build and test
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  rust:
+    name: Rust (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: nextest
+      - name: Linux packages for the runner (ALSA for sound, udev for gamepads)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends pkg-config libasound2-dev libudev-dev
+      - name: Build
+        run: cargo build --workspace --all-targets --locked
+      # A workspace build turns on every feature some member asks for. Built
+      # on their own, the sound library, the game and the runner have no
+      # test-only features (the RAM projections, the differential seam), so
+      # any use of them outside their gates fails to compile here.
+      - name: Build the sound library, the game and the runner without test features
+        run: cargo build -p sf-audio -p sf-engine -p sf-runner --locked
+      # The tests that need the ROM set or MAME recordings find them absent
+      # and return early, printing a skipping line; their output is shown so
+      # the summary can count them.
+      - name: Test (no ROM data)
+        shell: bash
+        run: |
+          set -o pipefail
+          cargo nextest run --workspace --locked --color never --success-output immediate 2>&1 | tee test.log
+      - name: Count the tests skipped for want of ROM data
+        if: always()
+        shell: bash
+        run: |
+          skipped=$(grep -c "skipping" test.log || true)
+          echo "$skipped skip messages: tests that need the ROM set or MAME recordings returned early (they run locally)." | tee -a "$GITHUB_STEP_SUMMARY"
+          grep -E "^ +Summary \[" test.log | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Runner start check (no ROM data)
+        shell: bash
+        run: |
+          set +e
+          ./target/debug/sf-runner --check --config "$RUNNER_TEMP/sf-runner.toml" --roms no-such-rom-set > out.txt 2> err.txt < /dev/null
+          code=$?
+          set -e
+          cat out.txt err.txt
+          test "$code" -eq 2
+          grep -q "wrote the default settings" err.txt
+          grep -q "cannot be used" err.txt
+          test -s "$RUNNER_TEMP/sf-runner.toml"
+
+  python:
+    name: Capture tooling (Python)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r tools/reference/requirements.txt
+      - name: Test
+        working-directory: tools/reference
+        run: python -m unittest discover -s tests

@@ -1,0 +1,34 @@
+[package]
+name = "sf-runner"
+version = "1.2.0"
+edition.workspace = true
+description = "The runner: plays the 1987 game from the player's own ROM set, with a window, sound and keyboard and gamepad input."
+publish = false
+
+[[bin]]
+name = "sf-runner"
+path = "src/main.rs"
+
+[dependencies]
+sf-engine = { package = "lifted-engine", path = "../sf-engine" }
+sf-video = { package = "lifted-video", path = "../sf-video" }
+sf-audio = { package = "lifted-audio", path = "../sf-audio" }
+sf-romset = { path = "../sf-romset" }
+clap = { workspace = true }
+serde = { workspace = true }
+# The config file.
+toml = "0.8"
+# The window, picture, sound and gamepads, at the versions sf1-port uses.
+winit = "0.30.13"
+wgpu = { version = "30.0.1", default-features = false, features = ["std", "parking_lot", "wgsl", "vulkan", "dx12"] }
+pollster = "0.3"
+cpal = "0.15.3"
+gilrs = "0.11"
+
+[dev-dependencies]
+# The tests compare the live sound with a run whose writes are all known.
+sf-audio-check = { path = "../sf-audio-check" }
+
+[target.'cfg(windows)'.dependencies]
+# Only to tell whether the runner owns its console (started from Explorer).
+windows-sys = { version = "0.61", features = ["Win32_System_Console"] }

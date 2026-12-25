@@ -1,0 +1,16 @@
+[package]
+name = "sf-ym2151-diff"
+version = "1.2.0"
+edition.workspace = true
+publish = false
+description = "Test tooling: drives sf-audio's YM2151 and ymfm's with the same writes and requires the same sound"
+
+# ymfm (C++, through a bridge) is a test's reference. Only this crate depends
+# on it, and no product crate on this one; tests/dependencies.rs checks both.
+[dependencies]
+ymfm-sys = "=0.2.0"
+cxx = "1"
+sf-audio = { package = "lifted-audio", path = "../sf-audio", features = ["projection"] }
+
+[dev-dependencies]
+sf-audio-check = { path = "../sf-audio-check" }

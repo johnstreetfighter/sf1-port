@@ -1,0 +1,13 @@
+[package]
+name = "lifted-video"
+version = "1.2.0"
+edition.workspace = true
+description = "Native renderer for the original game's video hardware: tile decode, tilemaps, sprites, palette"
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+# The tests and examples read the ROM files through sf-scenario.
+sf-scenario = { path = "../sf-scenario" }

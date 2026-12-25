@@ -1,0 +1,69 @@
+# maincpu: the eight subsystems of docs/lift-plan.md, as address spans in order.
+# Every ROM address index range lies inside one span; the data between ranges goes with the span before.
+# Read by crates/sf-ledger, which reports each subsystem's code bytes. docs/lift-plan.md gives the rules.
+# start end subsystem, then the functions in the span at 0.25.0 (a note; the ledger reads only the first three words)
+3b000 3b02a scheduler reset_clear
+3b02a 3b030 rest service::ram_test::start
+3b030 3b05a scheduler reset_setup, vblank_prefix
+3b05a 3b0cc inputs buttons::latch_buttons
+3b0cc 3b10a scheduler vblank_prefix, vblank_read
+3b10a 3b12c inputs buttons::copy_in1
+3b12c 3b2e4 scheduler Bus::pop_sound, vblank_suffix .. resume_fault (13 functions)
+3b2e4 3b362 inputs coins::decode_coinage, CoinSlot::debounce
+3b362 3b3ae scheduler vblank_prefix, vblank_read
+3b3ae 3b51a inputs ButtonLatch::read, ButtonLatch::step
+3b51a 3b5c8 scheduler Slot::put_to_sleep, speed_sleep_frames
+3b5c8 3b5f8 rest service_screen_init
+3b5f8 3b654 display layers::upload_palette .. gfx_on (4 functions)
+3b654 3b674 inputs outputs::coin_control_on, aux_control_on
+3b674 3b6a2 display layers::add_fg_scroll, add_bg_scroll, gfx_off
+3b6a2 3b72a inputs outputs::coin_control_off, aux_control_off, buttons::reset_latches
+3b72a 3b828 scheduler enter_supervisor, leave_supervisor .. Bus::queue_sound_unfiltered (6 functions)
+3b828 3b900 fighters pose: Bus::swap_if_asked, Bus::swap_places, Bus::copy_pose
+3b900 3b930 scheduler fill_words
+3b930 3b96c flow flow::numbers::clear_words
+3b96c 3b9bc display decimal::clear_bytes
+3b9bc 3b9f0 flow flow::objects::Region::clear
+3b9f0 3ba0e hits damage: Bus::add_score
+3ba0e 3ba84 display decimal::add, subtract
+3ba84 3bac2 flow flow::numbers::check_top_score
+3bac2 3baf6 display decimal::is_zero
+3baf6 3bb34 flow flow::numbers::compare
+3bb34 3bb48 inputs decimal::count_up_times
+3bb48 3bb5c flow flow::numbers::count_down_times
+3bb5c 3bb74 inputs decimal::count_up
+3bb74 3bb98 flow flow::numbers::count_down
+3bb98 3c034 display text, decimal, hud: TextWriter::new .. write_hex_byte
+3c034 3c0c4 hits damage: Bus::damage, health_points
+3c0c4 3ccae scheduler boot, count_boot .. start_warning_block (9 functions)
+3ccae 3ce54 flow flow::attract
+3ce54 3dec2 rest attract::start_demo, attract::end_demo
+3dec2 3f7b0 flow flow::start, select, stage, round, outcome, match_end, continuation, watch, timers
+3f7b0 402f8 display screens, intros, results: poll .. show_card
+402f8 40bd4 fighters input, commands: Bus::input_handler .. Bus::pick_by_strength
+40bd4 40d30 opponent Bus::cpu_decide, Bus::move_by_distance
+40d30 422ba rest flow::timing, flow::breaking
+422ba 42332 display cover_screen, request_event, hud::draw_tally_time, draw_tally_vitality, draw_tally_bonus
+42332 429f2 flow flow::stage::queue_music, flow::round::start_versus, flow::ranking
+429f2 42d22 fighters moves: Bus::dispatch_order, Bus::run_player .. Bus::end_move
+42d22 42d6e display Bus::run_effects, Bus::run_effect
+42d6e 42dd2 hits projectiles: Bus::effect_collisions
+42dd2 430b6 display effects: Bus::next_effect_frame .. Bus::next_projectile
+430b6 43234 hits projectiles: Bus::effect_against_fighter .. Bus::effect_against_projectile
+43234 43348 display effects: Bus::effect_centre .. Bus::end_effect
+43348 436b8 hits projectiles: Bus::shuriken_hits .. Bus::break_blocks
+436b8 43b56 display layers::request_country_palette .. drift_stage, camera: Bus::resolve_camera, Bus::camera_room
+43b56 43e82 fighters pose, place: Bus::shift_grid_x .. Bus::push_apart
+43e82 43fa8 hits attacks: Bus::strike
+43fa8 44174 fighters pose: Bus::face_left, Bus::face_right; stage::place_fighter
+44174 441b0 rest Bus::place_bonus_player
+441b0 4451a fighters moves, pose: Bus::start_move .. Bus::draw_pose
+4451a 44860 hits damage: Bus::react
+44860 44a40 opponent tables: Bus::set_cpu_moves, Bus::ai_table_copies, Bus::copy_ai_tables
+44a40 452e0 rest flow::ending
+452e0 45630 fighters calls: Bus::jump_top, Bus::stream_call
+45630 4594c opponent Bus::cpu_follow_up, Bus::answer, Bus::take_record, Bus::attack
+4594c 45af0 fighters calls: Bus::stream_call
+45af0 4813e hits attacks: attack, Bus::land_normal .. Bus::land_cpu
+4813e 4834e inputs random::step_random, Random (its task), CoinSlot::count_coin and its counter pulses, coins::service_credit
+4834e 492b2 rest service: ram_test, input, menu, item and its tests

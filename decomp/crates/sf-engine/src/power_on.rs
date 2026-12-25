@@ -1,0 +1,479 @@
+//! The whole game from power-on: [`PowerOnMachine`] runs the translated
+//! program frame by frame from reset, taking cabinet inputs and giving the
+//! frame state, sound-latch writes and save states. It holds no file, OS or
+//! capture code; `sf-scenario` drives it against recordings.
+
+use crate::fighter::Program;
+use crate::machine::MachineState;
+
+/// Last frame of the power-on boot set-up interval:
+/// `0x3c112..0x3c204` overruns frame 6 into frame 7 and sleeps 1 frame at
+/// `0x3c20a`, so frame 7 is the last verified frame before `0x3c210` in
+/// frame 8.
+pub const BOOT_SETUP_LAST: u32 = 7;
+
+/// Last frame of the power-on warning screen and attract title
+/// interval: `0..=1647` from power-on with no fixture through the
+/// warning typewriter, 240-frame hold, join at frame 794, and title loop up
+/// to the attract ranking entry `0x4268c` at frame 1648.
+pub const WARNING_TITLE_LAST: u32 = 1647;
+
+/// Deterministic full-session state snapshot of a [`PowerOnMachine`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PowerOnSnapshot {
+    pub state: MachineState,
+    pub game: crate::state::GameState,
+    pub unrecovered: std::collections::BTreeSet<u32>,
+    pub effect_stream_calls: std::collections::BTreeSet<u32>,
+    pub match_config: crate::config::MatchConfig,
+    pub fix_state: crate::config::FixState,
+    pub scheduler: crate::tasks::Scheduler,
+    pub io: crate::tasks::Io,
+    pub held_vblank: Option<crate::tasks::HeldVblank>,
+    pub latch_writes: Vec<crate::tasks::LatchWrite>,
+}
+
+/// The common authoritative state of a live machine and a saved snapshot.
+/// Borrowing this view keeps one schema order without cloning live state.
+struct PowerOnGameplay<'a> {
+    state: &'a MachineState,
+    game: &'a crate::state::GameState,
+    match_config: &'a crate::config::MatchConfig,
+    fix_state: &'a crate::config::FixState,
+    scheduler: &'a crate::tasks::Scheduler,
+    io: &'a crate::tasks::Io,
+    held_vblank: &'a Option<crate::tasks::HeldVblank>,
+}
+
+impl crate::canonical::Canonical for PowerOnGameplay<'_> {
+    fn encode(&self, out: &mut crate::canonical::CanonicalHasher) {
+        let Self {
+            state, game, match_config, fix_state, scheduler, io, held_vblank,
+        } = self;
+        out.tag("PowerOnGameplay.v7");
+        state.encode(out);
+        game.encode(out);
+        match_config.encode(out);
+        fix_state.encode(out);
+        scheduler.encode(out);
+        io.encode(out);
+        held_vblank.encode(out);
+    }
+}
+
+impl PowerOnSnapshot {
+    #[cfg(test)]
+    pub(crate) fn encode_gameplay(&self, out: &mut crate::canonical::CanonicalHasher) {
+        use crate::canonical::Canonical;
+        let Self {
+            state, game, match_config, fix_state, scheduler, io, held_vblank,
+            unrecovered: _, effect_stream_calls: _, latch_writes: _,
+        } = self;
+        PowerOnGameplay {
+            state, game, match_config, fix_state, scheduler, io, held_vblank,
+        }.encode(out);
+        // Untranslated-address sets are diagnostics.
+        // latch_writes is emitted audio history; MachineState's actual latch
+        // register/timing remain authoritative and are encoded above.
+    }
+}
+
+#[cfg(test)]
+mod canonical_gameplay_tests {
+    use super::{PowerOnMachine, PowerOnSnapshot};
+    use crate::canonical::CanonicalHasher;
+
+    fn checksum(machine: &PowerOnMachine) -> u64 {
+        let mut out = CanonicalHasher::new();
+        machine.encode_gameplay(&mut out);
+        out.finish()
+    }
+
+    #[test]
+    fn canonical_gameplay_tracks_machine_frame_and_matches_a_saved_snapshot() {
+        let mut machine = PowerOnMachine::new(Vec::new());
+        let original = checksum(&machine);
+        machine.state.frame = 1;
+        assert_ne!(checksum(&machine), original, "the simulation frame changes gameplay state");
+        let mut saved = CanonicalHasher::new();
+        machine.save_snapshot().encode_gameplay(&mut saved);
+        assert_eq!(checksum(&machine), saved.finish(), "live and saved state use the same encoding");
+    }
+
+    #[test]
+    fn canonical_gameplay_tracks_state_outside_machine_ram() {
+        let mut machine = PowerOnMachine::new(Vec::new());
+        let original = machine.save_snapshot();
+        let expected = checksum(&machine);
+        let changes: [(&str, fn(&mut PowerOnSnapshot)); 6] = [
+            ("state in types", |s| s.game.inputs.credits.digits[3] ^= 1),
+            ("numeric rules", |s| s.match_config.fixes.recovery_buffer_window += 1),
+            ("fix state", |s| s.fix_state.dp_connected[0] = true),
+            ("input I/O", |s| s.io.in1 ^= 1),
+            ("held vblank", |s| s.held_vblank = Some(crate::tasks::HeldVblank { cycles: 1, at: crate::tasks::VblankRead::Freeze })),
+            ("scheduler continuation", |s| {
+                let mut work = vec![0; 0x8000];
+                let slot = (crate::tasks::slot_address(1) - 0xff8000) as usize;
+                work[slot] = 8;
+                work[slot + 8..slot + 12].copy_from_slice(&0xff9000u32.to_be_bytes());
+                work[0x1000 + 60..0x1000 + 64].copy_from_slice(&0x3b5a8u32.to_be_bytes());
+                work[0x1000 + 64..0x1000 + 68].copy_from_slice(&0x3eafa_u32.to_be_bytes());
+                s.scheduler = crate::tasks::Scheduler::from_fixture(&work).expect("a sleeping fight-loop task");
+            }),
+        ];
+        for (name, change) in changes {
+            let mut changed = original.clone();
+            change(&mut changed);
+            machine.restore_snapshot(&changed);
+            assert_ne!(checksum(&machine), expected, "{name} affects future gameplay");
+            let mut saved = CanonicalHasher::new();
+            changed.encode_gameplay(&mut saved);
+            assert_eq!(checksum(&machine), saved.finish(), "{name}: live and saved encoding agree");
+        }
+    }
+
+    #[test]
+    fn canonical_gameplay_ignores_local_diagnostics_and_delivered_audio() {
+        let mut machine = PowerOnMachine::new(Vec::new());
+        let original = checksum(&machine);
+        let mut saved = machine.save_snapshot();
+        saved.unrecovered.insert(0x1234);
+        saved.effect_stream_calls.insert(0x5678);
+        saved.latch_writes.push(crate::tasks::LatchWrite { value: 8, cycles: 10 });
+        machine.restore_snapshot(&saved);
+        assert_eq!(checksum(&machine), original);
+        let mut out = CanonicalHasher::new();
+        saved.encode_gameplay(&mut out);
+        assert_eq!(out.finish(), original, "saved state excludes the same peer-local fields");
+        machine.state.sound_latch = 8;
+        assert_ne!(checksum(&machine), original, "the authoritative latch register is not delivery history");
+    }
+}
+
+/// A power-on Street Fighter machine built from the program ROM alone, with
+/// zeroed RAM in every region and no checkpoint fixture.
+#[derive(Clone)]
+pub struct PowerOnMachine {
+    pub state: MachineState,
+    program: Program,
+    scheduler: crate::tasks::Scheduler,
+    io: crate::tasks::Io,
+    held_vblank: Option<crate::tasks::HeldVblank>,
+    latch_writes: Vec<crate::tasks::LatchWrite>,
+}
+
+impl PowerOnMachine {
+    pub(crate) fn encode_gameplay(&self, out: &mut crate::canonical::CanonicalHasher) {
+        use crate::canonical::Canonical;
+        let Self {
+            state, program, scheduler, io, held_vblank,
+            latch_writes: _,
+        } = self;
+        let crate::fighter::Program {
+            game, match_config, fix_state,
+            rom: _, unrecovered: _, effect_stream_calls: _,
+        } = program;
+        PowerOnGameplay {
+            state, game, match_config, fix_state, scheduler, io, held_vblank,
+        }.encode(out);
+        // The ROM is not rehashed here on every frame. Local diagnostics and
+        // audio history are excluded.
+    }
+    /// Construct the power-on machine at frame 0 with default idle cabinet
+    /// inputs and DIP switches (`dsw1 = 0xdfff`, `dsw2 = 0xffff`).
+    pub fn new(program_rom: Vec<u8>) -> Self {
+        Self::with_io(program_rom, crate::tasks::Io::idle())
+    }
+
+    /// Construct the power-on machine at frame 0 with the given cabinet I/O
+    /// words.
+    pub fn with_io(program_rom: Vec<u8>, io: crate::tasks::Io) -> Self {
+        let mut state = MachineState::new(
+            vec![0; 0x1000],
+            vec![0; 0x800],
+            0,
+            0,
+            0,
+            false,
+            0x00,
+            0,
+        );
+        state.frame = 0;
+        PowerOnMachine {
+            state,
+            program: Program::power_on(program_rom),
+            scheduler: crate::tasks::Scheduler::new(),
+            io,
+            held_vblank: None,
+            latch_writes: Vec::new(),
+        }
+    }
+
+    /// Set P1's logical direction inputs (`IN1` bits 0–3, active low).
+    pub fn set_p1_direction(&mut self, right: bool, left: bool, down: bool, up: bool) {
+        self.io.in1 |= 0x000f;
+        for (held, bit) in [(right, 0), (left, 1), (down, 2), (up, 3)] {
+            if held {
+                self.io.in1 &= !(1 << bit);
+            }
+        }
+    }
+
+    /// Set P1's six attack-button levels (`LP`, `MP`, `HP`, `LK`, `MK`, `HK`).
+    pub fn set_p1_buttons(&mut self, [lp, mp, hp, lk, mk, hk]: [bool; 6]) {
+        self.io.in1 |= 0x00f0;
+        for (held, bit) in [(lp, 4), (mp, 5), (lk, 6), (mk, 7)] {
+            if held {
+                self.io.in1 &= !(1 << bit);
+            }
+        }
+        self.io.in0 |= 0x0204;
+        for (held, mask) in [(hp, 0x0200), (hk, 0x0004)] {
+            if held {
+                self.io.in0 &= !mask;
+            }
+        }
+    }
+
+    /// Set P2's logical direction inputs (`IN1` bits 8–11, active low).
+    pub fn set_p2_direction(&mut self, right: bool, left: bool, down: bool, up: bool) {
+        self.io.in1 |= 0x0f00;
+        for (held, bit) in [(right, 8), (left, 9), (down, 10), (up, 11)] {
+            if held {
+                self.io.in1 &= !(1 << bit);
+            }
+        }
+    }
+
+    /// Set P2's six attack-button levels (`LP`, `MP`, `HP`, `LK`, `MK`, `HK`).
+    pub fn set_p2_buttons(&mut self, [lp, mp, hp, lk, mk, hk]: [bool; 6]) {
+        self.io.in1 |= 0xf000;
+        for (held, bit) in [(lp, 12), (mp, 13), (lk, 14), (mk, 15)] {
+            if held {
+                self.io.in1 &= !(1 << bit);
+            }
+        }
+        self.io.in0 |= 0x0500;
+        for (held, mask) in [(hp, 0x0400), (hk, 0x0100)] {
+            if held {
+                self.io.in0 &= !mask;
+            }
+        }
+    }
+
+    /// Set the live DIP switch words (`DSW1`, `DSW2`).
+    pub fn set_dsw(&mut self, dsw1: u16, dsw2: u16) {
+        self.io.dsw1 = dsw1;
+        self.io.dsw2 = dsw2;
+    }
+
+    /// Set the logical cabinet inputs (`IN0` bits 0–1 = `coin1`/`coin2`,
+    /// `SYSTEM` bits 0–2 = `start1`/`start2`/`service1`, active low).
+    pub fn set_cabinet_inputs(
+        &mut self,
+        coin1: bool,
+        coin2: bool,
+        start1: bool,
+        start2: bool,
+        service1: bool,
+    ) {
+        self.io.in0 |= 0x0003;
+        for (held, mask) in [(coin1, 0x0001), (coin2, 0x0002)] {
+            if held {
+                self.io.in0 &= !mask;
+            }
+        }
+        self.io.system |= 0x0007;
+        for (held, mask) in [(start1, 0x0001), (start2, 0x0002), (service1, 0x0004)] {
+            if held {
+                self.io.system &= !mask;
+            }
+        }
+    }
+
+    /// Sound-latch writes produced by the current frame, in bus order.
+    pub fn latch_writes(&self) -> &[crate::tasks::LatchWrite] {
+        &self.latch_writes
+    }
+
+    /// Advance the machine by one 60 Hz frame.
+    ///    /// One 60 Hz frame of the machine.
+    ///
+    /// Frame 0's vblank occurs while the reset's 6,144-longword RAM clear
+    /// (`0x3b018..0x3b01a`, 184,412 cycles > 133,333 1/3 cycles/frame) is
+    /// still running with interrupts masked (`SR = $2700`), so MAME's
+    /// `irq1_line_hold` holds vblank 0 until `0x3b04a: move #$2000, SR` in
+    /// frame 1.
+    pub fn step(&mut self) {
+        self.state.frame += 1;
+        let frame = self.state.frame;
+        self.latch_writes.clear();
+        let io = self.io;
+        let scheduler = &mut self.scheduler;
+        let mut bus = self.program.bus_with_dsw1(&mut self.state, io.dsw1);
+        let vblank = if frame == 1 {
+            crate::tasks::reset(scheduler, &mut bus, &io)
+        } else if io.dsw1 & 0x8000 == 0 && frame < crate::tasks::SERVICE_RAM_TEST_DONE_FRAME {
+            None
+        } else if io.dsw1 & 0x8000 == 0 && frame == crate::tasks::SERVICE_RAM_TEST_DONE_FRAME {
+            Some(crate::service::ram_test::finish(scheduler, &mut bus, &io))
+        } else {
+            let v = crate::tasks::vblank_frame(&mut bus, &io, self.held_vblank);
+            if v.held.is_none() {
+                scheduler.run(&mut bus, &io);
+            }
+            Some(v)
+        };
+        let latch = match vblank {
+            Some(v) => {
+                self.held_vblank = v.held;
+                self.latch_writes = v.latches;
+                self.latch_writes.last().copied()
+            }
+            None => None,
+        };
+        if latch.is_none() {
+            self.state.latch_cycles = 0;
+        }
+        if let Some(latch) = latch {
+            self.state.sound_latch = latch.value;
+            self.state.latch_cycles = latch.cycles;
+        }
+    }
+
+    /// The RAM projection: the work and object RAM in the original's
+    /// layout, for the comparisons with MAME. Test code only.
+    #[cfg(feature = "projection")]
+    pub fn project(&self) -> crate::projection::Projection {
+        self.program.project()
+    }
+
+    /// The horizontal camera position in stage pixels.
+    pub fn camera_x(&self) -> u16 {
+        self.program.game.view.camera
+    }
+
+    /// The program ROM, for the readers that look up its tables.
+    pub fn program_rom(&self) -> &[u8] {
+        &self.program.rom
+    }
+
+    /// Current DIP switch words (`DSW1`, `DSW2`).
+    pub fn dsw(&self) -> (u16, u16) {
+        (self.io.dsw1, self.io.dsw2)
+    }
+
+    /// The task asleep in `slot`, for the differential harness. Test code
+    /// only.
+    #[cfg(feature = "seam")]
+    pub(crate) fn sleeping_task(&self, slot: crate::scheduler::Slot) -> Option<crate::tasks::Task> {
+        let state = self.program.game.system.slots[slot.index()].state;
+        let asleep = state == crate::scheduler::state::SlotState::Sleeping;
+        self.scheduler.tasks[slot.index()].filter(|_| asleep)
+    }
+
+    /// The renderer's view of the current state.
+    pub fn scene(&self) -> sf_video::scene::SceneState {
+        self.state.scene(&self.program.game)
+    }
+
+    /// The RAM (0xff8000-0xffffff), for the differential harness. Test code
+    /// only.
+    #[cfg(feature = "seam")]
+    pub fn ram(&self) -> Vec<u8> {
+        self.program.game.ram_image()
+    }
+
+    /// Active task slots and their current entry addresses.
+    #[cfg(any(test, feature = "projection"))]
+    pub fn task_positions(&self) -> Vec<(u32, u32)> {
+        self.scheduler.positions()
+    }
+
+    /// Untranslated or unverified original 68000 addresses reached so far.
+    pub fn unrecovered(&self) -> Vec<u32> {
+        self.program.unrecovered.iter().copied().collect()
+    }
+
+    /// Target addresses of effect `0xff` stream calls (`0x42dd2`) reached so far.
+    pub fn effect_stream_calls(&self) -> Vec<u32> {
+        self.program.effect_stream_calls.iter().copied().collect()
+    }
+
+    /// Whether the game flow has just ended a match and waits on its wipe:
+    /// in versus before the winner carries on against the CPU (or, with no
+    /// winner, before the game over); in a one-player game before the next
+    /// opponent or the continue. Read-only.
+    pub fn match_over(&self) -> bool {
+        self.scheduler.match_over()
+    }
+
+    /// The match configuration: which optional fixes are on.
+    pub fn match_config(&self) -> &crate::config::MatchConfig {
+        &self.program.match_config
+    }
+
+    /// The runtime state of the optional fixes (read only): the recovery
+    /// buffer and the lenient trackers.
+    pub fn fix_state(&self) -> &crate::config::FixState {
+        &self.program.fix_state
+    }
+
+    /// Mutable access to the active match configuration.
+    pub fn match_config_mut(&mut self) -> &mut crate::config::MatchConfig {
+        &mut self.program.match_config
+    }
+
+    /// Replace the active [`crate::config::MatchConfig`].
+    pub fn set_match_config(&mut self, config: crate::config::MatchConfig) {
+        self.program.match_config = config;
+        self.program.fix_state.drop_unused(&config.fixes);
+    }
+
+    /// Builder: set the active [`crate::config::MatchConfig`].
+    pub fn with_match_config(mut self, config: crate::config::MatchConfig) -> Self {
+        self.set_match_config(config);
+        self
+    }
+
+    /// A hash of the machine's gameplay state: two machines with the same
+    /// hash play on the same.
+    pub fn gameplay_hash(&self) -> u64 {
+        let mut out = crate::canonical::CanonicalHasher::new();
+        self.encode_gameplay(&mut out);
+        out.finish()
+    }
+
+    /// Save a deterministic full-session state snapshot at the current frame boundary.
+    pub fn save_snapshot(&self) -> PowerOnSnapshot {
+        PowerOnSnapshot {
+            state: self.state.clone(),
+            game: self.program.game.clone(),
+            unrecovered: self.program.unrecovered.clone(),
+            effect_stream_calls: self.program.effect_stream_calls.clone(),
+            match_config: self.program.match_config,
+            fix_state: self.program.fix_state,
+            scheduler: self.scheduler,
+            io: self.io,
+            held_vblank: self.held_vblank,
+            latch_writes: self.latch_writes.clone(),
+        }
+    }
+
+    /// Restore a deterministic full-session state snapshot saved by
+    /// [`Self::save_snapshot`].
+    pub fn restore_snapshot(&mut self, snapshot: &PowerOnSnapshot) {
+        self.state = snapshot.state.clone();
+        self.program.game.clone_from(&snapshot.game);
+        self.program.unrecovered.clone_from(&snapshot.unrecovered);
+        self.program
+            .effect_stream_calls
+            .clone_from(&snapshot.effect_stream_calls);
+        self.program.match_config = snapshot.match_config;
+        self.program.fix_state = snapshot.fix_state;
+        self.scheduler = snapshot.scheduler;
+        self.io = snapshot.io;
+        self.held_vblank = snapshot.held_vblank;
+        self.latch_writes.clone_from(&snapshot.latch_writes);
+    }
+}

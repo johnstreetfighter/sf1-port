@@ -1,0 +1,6 @@
+# cargo-nextest runs each test in a process of its own, over all test
+# binaries at once (https://nexte.st).
+[profile.default]
+fail-fast = false
+# Report a test that takes over a minute; the MAME comparisons do.
+slow-timeout = { period = "60s" }

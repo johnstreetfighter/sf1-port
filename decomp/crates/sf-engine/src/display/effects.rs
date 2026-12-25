@@ -1,0 +1,380 @@
+//! The effect objects: sparks, projectiles, the map's plane, the game
+//! over's pictures. Each has one of the object table's first slots, and a
+//! stream in the ROM of the frames it goes through. What a collision does
+//! is with the hits ([`crate::hits`]).
+
+use super::state::{Effect, EffectState, Sprite, SLOTS, TEMPLATE_SIZE};
+use crate::fighter::Bus;
+use crate::fighters::state::FighterSlot;
+use crate::fighters::values::{Action, State};
+use crate::flow::ranking;
+
+/// [`Effect::collides`]'s bits.
+pub(crate) const HITS_TARGET: u8 = 0x80;
+pub(crate) const MEETS_ATTACKS: u8 = 0x40;
+pub(crate) const MEETS_PROJECTILES: u8 = 0x20;
+
+/// A stream's entries: a call (a parameter, then a code address), a jump
+/// and the end; anything else is a frame, by how long it lasts.
+const CALL: u8 = 0xff;
+const JUMP: u8 = 0xfe;
+const END: u8 = 0xfd;
+const ENTRY_PARAMETER: u32 = 1;
+const ENTRY_ADDRESS: u32 = 2;
+const CALL_BYTES: u32 = 6;
+const FRAME_BYTES: u32 = 8;
+
+/// The routines the streams call, by address: the name entry's cursor, and
+/// the plane's.
+const MOVE_CURSOR: u32 = 0x427e2;
+const CHOOSE_LETTER: u32 = 0x42920;
+const LOOP_START: u32 = 0x432c4;
+const LOOP_NEXT: u32 = 0x432e0;
+const TURN_OVER: u32 = 0x43306;
+const PLAY_SOUND: u32 = 0x4331a;
+
+/// Where an effect's centre may be; outside, it is freed.
+const VISIBLE_X: std::ops::RangeInclusive<u16> = 0x60..=0x1a0;
+const VISIBLE_Y: std::ops::RangeInclusive<u16> = 0x10..=0xe8;
+
+/// Where an effect's stream goes on after one of its calls.
+enum Next {
+    /// At this entry, whatever it is.
+    Entry(u32),
+    /// At this entry, which another call may not be: it would be taken as
+    /// a frame, kept deliberately. No stream in the ROM has one there.
+    Jump(u32),
+    /// At this entry, taken as a frame.
+    Frame(u32),
+}
+
+impl Bus<'_> {
+    // ---- the slots ---------------------------------------------------------------
+
+    pub(crate) fn effect(&self, slot: usize) -> &Effect {
+        &self.game.effects.slots[slot]
+    }
+
+    pub(crate) fn effect_mut(&mut self, slot: usize) -> &mut Effect {
+        &mut self.game.effects.slots[slot]
+    }
+
+    /// ROM: maincpu 0x4304c..0x43072 (pass 2)
+    pub(crate) fn free_effect_slot(&self) -> Option<usize> {
+        self.game.effects.slots.iter().position(|e| !e.in_use())
+    }
+
+    /// ROM: maincpu 0x4329c..0x432c4 (pass 2)
+    pub(crate) fn live_effect_count(&self) -> u16 {
+        let slots = self.game.effects.slots.iter();
+        slots.filter(|e| e.in_use()).count() as u16
+    }
+
+    /// The first other live projectile after effect `s`. The search goes
+    /// round the slots, but not in its first step, kept deliberately: from
+    /// the last slot it starts at the fighter's object after them, and
+    /// goes on from there.
+    ///
+    /// ROM: maincpu 0x43072..0x430b6 (pass 2)
+    pub(crate) fn next_projectile(&self, s: usize) -> Option<usize> {
+        let after = |s: usize| match s + 1 {
+            SLOTS => 0,
+            next => next,
+        };
+        std::iter::successors(Some(s + 1), |&s| Some(after(s)))
+            .take(SLOTS - 1)
+            .find(|&s| self.object_as_effect(s).is_projectile())
+    }
+
+    /// The effect in a slot, or the first fighter after them taken for one,
+    /// as [`Bus::next_projectile`] does: its pose's size is then the box,
+    /// and it is a projectile if its frame's hold has that bit. The objects
+    /// after that are the pose's other cells, which are never one.
+    pub(crate) fn object_as_effect(&self, s: usize) -> Effect {
+        if let Some(effect) = self.game.effects.slots.get(s) {
+            return *effect;
+        }
+        let fighter = self.fighter(FighterSlot::First);
+        match s {
+            SLOTS if fighter.state != State::NONE => Effect {
+                sprite: fighter.cells[0],
+                state: EffectState::Live,
+                half_height: fighter.rows,
+                half_width: fighter.columns,
+                collides: fighter.hold,
+                ..Effect::default()
+            },
+            _ => Effect::default(),
+        }
+    }
+
+    /// Free the projectile [`Bus::next_projectile`] found, its frame over.
+    pub(crate) fn end_projectile(&mut self, s: usize) {
+        match self.game.effects.slots.get_mut(s) {
+            Some(effect) => {
+                effect.free();
+                effect.frames = 0;
+            }
+            None => {
+                let fighter = self.fighter_mut(FighterSlot::First);
+                (fighter.state, fighter.action) = (State::NONE, Action::NONE);
+                fighter.cells[0].hide();
+            }
+        }
+    }
+
+    // ---- new effects ---------------------------------------------------------------
+
+    /// Start the effect of `template` where the attack of the fighter `me`
+    /// hits, turned as the fighter is; none if every slot is in use.
+    ///
+    /// ROM: maincpu 0x42e1e..0x42eb4 (pass 2)
+    pub fn spawn_effect(&mut self, me: FighterSlot, template: u32) {
+        let Some(s) = self.free_effect_slot() else {
+            return;
+        };
+        let template = self.effect_template(template);
+        let fighter = self.fighter(me);
+        let (owner, target) = (fighter.player, fighter.opponent);
+        let flipped = fighter.cells[0].attribute & Sprite::FLIP_X != 0;
+        let hit = fighter.attack_area();
+        let effect = self.effect_mut(s);
+        effect.take_template(&template);
+        (effect.owner, effect.target) = (owner, target);
+        if flipped {
+            effect.flip();
+        }
+        effect.centre_on(hit.x, hit.y);
+    }
+
+    /// Start a big effect with its centre where `template` says. `owner`
+    /// is the fighter it belongs to, if it can hit.
+    ///
+    /// ROM: maincpu 0x42f1e..0x42f72 (pass 2)
+    pub fn spawn_effect_absolute(&mut self, template: u32, owner: Option<FighterSlot>) {
+        self.spawn_effect_at(template, owner, 0x10);
+    }
+
+    /// The same for a small one.
+    ///
+    /// ROM: maincpu 0x42f72..0x42fc6 (pass 2)
+    pub fn spawn_effect_small(&mut self, template: u32, owner: Option<FighterSlot>) {
+        self.spawn_effect_at(template, owner, 8);
+    }
+
+    fn spawn_effect_at(&mut self, template: u32, owner: Option<FighterSlot>, half: u16) {
+        let Some(s) = self.free_effect_slot() else {
+            return;
+        };
+        let template = self.effect_template(template);
+        let effect = self.effect_mut(s);
+        effect.take_template(&template);
+        effect.move_by(half.wrapping_neg(), half.wrapping_neg());
+        if effect.sprite.attribute & Sprite::FLIP_X != 0 {
+            effect.turn_step();
+        }
+        if effect.collides & (HITS_TARGET | MEETS_ATTACKS) != 0 {
+            let owner = owner.map(|owner| self.fighter(owner));
+            let (owner, target) = owner.map_or((None, None), |f| (f.player, f.opponent));
+            let effect = self.effect_mut(s);
+            (effect.owner, effect.target) = (owner, target);
+        }
+    }
+
+    /// Turn effect `s` into `template` where it is, turned as it was.
+    ///
+    /// ROM: maincpu 0x42eb4..0x42f1e (pass 2)
+    pub(crate) fn transform_effect(&mut self, s: usize, template: u32) {
+        let template = self.effect_template(template);
+        let effect = self.effect_mut(s);
+        let (x, y) = effect.centre();
+        let flipped = effect.sprite.attribute & Sprite::FLIP_X != 0;
+        effect.take_template(&template);
+        if flipped {
+            effect.flip();
+        }
+        effect.centre_on(x, y);
+    }
+
+    fn effect_template(&self, at: u32) -> [u8; TEMPLATE_SIZE] {
+        self.digits(at)
+    }
+
+    // ---- a frame -------------------------------------------------------------------
+
+    /// A frame of every effect.
+    ///
+    /// ROM: maincpu 0x42d22..0x42d46 (pass 2)
+    pub fn run_effects(&mut self) {
+        for s in 0..SLOTS {
+            if self.effect(s).in_use() {
+                self.run_effect(s);
+            }
+        }
+    }
+
+    /// A new effect stays where it is for a frame, with its sound. After
+    /// that it moves by its step, or takes the next frame of its stream.
+    ///
+    /// ROM: maincpu 0x42d46..0x42d6e (pass 2); maincpu 0x42dfe..0x42e1e (pass 2)
+    fn run_effect(&mut self, s: usize) {
+        let effect = self.effect_mut(s);
+        if effect.state == EffectState::New {
+            effect.state = EffectState::Live;
+            let sound = effect.sound;
+            if sound != 0 {
+                self.queue_sound(sound as u16);
+            }
+            self.effect_collisions(s);
+            return;
+        }
+        if effect.frames != 0 {
+            effect.frames -= 1;
+            effect.step();
+        } else if let Some(frame) = self.next_effect_frame(s) {
+            self.effect_frame(s, frame);
+        } else {
+            return;
+        }
+        self.effect_offscreen(s);
+        self.effect_collisions(s);
+    }
+
+    /// Follow the stream to its next frame. At its end the effect is freed
+    /// and there is none; nor is there after a call that is not known,
+    /// which is reported.
+    ///
+    /// ROM: maincpu 0x42dd2..0x42dfe (pass 2)
+    fn next_effect_frame(&mut self, s: usize) -> Option<u32> {
+        let mut next = Next::Entry(self.effect(s).stream);
+        loop {
+            let at = match next {
+                Next::Frame(at) => return Some(at),
+                Next::Entry(at) if self.rb(at) == CALL => {
+                    let routine = self.rl(at + ENTRY_ADDRESS);
+                    self.effect_stream_calls.insert(routine);
+                    let Some(after) = self.call_from_stream(s, at, routine) else {
+                        self.note(routine);
+                        return None;
+                    };
+                    next = after;
+                    continue;
+                }
+                Next::Entry(at) | Next::Jump(at) => at,
+            };
+            return match self.rb(at) {
+                JUMP => Some(self.rl(at + ENTRY_ADDRESS)),
+                END => {
+                    self.effect_mut(s).free();
+                    None
+                }
+                _ => Some(at),
+            };
+        }
+    }
+
+    /// Take a frame of the stream: its frames, the attribute's low byte,
+    /// the steps down and across, the box, the tile. It moves at once.
+    ///
+    /// ROM: maincpu 0x42fc6..0x4302c (pass 2)
+    pub(crate) fn effect_frame(&mut self, s: usize, frame: u32) {
+        let [frames, attribute, y_step, x_step, half_height, half_width] = self.digits(frame);
+        let code = self.rw(frame + 6);
+        let effect = self.effect_mut(s);
+        effect.frames = frames.wrapping_sub(1);
+        effect.sprite.attribute = effect.sprite.attribute & 0xff00 | u16::from(attribute);
+        effect.sprite.code = code;
+        (effect.y_step, effect.x_step) = (y_step as i8, x_step as i8);
+        (effect.half_height, effect.half_width) = (half_height, half_width);
+        effect.stream = frame + FRAME_BYTES;
+        if effect.sprite.attribute & Sprite::FLIP_X != 0 {
+            effect.turn_step();
+        }
+        effect.step();
+    }
+
+    /// Free an effect that has left the screen; it hits nothing more.
+    ///
+    /// ROM: maincpu 0x43268..0x4329c (pass 2)
+    pub(crate) fn effect_offscreen(&mut self, s: usize) {
+        let effect = self.effect_mut(s);
+        let (x, y) = effect.centre();
+        if !VISIBLE_X.contains(&x) || !VISIBLE_Y.contains(&y) {
+            effect.free();
+            effect.collides = 0;
+        }
+    }
+
+    /// Move every effect across, with the stage.
+    ///
+    /// ROM: maincpu 0x4302c..0x4304c (pass 2)
+    pub(crate) fn shift_effects_x(&mut self, by: u16) {
+        for effect in &mut self.game.effects.slots {
+            if effect.in_use() {
+                effect.move_by(by, 0);
+            }
+        }
+    }
+
+    // ---- the streams' calls ----------------------------------------------------------
+
+    /// Run what the stream's entry at `at` calls. None if it is not known.
+    ///
+    /// ROM: maincpu 0x43306..0x4333a (pass 2)
+    fn call_from_stream(&mut self, s: usize, at: u32, routine: u32) -> Option<Next> {
+        Some(match routine {
+            MOVE_CURSOR => Next::Jump(ranking::move_cursor(self, s, at)),
+            CHOOSE_LETTER => Next::Jump(ranking::choose_letter(self, at)),
+            LOOP_START => self.start_loop(s, at),
+            LOOP_NEXT => self.next_loop(s),
+            TURN_OVER => {
+                self.effect_mut(s).sprite.attribute |= Sprite::FLIP_Y;
+                self.after_call(s)
+            }
+            PLAY_SOUND => {
+                self.queue_sound(self.rb(at + ENTRY_PARAMETER) as u16);
+                self.after_call(s)
+            }
+            _ => return None,
+        })
+    }
+
+    /// A loop from the next entry on, with the parameter's passes after
+    /// the first.
+    ///
+    /// ROM: maincpu 0x432c4..0x432e0 (pass 2)
+    fn start_loop(&mut self, s: usize, at: u32) -> Next {
+        self.effect_mut(s).loops = self.rb(at + ENTRY_PARAMETER);
+        self.effect_mut(s).loop_start = at + CALL_BYTES;
+        Next::Jump(at + CALL_BYTES)
+    }
+
+    /// The loop's end: back to its start, or on.
+    ///
+    /// ROM: maincpu 0x432e0..0x43306 (pass 2)
+    fn next_loop(&mut self, s: usize) -> Next {
+        let effect = self.effect_mut(s);
+        if effect.loops == 0 {
+            return self.after_call(s);
+        }
+        effect.loops -= 1;
+        Next::Frame(effect.loop_start)
+    }
+
+    /// Go on after a call. The place is counted from the effect's own
+    /// field, which a loop's start does not move, kept deliberately: such a
+    /// call right after it would come round again. No stream in the ROM has
+    /// one there.
+    fn after_call(&mut self, s: usize) -> Next {
+        let effect = self.effect_mut(s);
+        effect.stream += CALL_BYTES;
+        Next::Entry(effect.stream)
+    }
+
+    /// A collision that only ends the effect. No template names it.
+    ///
+    /// ROM: maincpu 0x4333a..0x43348 (pass 2)
+    pub(crate) fn end_effect(&mut self, s: usize) {
+        self.effect_mut(s).free();
+    }
+}

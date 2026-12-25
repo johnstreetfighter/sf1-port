@@ -1,0 +1,49 @@
+# A Linux build of the runner to play, started by hand (Actions, "Linux build
+# to play", Run workflow). It is built on an older Ubuntu, so that it starts
+# on systems with glibc 2.35 or later. It holds no Capcom data: the player
+# brings the ROM set.
+name: Linux build to play
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  runner:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Linux packages for the runner (ALSA for sound, udev for gamepads)
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends pkg-config libasound2-dev libudev-dev
+      - name: Build
+        run: cargo build --release -p sf-runner --locked
+      - name: Start check (no ROM data)
+        run: |
+          set +e
+          ./target/release/sf-runner --check --config "$RUNNER_TEMP/sf-runner.toml" --roms no-such-rom-set > out.txt 2> err.txt < /dev/null
+          code=$?
+          set -e
+          cat out.txt err.txt
+          test "$code" -eq 2
+          grep -q "cannot be used" err.txt
+          ldd target/release/sf-runner
+      # The artifact is a .zip, which keeps no execute permission; the .tar.gz
+      # in it does.
+      - name: Pack
+        run: |
+          mkdir sf-runner-linux
+          cp target/release/sf-runner docs/optional-fixes.md sf-runner-linux/
+          tar -czf sf-runner-linux.tar.gz sf-runner-linux
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sf-runner-linux
+          path: sf-runner-linux.tar.gz
+          if-no-files-found: error
+          retention-days: 30
