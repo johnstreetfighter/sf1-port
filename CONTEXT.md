@@ -52,6 +52,33 @@ _Avoid_: phase (the overhaul's roadmap uses phases), DLC pack, season
 An individually selectable mechanical change applied directly to the original game's routines (such as positive-edge attacks, lenient command trackers, or standard blocking).
 _Avoid_: fidelity fix, hack
 
+**Translation**:
+The engine the game shipped on through 2.0.x: the 1987 programs carried over routine by routine, with the original's memory kept as raw bytes. It is the old engine once the lifted engine is in the repository.
+_Avoid_: recompilation, emulation
+
+**Lifted engine**:
+The 1987 game rewritten from the translation into named types and proven against the original code, copied from sf1-decomp v1.2.0. The game is rebuilt on it.
+_Avoid_: decomp (the other repository), new engine (say which)
+
+**Seam**:
+A named place where the lifted engine is opened on purpose so our content can attach: fighters as data, named behaviours, the rules layer, the read model, the number of fighters. Everything we add goes through one. With every seam at its 1987 setting the engine is the 1987 game.
+_Avoid_: hook, overhaul-only gate (the translation's way), extension point
+
+**Read model**:
+What the lifted engine tells the rest of the game about a fight (health, positions, moves, boxes, round, where the game is), by name. Nothing outside the engine reads the fight any other way.
+_Avoid_: RAM view, percept (the Fair CPU builds its percept from the read model)
+
+**Content inventory**:
+The list of every fighter, move, rule, mode, screen, setting and file the game had at the freeze, signed off by the maintainer. Cut-over is held to it.
+_Avoid_: feature list, parity list
+
+**Freeze**:
+The point on `main`, after the parked work lands, from which no work other than the move goes into the repository until cut-over.
+
+**Cut-over**:
+The point at which the shipped game runs on the lifted engine and the translation and its tests are deleted.
+_Avoid_: rebase, migration
+
 **Era style**:
 A per-fighter selectable package representing a specific Street Fighter entry or revision (`SF1`, `SF1+`, `SF2 WW`, `SF2 ST`, `SFZ3`, `SF3 3S`, `USF4`, `SF5 CE`, `SF6`, etc.), or an original style, bundling its moveset and era gauge. `SF1` is the 1987 game's own Ryu and Ken, as Faithful 1987 plays them; `SF1+` is the style all twelve tournament fighters play under the overhaul presets, each with Ryu's kind of kit.
 _Avoid_: groove, ISM, edition, variation

@@ -88,6 +88,18 @@ There is no stored bit-exact record of the expanded game, so sameness is checked
 - **The proof data is on the owner's desktop.** sf1-decomp's recordings and coverage ledger live there. The phase 1 proof run happens in a session on the desktop, and counts only if no test is skipped for missing data.
 - **After the move, the order is:** era styles, then timings and hitboxes, then character reworks, and only then the Fair CPU.
 
+## Decided in the grilling (2026-12-25)
+
+- **The move is built on `main`**, with the old engine left in place beside the new until cut-over. There is no long-lived branch.
+- **Landing the parked work.** PS12 (`54fd8f0`), PS8 (`ps8-home-styles-held`), #368 (`very-hard-368`, 18 commits, 123 behind) and `wip/277` are each reviewed and brought onto `main` in turn, then one full suite run covers them together before the push. PS8 lands with the SC gate cells it moves marked as parked.
+- **The three fixes only sf1-decomp has** (knockout before time over, aimed shurikens, bonus blocks pay in full) come over switched off and hidden from players. Showing them is a later decision.
+- **The old tests go with the old engine.** Only tests that guard our content are rewritten, against the read model, as that content comes over. The 1987 fidelity tests are replaced by the copied proof.
+- **The 1987 promise is about behaviour.** Faithful 1987 and the cabinet play as the original program does, proven against its code, including the 21 places where that differs from 2.0.x. Public text is reworded at cut-over.
+- **The owner signs off the content inventory once**, at the end of phase 1, before content is rebuilt against it.
+- **Open issues written for the old data bank stay open**, under one label that says they wait on the move, and are rewritten only when their stream restarts.
+
+The decision is recorded in ADR-0037; the terms (lifted engine, seam, read model, content inventory, freeze, cut-over) are in CONTEXT.md.
+
 ## Calls made in writing this (mine, not the owner's)
 
 - The copied crates take distinct package names until cut-over, then take the plain names.
