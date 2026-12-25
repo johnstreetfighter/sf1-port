@@ -6,7 +6,7 @@ Its documents, ADRs (`docs/adr/`, with their own numbers) and glossary (`GLOSSAR
 
 ## What was changed, and why
 
-Nothing was changed beyond names and paths:
+DF3 changed nothing beyond names and paths:
 
 - **Its workspace files are kept as records, not used.** sf1-port's root `Cargo.toml` is the workspace, and a second workspace root here would conflict with it. So sf1-decomp's `Cargo.toml` is renamed `workspace-v1.2.0.toml`, and its `Cargo.lock` is renamed `Cargo-v1.2.0.lock`. The crates are members of the root workspace, and the root `Cargo.lock` resolves them.
 - **Four package names clash with the translation's crates.** Until cut-over they are named:
@@ -23,12 +23,23 @@ Nothing was changed beyond names and paths:
 - **The lockfile tests** of `sf-z80-diff`, `sf-ym2151-diff` and `sf-m68k-diff` read the root `Cargo.lock` (`../../../../Cargo.lock`).
 - **Links to sf1-decomp's own tracker**, which is private, now read as plain text: `sf1-decomp #13`, not a link. `docs/provenance.md` names the owner's `sf1-port` without the account.
 
-## Known not to pass here yet (DF4, #446)
+## The guards' scope here (DF4, #446)
 
-These are left to DF4, which makes the copied guard and ROM-free tests pass here:
+The copied guard tests read paths relative to their own crates. So their scans of names, file and thread code, RAM addresses, comment labels and the test-only seam and projection already stay inside `decomp/`, and they don't reach sf1-port's own crates. DF4 changed the scope of two checks:
 
-- `sf-scenario`'s `milestone0_audit` reads `Cargo.toml` at this folder's root, which is now `workspace-v1.2.0.toml`.
-- The lockfile tests now read a lockfile that also holds the translation's crates. That includes `crates/sf-audio`, which depends on `ymfm-sys`.
+- **`sf-scenario`'s `milestone0_audit`** scans `workspace-v1.2.0.toml` where it scanned `Cargo.toml`. It skips a file it cannot read, so after DF3 it had quietly stopped scanning the manifest.
+- **The lockfile tests of `sf-z80-diff`, `sf-ym2151-diff` and `sf-m68k-diff`** check the copied crates and every package they reach, not the whole lockfile. The lockfile also holds the translation's crates, and its `sf-audio` builds ymfm, which the lifted engine never reaches. The product names they check are `lifted-audio`, `lifted-engine` and `lifted-video`.
+
+Inside that scope no guard is weaker. Each plant below was made in a lifted crate, failed its guard, and was taken out again:
+- an expanded-content name;
+- a `std::fs` call;
+- a RAM address in game code;
+- a mention of the 68000 seam in `lifted-video`'s source;
+- `ymfm-sys` as a dependency of `lifted-audio`.
+
+## Tests that skip for missing data
+
+The copied tests look for the ROM set and the MAME recordings under `decomp/tools/reference/local/`, which `decomp/.gitignore` keeps out of git. A test that finds them missing prints a line starting `skipping:` and returns, so nextest counts it as a pass. `cargo data-skips` (`tools/data-skips`) reads the two passes' JUnit files and prints how many tests did that, by package. `--list` names each one and its reason, and `--deny` exits with a failure if any skipped. With no data here, 458 of the copied crates' 656 tests skip. The 21 `#[ignore]`d tests, which need captures that `tools/reference/milestone0.py` makes, are nextest's own skips.
 
 ## The three optional fixes only sf1-decomp has
 

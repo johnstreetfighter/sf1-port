@@ -6,8 +6,43 @@ use std::collections::BTreeMap;
 
 const LOCK: &str = include_str!("../../../../Cargo.lock");
 
-/// Each package in the lockfile and the names of its dependencies.
+/// The copied crates of sf1-decomp v1.2.0. The lockfile is sf1-port's, which
+/// also holds the translation's crates (its `sf-audio` builds ymfm); these
+/// checks cover the packages the copied crates reach (`decomp/COPIED.md`).
+const LIFTED: [&str; 12] = [
+    "lifted-audio",
+    "lifted-compare",
+    "lifted-engine",
+    "lifted-video",
+    "sf-audio-check",
+    "sf-ledger",
+    "sf-m68k-diff",
+    "sf-romset",
+    "sf-runner",
+    "sf-scenario",
+    "sf-ym2151-diff",
+    "sf-z80-diff",
+];
+
+/// The copied crates and every package they depend on, with their
+/// dependencies.
 fn packages() -> BTreeMap<String, Vec<String>> {
+    let all = lockfile();
+    let mut out = BTreeMap::new();
+    let mut next: Vec<String> = LIFTED.iter().map(|&n| n.to_owned()).collect();
+    while let Some(name) = next.pop() {
+        if out.contains_key(&name) {
+            continue;
+        }
+        let deps = all.get(&name).unwrap_or_else(|| panic!("{name} is in the lockfile")).clone();
+        next.extend(deps.iter().cloned());
+        out.insert(name, deps);
+    }
+    out
+}
+
+/// Each package in the lockfile and the names of its dependencies.
+fn lockfile() -> BTreeMap<String, Vec<String>> {
     let mut out = BTreeMap::new();
     for block in LOCK.split("[[package]]").skip(1) {
         let name = block

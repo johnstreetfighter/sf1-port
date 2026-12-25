@@ -1,5 +1,19 @@
 # Project handoff
 
+- **DF4 (#446), 2026-12-25, on the desktop: the copied guard tests pass here, and a run now says how many tests skipped for missing data. Not pushed yet.**
+  - **The guards:** they read paths relative to their own crates, so their scans already stay in `decomp/`. Two checks changed scope, and `decomp/COPIED.md` lists both:
+    - `milestone0_audit` scans `workspace-v1.2.0.toml`. After DF3 it had quietly stopped scanning the manifest.
+    - The lockfile tests check only the packages the copied crates reach. The translation's `sf-audio` builds ymfm and is outside them.
+  - **Planted checks:** each was planted in a lifted crate, failed its guard, and was taken out: an expanded-content name, a `std::fs` call, a RAM address, a seam mention and ymfm in `lifted-audio`.
+  - **Skips:** `cargo data-skips` (new, `tools/data-skips`) reads the two passes' JUnit files and counts the tests that printed `skipping:`. `--list` names them; `--deny` fails on any. `.config/nextest.toml` now keeps passing tests' output in the JUnit files for this. The copied tests look for their data under `decomp/tools/reference/local/` (git-ignored). This checkout has none, which DF5 (#447) needs.
+  - **The full two-pass suite with DF4:**
+    - `cargo suite-parallel`: 3,528 run, 3,500 passed, 28 failed, 64 skipped. The failures are the freeze's 28 (27 capture-only, plus the `vendored_shaders` test). The skips are the freeze's 43 plus the copied crates' 21 `#[ignore]`d MAME-capture tests.
+    - `cargo suite-serial`: 173 passed, 1 skipped.
+    - `cargo data-skips`: 818 of 3,528 tests skipped for missing data. 458 are the copied crates' (of 656), and 360 the translation's. In the serial pass, 0 of 173.
+  - **Next:** push on the maintainer's word and close #446. Then DF5 (#447): put sf1-decomp's recordings and ledger under `decomp/tools/reference/local/` on the desktop, run with `cargo data-skips --deny`, and post the counts on #442.
+
+- **DF3 (#445) done, pushed (`1407a9f`) and closed, 2026-12-25.** sf1-decomp v1.2.0 (`efe8427`) is in `decomp/` beside the translation. The four clashing packages are named `lifted-engine`, `lifted-video`, `lifted-audio` and `lifted-compare` until cut-over, and `decomp/COPIED.md` lists every edit. The repository has an MIT `LICENSE`. `THIRD_PARTY_NOTICES.md` names `LICENSE-ymfm` and the shaders' terms. The licence's copyright holder reads "the sf1-port contributors". The lifted engine, picture and sound crates have no ymfm or C++.
+
 - **DF2 (#444) done and closed, 2026-12-25.** 251 open issues carry the new `waits-on-move` label: content 157, Fair CPU 32, matchmaking 18, art pack 14, rework 12, boxes 8, native builds 6, and the 4 foundation issues (#191, #270, #271, #433). Each foundation issue also has a comment pointing at the spec. The count by stream is on #442. Not labelled: #442 to #452, and the key art issues #3 and #4 (illustrations). A new issue written for the old engine gets the label too. Next: DF3 (#445), copying sf1-decomp v1.2.0 in.
 
 - **DF1 (#443), 2026-12-25, on the desktop: the parked work is on `main` and the freeze is at `178b531`. Pushed (`08b8a27`); the rulings are on #443, #398, #368 and #277.** From the freeze until cut-over, only the move goes into the repository; the one exception is a 2.0.x patch from a release branch. The content inventory (DF7) and the data export (DF8) are taken from `178b531`, and a commit after it that only changes documents doesn't move the freeze.

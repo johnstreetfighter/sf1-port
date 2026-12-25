@@ -6,3 +6,6 @@ suite = "test --profile suite --workspace --locked --no-fail-fast -j 4"
 # network, relay and sf-host library tests one at a time.
 suite-parallel = "nextest run --cargo-profile suite --workspace --locked --no-fail-fast --build-jobs 4"
 suite-serial = "nextest run --cargo-profile suite --workspace --locked --no-fail-fast --build-jobs 4 --profile serial"
+# How many tests the last two passes skipped because a ROM set or recording
+# was missing (tools/data-skips). `--list` names them; `--deny` fails on any.
+data-skips = "run -q -p data-skips --"

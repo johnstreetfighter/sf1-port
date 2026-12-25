@@ -33,6 +33,9 @@ priority = 50
 # target/nextest/default/junit.xml and target/nextest/serial/junit.xml.
 [profile.default.junit]
 path = "junit.xml"
+# Keep passing tests' output too: `cargo data-skips` counts the tests that
+# printed `skipping:` because their ROM set or recording is missing.
+store-success-output = true
 
 [profile.serial]
 # Wall-clock limits (sf-host net_*, sf-relay service and rooms), real UDP
@@ -47,3 +50,4 @@ slow-timeout = { period = "120s", terminate-after = 10 }
 
 [profile.serial.junit]
 path = "junit.xml"
+store-success-output = true

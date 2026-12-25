@@ -1,0 +1,9 @@
+[package]
+name = "data-skips"
+version.workspace = true
+edition.workspace = true
+description = "Counts the tests a nextest run skipped because their ROM set or recording was missing"
+license = "MIT"
+publish = false
+
+[dependencies]

@@ -121,7 +121,7 @@ fn scanned_files(root: &Path) -> Vec<PathBuf> {
     for dir in ["crates", "docs", "tools"] {
         walk(root, &root.join(dir), &mut files);
     }
-    for f in ["README.md", "GLOSSARY.md", "AGENTS.md", "Cargo.toml"] {
+    for f in ["README.md", "GLOSSARY.md", "AGENTS.md", "workspace-v1.2.0.toml"] {
         files.push(root.join(f));
     }
     files.sort();

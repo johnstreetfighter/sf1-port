@@ -1,7 +1,7 @@
 [workspace]
 resolver = "2"
 members = [
-    "crates/sf-compare", "crates/sf-video", "crates/sf-dev", "crates/sf-host", "crates/sf-game", "crates/sf-engine", "crates/sf-openmpt", "crates/sf-audio", "crates/sf-art", "crates/sf-relay", "tools/mugen-extract",
+    "crates/sf-compare", "crates/sf-video", "crates/sf-dev", "crates/sf-host", "crates/sf-game", "crates/sf-engine", "crates/sf-openmpt", "crates/sf-audio", "crates/sf-art", "crates/sf-relay", "tools/mugen-extract", "tools/data-skips",
     # The lifted engine: sf1-decomp v1.2.0, copied in by DF3 (#445; ADR-0037).
     # Four packages clash with the translation's and take `lifted-` names
     # until cut-over (lifted-engine, lifted-video, lifted-audio,
