@@ -41,10 +41,14 @@ struct Trace {
     digest: u64,
 }
 
-/// HOME Ryu in the SF6 era style, mirrored, at `level`: `spars` spars of
-/// [`FRAMES`] frames, from seed 1.
+/// Ryu in the SF6 era style, mirrored, at `level`, in no style: `spars`
+/// spars of [`FRAMES`] frames, from seed 1. No style is the neutral
+/// numbers HOME played when these bars were set and measured (PS9,
+/// `#395`); since PS8 (`#394`) HOME plays Ryu SF6's home style, FOOTSIES,
+/// which a partner stuffing its walk in rarely drives out (DF1, `#443`).
+/// Drift moves no style as it moved HOME then (`Drift::over`).
 fn spars(level: u8, spars: u32) -> Spars {
-    Spars { frames: FRAMES, ..Spars::mirror(TournamentFighter::Ryu, (Revision::Sf6, Loadout::Standard), level, spars) }
+    Spars { frames: FRAMES, ..Spars::mirror(TournamentFighter::Ryu, (Revision::Sf6, Loadout::Standard), level, spars) }.unstyled()
 }
 
 /// Frames of a long spar.

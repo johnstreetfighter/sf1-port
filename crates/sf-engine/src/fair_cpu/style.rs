@@ -31,10 +31,14 @@
 //! plan's score a point for every `plan_swing` percent a number is above
 //! 100 (and takes one away below), for each kind of thing the plan does.
 //!
-//! **HOME** is every number at 100, range 0 and no focus of its own: the
+//! **HOME** is each fighter's home style (PS8, `#394`): the one the cast
+//! table (`home-styles.json`, PS4) gives him, or his exception for the era
+//! style he plays in ([`home_style`], [`PlayStyle::played_by`]). It has no
+//! numbers of its own. **No style** ([`StyleNumbers::NEUTRAL`], the NONE
+//! column) is every number at 100, range 0 and no focus of its own: the
 //! stronger play's choices, and the random numbers it draws, are those it
-//! made before styles. Until each fighter's home style is wired (PS8,
-//! `#394`, from `home-styles.json`) HOME plays as the stronger play did.
+//! made before styles, which HOME played until PS8. A level that plays no
+//! style, and a CPU whose fighter is unknown, play it.
 //!
 //! **RUSHDOWN and GRAPPLER** (PS5, `#391`) have their own numbers, picked
 //! by PS5 from measured spars, a start until the tuner (CA6, `#375`) sets
@@ -72,16 +76,17 @@
 //! off farther and walks in less (PS6).
 //!
 //! Only the stronger play reads a style: with its switch off the play is
-//! unchanged. Arcade, Ranked and online CPU matches play HOME
-//! ([`crate::config::MatchConfig::cpu_style`]), and so does any level that
-//! plays no style ([`super::Level::plays_styles`]).
+//! unchanged. Arcade, Ranked and online CPU matches play HOME, each
+//! fighter's home style ([`crate::config::MatchConfig::cpu_style`]); a
+//! level that plays no style ([`super::Level::plays_styles`]) plays none.
 
 use super::focus::Focus;
 use super::game::{Act, GamePlan};
 use super::mix::{GuessPoint, MixKind};
 use super::tuning::{KnobValue, Tuning, KNOBS};
 use super::{Choice, Role};
-use crate::roster::TournamentFighter;
+use crate::era::EraFamily;
+use crate::roster::{RosterFighter, TournamentFighter};
 use serde::{Deserialize, Serialize};
 
 /// The six play styles: HOME (the fighter's own) and the five a player may
@@ -171,7 +176,7 @@ impl std::fmt::Debug for StyleKnob {
 macro_rules! styles {
     ($(
         $(#[doc = $doc:literal])*
-        $field:ident ($name:ident): $ty:ty = [$home:expr, $rushdown:expr, $zoning:expr, $footsies:expr, $turtle:expr, $grappler:expr] in $min:literal ..= $max:literal;
+        $field:ident ($name:ident): $ty:ty = [$none:expr, $rushdown:expr, $zoning:expr, $footsies:expr, $turtle:expr, $grappler:expr] in $min:literal ..= $max:literal;
     )*) => {
         /// A play style's numbers ([`StyleNumbers::of`]).
         #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -181,11 +186,23 @@ macro_rules! styles {
         }
 
         impl StyleNumbers {
+            /// No style's numbers (the table's NONE column): every number at
+            /// 100, range 0 and no focus of its own, so the stronger play
+            /// makes the choices, and draws the random numbers, it made
+            /// before styles. They are what the five styles weigh against,
+            /// and what a CPU plays when it plays no style: at a level that
+            /// plays none, or for a fighter the cast table does not know.
+            /// Until PS8 (`#394`) HOME played these.
+            pub const NEUTRAL: StyleNumbers = StyleNumbers { $( $field: $none, )* };
+
             /// The shared numbers of `style`, before any fighter's own
-            /// adjustment ([`StyleNumbers::for_fighter`]).
+            /// adjustment ([`StyleNumbers::for_fighter`]). HOME has none of
+            /// its own: a CPU playing HOME plays its fighter's home style
+            /// ([`PlayStyle::played_by`]), so asked for HOME's, this gives
+            /// [`StyleNumbers::NEUTRAL`].
             pub const fn of(style: PlayStyle) -> StyleNumbers {
                 match style {
-                    PlayStyle::Home => StyleNumbers { $( $field: $home, )* },
+                    PlayStyle::Home => Self::NEUTRAL,
                     PlayStyle::Rushdown => StyleNumbers { $( $field: $rushdown, )* },
                     PlayStyle::Zoning => StyleNumbers { $( $field: $zoning, )* },
                     PlayStyle::Footsies => StyleNumbers { $( $field: $footsies, )* },
@@ -221,7 +238,7 @@ const WHIFF: Option<Focus> = Some(Focus::Whiff);
 const WALK_IN: Option<Focus> = Some(Focus::WalkIn);
 
 styles! {
-    //                                  HOME  RUSH  ZONE  FOOT  TURT  GRAP
+    //                                  NONE  RUSH  ZONE  FOOT  TURT  GRAP
     /// Pixels it holds off from where its level fights (negative: closer).
     range (Range): i16 =              [   0,  -30,   40,    0,    0,  -30] in -60..=60;
     /// Percent: walking in, against walking back and holding ground.
@@ -274,9 +291,113 @@ pub const ADJUSTMENTS: &[Adjustment] = &[
     Adjustment { fighter: TournamentFighter::Birdie, style: PlayStyle::Zoning, knob: StyleKnobName::Aggression, value: 70 },
 ];
 
+/// The cast table (PS4, `#390`), as the maintainer approved it: each roster
+/// fighter's home style, and the era styles where his kit calls for another.
+pub const CAST_TABLE: &str = include_str!("home-styles.json");
+
+/// Every era style, in the order the cast table's lookup keeps them.
+const FAMILIES: [EraFamily; 9] = [
+    EraFamily::Sf1987,
+    EraFamily::Sf1Plus,
+    EraFamily::Sf2,
+    EraFamily::SfZ,
+    EraFamily::Sf3,
+    EraFamily::Sf4,
+    EraFamily::Sf5,
+    EraFamily::Sf6,
+    EraFamily::Kessen,
+];
+
+/// An era style's place in [`FAMILIES`] (the match names every one, so a
+/// new era style cannot be left out of the lookup).
+const fn family_at(family: EraFamily) -> usize {
+    match family {
+        EraFamily::Sf1987 => 0,
+        EraFamily::Sf1Plus => 1,
+        EraFamily::Sf2 => 2,
+        EraFamily::SfZ => 3,
+        EraFamily::Sf3 => 4,
+        EraFamily::Sf4 => 5,
+        EraFamily::Sf5 => 6,
+        EraFamily::Sf6 => 7,
+        EraFamily::Kessen => 8,
+    }
+}
+
+/// The name the cast table gives `fighter`: his roster name, but for the
+/// two whose entries carry their full names.
+fn cast_name(fighter: RosterFighter) -> &'static str {
+    use crate::roster::BonusChallenger;
+    match fighter {
+        RosterFighter::Bonus(BonusChallenger::Nash) => "Charlie Nash",
+        RosterFighter::Bonus(BonusChallenger::Haggar) => "Mike Haggar",
+        _ => fighter.name(),
+    }
+}
+
+/// Each roster fighter's home style by era style, and with no era style
+/// in force (the last column), read once from [`CAST_TABLE`].
+type HomeStyles = [[PlayStyle; FAMILIES.len() + 1]; RosterFighter::ALL.len()];
+
+fn home_styles() -> &'static HomeStyles {
+    static TABLE: std::sync::OnceLock<HomeStyles> = std::sync::OnceLock::new();
+    TABLE.get_or_init(|| {
+        #[derive(Deserialize)]
+        struct Entry {
+            home: String,
+            exceptions: std::collections::BTreeMap<String, String>,
+        }
+        #[derive(Deserialize)]
+        struct File {
+            fighters: std::collections::BTreeMap<String, Entry>,
+        }
+        let file: File = serde_json::from_str(CAST_TABLE).expect("the cast table parses");
+        let style = |label: &str| {
+            PlayStyle::ALL
+                .into_iter()
+                .find(|s| *s != PlayStyle::Home && s.label() == label)
+                .unwrap_or_else(|| panic!("the cast table names a style: {label}"))
+        };
+        RosterFighter::ALL.map(|fighter| {
+            let entry = file.fighters.get(cast_name(fighter)).unwrap_or_else(|| panic!("the cast table names {}", fighter.name()));
+            let home = style(&entry.home);
+            let mut row = [home; FAMILIES.len() + 1];
+            for (family, at) in FAMILIES.iter().zip(0..) {
+                if let Some(other) = entry.exceptions.get(&format!("{family:?}")) {
+                    row[at] = style(other);
+                }
+            }
+            row
+        })
+    })
+}
+
+/// `fighter`'s home style (PS8, `#394`) in era style `family` (`None`: no
+/// era style in force), from the cast table: his own style, or his
+/// exception for that era style. Never HOME.
+pub fn home_style(fighter: RosterFighter, family: Option<EraFamily>) -> PlayStyle {
+    let row = &home_styles()[usize::from(fighter.slot())];
+    row[family.map_or(FAMILIES.len(), family_at)]
+}
+
+impl PlayStyle {
+    /// The style a CPU picked to play `self` plays (PS8, `#394`): a picked
+    /// style itself, for any fighter; HOME, its fighter's home style in
+    /// its era style ([`home_style`]), and no style (`None`) when it does
+    /// not know who its fighter is. Never HOME.
+    pub fn played_by(self, fighter: Option<RosterFighter>, family: Option<EraFamily>) -> Option<PlayStyle> {
+        match self {
+            PlayStyle::Home => fighter.map(|fighter| home_style(fighter, family)),
+            style => Some(style),
+        }
+    }
+}
+
 impl StyleNumbers {
-    /// `style`'s numbers for `fighter`, with his own adjustments.
-    pub fn for_fighter(style: PlayStyle, fighter: Option<TournamentFighter>) -> StyleNumbers {
+    /// The numbers of `style` (`None`: no style, [`StyleNumbers::NEUTRAL`])
+    /// for `fighter`, with his own adjustments.
+    pub fn for_fighter(style: Option<PlayStyle>, fighter: Option<TournamentFighter>) -> StyleNumbers {
+        let Some(style) = style else { return StyleNumbers::NEUTRAL };
         let mut numbers = StyleNumbers::of(style);
         for adjustment in ADJUSTMENTS.iter().filter(|a| Some(a.fighter) == fighter && a.style == style) {
             (adjustment.knob.knob().set)(&mut numbers, adjustment.value);
@@ -429,7 +550,7 @@ mod tests {
             assert_eq!(StyleNumbers::of(style).out_of_range(), Vec::<&str>::new(), "{style:?}");
         }
         for adjustment in ADJUSTMENTS {
-            assert_eq!(StyleNumbers::for_fighter(adjustment.style, Some(adjustment.fighter)).out_of_range(), Vec::<&str>::new());
+            assert_eq!(StyleNumbers::for_fighter(Some(adjustment.style), Some(adjustment.fighter)).out_of_range(), Vec::<&str>::new());
         }
     }
 
@@ -481,12 +602,14 @@ mod tests {
         assert_eq!(PlayStyle::from_slug("brawler"), None);
     }
 
-    /// HOME is the identity: every level's numbers, and any numbers a
+    /// No style is the identity: every level's numbers, and any numbers a
     /// tuner gives, come back as they were; no game plan scores
-    /// differently; and the focus is the situation's.
+    /// differently; and the focus is the situation's. (Before PS8 these
+    /// were HOME's numbers.)
     #[test]
-    fn home_leaves_every_number_plan_score_and_focus_as_it_was() {
-        let home = StyleNumbers::of(PlayStyle::Home);
+    fn no_style_leaves_every_number_plan_score_and_focus_as_it_was() {
+        let home = StyleNumbers::NEUTRAL;
+        assert_eq!(StyleNumbers::for_fighter(None, Some(TournamentFighter::Birdie)), home);
         for level in LEVELS {
             assert_eq!(home.tune(Tuning::of(level)), Tuning::of(level), "{level:?}");
             // Each knob at each end of its range, too.
@@ -502,7 +625,7 @@ mod tests {
         let families = [None, Some(EraFamily::Sf1987), Some(EraFamily::Sf1Plus), Some(EraFamily::Sf2), Some(EraFamily::SfZ),
             Some(EraFamily::Sf3), Some(EraFamily::Sf4), Some(EraFamily::Sf5), Some(EraFamily::Sf6), Some(EraFamily::Kessen)];
         for fighter in TournamentFighter::ALL {
-            assert_eq!(StyleNumbers::for_fighter(PlayStyle::Home, Some(fighter)), home);
+            assert_eq!(StyleNumbers::for_fighter(None, Some(fighter)), home);
             for family in families {
                 for plan in super::super::game::plans(Some(fighter), family) {
                     assert_eq!(home.plan_bonus(plan), 0);
@@ -512,6 +635,73 @@ mod tests {
         for focus in Focus::ALL {
             assert_eq!(home.default_focus(focus), focus);
         }
+    }
+
+    /// PS8 (`#394`): the cast table (`home-styles.json`, PS4) names each of
+    /// the forty roster fighters once and only them, and gives each one of
+    /// the five styles in every era style: never HOME, never none.
+    #[test]
+    fn every_roster_fighter_has_a_home_style_in_every_era_style() {
+        use crate::roster::RosterFighter;
+        let file: serde_json::Value = serde_json::from_str(CAST_TABLE).expect("the cast table parses");
+        let entries = file["fighters"].as_object().expect("a fighters object");
+        assert_eq!(entries.len(), RosterFighter::ALL.len(), "one entry a roster fighter");
+        for name in entries.keys() {
+            assert!(RosterFighter::ALL.iter().any(|&f| cast_name(f) == name.as_str()), "{name} is a roster fighter");
+        }
+        for fighter in RosterFighter::ALL {
+            for family in FAMILIES.map(Some).into_iter().chain([None]) {
+                let style = home_style(fighter, family);
+                assert_ne!(style, PlayStyle::Home, "{fighter:?} {family:?}");
+                assert_eq!(PlayStyle::Home.played_by(Some(fighter), family), Some(style), "{fighter:?} {family:?}");
+            }
+        }
+    }
+
+    /// PS8 (`#394`): each fighter's home style is the one the maintainer
+    /// approved, read from the file itself, with his era-style exceptions:
+    /// Birdie is GRAPPLER except in the 1987 style, where he is RUSHDOWN.
+    #[test]
+    fn a_home_style_is_the_approved_one_with_its_era_style_exceptions() {
+        use crate::era::EraFamily;
+        use crate::roster::{BonusChallenger, RosterFighter};
+        let file: serde_json::Value = serde_json::from_str(CAST_TABLE).unwrap();
+        for fighter in RosterFighter::ALL {
+            let entry = &file["fighters"][cast_name(fighter)];
+            for family in FAMILIES {
+                let wanted = entry["exceptions"][format!("{family:?}")].as_str().or(entry["home"].as_str()).unwrap();
+                assert_eq!(home_style(fighter, Some(family)).label(), wanted, "{fighter:?} {family:?}");
+            }
+            assert_eq!(home_style(fighter, None).label(), entry["home"].as_str().unwrap(), "{fighter:?} with no era style");
+        }
+        let tournament = |f: TournamentFighter| RosterFighter::Tournament(f);
+        assert_eq!(home_style(tournament(TournamentFighter::Ken), Some(EraFamily::Sf6)), PlayStyle::Rushdown);
+        assert_eq!(home_style(tournament(TournamentFighter::Ryu), Some(EraFamily::Sf6)), PlayStyle::Footsies);
+        assert_eq!(home_style(tournament(TournamentFighter::Geki), Some(EraFamily::Sf4)), PlayStyle::Zoning);
+        assert_eq!(home_style(tournament(TournamentFighter::Retsu), Some(EraFamily::Sf2)), PlayStyle::Turtle);
+        assert_eq!(home_style(tournament(TournamentFighter::Birdie), Some(EraFamily::Sf1987)), PlayStyle::Rushdown);
+        for family in FAMILIES.into_iter().filter(|&f| f != EraFamily::Sf1987) {
+            assert_eq!(home_style(tournament(TournamentFighter::Birdie), Some(family)), PlayStyle::Grappler, "{family:?}");
+        }
+        assert_eq!(home_style(RosterFighter::Bonus(BonusChallenger::EvilRyu), Some(EraFamily::Sf5)), PlayStyle::Rushdown);
+        assert_eq!(home_style(RosterFighter::Bonus(BonusChallenger::Nash), None), PlayStyle::Zoning);
+        assert_eq!(home_style(RosterFighter::Bonus(BonusChallenger::Haggar), None), PlayStyle::Grappler);
+    }
+
+    /// PS8 (`#394`): a picked style plays itself for any fighter; HOME
+    /// plays its fighter's home style, and no style for a CPU whose fighter
+    /// it does not know.
+    #[test]
+    fn home_plays_its_fighters_home_style_and_a_picked_style_plays_itself() {
+        use crate::era::EraFamily;
+        use crate::roster::RosterFighter;
+        let ken = Some(RosterFighter::Tournament(TournamentFighter::Ken));
+        assert_eq!(PlayStyle::Home.played_by(ken, Some(EraFamily::Sf6)), Some(PlayStyle::Rushdown));
+        for style in PlayStyle::ALL.into_iter().filter(|&s| s != PlayStyle::Home) {
+            assert_eq!(style.played_by(ken, Some(EraFamily::Sf6)), Some(style));
+            assert_eq!(style.played_by(None, None), Some(style));
+        }
+        assert_eq!(PlayStyle::Home.played_by(None, Some(EraFamily::Sf6)), None);
     }
 
     /// The five other styles watch for the event the spec gives them when
@@ -530,7 +720,7 @@ mod tests {
     /// PS7 have only to set them.
     #[test]
     fn a_style_number_above_100_weights_its_knobs_and_plans() {
-        let mut rush = StyleNumbers::of(PlayStyle::Home);
+        let mut rush = StyleNumbers::NEUTRAL;
         rush.aggression = 150;
         rush.pressure = 140;
         rush.range = -10;
@@ -543,7 +733,7 @@ mod tests {
         let plans = super::super::game::plans(Some(TournamentFighter::Ryu), Some(crate::era::EraFamily::Sf6));
         let pressing = plans.iter().find(|p| p.pressure()).expect("a pressure plan");
         assert_eq!(rush.plan_bonus(pressing), 40 / i32::from(rush.plan_swing));
-        let mut zoning = StyleNumbers::of(PlayStyle::Home);
+        let mut zoning = StyleNumbers::NEUTRAL;
         zoning.projectile = 60;
         let shooting = plans.iter().find(|p| p.steps.iter().any(|s| matches!(s.act, Act::Shot))).expect("a projectile plan");
         assert!(zoning.plan_bonus(shooting) < 0);

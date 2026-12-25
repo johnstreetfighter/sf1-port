@@ -56,8 +56,9 @@ fn a_versions_own_numbers_reach_its_matches() {
 
 /// PS12 (`#398`): a version's play style reaches its matches, and so do
 /// the style numbers it sets: one match of Ryu against Ken at Difficult
-/// plays differently with Player 2 in RUSHDOWN, and again with RUSHDOWN's
-/// pressure set back to HOME's, and the same as HOME with HOME named.
+/// plays differently with Player 2 in ZONING, and again with ZONING's
+/// pressure and aggression set to 100, and the same as HOME with HOME
+/// named. ZONING, as Ken's HOME is RUSHDOWN (PS8, `#394`; DF1, `#443`).
 #[test]
 fn a_versions_style_and_style_knobs_reach_its_matches() {
     use sf_engine::era::{Loadout, Revision};
@@ -85,10 +86,10 @@ fn a_versions_style_and_style_knobs_reach_its_matches() {
     };
     let home = report(r#"{"name":"home","level":3}"#);
     assert_eq!(report(r#"{"name":"home","level":3,"style":"Home"}"#), home);
-    let rushdown = report(r#"{"name":"rush","level":3,"style":"Rushdown"}"#);
-    assert_ne!(rushdown, home, "RUSHDOWN plays another match");
-    let eased = report(r#"{"name":"eased","level":3,"style":"Rushdown","style_knobs":{"pressure":100,"aggression":100}}"#);
-    assert_ne!(eased, rushdown, "its style knobs change its play");
+    let zoning = report(r#"{"name":"zoning","level":3,"style":"Zoning"}"#);
+    assert_ne!(zoning, home, "ZONING plays another match");
+    let eased = report(r#"{"name":"eased","level":3,"style":"Zoning","style_knobs":{"pressure":100,"aggression":100}}"#);
+    assert_ne!(eased, zoning, "its style knobs change its play");
 }
 
 /// Every version checked in under `tools/ladder` loads, and the league and

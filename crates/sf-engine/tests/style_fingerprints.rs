@@ -5,15 +5,20 @@
 //! more than either, and RUSHDOWN pokes far more than GRAPPLER.
 //!
 //! Ticket #392 (`PS6`): ZONING and TURTLE do the same, Birdie (who has no
-//! projectile) among them: ZONING fights farther off than HOME, RUSHDOWN
+//! projectile) among them: ZONING fights farther off than NONE, RUSHDOWN
 //! and GRAPPLER and holds him out with more projectiles and long pokes
 //! than any other style; TURTLE guards more and walks in less than any
 //! other style. ZONING's anti-airs are taken and TURTLE's punishes land.
 //!
 //! Ticket #393 (`PS7`): FOOTSIES fights at mid range, between the close
-//! styles and the far ones, long-pokes more than HOME, ZONING and TURTLE
+//! styles and the far ones, long-pokes more than NONE, ZONING and TURTLE
 //! and punishes his whiffs far more than any other style: checked for Ryu
 //! SF6 and Ken SF5 CE, printed for the rest.
+//!
+//! Ticket #394 (`PS8`): HOME now plays each fighter's home style, so the
+//! bars above compare with no style ([`NONE`]), the neutral numbers HOME
+//! played when they were set and measured. Where the notes below say HOME,
+//! read NONE: the measured numbers are its.
 //!
 //! Spars on [`sf_engine::measure::sparring_machine`] (a Local fight),
 //! counted by the fingerprint harness (`support/fingerprint.rs`), at
@@ -56,7 +61,7 @@ const LEVEL: u8 = 3;
 /// Spars per fighter and style.
 const SPARS: u32 = 120;
 
-/// The fewest pixels closer than HOME each style fights on average.
+/// The fewest pixels closer than NONE each style fights on average.
 const CLOSER: f64 = 6.0;
 /// The fewest points above HOME's each style's share of guarded normals
 /// it pressed on after.
@@ -80,7 +85,7 @@ const MEATIES: u32 = 150;
 const WAKE_UP_HALF: u32 = 100;
 const WAKE_UP_SHARE: f64 = 0.3;
 
-/// The fewest pixels farther off than HOME, RUSHDOWN and GRAPPLER ZONING
+/// The fewest pixels farther off than NONE, RUSHDOWN and GRAPPLER ZONING
 /// fights on average.
 const FARTHER: f64 = 4.0;
 /// ZONING's projectiles and long pokes per minute, at least this many times
@@ -104,8 +109,8 @@ const REPLAY_SPARS: u32 = 3;
 const REPLAY_FRAMES: u32 = 2_000;
 
 /// `style`'s fingerprint for `fighter` in `revision`: `spars` mirrors.
-fn fingerprint_of(fighter: TournamentFighter, revision: (Revision, Loadout), style: PlayStyle, spars: u32) -> Option<Fingerprint> {
-    fingerprint(&Spars::mirror(fighter, revision, LEVEL, spars).in_style(style))
+fn fingerprint_of(fighter: TournamentFighter, revision: (Revision, Loadout), style: Option<PlayStyle>, spars: u32) -> Option<Fingerprint> {
+    fingerprint(&Spars { style, ..Spars::mirror(fighter, revision, LEVEL, spars) })
 }
 
 /// HOME's, RUSHDOWN's and GRAPPLER's fingerprints for each of [`CASES`],
@@ -118,11 +123,11 @@ fn measured() -> Option<&'static [(String, [Fingerprint; 3])]> {
             deep(|| {
                 let mut all = Vec::new();
                 for (fighter, revision) in CASES {
-                    let [home, rushdown, grappler] =
-                        [PlayStyle::Home, PlayStyle::Rushdown, PlayStyle::Grappler].map(|style| fingerprint_of(fighter, revision, style, SPARS));
+                    let [neutral, rushdown, grappler] =
+                        [NONE, Some(PlayStyle::Rushdown), Some(PlayStyle::Grappler)].map(|style| fingerprint_of(fighter, revision, style, SPARS));
                     let who = format!("{fighter:?} {:?}", revision.0);
-                    let prints = [home?, rushdown?, grappler?];
-                    eprintln!("{who} HOME: {}\n{who} RUSHDOWN: {}\n{who} GRAPPLER: {}", prints[0], prints[1], prints[2]);
+                    let prints = [neutral?, rushdown?, grappler?];
+                    eprintln!("{who} NONE: {}\n{who} RUSHDOWN: {}\n{who} GRAPPLER: {}", prints[0], prints[1], prints[2]);
                     all.push((who, prints));
                 }
                 Some(all)
@@ -148,16 +153,16 @@ fn measured_ps6() -> Option<&'static [StylePrints]> {
                 for (fighter, revision) in PS6_CASES {
                     let who = format!("{fighter:?} {:?}", revision.0);
                     let known = earlier.iter().find(|(w, _)| *w == who).map(|(_, prints)| prints);
-                    let print = |style: PlayStyle, at: usize| match known {
+                    let print = |style: Option<PlayStyle>, at: usize| match known {
                         Some(prints) => Some(prints[at]),
                         None => fingerprint_of(fighter, revision, style, SPARS),
                     };
                     let prints = [
-                        print(PlayStyle::Home, 0)?,
-                        print(PlayStyle::Rushdown, 1)?,
-                        fingerprint_of(fighter, revision, PlayStyle::Zoning, SPARS)?,
-                        fingerprint_of(fighter, revision, PlayStyle::Turtle, SPARS)?,
-                        print(PlayStyle::Grappler, 2)?,
+                        print(NONE, 0)?,
+                        print(Some(PlayStyle::Rushdown), 1)?,
+                        fingerprint_of(fighter, revision, Some(PlayStyle::Zoning), SPARS)?,
+                        fingerprint_of(fighter, revision, Some(PlayStyle::Turtle), SPARS)?,
+                        print(Some(PlayStyle::Grappler), 2)?,
                     ];
                     for (style, found) in REPORT_STYLES.iter().zip(&prints) {
                         eprintln!("{who} {style:?}: {found}");
@@ -171,7 +176,7 @@ fn measured_ps6() -> Option<&'static [StylePrints]> {
 }
 
 /// Ticket #391: for each of [`CASES`], over [`SPARS`] spars a style,
-/// RUSHDOWN and GRAPPLER fight at least [`CLOSER`] pixels nearer than HOME
+/// RUSHDOWN and GRAPPLER fight at least [`CLOSER`] pixels nearer than NONE
 /// and press on after a guarded normal at least [`PRESSES_MORE`] points
 /// more often; GRAPPLER throws at least [`THROWS_MORE`] times as often as
 /// HOME and as RUSHDOWN; RUSHDOWN pokes at least [`POKES_MORE`] times as
@@ -179,22 +184,22 @@ fn measured_ps6() -> Option<&'static [StylePrints]> {
 #[test]
 fn rushdown_and_grappler_leave_their_own_fingerprints() {
     let Some(measured) = measured() else { return };
-    for (who, [home, rushdown, grappler]) in measured {
+    for (who, [neutral, rushdown, grappler]) in measured {
         for (style, found) in [("RUSHDOWN", rushdown), ("GRAPPLER", grappler)] {
             assert!(
-                found.average_distance() <= home.average_distance() - CLOSER,
-                "{who}: {style} fights closer than HOME: {:.1} against {:.1}",
+                found.average_distance() <= neutral.average_distance() - CLOSER,
+                "{who}: {style} fights closer than NONE: {:.1} against {:.1}",
                 found.average_distance(),
-                home.average_distance()
+                neutral.average_distance()
             );
             assert!(
-                found.pressure() >= home.pressure() + PRESSES_MORE,
-                "{who}: {style} presses on more than HOME: {:.1}% against {:.1}%",
+                found.pressure() >= neutral.pressure() + PRESSES_MORE,
+                "{who}: {style} presses on more than NONE: {:.1}% against {:.1}%",
                 found.pressure(),
-                home.pressure()
+                neutral.pressure()
             );
         }
-        for (other, found) in [("HOME", home), ("RUSHDOWN", rushdown)] {
+        for (other, found) in [("NONE", neutral), ("RUSHDOWN", rushdown)] {
             assert!(
                 grappler.grabs_per_minute() >= found.grabs_per_minute() * THROWS_MORE,
                 "{who}: GRAPPLER throws more than {other}: {:.2} against {:.2} a minute",
@@ -212,7 +217,7 @@ fn rushdown_and_grappler_leave_their_own_fingerprints() {
     }
 }
 
-/// PS5 review: RUSHDOWN rests less than HOME, its share of live frames in
+/// PS5 review: RUSHDOWN rests less than NONE, its share of live frames in
 /// a rest (free, with nothing begun and no step toward him for half a
 /// second) at most [`RESTS_LESS`] of HOME's; and it takes up its frame
 /// trap after a guarded attack at least [`FRAME_TRAPS`] times and its
@@ -224,16 +229,16 @@ fn rushdown_and_grappler_leave_their_own_fingerprints() {
 #[test]
 fn rushdown_rests_less_and_uses_its_frame_traps_and_meaties() {
     let Some(measured) = measured() else { return };
-    for (who, [home, rushdown, _]) in measured {
+    for (who, [neutral, rushdown, _]) in measured {
         assert!(
-            rushdown.rest() <= home.rest() * RESTS_LESS,
-            "{who}: RUSHDOWN rests less than HOME: {:.1}% against {:.1}%",
+            rushdown.rest() <= neutral.rest() * RESTS_LESS,
+            "{who}: RUSHDOWN rests less than NONE: {:.1}% against {:.1}%",
             rushdown.rest(),
-            home.rest()
+            neutral.rest()
         );
         let (traps, meaties) = (rushdown.own_plan("press on"), rushdown.own_plan("meaty"));
         assert!(traps >= FRAME_TRAPS && meaties >= MEATIES, "{who}: RUSHDOWN's frame traps {traps}, meaties {meaties}");
-        assert_eq!(home.own_plans, [0; STYLE_PLAN_SLOTS], "{who}: HOME takes no style's own plan");
+        assert_eq!(neutral.own_plans, [0; STYLE_PLAN_SLOTS], "{who}: NONE takes no style's own plan");
     }
 }
 
@@ -271,7 +276,7 @@ fn rushdown_and_grappler_play_the_same_every_time() {
 }
 
 /// Ticket #392: for each of [`PS6_CASES`], over [`SPARS`] spars a style,
-/// ZONING fights at least [`FARTHER`] pixels farther off than HOME,
+/// ZONING fights at least [`FARTHER`] pixels farther off than NONE,
 /// RUSHDOWN and GRAPPLER, and throws projectiles and long pokes at least
 /// [`ZONES_MORE`] times as often as every other style; TURTLE guards at
 /// least [`GUARDS_MORE`] times as much as every other style and walks in at
@@ -290,8 +295,8 @@ fn rushdown_and_grappler_play_the_same_every_time() {
 fn zoning_and_turtle_leave_their_own_fingerprints() {
     let Some(measured) = measured_ps6() else { return };
     for (who, prints) in measured {
-        let [home, rushdown, zoning, turtle, grappler] = prints;
-        for (other, found) in [("HOME", home), ("RUSHDOWN", rushdown), ("GRAPPLER", grappler)] {
+        let [neutral, rushdown, zoning, turtle, grappler] = prints;
+        for (other, found) in [("NONE", neutral), ("RUSHDOWN", rushdown), ("GRAPPLER", grappler)] {
             assert!(
                 zoning.average_distance() >= found.average_distance() + FARTHER,
                 "{who}: ZONING fights farther off than {other}: {:.1} against {:.1}",
@@ -299,7 +304,7 @@ fn zoning_and_turtle_leave_their_own_fingerprints() {
                 found.average_distance()
             );
         }
-        let others = |style: PlayStyle| REPORT_STYLES.iter().zip(prints).filter(move |&(&s, _)| s != style);
+        let others = |style: PlayStyle| REPORT_STYLES.iter().zip(prints).filter(move |&(&s, _)| s != Some(style));
         for (other, found) in others(PlayStyle::Zoning) {
             assert!(
                 zoning.zoning_per_minute() >= found.zoning_per_minute() * ZONES_MORE,
@@ -322,7 +327,7 @@ fn zoning_and_turtle_leave_their_own_fingerprints() {
                 found.advance()
             );
         }
-        assert_eq!(home.own_plans, [0; STYLE_PLAN_SLOTS], "{who}: HOME takes no style's own plan");
+        assert_eq!(neutral.own_plans, [0; STYLE_PLAN_SLOTS], "{who}: NONE takes no style's own plan");
     }
 }
 
@@ -419,13 +424,13 @@ fn measured_without_drift() -> Option<&'static [(String, [Fingerprint; 5], Finge
                 let mut all = Vec::new();
                 for (fighter, revision) in PS7_CASES {
                     let who = format!("{fighter:?} {:?}", revision.0);
-                    let held = |style| fingerprint(&Spars::mirror(fighter, revision, LEVEL, SPARS).in_style(style).drift_held());
+                    let held = |style| fingerprint(&Spars { style, ..Spars::mirror(fighter, revision, LEVEL, SPARS) }.drift_held());
                     let mut prints = [Fingerprint::default(); 5];
                     for (print, style) in prints.iter_mut().zip(REPORT_STYLES) {
                         *print = held(style)?;
                         eprintln!("{who} {style:?} without drift: {print}");
                     }
-                    let footsies = held(PlayStyle::Footsies)?;
+                    let footsies = held(Some(PlayStyle::Footsies))?;
                     eprintln!("{who} Footsies without drift: {footsies}");
                     all.push((who, prints, footsies));
                 }
@@ -449,7 +454,7 @@ fn measured_without_drift() -> Option<&'static [(String, [Fingerprint; 5], Finge
 fn footsies_leaves_its_own_fingerprints() {
     let Some(measured) = measured_without_drift() else { return };
     for (who, prints, footsies) in measured {
-        let [home, rushdown, zoning, turtle, grappler] = prints;
+        let [neutral, rushdown, zoning, turtle, grappler] = prints;
         for (other, found) in [("RUSHDOWN", rushdown), ("GRAPPLER", grappler)] {
             assert!(
                 footsies.average_distance() >= found.average_distance() + MID_RANGE,
@@ -466,7 +471,7 @@ fn footsies_leaves_its_own_fingerprints() {
                 found.average_distance()
             );
         }
-        for (other, found) in [("HOME", home), ("ZONING", zoning), ("TURTLE", turtle)] {
+        for (other, found) in [("NONE", neutral), ("ZONING", zoning), ("TURTLE", turtle)] {
             assert!(
                 footsies.per_minute(footsies.long_pokes) >= found.per_minute(found.long_pokes) * FOOTSIE_LONG_POKES_MORE,
                 "{who}: FOOTSIES long-pokes more than {other}: {:.2} against {:.2} a minute",
@@ -488,13 +493,18 @@ fn footsies_leaves_its_own_fingerprints() {
             footsies.whiff_punish_tries,
             footsies.whiff_punishes
         );
-        assert_eq!(home.own_plans, [0; STYLE_PLAN_SLOTS], "{who}: HOME takes no style's own plan");
+        assert_eq!(neutral.own_plans, [0; STYLE_PLAN_SLOTS], "{who}: NONE takes no style's own plan");
     }
 }
 
 /// The styles the PS5 and PS6 checks measure, and FOOTSIES' is set
 /// beside: every style but FOOTSIES. ([`style_report`] prints them all.)
-const REPORT_STYLES: [PlayStyle; 5] = [PlayStyle::Home, PlayStyle::Rushdown, PlayStyle::Zoning, PlayStyle::Turtle, PlayStyle::Grappler];
+const REPORT_STYLES: [Option<PlayStyle>; 5] = [NONE, Some(PlayStyle::Rushdown), Some(PlayStyle::Zoning), Some(PlayStyle::Turtle), Some(PlayStyle::Grappler)];
+
+/// No style (PS8, `#394`): the stronger play's neutral numbers, which HOME
+/// played until PS8 and which the styles' bars were measured against. HOME
+/// now plays each fighter's home style, so the bars compare with this.
+const NONE: Option<PlayStyle> = None;
 
 /// The fingerprints of every style for each of [`CASES`] and
 /// [`REPORTED`], printed: the before-and-after record for a change to
@@ -506,7 +516,7 @@ fn style_report() {
     deep(|| {
         let spars = std::env::var("STYLE_SPARS").ok().and_then(|s| s.parse().ok()).unwrap_or(SPARS);
         for (fighter, revision) in CASES.into_iter().chain(REPORTED) {
-            for style in PlayStyle::ALL {
+            for style in [NONE].into_iter().chain(PlayStyle::ALL.map(Some)) {
                 let Some(found) = fingerprint_of(fighter, revision, style, spars) else { return };
                 let own: Vec<String> = (0..STYLE_PLAN_SLOTS)
                     .filter_map(|at| FairCpu::own_plan_name(at).map(|(_, name)| (name, found.own_plans[at])))

@@ -49,13 +49,15 @@ const CHASE: Stage = Stage { clock: 25, cpu: 12, partner: 48, cpu_rounds: 0, hel
 /// Spars a window plays of each stage.
 const PER_WINDOW: u32 = 12;
 
-/// The spars of window `window`: Ryu SF6 mirrors at Difficult, the
-/// window's seeds its own.
+/// The spars of window `window`: Ryu SF6 mirrors at Difficult in no
+/// style, the window's seeds its own. No style is the neutral numbers
+/// HOME played when these bars were set and measured; since PS8 (`#394`)
+/// HOME plays Ryu SF6's home style, FOOTSIES (DF1, `#443`).
 fn window_spars(window: u32, stronger: bool) -> Spars {
     Spars {
         stronger,
         seed: 1 + u64::from(window) * 1_000_000,
-        ..Spars::mirror(TournamentFighter::Ryu, (Revision::Sf6, Loadout::Standard), 3, PER_WINDOW)
+        ..Spars::mirror(TournamentFighter::Ryu, (Revision::Sf6, Loadout::Standard), 3, PER_WINDOW).unstyled()
     }
 }
 
@@ -258,18 +260,19 @@ fn a_neutral_round_plays_as_before() {
 /// PS10 there is no tree without the posture to take them from, so each
 /// re-pin is checked this way: the tree with `Context::posture` forced to
 /// return [`Posture::NEITHER`] gives these same eight digests as the tree as
-/// it is (last re-pinned and checked at PS10's review fixes, 2026-12-18,
-/// when the slow step and the walked-in wrong special came to fit the
-/// motion window).
+/// it is (re-pinned and checked at PS10's review fixes, 2026-12-18, when
+/// the slow step and the walked-in wrong special came to fit the motion
+/// window; last re-pinned and checked at PS8, `#394`, 2026-12-19, when HOME
+/// came to play each fighter's home style).
 const NEUTRAL_DIGESTS: [u64; 8] = [
-    0xa7d3_44ea_b71b_40e3,
-    0x01db_3236_1f50_2047,
-    0xc089_a877_f804_b8c9,
-    0x5d25_edc8_bc4b_485b,
-    0xc2ae_489c_9869_e096,
-    0x6d51_a593_43d2_9808,
-    0x65bb_09b6_5932_48b1,
-    0xc385_97fb_060b_c745,
+    0x1d38_5016_e453_a8a1,
+    0xa257_7724_5edb_c28c,
+    0x1661_9ebe_4edf_fbe3,
+    0xdf52_f820_e533_efda,
+    0xcf99_0766_c6ed_44f2,
+    0xa848_76fe_417c_1aff,
+    0x0ba1_5f77_c260_b4f2,
+    0x66d6_e339_26e2_60bd,
 ];
 
 /// Ticket #388: with the stronger play's switch off there is no posture.

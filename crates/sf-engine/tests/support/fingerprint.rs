@@ -151,7 +151,8 @@ const HP: u8 = 4;
 const HK: u8 = 32;
 
 /// The spars to play: the CPU's fighter, era style (revision and loadout)
-/// and play style, its opponent's fighter (the partner's pad plays him),
+/// and play style (`None`: no style, the numbers the styles weigh against,
+/// PS8 `#394`), its opponent's fighter (the partner's pad plays him),
 /// the level (1 Easy to 4 Very Difficult), whether it plays the stronger
 /// game, how many spars and the most frames of each, and the first seed.
 #[derive(Clone, Copy, Debug)]
@@ -160,7 +161,7 @@ pub struct Spars {
     pub opponent: TournamentFighter,
     pub revision: Revision,
     pub loadout: Loadout,
-    pub style: PlayStyle,
+    pub style: Option<PlayStyle>,
     pub level: u8,
     pub stronger: bool,
     pub spars: u32,
@@ -181,7 +182,7 @@ impl Spars {
             opponent: fighter,
             revision,
             loadout,
-            style: PlayStyle::Home,
+            style: Some(PlayStyle::Home),
             level,
             stronger: true,
             spars,
@@ -199,7 +200,13 @@ impl Spars {
 
     /// The same spars in `style`.
     pub fn in_style(self, style: PlayStyle) -> Self {
-        Spars { style, ..self }
+        Spars { style: Some(style), ..self }
+    }
+
+    /// The same spars in no style: the stronger play's neutral numbers
+    /// (`StyleNumbers::NEUTRAL`), which HOME played before PS8 (`#394`).
+    pub fn unstyled(self) -> Self {
+        Spars { style: None, ..self }
     }
 }
 
@@ -402,7 +409,10 @@ pub fn sparring(spars: &Spars, seed: u64) -> Option<PowerOnMachine> {
         stronger: [false, spars.stronger],
     };
     let mut machine = sparring_machine(&data.rom, Some(data.bank.clone()), &spec).expect("the fight starts");
-    machine.match_config_mut().cpu_styles[1] = spars.style;
+    match spars.style {
+        Some(style) => machine.match_config_mut().cpu_styles[1] = style,
+        None => machine.force_cpu_style(1, Some(None)),
+    }
     if !spars.drift {
         machine.hold_fair_cpu_drift();
     }

@@ -216,18 +216,25 @@ impl Drift {
         true
     }
 
-    /// `numbers`, the numbers of `style` for `fighter`, as this drift
-    /// moves them, and the style whose own game plans it weighs: each
-    /// number moves from the style's toward its pole's by the lean (kept
-    /// in the number's range); at full drift the pole's focus and own plans
-    /// replace the style's. No lean gives them back unchanged.
-    pub fn over(self, style: PlayStyle, numbers: StyleNumbers, fighter: Option<TournamentFighter>) -> (StyleNumbers, PlayStyle) {
+    /// `numbers`, the numbers of `style` for `fighter` (`None`: no style,
+    /// whose poles are RUSHDOWN in and ZONING out, as for any style that
+    /// goes neither way), as this drift moves them, and the style whose own
+    /// game plans it weighs: each number moves from the style's toward its
+    /// pole's by the lean (kept in the number's range); at full drift the
+    /// pole's focus and own plans replace the style's. No lean gives them
+    /// back unchanged.
+    pub fn over(
+        self,
+        style: Option<PlayStyle>,
+        numbers: StyleNumbers,
+        fighter: Option<TournamentFighter>,
+    ) -> (StyleNumbers, Option<PlayStyle>) {
         let Some((way, percent)) = self.toward() else { return (numbers, style) };
-        let pole = way.pole(style);
-        if pole == style {
+        let pole = way.pole(style.unwrap_or(PlayStyle::Home));
+        if Some(pole) == style {
             return (numbers, style);
         }
-        let to = StyleNumbers::for_fighter(pole, fighter);
+        let to = StyleNumbers::for_fighter(Some(pole), fighter);
         let p = i64::from(percent.min(100));
         let mut drifted = numbers;
         let kept = [StyleKnobName::Focus as usize, StyleKnobName::PlanSwing as usize];
@@ -237,7 +244,7 @@ impl Drift {
         }
         if percent as i8 >= FULL {
             drifted.focus = to.focus;
-            (drifted, pole)
+            (drifted, Some(pole))
         } else {
             (drifted, style)
         }
@@ -426,37 +433,40 @@ mod tests {
     fn the_lean_moves_the_style_toward_its_pole() {
         let rush = StyleNumbers::of(PlayStyle::Rushdown);
         let zoning = StyleNumbers::of(PlayStyle::Zoning);
-        for style in PlayStyle::ALL {
-            let numbers = StyleNumbers::of(style);
+        // Every style, and no style (`None`, as HOME is never played as itself).
+        let styles = || PlayStyle::ALL.into_iter().map(|s| (s != PlayStyle::Home).then_some(s));
+        for style in styles() {
+            let numbers = StyleNumbers::for_fighter(style, None);
             assert_eq!(Drift::NONE.over(style, numbers, None), (numbers, style));
         }
         let half = Drift { lean: 50, ..Drift::NONE };
-        let (numbers, plans) = half.over(PlayStyle::Rushdown, rush, None);
-        assert_eq!(plans, PlayStyle::Rushdown);
+        let (numbers, plans) = half.over(Some(PlayStyle::Rushdown), rush, None);
+        assert_eq!(plans, Some(PlayStyle::Rushdown));
         assert_eq!(numbers.range, (rush.range + zoning.range) / 2);
         assert_eq!(numbers.aggression, (rush.aggression + zoning.aggression) / 2);
         assert_eq!(numbers.projectile, (rush.projectile + zoning.projectile) / 2);
         assert_eq!((numbers.focus, numbers.plan_swing), (rush.focus, rush.plan_swing));
         let full = Drift { lean: 100, ..Drift::NONE };
-        assert_eq!(full.over(PlayStyle::Rushdown, rush, None), (zoning, PlayStyle::Zoning), "a full zoner");
-        // HOME leans in toward RUSHDOWN.
-        let home = StyleNumbers::of(PlayStyle::Home);
-        let (numbers, plans) = Drift { lean: -25, ..Drift::NONE }.over(PlayStyle::Home, home, None);
-        assert_eq!(plans, PlayStyle::Home);
-        assert!(numbers.aggression > home.aggression && numbers.range < home.range && numbers.patience < home.patience);
+        assert_eq!(full.over(Some(PlayStyle::Rushdown), rush, None), (zoning, Some(PlayStyle::Zoning)), "a full zoner");
+        // No style leans in toward RUSHDOWN.
+        let neutral = StyleNumbers::NEUTRAL;
+        let (numbers, plans) = Drift { lean: -25, ..Drift::NONE }.over(None, neutral, None);
+        assert_eq!(plans, None);
+        assert!(numbers.aggression > neutral.aggression && numbers.range < neutral.range && numbers.patience < neutral.patience);
         // A style drifting the way it already plays stays itself.
         for (style, lean) in [(PlayStyle::Rushdown, -100), (PlayStyle::Grappler, -100), (PlayStyle::Zoning, 100), (PlayStyle::Turtle, 100)] {
             let numbers = StyleNumbers::of(style);
-            assert_eq!(Drift { lean, ..Drift::NONE }.over(style, numbers, None), (numbers, style), "{style:?}");
+            assert_eq!(Drift { lean, ..Drift::NONE }.over(Some(style), numbers, None), (numbers, Some(style)), "{style:?}");
         }
         // A fighter's own adjustment to the pole is the pole's.
         let birdie = Some(TournamentFighter::Birdie);
-        let (numbers, _) = full.over(PlayStyle::Home, home, birdie);
-        assert_eq!(numbers, StyleNumbers::for_fighter(PlayStyle::Zoning, birdie));
+        let (numbers, _) = full.over(None, neutral, birdie);
+        assert_eq!(numbers, StyleNumbers::for_fighter(Some(PlayStyle::Zoning), birdie));
         // Every drifted number stays in its range.
-        for style in PlayStyle::ALL {
+        for style in styles() {
             for lean in [-100, -75, -50, -25, 25, 50, 75, 100] {
-                assert_eq!(Drift { lean, ..Drift::NONE }.over(style, StyleNumbers::of(style), None).0.out_of_range(), Vec::<&str>::new());
+                let numbers = StyleNumbers::for_fighter(style, None);
+                assert_eq!(Drift { lean, ..Drift::NONE }.over(style, numbers, None).0.out_of_range(), Vec::<&str>::new());
             }
         }
     }

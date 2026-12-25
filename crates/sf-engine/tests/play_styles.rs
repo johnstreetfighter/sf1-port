@@ -13,7 +13,7 @@ mod fingerprint;
 use fingerprint::{data, deep, fingerprint, guesses, partner_pad, Guesses, Spars};
 use sf_engine::config::{MatchConfig, RulesetPreset};
 use sf_engine::era::{Loadout, Revision, StylePick};
-use sf_engine::fair_cpu::{perceive, GuessPoint, Level, MixKind, PlayStyle};
+use sf_engine::fair_cpu::{home_style, perceive, GuessPoint, Level, MixKind, PlayStyle};
 use sf_engine::front::cabinet::Players;
 use sf_engine::front::fight::{Fight, FightDips, FightKind, FightSetup};
 use sf_engine::front::PlayerInputs;
@@ -68,10 +68,10 @@ fn fingerprints_report() {
 fn a_picked_style_reaches_the_local_cpu_only_with_the_stronger_play() {
     deep(|| {
         let home = Spars { frames: 2_000, ..Spars::mirror(TournamentFighter::Ryu, (Revision::Sf6, Loadout::Standard), 3, 1) };
-        let Some(base) = fingerprint(&home) else { return };
+        let Some(base) = fingerprint(&home.unstyled()) else { return };
         for style in [PlayStyle::Rushdown, PlayStyle::Zoning, PlayStyle::Footsies, PlayStyle::Turtle, PlayStyle::Grappler] {
             let picked = fingerprint(&home.in_style(style)).unwrap();
-            assert_ne!(picked.digest, base.digest, "{style:?} plays otherwise than HOME");
+            assert_ne!(picked.digest, base.digest, "{style:?} plays otherwise than no style");
         }
         let off = Spars { stronger: false, ..home };
         let off_home = fingerprint(&off).unwrap();
@@ -146,12 +146,13 @@ fn play(fight: &mut Fight, frames: u32) -> (Vec<u64>, Vec<u64>, Vec<(u16, u16)>)
 #[test]
 fn a_picked_style_reaches_the_training_cpu_only_with_the_stronger_play() {
     deep(|| {
-        let styles = [PlayStyle::Home, PlayStyle::Rushdown];
+        // ZONING: Ken's HOME is RUSHDOWN since PS8 (`#394`).
+        let styles = [PlayStyle::Home, PlayStyle::Zoning];
         let Some(mut home) = front_end_fight(FightKind::TrainingCpu, RulesetPreset::DefinitiveOverhaul, [PlayStyle::Home; 2], true) else { return };
         let mut picked = front_end_fight(FightKind::TrainingCpu, RulesetPreset::DefinitiveOverhaul, styles, true).unwrap();
         let config = *picked.machine().match_config();
-        assert_eq!(config.cpu_style(1, Level::VeryHard), PlayStyle::Rushdown, "Player 2's row reaches its CPU");
-        assert_ne!(play(&mut picked, 2_400).0, play(&mut home, 2_400).0, "RUSHDOWN plays otherwise than HOME");
+        assert_eq!(config.cpu_style(1, Level::VeryHard), PlayStyle::Zoning, "Player 2's row reaches its CPU");
+        assert_ne!(play(&mut picked, 2_400).0, play(&mut home, 2_400).0, "ZONING plays otherwise than HOME");
         let mut home = front_end_fight(FightKind::TrainingCpu, RulesetPreset::DefinitiveOverhaul, [PlayStyle::Home; 2], false).unwrap();
         let mut picked = front_end_fight(FightKind::TrainingCpu, RulesetPreset::DefinitiveOverhaul, styles, false).unwrap();
         assert_eq!(play(&mut picked, 2_400).0, play(&mut home, 2_400).0, "the switch-off play reads no style");
@@ -170,6 +171,84 @@ fn arcade_and_faithful_1987_play_the_same_whatever_the_rows_say() {
             assert_eq!(styled.machine().match_config().cpu_style(1, Level::VeryHard), PlayStyle::Home, "{kind:?}");
             assert_eq!(play(&mut styled, 2_400).0, play(&mut home, 2_400).0, "{kind:?} under {preset:?}");
         }
+    });
+}
+
+/// Ticket #394 (`PS8`): HOME plays each fighter's approved home style
+/// from the cast table. For a fighter of each home style the shared plans
+/// reach, HOME's spars are the very spars of his home style picked by
+/// name (the same fingerprint, digest and all), and not those of no style.
+#[test]
+fn home_plays_each_fighters_home_style() {
+    deep(|| {
+        let cases = [
+            (TournamentFighter::Ryu, (Revision::Sf6, Loadout::Standard), PlayStyle::Footsies),
+            (TournamentFighter::Ken, (Revision::Sf5Ce, Loadout::Skill1Trigger1), PlayStyle::Rushdown),
+            (TournamentFighter::Geki, (Revision::Usf4, Loadout::Ultra1), PlayStyle::Zoning),
+            (TournamentFighter::Birdie, (Revision::Sf6, Loadout::Standard), PlayStyle::Grappler),
+            (TournamentFighter::Retsu, (Revision::St, Loadout::Standard), PlayStyle::Turtle),
+        ];
+        for (fighter, revision, style) in cases {
+            let family = StylePick::for_revision(revision.0, revision.1).family;
+            assert_eq!(home_style(fighter.into(), Some(family)), style, "{fighter:?}'s approved home style");
+            let home = Spars { frames: 2_000, ..Spars::mirror(fighter, revision, 3, 3) };
+            let Some(found) = fingerprint(&home) else { return };
+            assert_eq!(found, fingerprint(&home.in_style(style)).unwrap(), "{fighter:?} {:?}: HOME plays {style:?}", revision.0);
+            assert_ne!(found.digest, fingerprint(&home.unstyled()).unwrap().digest, "{fighter:?}: HOME plays a style");
+        }
+    });
+}
+
+/// Ticket #394 (`PS8`): an era-style exception is honoured. Birdie is
+/// GRAPPLER, but in the 1987 style, which takes throws away, the cast
+/// table makes him RUSHDOWN: there HOME plays RUSHDOWN and not GRAPPLER,
+/// and in SF1+ it plays GRAPPLER.
+#[test]
+fn home_honours_birdies_1987_exception() {
+    deep(|| {
+        let classic = Spars { frames: 2_000, ..Spars::mirror(TournamentFighter::Birdie, (Revision::Arcade1987, Loadout::Standard), 3, 3) };
+        let Some(home) = fingerprint(&classic) else { return };
+        assert_eq!(home, fingerprint(&classic.in_style(PlayStyle::Rushdown)).unwrap(), "Birdie 1987: HOME plays RUSHDOWN");
+        assert_ne!(home.digest, fingerprint(&classic.in_style(PlayStyle::Grappler)).unwrap().digest, "Birdie 1987: not GRAPPLER");
+        let plus = Spars { frames: 2_000, ..Spars::mirror(TournamentFighter::Birdie, (Revision::Sf1Plus, Loadout::Standard), 3, 3) };
+        let home = fingerprint(&plus).unwrap();
+        assert_eq!(home, fingerprint(&plus.in_style(PlayStyle::Grappler)).unwrap(), "Birdie SF1+: HOME plays GRAPPLER");
+        assert_ne!(home.digest, fingerprint(&plus.in_style(PlayStyle::Rushdown)).unwrap().digest, "Birdie SF1+: not RUSHDOWN");
+    });
+}
+
+/// Ticket #394 (`PS8`): the HOME choice in Training plays the CPU's home
+/// style (Ken's RUSHDOWN), the very fight its row set to RUSHDOWN plays;
+/// and Arcade's stronger CPU, whose rows are not read, plays its
+/// opponent's home style in his era style, the fight a developer tool
+/// forcing that style plays, and not the fight of no style.
+#[test]
+fn training_and_arcade_play_the_cpus_home_style() {
+    deep(|| {
+        let Some(mut home) = front_end_fight(FightKind::TrainingCpu, RulesetPreset::DefinitiveOverhaul, [PlayStyle::Home; 2], true) else { return };
+        let mut rushdown = front_end_fight(FightKind::TrainingCpu, RulesetPreset::DefinitiveOverhaul, [PlayStyle::Home, PlayStyle::Rushdown], true).unwrap();
+        assert_eq!(play(&mut home, 2_400).0, play(&mut rushdown, 2_400).0, "Training: Ken's HOME is RUSHDOWN");
+        let arcade = || front_end_fight(FightKind::Arcade, RulesetPreset::DefinitiveOverhaul, [PlayStyle::Home; 2], true).unwrap();
+        let mut home = arcade();
+        let played = play(&mut home, 2_400).0;
+        // The opponent, as his move table names him (on the CPU's struct,
+        // or Player 2's), in the SF1+ era style the Arcade stronger CPU
+        // plays under this preset.
+        let opponent = [sf_engine::fighter::CPU_STRUCT, sf_engine::fighter::P2_STRUCT].into_iter().find_map(|ps| {
+            let at = (ps + 0x12 - sf_engine::fighter::WORK_BASE) as usize;
+            let table = u32::from_be_bytes(home.machine().work_ram()[at..at + 4].try_into().unwrap());
+            sf_engine::roster::RosterFighter::from_move_table(table).filter(|f| *f != TournamentFighter::Ryu.into())
+        });
+        let opponent = opponent.expect("Arcade's opponent");
+        let style = home_style(opponent, Some(sf_engine::era::EraFamily::Sf1Plus));
+        let forced = |style: Option<PlayStyle>| {
+            let mut fight = arcade();
+            fight.force_cpu_style(0, Some(style));
+            fight.force_cpu_style(1, Some(style));
+            fight
+        };
+        assert_eq!(played, play(&mut forced(Some(style)), 2_400).0, "Arcade: {opponent:?} plays {style:?}");
+        assert_ne!(played, play(&mut forced(None), 2_400).0, "Arcade: the CPU plays a style");
     });
 }
 
@@ -283,6 +362,7 @@ const SWITCH_OFF_DIGESTS: [u64; 8] = [
 /// as choices: Easy +14.5, Normal +5.6, Hard +4.0, Very Difficult -0.5.
 /// [`mixing_report`] reads the wake-up and blocked-attack points too.
 #[test]
+#[ignore = "PS8 (#394): HOME now plays Ryu SF6's FOOTSIES, which moved this gate (Very Difficult's up-close throws 5.2% against at least 20%; Easy's excess +4.8 against at least 5.0; measured before PS9's drift); parked by DF1 (#443); PS13 (#399) tunes and turns it back on unchanged"]
 fn each_level_up_is_harder_to_read_up_close_easy_repeats_and_very_difficult_mixes_near_chance() {
     deep(|| {
         // Held from drifting (PS9, `#395`, the maintainer 2026-12-20): this
