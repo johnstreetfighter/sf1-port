@@ -1,6 +1,8 @@
 # Project handoff
 
-- **DF1 (#443), 2026-12-25, on the desktop: the parked work is on local `main` and the freeze is at `178b531`. Not pushed.** From the freeze until cut-over, only the move goes into the repository; the one exception is a 2.0.x patch from a release branch. The content inventory (DF8) and the data export are taken from `178b531`, and a commit after it that only changes documents doesn't move the freeze.
+- **DF2 (#444) done and closed, 2026-12-25.** 251 open issues carry the new `waits-on-move` label: content 157, Fair CPU 32, matchmaking 18, art pack 14, rework 12, boxes 8, native builds 6, and the 4 foundation issues (#191, #270, #271, #433). Each foundation issue also has a comment pointing at the spec. The count by stream is on #442. Not labelled: #442 to #452, and the key art issues #3 and #4 (illustrations). A new issue written for the old engine gets the label too. Next: DF3 (#445), copying sf1-decomp v1.2.0 in.
+
+- **DF1 (#443), 2026-12-25, on the desktop: the parked work is on `main` and the freeze is at `178b531`. Pushed (`08b8a27`); the rulings are on #443, #398, #368 and #277.** From the freeze until cut-over, only the move goes into the repository; the one exception is a 2.0.x patch from a release branch. The content inventory (DF7) and the data export (DF8) are taken from `178b531`, and a commit after it that only changes documents doesn't move the freeze.
   - **The full two-pass suite on `178b531`:**
     - `cargo suite-parallel`: 2,844 passed, 28 failed, 43 skipped. The skips are 12 that were there before plus the 31 parked below. Of the failures:
       - **27 are capture-only.** Each panics on the missing `tools/reference/local/captures/move-run-a`, which this checkout doesn't have. The tests are in `blocking_and_shoto_symmetry_toggles`, `command_walk_and_jump_toggles`, `damage_timer_and_ai_toggles`, `frame_meter_and_takeover`, `match_config_and_input_toggles` and `roster_select`.
@@ -18,7 +20,7 @@
     - Misspelled era-exception keys in `home-styles.json` are ignored without an error.
     - The #399 comment says 5917868 never landed; it did, as 2388dbd.
   - **Next:**
-    1. Push on the maintainer's yes.
+    1. Done: pushed, and the rulings are posted.
     2. Note the rulings on #443, #398, #368 and #277, and close #443 on the maintainer's word.
     3. Then DF2 onward (#444 to #452).
   - **On the laptop:** remove the `sf1-port-368` worktree there safely (unlink junctions at every depth, never force). This machine has none.
