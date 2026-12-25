@@ -1,6 +1,6 @@
 # Moving sf1-port onto the sf1-decomp foundation
 
-Date: 2026-12-25. Status: draft for the owner's approval.
+Date: 2026-12-25. Status: accepted (ADR-0037).
 
 ## Intent
 
@@ -114,7 +114,11 @@ The decision is recorded in ADR-0037; the terms (lifted engine, seam, read model
 ## Also decided by the owner (2026-12-25)
 
 - **Version and edition.** There is no release at bare cut-over. The first release on the new foundation is 3.0.0, with Wave 1 finished on it. ADR-0022 gains a note saying so.
-- **Parked work lands before the freeze.** `54fd8f0` on `play-styles`, `ps8-home-styles-held`, `very-hard-368` and `wip/277` are each reviewed and landed on `main`, so the freeze point moves from `1b43511` to wherever `main` stands once they are in. The inventory and the data export are taken from that commit.
+- **Parked work lands before the freeze.** `54fd8f0` on `play-styles`, `ps8-home-styles-held`, `very-hard-368` and `wip/277` are each reviewed and landed on `main`, so the freeze point moves from `1b43511` to wherever `main` stands once they are in. The inventory and the data export are taken from that commit. *(As reviewed under DF1, #443; the owner's rulings, 2026-12-25:)*
+  - PS12 landed as plumbing. #398's strength check is not built, and #398 stays open.
+  - PS8 landed with the gates it moves parked, recorded in the play-styles design.
+  - `very-hard-368` stays as the record and is not merged. #368 was split on 2026-12-15: its fixes for 12/17 are already on `main`, and the 15/24 retune is PS13's (#399).
+  - `wip/277` is parked as a patch file with a note in `docs/planning/parked/`, with nothing wired in.
 - **Licence.** sf1-port gets an MIT licence file, added in phase 1 with the copied source. It covers the project's own code. `LICENSE-ymfm` stays beside the chip code, and the vendored screen-look shaders keep their own terms (mostly GPL v2 or later), which the notices must say.
 
 ## Left to the builder

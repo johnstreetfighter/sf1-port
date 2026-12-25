@@ -1,0 +1,1385 @@
+From f6fddc4f3540e4201457bca0bc181647a5eca5a2 Mon Sep 17 00:00:00 2001
+From: the owner
+Date: Sat, 12 Dec 2026 18:13:45 -0500
+Subject: [PATCH] WIP #277: stronger Fair CPU edits left uncommitted by a
+ closed session (parked, unreviewed, untested)
+
+---
+ crates/sf-engine/src/fair_cpu.rs           | 1055 +++++++++++++++++++-
+ crates/sf-engine/src/fair_cpu/game.rs      |    2 +-
+ crates/sf-engine/src/fair_cpu/game/sf1.rs  |   44 +-
+ crates/sf-engine/tests/stronger_cpu_sf1.rs |   71 +-
+ 4 files changed, 1149 insertions(+), 23 deletions(-)
+
+diff --git a/crates/sf-engine/src/fair_cpu.rs b/crates/sf-engine/src/fair_cpu.rs
+index 18d0ca8..0336bea 100644
+--- a/crates/sf-engine/src/fair_cpu.rs
++++ b/crates/sf-engine/src/fair_cpu.rs
+@@ -1708,6 +1708,35 @@ impl FairCpu {
+         self.stronger(ctx)
+     }
+ 
++    /// The native stream has ended, although its last ground normal's id
++    /// may remain until its next move. Keep the observed posture and geometry.
++    fn ground_normal_at_rest(mut body: Body) -> Body {
++        if body.present && !body.active && (0x0d..=0x18).contains(&body.move_id) {
++            match body.state {
++                0x02 => body.move_id = 1,
++                0x04 => body.move_id = 5,
++                _ => {}
++            }
++        }
++        body
++    }
++
++    /// Interpret only the completed frame just observed. The opponent's
++    /// interpretation still reaches a decision through its usual delay.
++    fn adapt_ground_normal_ends(&mut self, step: u32, ctx: &Context) {
++        if !self.stronger(ctx) || !ctx.baseline_rules() { return; }
++        let Some(frame) = step.checked_sub(1).filter(|&frame| frame != 0) else { return; };
++        let seen = &mut self.seen[frame as usize % RING];
++        if seen.frame != frame || !seen.fighting { return; }
++        seen.me = Self::ground_normal_at_rest(seen.me);
++        // Own baseline play does not imply a baseline opponent. Unknown
++        // opponents keep their raw identity, as do all later-era styles.
++        if ctx.foe.is_some_and(|(_, (revision, _))| matches!(revision.family(),
++            crate::era::EraFamily::Sf1987 | crate::era::EraFamily::Sf1Plus)) {
++            seen.foe = Self::ground_normal_at_rest(seen.foe);
++        }
++    }
++
+     /// Record what frame `p.frame` showed.
+     pub fn observe(&mut self, p: Percept) {
+         self.seen[p.frame as usize % RING] = p;
+@@ -1772,6 +1801,7 @@ impl FairCpu {
+         } else {
+             ctx
+         };
++        self.adapt_ground_normal_ends(step, ctx);
+         let delay = ctx.level.reaction();
+         let view = step.checked_sub(delay).and_then(|f| self.shown(f, step, ctx.level, stronger));
+         let pad = match view {
+@@ -2092,6 +2122,10 @@ impl FairCpu {
+             let foe_started = view.foe.attacking() && (!before.foe.attacking() || before.foe.move_id != view.foe.move_id);
+             if stronger && !answered && (in_plan || self.game.is_some()) && self.plan.press_to_come() && foe_started {
+                 self.plan = Plan::guard(view.foe.low_attack(), 0);
++                // Its canceled input has no future onset left to wait for.
++                if ctx.baseline_rules() {
++                    self.settle = 0;
++                }
+                 self.end_game_plan();
+             }
+         }
+@@ -2433,7 +2467,33 @@ impl FairCpu {
+                 }
+                 let worked = self.plan_worked.get(index).copied().unwrap_or(0);
+                 let repeat = game::repeat_score(ctx.level, worked, usize::from(self.last_plan) == index + 1);
+-                let score = plan.score + corner + habit + repeat + self.rng.below(12) as i32;
++                let repeat = if self.stronger(ctx)
++                    && ctx.family == Some(crate::era::EraFamily::Sf1987)
++                    && worked == 0 && usize::from(self.last_plan) == index + 1 {
++                    match (ctx.kit.fighter, ctx.level) {
++                        (Some(TournamentFighter::Joe), Level::Hard | Level::VeryHard)
++                        | (Some(TournamentFighter::Gen), Level::Hard) => -32,
++                        _ => repeat,
++                    }
++                } else {
++                    repeat
++                };
++                // Keep close normals and routes competitive with these advances.
++                let base_score = if self.stronger(ctx)
++                    && ((ctx.kit.fighter == Some(TournamentFighter::Lee)
++                        && ctx.family == Some(crate::era::EraFamily::Sf1987)
++                        && matches!(ctx.level, Level::Hard | Level::VeryHard))
++                        || (ctx.kit.fighter == Some(TournamentFighter::Gen)
++                            && ctx.family == Some(crate::era::EraFamily::Sf1Plus)
++                            && ctx.level == Level::Hard))
++                    && plan.situation == Situation::NeutralClose
++                    && matches!(plan.steps.first().map(|step| step.act),
++                        Some(game::Act::Do(Choice::Special(Role::Advance)))) {
++                    60
++                } else {
++                    plan.score
++                };
++                let score = base_score + corner + habit + repeat + self.rng.below(12) as i32;
+                 if best.is_none_or(|(_, top)| score > top) {
+                     best = Some((index as u8, score));
+                 }
+@@ -2447,6 +2507,11 @@ impl FairCpu {
+         // `#207`): a fighter whose game is its specials leaves more to its
+         // single choices.
+         let rate = game::plan_rate(ctx.kit.fighter, ctx.family);
++        // Classic Gen leaves more neutral choices to his ordinary attacks.
++        let rate = if self.stronger(ctx)
++            && ctx.kit.fighter == Some(TournamentFighter::Gen)
++            && ctx.family == Some(crate::era::EraFamily::Sf1987)
++            && ctx.level == Level::Hard { 10 } else { rate };
+         if rate < 100 && !self.rng.chance(rate) {
+             return false;
+         }
+@@ -3062,14 +3127,7 @@ impl FairCpu {
+         if !view.me.attacking() {
+             // Over (or never seen to start): fold what this attack reached
+             // into what the CPU knows, and the next attack is another's.
+-            if from.is_some() && best > 0 {
+-                let (c, known) = (usize::from(crouch), &mut self.reach[usize::from(crouch)][b]);
+-                // The first sighting replaces the starting guess, longer or
+-                // shorter; later ones move the estimate halfway, so one odd
+-                // reading neither sticks nor is ignored.
+-                *known = if self.reach_seen[c][b] { (*known + best) / 2 } else { best };
+-                self.reach_seen[c][b] = true;
+-            }
++            self.fold_normal(Normal { crouch, button: b, pressed, from, best });
+             if from.is_some() || view.frame > pressed + 8 {
+                 self.last_normal = None;
+             }
+@@ -3097,6 +3155,20 @@ impl FairCpu {
+         self.last_normal = Some(Normal { crouch, button: b, pressed, from: Some(from), best });
+     }
+ 
++    /// Keep a positive observed sample, including a partial sample when a
++    /// ready baseline Normal replaces its tracker before the delayed end.
++    fn fold_normal(&mut self, normal: Normal) {
++        let Normal { crouch, button: b, from, best, .. } = normal;
++        if from.is_some() && best > 0 {
++            let (c, known) = (usize::from(crouch), &mut self.reach[usize::from(crouch)][b]);
++            // The first sighting replaces the starting guess, longer or
++            // shorter; later ones move the estimate halfway, so one odd
++            // reading neither sticks nor is ignored.
++            *known = if self.reach_seen[c][b] { (*known + best) / 2 } else { best };
++            self.reach_seen[c][b] = true;
++        }
++    }
++
+     /// Learn how far the CPU's projectile goes: the farthest each of its
+     /// shots is seen from its fighter, folded in as a normal's reach is
+     /// when the shot is gone. A shot that leaves the screen reads as far.
+@@ -3345,6 +3417,11 @@ impl FairCpu {
+         } else {
+             (view.me, true)
+         };
++        // Its delayed reaction pose may differ from its recovered body.
++        // Keep the foe delayed, and preserve non-hit movement/guard geometry.
++        let post_hit = stronger && ctx.baseline_rules() && view.me.reacting()
++            && (punish_me.free() || punish_me.guarding());
++        let punish_gap = if post_hit { self.felt(step, view).gap() } else { view.gap() };
+         // A move that missed: its attack box has gone and it is recovering,
+         // within reach of a heavy normal.
+         // Not a move the CPU guarded: one hit a move, so a guarded move's box
+@@ -3357,6 +3434,8 @@ impl FairCpu {
+             && self.judged.situation == Situation::OpponentWhiffed
+             && punish_unlocked && (punish_me.free() || punish_me.guarding())
+             && self.rng.chance(level.quality());
++        let guarding_a_whiff = ctx.baseline_rules() && whiff_seen && !foe.jumping()
++            && (view.me.guarding() || before.me.guarding());
+         // A whiffed attack still in the air is punished as it lands: as the
+         // CPU sees it fall, it starts the route so its opener meets him on
+         // the ground. Rising, or with the ground unknown, it waits.
+@@ -3377,28 +3456,31 @@ impl FairCpu {
+         // (SC20, `#212`; Ryu keeps its established decisions), and the
+         // baseline styles (SC21, `#213`):
+         // his ground attack it has guarded, now recovering in reach, is
+-        // its turn. Out of its own
++        // its turn. A baseline fighter guarding a known whiff has the
++        // same jab fallback when no route is usable. Out of its own
+         // blockstun it takes a punish route, or a crouching light punch,
+         // rather than guarding on while he presses again.
+         if stronger
+             && (ctx.baseline_rules() || matches!(ctx.family, Some(crate::era::EraFamily::Sf2 | crate::era::EraFamily::SfZ | crate::era::EraFamily::Sf3 | crate::era::EraFamily::Sf4 | crate::era::EraFamily::Sf5)) || ctx.sf6_cast())
+-            && self.judge.recovering_after_meeting(view)
++            && (self.judge.recovering_after_meeting(view) || guarding_a_whiff)
+             && !ctx.own_blockstun
+             && punish_unlocked && (punish_me.free() || punish_me.guarding())
+-            && view.gap() <= self.longest_reach() + 2 * i16::from(game::PUNISH_WALK)
++            && punish_gap <= self.longest_reach() + 2 * i16::from(game::PUNISH_WALK)
+             && self.settled(step, view, stronger)
+-            && self.rng.chance(level.quality())
++            && (guarding_a_whiff || self.rng.chance(level.quality()))
+         {
+             use crate::route_book::Reach;
+             let felt = self.felt(step, view);
+             if self.take_route(ctx, felt, &[Reach::Punish, Reach::Ground], game::PUNISH_WALK) {
+                 return Some(Plan::default());
+             }
+-            if view.gap() <= self.reach[1][0] + 6 {
++            if punish_gap <= self.reach[1][0] + 6 {
+                 return Some(self.plan_for(Choice::Normal { crouch: true, button: 0 }, step, view, ctx, true));
+             }
+         }
+-        if whiffed && punish_unlocked && punish_me.free() && self.settled(step, view, stronger) {
++        // After a shown reaction, keep to the recovery path above; the
++        // legacy short-command branches still use delayed own range.
++        if whiffed && !post_hit && punish_unlocked && punish_me.free() && self.settled(step, view, stronger) {
+             let reach = self.reach[0][2].max(self.reach[0][5]) + 6;
+             if view.gap() <= reach && self.rng.chance(level.quality()) {
+                 let cancel_role = if ctx.kit.cancels_with(Role::AntiAir) {
+@@ -3528,6 +3610,17 @@ impl FairCpu {
+                 None
+             };
+             if let Some(role) = role {
++                let specials = if stronger
++                    && ctx.family == Some(crate::era::EraFamily::Sf1Plus)
++                    && level != Level::Easy {
++                    match ctx.kit.fighter {
++                        Some(TournamentFighter::Geki) => 50,
++                        Some(TournamentFighter::Lee) if level != Level::VeryHard => 30,
++                        _ => specials,
++                    }
++                } else {
++                    specials
++                };
+                 for (crouch, button, bonus) in [(true, 3, 14), (false, 0, 12), (false, 1, 10)] {
+                     if gap <= self.reach[usize::from(crouch)][button] + 6 {
+                         options.push((
+@@ -3610,6 +3703,11 @@ impl FairCpu {
+             Choice::Normal { crouch, button: b } => {
+                 let stick = if crouch { DOWN } else { 0 };
+                 let press = stick | button(b);
++                if self.stronger(ctx) && ctx.baseline_rules() && self.ready(step, view, true) {
++                    if let Some(previous) = self.last_normal {
++                        self.fold_normal(previous);
++                    }
++                }
+                 self.last_normal = Some(Normal { crouch, button: b, pressed: step + 1, from: None, best: 0 });
+                 self.settle = settle_after(3);
+                 // Native baseline normals begin on release. A one-frame
+@@ -3652,7 +3750,14 @@ impl FairCpu {
+                 let norm_stick = if crouch { DOWN } else { 0 };
+                 pads.push(norm_stick);
+                 pads.push(norm_stick | button(norm_btn));
+-                let facing_right = !view.me.facing_left;
++                // Its own current facing is felt; the opponent and execution
++                // pressure still come from the delayed view, as for a special.
++                let facing_left = if self.stronger(ctx) && ctx.baseline_rules() {
++                    self.felt(step, view).me.facing_left
++                } else {
++                    view.me.facing_left
++                };
++                let facing_right = !facing_left;
+                 let pressure = view.me.health < view.foe.health || view.dist() < 60;
+                 let clean = level.clean(pressure);
+                 let ok = self.rng.chance(clean);
+@@ -3942,6 +4047,60 @@ mod tests {
+         Percept { frame: 88, fighting: true, me: body(300), foe: body(310 + gap), ..Default::default() }
+     }
+ 
++    #[test]
++    fn issue277_birdie_vh_far_lp_selects_walks_and_emits_its_real_opener() {
++        let context = sc21_own_advance_context(TournamentFighter::Birdie,
++            crate::era::Revision::Arcade1987, true, true, false).for_stronger();
++        let mut lp = 0;
++        let mut horn = 0;
++        for left in [false, true] {
++            for gap in [78, 99, 100] {
++                for seed in 1..=32 {
++                    let me = Body { facing_left: left, ..body(300) };
++                    let foe = Body { facing_left: !left,
++                        ..body(if left { 290 - gap } else { 310 + gap }) };
++                    let view = Percept { frame: 88, fighting: true, me, foe, ..Default::default() };
++                    assert_eq!(view.gap(), gap);
++                    let mut cpu = FairCpu::seeded(seed);
++                    cpu.fighter = context.kit.fighter;
++                    cpu.observe(view);
++                    cpu.observe(Percept { frame: 99, ..view });
++                    cpu.last_view = view;
++                    cpu.judged = cpu.judge.judge(view, None, cpu.longest_reach());
++                    assert_eq!(cpu.judged.situation, Situation::NeutralFar);
++                    if !cpu.start_game_plan(100, view, &context) { continue; }
++                    if gap == 100 {
++                        assert_eq!(cpu.game.unwrap().plan, 12, "Horn's original band stays intact");
++                        horn += 1;
++                        continue;
++                    }
++                    assert_eq!(cpu.game.unwrap().plan, 13, "the appended normal wins only below100");
++                    let walk = cpu.follow_game_plan(100, view, &context).unwrap();
++                    assert_eq!(walk.kind, PlanKind::Walk);
++                    let forward = if left { LEFT } else { RIGHT };
++                    assert!(walk.pads[..usize::from(walk.len)].iter().all(|pad| *pad == forward));
++                    // Only own position becomes near; the opponent remains the same delayed body.
++                    let own_x = if left { view.foe.hurt.1 + 40 } else { view.foe.hurt.0 - 40 };
++                    let own = Body { facing_left: left, ..body(own_x) };
++                    cpu.observe(Percept { frame: 101, me: own, ..view });
++                    assert_eq!(cpu.felt(102, view).gap(), 40);
++                    let mut reference = cpu;
++                    let expected = reference.plan_for(Choice::Normal { crouch: false, button: 0 },
++                        102, view, &context, false);
++                    let actual = cpu.follow_game_plan(102, view, &context).unwrap();
++                    assert_eq!(actual, expected, "real standing-LP generator after Reach");
++                    assert_eq!(&actual.pads[..usize::from(actual.len)], &[0, button(0), 0, 0]);
++                    assert_eq!(cpu.last_normal, reference.last_normal);
++                    assert_eq!(cpu.settle, reference.settle);
++                    assert_eq!(cpu.rng.0, reference.rng.0);
++                    assert_eq!(cpu.game.unwrap().step, 1);
++                    lp += 1;
++                }
++            }
++        }
++        assert!(lp > 0 && horn > 0, "both actual selection populations must execute");
++    }
++
+     #[test]
+     fn sc21_baseline_advance_kit_contains_only_its_actual_native_registry_specials() {
+         use crate::moves::Dir::{Down, DownBack, DownForward, Forward};
+@@ -8584,4 +8743,868 @@ mod tests {
+         }
+     }
+ 
++    // The real Birdie motion owns a future settle clock before its first button.
++    fn issue277_pending_advance(context: &Context, forced: bool) -> (FairCpu, Percept) {
++        let quiet = Percept { frame: 88, fighting: true, me: body(300), foe: body(370), ..Default::default() };
++        let mut cpu = FairCpu::seeded(17).force_stronger(forced);
++        cpu.fighter = context.kit.fighter;
++        for frame in 1..=100 { cpu.observe(Percept { frame, ..quiet }); }
++        let (index, entry) = game::plans(context.kit.fighter, context.family).iter().enumerate()
++            .find(|(_, plan)| plan.situation == Situation::NeutralClose && sc21_is_own_advance_plan(plan)).unwrap();
++        let at = entry.steps.iter().position(|step| step.act == game::Act::Do(Choice::Special(Role::Advance))).unwrap();
++        cpu.game = Some(game::Running { plan: index as u8, step: at as u8, acted: false, pressed: 0, began: 100, hit: false });
++        cpu.plan = cpu.follow_game_plan(100, quiet, context).expect("the actual native role generates its motion");
++        assert!(cpu.plan.pads[..usize::from(cpu.plan.len)].iter().position(|pad| pad & BUTTONS != 0).unwrap() > 1);
++        cpu.next_pad(100, quiet, context);
++        assert!(cpu.plan.press_to_come());
++        assert!(cpu.settle > 108, "the real unpressed command has a later settle deadline");
++        (cpu, quiet)
++    }
++
++    #[test]
++    fn issue277_cancelled_unpressed_action_does_not_delay_the_decision_after_guard() {
++        use crate::era::Revision::{Arcade1987, Sf1Plus};
++        for revision in [Arcade1987, Sf1Plus] {
++            for (configured, forced) in [(true, false), (false, true)] {
++                let context = sc21_own_advance_context(TournamentFighter::Birdie, revision, configured, true, false).for_stronger();
++                let (mut cpu, quiet) = issue277_pending_advance(&context, forced);
++                let attack = Percept { frame: 89, foe: Body { move_id: 0x0d, state: 0xc2, ..quiet.foe }, ..quiet };
++                let rng = cpu.rng.0;
++                cpu.decide(101, attack, Some(quiet), &context);
++                assert!(matches!(cpu.plan.kind, PlanKind::Guard { min: 0, clear: 0, held: 1, .. }));
++                assert!(cpu.game.is_none() && !cpu.plan.press_to_come());
++                assert_eq!(cpu.rng.0, rng, "forced cancellation itself draws no new randomness");
++                cpu.next_pad(102, Percept { frame: 90, ..attack }, &context);
++                assert!(matches!(cpu.plan.kind, PlanKind::Guard { clear: 0, held: 2, .. }), "the sensed attack still keeps guard");
++                for step in 103..=107 {
++                    let seen = Percept { frame: step - 12, ..quiet };
++                    cpu.observe(Percept { frame: step - 1, ..quiet });
++                    cpu.next_pad(step, seen, &context);
++                    if step < 107 { assert!(matches!(cpu.plan.kind, PlanKind::Guard { .. }), "keep all five clear frames"); }
++                }
++                assert!(cpu.plan.done(), "the real guard releases normally, before the canceled clock");
++                cpu.observe(Percept { frame: 107, ..quiet });
++                let view = Percept { frame: 96, ..quiet };
++                assert!(cpu.ready(108, view, true), "a canceled, never-pressed action must not lock the next free decision");
++                let mut settled = cpu;
++                settled.settle = 0;
++                assert_eq!(cpu.decide(108, view, Some(Percept { frame: 95, ..quiet }), &context), settled.decide(108, view, Some(Percept { frame: 95, ..quiet }), &context));
++                assert_eq!(sc21_guard_facing_hash(&cpu), sc21_guard_facing_hash(&settled), "full decision, pads and RNG match the already-settled state");
++            }
++        }
++    }
++
++    #[test]
++    fn issue277_already_pressed_action_keeps_its_real_settle_clock() {
++        for revision in [crate::era::Revision::Arcade1987, crate::era::Revision::Sf1Plus] {
++            let context = sc21_own_advance_context(TournamentFighter::Birdie, revision, true, true, false).for_stronger();
++            let (mut cpu, quiet) = issue277_pending_advance(&context, false);
++            let deadline = cpu.settle;
++            let mut step = 101;
++            while cpu.plan.press_to_come() { cpu.next_pad(step, quiet, &context); step += 1; }
++            assert!(cpu.plan.pads[..usize::from(cpu.plan.at)].iter().any(|pad| pad & BUTTONS != 0));
++            cpu.observe(Percept { frame: step - 1, ..quiet });
++            let attack = Percept { frame: 89, foe: Body { move_id: 0x0d, state: 0xc2, ..quiet.foe }, ..quiet };
++            cpu.decide(step, attack, Some(quiet), &context);
++            assert_eq!(cpu.plan.kind, PlanKind::Act, "the forced-guard rule never discards an already emitted button");
++            assert_eq!(cpu.settle, deadline, "a begun action still owns its recovery clock");
++        }
++    }
++
++    #[test]
++    fn issue277_cancelled_clock_change_preserves_off_and_later_full_state() {
++        use crate::era::{EraFamily, Revision};
++        let base = sc21_own_advance_context(TournamentFighter::Birdie, Revision::Arcade1987, true, true, false).for_stronger();
++        for family in [Some(EraFamily::Sf1987), Some(EraFamily::Sf1Plus), Some(EraFamily::Sf2), Some(EraFamily::Sf6)] {
++            let enabled = matches!(family, Some(EraFamily::Sf2 | EraFamily::Sf6));
++            let context = Context { family, stronger: enabled, baseline: None, ..base };
++            let legacy = Context { family: None, style: None, ..context };
++            let (mut cpu, quiet) = issue277_pending_advance(&base, false);
++            let mut reference = cpu;
++            let deadline = cpu.settle;
++            let attack = Percept { frame: 89, foe: Body { move_id: 0x0d, state: 0xc2, ..quiet.foe }, ..quiet };
++            assert_eq!(cpu.decide(101, attack, Some(quiet), &context), reference.decide(101, attack, Some(quiet), &legacy));
++            assert_eq!(cpu.settle, deadline, "OFF/later keep the old clock even when a guard takes over");
++            assert_eq!(sc21_guard_facing_hash(&cpu), sc21_guard_facing_hash(&reference), "legacy full state, including RNG, remains exact");
++            assert_eq!(matches!(cpu.plan.kind, PlanKind::Guard { .. }), enabled);
++        }
++    }
++
++    fn issue277_guarded_whiff_fixture(seed: u64, shown: bool, active: bool, met: bool) -> (FairCpu, Percept, Percept) {
++        let mut cpu = FairCpu::seeded(seed);
++        let mut previous = None;
++        for frame in 84..=88 {
++            let me = Body { move_id: 4, state: 0x22, ..body(200) };
++            let foe = if frame < 85 { body(242) } else {
++                Body { move_id: 0x0d, state: 0xc2, active: (shown && frame == 86) || (active && frame == 88), front: if met { 200 } else { 220 }, ..body(242) }
++            };
++            let view = Percept { frame, fighting: true, me, foe, ..Default::default() };
++            cpu.judged = cpu.judge.judge(view, previous, 66);
++            cpu.observe(view); previous = Some(view);
++        }
++        let (view, before) = (cpu.seen(88).unwrap(), cpu.seen(87).unwrap());
++        cpu.observe(Percept { frame: 99, foe: body(500), ..view }); // Younger foe must not replace delayed recovery.
++        cpu.plan = Plan::of(PlanKind::Walk, &[LEFT; 8]);
++        cpu.settle = 95;
++        (cpu, view, before)
++    }
++
++    fn issue277_bookless_context(fighter: TournamentFighter, revision: crate::era::Revision) -> Context {
++        let mut context = sc21_guard_context(revision, true, false, false);
++        context.kit = Kit::of(fighter, RulesetPreset::DefinitiveOverhaul, None);
++        context
++    }
++
++    #[test]
++    fn issue277_known_ground_whiff_while_guarding_has_a_legal_bookless_jab() {
++        use crate::era::Revision::{Arcade1987, Sf1Plus};
++        for (fighter, revision) in [(TournamentFighter::Lee, Arcade1987), (TournamentFighter::Geki, Sf1Plus)] {
++            for forced in [false, true] {
++                let mut context = issue277_bookless_context(fighter, revision); context.stronger = !forced;
++                let mut normals = 0;
++                for seed in 1..=32 {
++                    let (mut cpu, view, before) = issue277_guarded_whiff_fixture(seed, true, false, false);
++                    cpu = cpu.force_stronger(forced); cpu.fighter = Some(fighter);
++                    assert_eq!(cpu.judged.situation, Situation::OpponentWhiffed);
++                    assert!(!cpu.judge.coming(view) && !cpu.judge.recovering_after_meeting(view));
++                    let mut route_probe = cpu;
++                    assert!(!route_probe.take_route(&context, cpu.felt(100, view), &[crate::route_book::Reach::Punish, crate::route_book::Reach::Ground], game::PUNISH_WALK));
++                    assert_eq!(route_probe, cpu, "the actual book/rules/stance offer no usable route or route RNG draw");
++                    let mut reference = cpu;
++                    let expected = reference.rng.chance(context.level.quality()).then(|| reference.plan_for(Choice::Normal { crouch: true, button: 0 }, 100, view, &context, true));
++                    let answer = cpu.react(100, view, before, &context);
++                    assert_eq!(answer, expected, "known guarded ground recovery must reach the same single-quality-roll cLP fallback");
++                    assert_eq!(cpu, reference, "same generated pads, settle, normal cache and complete RNG state");
++                    if let Some(plan) = answer {
++                        assert_eq!(plan.kind, PlanKind::Act);
++                        assert!(plan.pads[..usize::from(plan.len)].iter().any(|pad| pad & BUTTONS == button(0)));
++                        assert!(cpu.route.is_none() && cpu.last_normal.is_some_and(|normal| normal.crouch && normal.button == 0));
++                        normals += 1;
++                    }
++                }
++                assert!(normals > 0, "the fixed seed cohort must actually generate a legal normal");
++            }
++        }
++    }
++
++    #[test]
++    fn issue277_guarded_whiff_keeps_live_unknown_locked_air_and_met_controls() {
++        let context = issue277_bookless_context(TournamentFighter::Lee, crate::era::Revision::Arcade1987);
++        for (shown, active, locked) in [(true, true, false), (false, false, false), (true, false, true)] {
++            let (mut cpu, view, before) = issue277_guarded_whiff_fixture(17, shown, active, false);
++            let control = cpu;
++            assert!(cpu.react(100, view, before, &Context { own_blockstun: locked, ..context }).is_none());
++            assert_eq!(cpu, control, "live attack, unseen box and actual blockstun remain unpunished without new RNG");
++        }
++        let (mut cpu, view, before) = issue277_guarded_whiff_fixture(17, true, false, false);
++        let rising = Percept { foe: Body { state: 0xc3, y: 164, ..view.foe }, ..view };
++        assert!(cpu.react(100, rising, before, &context).is_none(), "ground fallback must not answer an airborne recovery");
++        let mut met_normals = 0;
++        for seed in 1..=32 {
++            let (mut cpu, view, before) = issue277_guarded_whiff_fixture(seed, true, false, true);
++            assert!(cpu.judge.recovering_after_meeting(view));
++            let mut reference = cpu;
++            let expected = reference.rng.chance(context.level.quality()).then(|| reference.plan_for(Choice::Normal { crouch: true, button: 0 }, 100, view, &context, true));
++            let answer = cpu.react(100, view, before, &context);
++            assert_eq!(answer, expected); assert_eq!(cpu, reference, "existing met-recovery still rolls quality exactly once");
++            met_normals += usize::from(answer.is_some());
++        }
++        assert!(met_normals > 0);
++    }
++
++    #[test]
++    fn issue277_guarded_whiff_fallback_keeps_off_and_later_state_and_rng() {
++        for family in [Some(crate::era::EraFamily::Sf1987), Some(crate::era::EraFamily::Sf1Plus), Some(crate::era::EraFamily::Sf2), Some(crate::era::EraFamily::Sf6)] {
++            let enabled = matches!(family, Some(crate::era::EraFamily::Sf2 | crate::era::EraFamily::Sf6));
++            let base = issue277_bookless_context(TournamentFighter::Geki, crate::era::Revision::Sf1Plus);
++            let context = Context { family, stronger: enabled, baseline: None, ..base };
++            let legacy = Context { family: None, style: None, ..context };
++            for seed in 1..=32 {
++                let (mut cpu, view, before) = issue277_guarded_whiff_fixture(seed, true, false, false);
++                cpu.fighter = Some(TournamentFighter::Geki); let mut reference = cpu;
++                assert_eq!(cpu.react(100, view, before, &context), reference.react(100, view, before, &legacy));
++                assert!(cpu.last_normal.is_none() && cpu.route.is_none());
++                assert_eq!(cpu, reference, "unchanged legacy guard response and full RNG state");
++            }
++        }
++    }
++
++
++    // Generator-only heading regression: Arcade1987 still forbids choosing
++    // Cancel. The common generator must not borrow a newer opponent/position.
++    fn issue277_cancel_facing_context(revision: crate::era::Revision, configured: bool) -> Context {
++        let mut context = Context::new(Level::Normal,
++            Kit::of(TournamentFighter::Geki, RulesetPreset::DefinitiveOverhaul, Some(RYU_SLOTS)),
++            &CoreToggles::definitive())
++            .with_baseline(crate::era::StylePick::for_revision(revision, crate::era::Loadout::Standard), false);
++        context.stronger = configured;
++        context.for_stronger()
++    }
++
++    fn issue277_cancel_facing_fixture(context: &Context, forced: bool, left: bool, pressure: bool, seed: u64) -> (FairCpu, Percept, Percept) {
++        let (mut cpu, mut delayed, mut latest) = sc21_special_facing_fixture(context, forced, left, pressure, seed);
++        delayed.foe = Body { facing_left: !left, ..body(300 + if left { -64 } else { 64 }) };
++        cpu.last_view = delayed;
++        for frame in 1..=98 { cpu.observe(Percept { frame, ..delayed }); }
++        latest.shot = true;
++        latest.shot_x = 300;
++        latest.my_shot = true;
++        assert_eq!(delayed.dist(), 64, "health alone distinguishes the two execution-pressure cases");
++        assert_eq!(delayed.gap(), 54);
++        assert!(delayed.gap() <= cpu.reach[0][1] - 8, "the standing MP cancel has ZERO initial walk");
++        assert_eq!(context.kit.projectile.map(|entry| entry.name), Some("SHURIKEN"));
++        assert!(context.kit.cancels_with(Role::Projectile));
++        (cpu, delayed, latest)
++    }
++
++    fn issue277_cancel_facing_reference(base: FairCpu, delayed: Percept, latest: Option<Percept>, context: &Context, own_left: bool) -> FairCpu {
++        let (mut actual, mut expected) = (base, base);
++        if let Some(latest) = latest { actual.observe(latest); }
++        let corrected = Percept { me: Body { facing_left: own_left, ..delayed.me }, ..delayed };
++        let choice = Choice::Cancel { crouch: false, button: 1, role: Role::Projectile };
++        expected.plan = expected.plan_for(choice, 100, corrected, context, false);
++        actual.plan = actual.plan_for(choice, 100, delayed, context, false);
++        assert_eq!(expected.plan.kind, PlanKind::Act);
++        assert_eq!(expected.plan.len, 22, "no latest position/foe may create an approach prefix");
++        assert_eq!(&expected.plan.pads[..2], &[0, button(1)], "the actual MP tap precedes the motion");
++        assert_eq!(&expected.plan.pads[2..6], &[DOWN, DOWN, DOWN | if own_left { LEFT } else { RIGHT }, DOWN | if own_left { LEFT } else { RIGHT }]);
++        assert_eq!(actual.plan, expected.plan, "only current own facing changes: exact normal, clean/slipped motion, strength and tail pads");
++        assert_eq!(actual.rng, expected.rng, "no extra randomness for own facing");
++        if let Some(latest) = latest { expected.observe(latest); }
++        assert_eq!(actual, expected, "history-normalized entire CPU, settle, last_normal and RNG are exact");
++        assert_eq!(sc21_special_facing_hash(&actual), sc21_special_facing_hash(&expected));
++        actual
++    }
++
++    #[test]
++    fn issue277_baseline_cancel_motion_feels_only_current_own_facing() {
++        use crate::era::Revision::{Arcade1987, Sf1Plus};
++        let mut paths = [false; 4]; // slipped, clean light, clean medium, clean heavy
++        for revision in [Arcade1987, Sf1Plus] {
++            for (configured, forced) in [(true, false), (false, true)] {
++                let context = issue277_cancel_facing_context(revision, configured);
++                for left in [false, true] {
++                    for pressure in [false, true] {
++                        for seed in 1..=64 {
++                            let (base, delayed, latest) = issue277_cancel_facing_fixture(&context, forced, left, pressure, seed);
++                            assert_ne!(delayed.me.facing_left, latest.me.facing_left);
++                            assert_ne!(delayed.foe, latest.foe, "younger opponent pose/position/health are poisoned");
++                            let cpu = issue277_cancel_facing_reference(base, delayed, Some(latest), &context, latest.me.facing_left);
++                            let tail = &cpu.plan.pads[6..usize::from(cpu.plan.len)];
++                            let path = tail.iter().find(|&&pad| pad & BUTTONS != 0)
++                                .map_or(0, |&pad| 1 + (pad >> 4).trailing_zeros() as usize);
++                            paths[path] = true;
++                        }
++                    }
++                }
++            }
++        }
++        assert!(paths.into_iter().all(|covered| covered), "fixed seeds cover slip and all three clean strengths");
++    }
++
++    #[test]
++    fn issue277_cancel_matching_or_missing_own_cache_keeps_exact_motion() {
++        for revision in [crate::era::Revision::Arcade1987, crate::era::Revision::Sf1Plus] {
++            for (configured, forced) in [(true, false), (false, true)] {
++                let context = issue277_cancel_facing_context(revision, configured);
++                for left in [false, true] {
++                    for seed in 1..=16 {
++                        let (base, delayed, mut latest) = issue277_cancel_facing_fixture(&context, forced, left, false, seed);
++                        issue277_cancel_facing_reference(base, delayed, None, &context, delayed.me.facing_left);
++                        latest.me.facing_left = delayed.me.facing_left;
++                        issue277_cancel_facing_reference(base, delayed, Some(latest), &context, delayed.me.facing_left);
++                    }
++                }
++            }
++        }
++    }
++
++    #[test]
++    fn issue277_cancel_facing_keeps_off_and_later_policy_families_exact() {
++        use crate::era::EraFamily::{Sf2, SfZ, Sf3, Sf4, Sf5, Sf6};
++        for revision in [crate::era::Revision::Arcade1987, crate::era::Revision::Sf1Plus] {
++            let off = issue277_cancel_facing_context(revision, false);
++            // Keep the same real native Tracker kit so every family control
++            // exercises a motion, not an unavailable later-era Cancel entry.
++            let later = [Sf2, SfZ, Sf3, Sf4, Sf5, Sf6].map(|family| Context { family: Some(family), baseline: None, ..off });
++            for (context, forced) in std::iter::once((off, false)).chain(later.into_iter().flat_map(|context| [
++                (Context { stronger: true, ..context }, false), (context, true),
++            ])) {
++                for left in [false, true] {
++                    for pressure in [false, true] {
++                        for seed in 1..=16 {
++                            let (base, delayed, latest) = issue277_cancel_facing_fixture(&context, forced, left, pressure, seed);
++                            issue277_cancel_facing_reference(base, delayed, Some(latest), &context, delayed.me.facing_left);
++                        }
++                    }
++                }
++            }
++        }
++    }
++
++}
++
++#[cfg(test)]
++mod issue277_pending_normal_tests {
++    use super::*;
++    use crate::era::{EraFamily, Loadout, Revision, StylePick};
++
++    fn body(x: i16) -> Body {
++        Body { present: true, x, y: 184, move_id: 1, state: 0x12,
++            front: x, hurt: (x - 8, x + 8), health: 48, ..Body::default() }
++    }
++    fn context(revision: Revision, configured: bool) -> Context {
++        let mut context = Context::new(Level::Normal,
++            Kit::of(TournamentFighter::Geki, RulesetPreset::DefinitiveOverhaul, None),
++            &CoreToggles::definitive())
++            .with_baseline(StylePick::for_revision(revision, Loadout::Standard), false);
++        context.stronger = configured;
++        context.for_stronger()
++    }
++    // Minimized chronological pattern: delayed own A still attacks, while
++    // the prior completed own body is already free. The positive sample is
++    // stored data; no current attack box or younger opponent is used.
++    fn fixture(ctx: &Context, forced: bool, known: i16, seen: bool) -> (FairCpu, Percept) {
++        let view = Percept { frame: 81, fighting: true,
++            me: Body { x: 160, move_id: 0x11, state: 0xc4, active: true, front: 204, ..body(160) },
++            foe: body(300), ..Percept::default() };
++        let mut cpu = FairCpu::seeded(17).force_stronger(forced);
++        cpu.fighter = ctx.kit.fighter;
++        cpu.last_view = view;
++        cpu.last_normal = Some(Normal { crouch: true, button: 0, pressed: 60, from: Some(128), best: 76 });
++        cpu.reach[1][0] = known;
++        cpu.reach_seen[1][0] = seen;
++        cpu.observe(Percept { frame: 99, me: body(128),
++            // An adversarial younger foe is irrelevant to own readiness.
++            foe: Body { move_id: 0x35, active: true, front: -200, ..body(500) }, ..view });
++        (cpu, view)
++    }
++    fn finished(view: Percept) -> Percept {
++        Percept { frame: view.frame + 1, me: body(128), ..view }
++    }
++
++    #[test]
++    fn issue277_normal_learning_existing_finish_control() {
++        let ctx = context(Revision::Sf1Plus, true);
++        for (known, seen, expected) in [(58, false, 76), (58, true, 67)] {
++            let (mut cpu, view) = fixture(&ctx, false, known, seen);
++            assert!(cpu.ready(100, view, true));
++            cpu.learn(view, Some(Percept { frame: 80, ..view }), true);
++            assert_eq!(cpu.reach[1][0], known);
++            assert!(cpu.last_normal.is_some());
++            cpu.learn(finished(view), Some(view), true);
++            assert_eq!(cpu.reach[1][0], expected);
++            assert!(cpu.reach_seen[1][0] && cpu.last_normal.is_none());
++            let _ = cpu.plan_for(Choice::Normal { crouch: true, button: 0 }, 100, view, &ctx, false);
++            assert_eq!(cpu.reach[1][0], expected, "an already-ended A is not folded again");
++            assert_eq!(cpu.last_normal, Some(Normal { crouch: true, button: 0, pressed: 101, from: None, best: 0 }));
++        }
++    }
++
++    #[test]
++    fn issue277_normal_learning_preserves_sample_before_ready_normal_replacement() {
++        for revision in [Revision::Arcade1987, Revision::Sf1Plus] {
++            for (configured, forced) in [(true, false), (false, true)] {
++                let ctx = context(revision, configured);
++                for (known, seen, expected_reach) in [(58, false, 76), (58, true, 67)] {
++                    for choice in [Choice::Normal { crouch: true, button: 0 }, Choice::Normal { crouch: false, button: 1 }] {
++                        let (mut actual, view) = fixture(&ctx, forced, known, seen);
++                        actual.learn(view, Some(Percept { frame: 80, ..view }), true);
++                        assert!(actual.ready(100, view, true));
++                        let mut expected = actual;
++                        // Existing delayed-end learning is the reference for the
++                        // same already-observed sample and averaging operation.
++                        expected.learn(finished(view), Some(view), true);
++                        let expected_pads = expected.plan_for(choice, 100, view, &ctx, false);
++                        let actual_pads = actual.plan_for(choice, 100, view, &ctx, false);
++                        assert_eq!(actual_pads, expected_pads);
++                        assert_eq!(actual.reach[1][0], expected_reach, "preserve A's observed sample before B overwrites it");
++                        assert_eq!(actual, expected, "only existing fold plus normal B tracker/settle; pads/RNG/history remain exact");
++                    }
++                }
++            }
++        }
++    }
++
++    #[test]
++    fn issue277_normal_learning_ready_false_await_keeps_legacy_overwrite() {
++        let ctx = context(Revision::Sf1Plus, true);
++        let (mut actual, mut view) = fixture(&ctx, false, 58, false);
++        view.foe = Body { move_id: 0x0a, ..body(300) };
++        actual.observe(Percept { frame: 99, me: Body { move_id: 0x0f, state: 0xc2, ..body(128) }, ..view });
++        let choice = Choice::Normal { crouch: true, button: 2 };
++        actual.plan = Plan { kind: PlanKind::Await { choice, wait: 0 }, ..Plan::default() };
++        assert!(!actual.ready(100, view, true));
++        let mut expected = actual;
++        expected.last_normal = None;
++        let expected_pad = expected.next_pad(100, view, &ctx);
++        let actual_pad = actual.next_pad(100, view, &ctx);
++        assert_eq!(actual_pad, expected_pad);
++        assert_eq!(actual, expected, "timed anti-air may be queued while busy; do not treat B creation as A completion");
++        assert_eq!(actual.reach[1][0], 58);
++        assert!(!actual.reach_seen[1][0]);
++    }
++
++    #[test]
++    fn issue277_normal_learning_needs_origin_and_positive_sample() {
++        let ctx = context(Revision::Arcade1987, true);
++        for (from, best) in [(None, 76), (Some(128), 0), (None, 0)] {
++            let (mut actual, view) = fixture(&ctx, false, 58, false);
++            actual.last_normal = Some(Normal { crouch: true, button: 0, pressed: 60, from, best });
++            assert!(actual.ready(100, view, true));
++            let mut expected = actual;
++            expected.last_normal = None;
++            let choice = Choice::Normal { crouch: false, button: 1 };
++            assert_eq!(actual.plan_for(choice, 100, view, &ctx, false), expected.plan_for(choice, 100, view, &ctx, false));
++            assert_eq!(actual, expected);
++            assert_eq!(actual.reach[1][0], 58);
++            assert!(!actual.reach_seen[1][0]);
++        }
++    }
++
++    #[test]
++    fn issue277_normal_learning_off_and_later_are_exact() {
++        let off = context(Revision::Sf1Plus, false);
++        let mut contexts = vec![(off, false)];
++        for family in [EraFamily::Sf2, EraFamily::SfZ, EraFamily::Sf3, EraFamily::Sf4, EraFamily::Sf5, EraFamily::Sf6] {
++            for (configured, forced) in [(true, false), (false, true)] {
++                contexts.push((Context { family: Some(family), baseline: None, stronger: configured, ..off }, forced));
++            }
++        }
++        for (ctx, forced) in contexts {
++            let (mut actual, view) = fixture(&ctx, forced, 58, false);
++            let mut expected = actual;
++            expected.last_normal = None;
++            let choice = Choice::Normal { crouch: false, button: 1 };
++            assert_eq!(actual.plan_for(choice, 100, view, &ctx, false), expected.plan_for(choice, 100, view, &ctx, false));
++            assert_eq!(actual, expected, "legacy whole CPU/settle/tracker/pads/RNG unchanged");
++            assert_eq!(actual.reach[1][0], 58);
++            assert!(!actual.reach_seen[1][0]);
++        }
++    }
++
++    #[test]
++    fn issue277_normal_learning_replacement_and_existing_end_fold_once() {
++        let ctx = context(Revision::Sf1Plus, true);
++        let (mut cpu, view) = fixture(&ctx, false, 58, false);
++        let _ = cpu.plan_for(Choice::Normal { crouch: true, button: 0 }, 100, view, &ctx, false);
++        assert_eq!(cpu.reach[1][0], 76);
++        assert!(cpu.reach_seen[1][0]);
++        cpu.learn(finished(view), Some(view), true);
++        assert_eq!(cpu.reach[1][0], 76, "A's delayed end cannot fold its old sample again under B's later clock");
++        let before_b = Percept { frame: 100, me: body(140), ..view };
++        let b = Percept { frame: 101, me: Body { move_id: 0x11, state: 0xc4, ..body(148) }, ..view };
++        cpu.learn(b, Some(before_b), true);
++        cpu.learn(Percept { frame: 102, me: Body { active: true, front: 230, ..b.me }, ..b }, Some(b), true);
++        cpu.learn(Percept { frame: 103, me: body(140), ..b }, None, true);
++        assert_eq!(cpu.reach[1][0], 83, "one A76 sample, then B90, half averaged once");
++        assert!(cpu.last_normal.is_none());
++    }
++}
++
++#[cfg(test)]
++mod issue277_ground_normal_end_tests {
++    use super::*;
++    use crate::era::{EraFamily, Loadout, Revision, StylePick};
++
++    fn body(x: i16) -> Body {
++        Body { present: true, x, y: 184, move_id: 1, state: 0x12,
++            front: x, hurt: (x - 8, x + 8), health: 48, ..Body::default() }
++    }
++    fn context(revision: Revision, configured: bool, foe: Option<Revision>) -> Context {
++        let mut ctx = Context::new(Level::Normal,
++            Kit::of(TournamentFighter::Geki, RulesetPreset::DefinitiveOverhaul, None),
++            &CoreToggles::definitive())
++            .with_baseline(StylePick::for_revision(revision, Loadout::Standard), false);
++        ctx.stronger = configured;
++        ctx.foe = foe.map(|revision| (TournamentFighter::Ryu, (revision, Loadout::Standard)));
++        ctx
++    }
++    fn frame(frame: u32) -> Percept {
++        Percept { frame, fighting: true, me: body(200), foe: body(260), ..Percept::default() }
++    }
++    fn terminal(x: i16, crouch: bool) -> Body {
++        Body { move_id: if crouch { 0x11 } else { 0x16 }, state: if crouch { 4 } else { 2 }, ..body(x) }
++    }
++    fn fixture(ctx: &Context, forced: bool) -> FairCpu {
++        let mut cpu = FairCpu::seeded(17).force_stronger(forced);
++        cpu.fighter = ctx.kit.fighter;
++        // A queued neutral action leaves the real press/perception/learning
++        // lifecycle running without requiring a particular utility choice.
++        cpu.plan = Plan::of(PlanKind::Act, &[0; PLAN_CAP]);
++        for f in 1..=99 { cpu.observe(frame(f)); }
++        cpu
++    }
++
++    #[test]
++    fn issue277_ground_normal_end_press_uses_resolved_baseline_and_exact_posture() {
++        for revision in [Revision::Arcade1987, Revision::Sf1Plus] {
++            for (configured, forced) in [(true, false), (false, true)] {
++                let ctx = context(revision, configured, Some(revision));
++                assert!(ctx.family.is_none(), "baseline family is deliberately deferred until press");
++                let mut actual = fixture(&ctx, forced);
++                let raw = Percept { me: terminal(200, true), foe: terminal(260, false), ..frame(99) };
++                actual.observe(raw);
++                let mut expected = actual;
++                expected.observe(Percept { me: Body { move_id: 5, ..raw.me }, foe: Body { move_id: 1, ..raw.foe }, ..raw });
++                assert_eq!(actual.press(100, true, &ctx), expected.press(100, true, &ctx));
++                assert_eq!(actual.seen(99).unwrap().me.move_id, 5);
++                assert_eq!(actual.seen(99).unwrap().foe.move_id, 1);
++                assert_eq!(actual, expected, "only the declared cached interpretation changes; pads/RNG/geometry exact");
++                assert_eq!(raw.me.move_id, 0x11, "the original observation remains a value, not modified RAM");
++            }
++        }
++    }
++
++    #[test]
++    fn issue277_ground_normal_end_restarts_same_normal_only_after_delayed_gap() {
++        let ctx = context(Revision::Arcade1987, true, Some(Revision::Arcade1987));
++        let mut cpu = fixture(&ctx, false);
++        let delay = ctx.level.reaction();
++        for f in 99..=124 {
++            let foe = match f {
++                99 | 102 => Body { move_id: 0x16, state: 0xc2, active: true, front: 204, ..body(260) },
++                100 | 103 => terminal(260, false),
++                101 => Body { move_id: 0x16, state: 0xc2, ..body(260) },
++                _ => body(260),
++            };
++            cpu.observe(Percept { foe, ..frame(f) });
++            // The fixture watches attacks; this controls attention, not the
++            // opponent clock, which must remain reaction frames old.
++            cpu.focus = Focus::Attack;
++            let _ = cpu.press(f + 1, true, &ctx);
++            let viewed = f + 1 - delay;
++            assert_eq!(cpu.last_view().frame, viewed);
++            if f == 100 {
++                assert!(!cpu.last_view().foe.attacking(), "fresh foe end must not leak into the older quiet view");
++                assert_eq!(cpu.seen(100).unwrap().foe.move_id, 1);
++            }
++            if viewed == 99 { assert!(cpu.last_view().foe.attacking() && cpu.judge.coming(cpu.last_view())); }
++            if viewed == 100 || viewed == 103 {
++                assert!(!cpu.last_view().foe.attacking());
++                assert!(!cpu.judge.coming(cpu.last_view()));
++            }
++            if viewed == 101 {
++                assert!(cpu.last_view().foe.attacking());
++                assert!(cpu.judge.coming(cpu.last_view()), "same id after a real end has fresh startup, not the previous attack's recovery");
++                assert!(!cpu.judge.recovering_after_meeting(cpu.last_view()));
++            }
++        }
++    }
++
++    #[test]
++    fn issue277_ground_normal_end_own_feels_completion_before_delayed_pose() {
++        let ctx = context(Revision::Sf1Plus, true, Some(Revision::Sf1Plus));
++        let mut cpu = fixture(&ctx, false);
++        cpu.observe(Percept { me: Body { move_id: 0x11, state: 0xc4, ..body(200) }, ..frame(81) });
++        cpu.observe(Percept { me: terminal(200, true), ..frame(99) });
++        let _ = cpu.press(100, true, &ctx);
++        let view = cpu.last_view();
++        assert!(view.me.attacking(), "own delayed pose is unchanged until its own timestamp");
++        assert_eq!(cpu.felt(100, view).me.move_id, 5);
++        assert!(cpu.ready(100, view, true), "the completed prior-frame normal no longer holds own readiness");
++        assert_eq!(cpu.seen(81).unwrap().me.move_id, 0x11, "no retroactive ring rewrite");
++    }
++
++    #[test]
++    fn issue277_ground_normal_end_mixed_and_unknown_foes_remain_raw() {
++        for foe in [None, Some(Revision::St), Some(Revision::Sf6)] {
++            let ctx = context(Revision::Arcade1987, true, foe);
++            let mut actual = fixture(&ctx, false);
++            let raw = Percept { me: terminal(200, false), foe: terminal(260, true), ..frame(99) };
++            actual.observe(raw);
++            let mut expected = actual;
++            expected.observe(Percept { me: Body { move_id: 1, ..raw.me }, ..raw });
++            assert_eq!(actual.press(100, true, &ctx), expected.press(100, true, &ctx));
++            assert_eq!(actual.seen(99).unwrap().me.move_id, 1);
++            assert_eq!(actual.seen(99).unwrap().foe, raw.foe);
++            assert_eq!(actual, expected);
++        }
++    }
++
++    #[test]
++    fn issue277_ground_normal_end_off_later_and_other_poses_stay_exact() {
++        let off = context(Revision::Sf1Plus, false, Some(Revision::Sf1Plus));
++        let mut contexts = vec![(off, false)];
++        for family in [EraFamily::Sf2, EraFamily::SfZ, EraFamily::Sf3, EraFamily::Sf4, EraFamily::Sf5, EraFamily::Sf6] {
++            for (configured, forced) in [(true, false), (false, true)] {
++                contexts.push((Context { baseline: None, family: Some(family), stronger: configured, ..off }, forced));
++            }
++        }
++        for (ctx, forced) in contexts {
++            let mut cpu = fixture(&ctx, forced);
++            let raw = Percept { me: terminal(200, false), foe: terminal(260, true), ..frame(99) };
++            cpu.observe(raw); let _ = cpu.press(100, true, &ctx);
++            assert_eq!(cpu.seen(99), Some(raw), "OFF/later retains the complete raw cached percept");
++        }
++        let ctx = context(Revision::Sf1Plus, true, Some(Revision::Sf1Plus));
++        let base = terminal(200, false);
++        for unchanged in [Body { active: true, ..base }, Body { state: 0xc2, ..base },
++            Body { state: 0xc4, ..base }, Body { state: 0xc1, ..base }, Body { state: 1, ..base },
++            Body { state: 0x12, ..base }, Body { state: 0x42, ..base },
++            Body { move_id: 0x19, ..base }, Body { move_id: 0x28, ..base },
++            Body { move_id: 2, ..base }, Body { present: false, ..base }] {
++            let mut cpu = fixture(&ctx, false);
++            let raw = Percept { me: unchanged, foe: unchanged, ..frame(99) };
++            cpu.observe(raw); let _ = cpu.press(100, true, &ctx);
++            assert_eq!(cpu.seen(99), Some(raw), "active/air/special/recoil busy/nonterminal/absent poses are not generalized");
++        }
++    }
++
++    #[test]
++    fn issue277_ground_normal_end_cache_validation_idempotence_and_rewind() {
++        let ctx = context(Revision::Sf1Plus, true, Some(Revision::Sf1Plus));
++        let raw = Percept { me: terminal(200, false), foe: terminal(260, true), ..frame(99) };
++        let mut cpu = fixture(&ctx, false);
++        cpu.observe(raw); let bookmark = cpu;
++        let pad = cpu.press(100, true, &ctx); let after = cpu;
++        let mut rewind = bookmark;
++        assert_eq!(rewind.press(100, true, &ctx), pad); assert_eq!(rewind, after);
++        let cached = cpu.seen(99).unwrap(); let _ = cpu.press(100, true, &ctx);
++        assert_eq!(cpu.seen(99), Some(cached), "interpreting an already completed cache is idempotent");
++        for missing in [Percept { frame: 139, ..raw }, Percept { fighting: false, ..raw }] {
++            let mut cpu = fixture(&ctx, false);
++            cpu.seen[99 % RING] = missing; let _ = cpu.press(100, true, &ctx);
++            assert_eq!(cpu.seen[99 % RING], missing, "stale ring slot or nonfight entry is not a prior-frame observation");
++        }
++        let mut cpu = fixture(&ctx, false);
++        cpu.seen[0] = Percept { frame: 0, ..raw };
++        let zero = cpu.seen[0]; assert_eq!(cpu.press(0, true, &ctx), 0); assert_eq!(cpu.seen[0], zero);
++        // A later switch leaves old interpreted memory in the snapshot;
++        // it performs no new adaptation and cannot reconstruct the raw id.
++        let mut later = ctx; later.baseline = None; later.family = Some(EraFamily::Sf6);
++        let before_switch = after.seen;
++        let mut switched = after; let _ = switched.press(100, true, &later);
++        assert_eq!(switched.seen, before_switch);
++    }
++}
++
++
++#[cfg(test)]
++mod issue277_post_hit_punish_range_tests {
++    use super::*;
++    use crate::era::{EraFamily, Loadout, Revision, StylePick};
++
++    fn body(x: i16) -> Body {
++        Body { present: true, x, y: 184, move_id: 1, state: 0x12,
++            front: x, hurt: (x - 8, x + 8), health: 48, ..Body::default() }
++    }
++    fn context(revision: Revision, configured: bool) -> Context {
++        // Exact baseline Gen player-table slots, as in the existing native-kit
++        // fixture: real Gekiro/Hyakurenko permissions, without attaching a book.
++        let empty = SpecialSlot { tracker: 0, kick: false, melee: false, low_in_air: false, score: 0 };
++        let slots = [
++            SpecialSlot { tracker: 0x19, kick: false, melee: true, low_in_air: false, score: 0x45f52 },
++            SpecialSlot { tracker: 0x1c, kick: false, melee: true, low_in_air: false, score: 0x4345e },
++            empty,
++        ];
++        // Gen Classic is the natural witness. SF1+ Geki genuinely has no
++        // authored book; avoid accidentally testing a Gen route admission.
++        let (fighter, slots) = if revision == Revision::Sf1Plus {
++            (TournamentFighter::Geki, [0x19, 0x1a, 0x1b].map(SpecialSlot::ryu))
++        } else { (TournamentFighter::Gen, slots) };
++        let mut ctx = Context::new(Level::Hard,
++            Kit::of(fighter, RulesetPreset::DefinitiveOverhaul, Some(slots)),
++            &CoreToggles::definitive())
++            .with_baseline(StylePick::for_revision(revision, Loadout::Standard), false);
++        ctx.stronger = configured;
++        ctx.for_stronger()
++    }
++    // Publicly observed attack/contact history, followed by a current own
++    // recovery. The younger foe is deliberately not the delayed target.
++    fn fixture(seed: u64, view_gap: i16, felt_gap: i16, left: bool,
++        old_guard: bool, latest_guard: bool, active_edge: bool, poison: bool,
++        ctx: &Context, forced: bool) -> (FairCpu, Percept, Percept) {
++        let old_x = if left { 277 } else { 200 };
++        let near = old_x + if left { -view_gap } else { view_gap };
++        let foe_x = near + if left { -8 } else { 8 };
++        let foe_hurt = if left { (near - 16, near) } else { (near, near + 16) };
++        let me = Body { facing_left: left,
++            move_id: if old_guard { 8 } else { 0x33 },
++            state: if old_guard { 0x24 } else { 0x89 }, ..body(old_x) };
++        let mut cpu = FairCpu::seeded(seed).force_stronger(forced);
++        cpu.fighter = ctx.kit.fighter;
++        let mut previous = None;
++        for frame in 84..=88 {
++            let foe = Body { facing_left: !left, hurt: foe_hurt,
++                move_id: if frame == 84 { 1 } else { 0x16 },
++                state: if frame == 84 { 0x12 } else { 0xc2 },
++                active: frame == if active_edge { 87 } else { 86 },
++                front: if frame == 84 { foe_x } else { old_x }, ..body(foe_x) };
++            let view = Percept { frame, fighting: true, me, foe, ..Percept::default() };
++            cpu.judged = cpu.judge.judge(view, previous, 72);
++            cpu.observe(view); previous = Some(view);
++        }
++        let view = cpu.seen(88).unwrap();
++        let before = cpu.seen(87).unwrap();
++        assert!(cpu.judge.recovering_after_meeting(view), "fixture must show actual met recovery");
++        assert_ne!(cpu.judged.situation, Situation::OpponentWhiffed);
++        let own_x = near + if left { felt_gap } else { -felt_gap };
++        let own = Body { facing_left: left,
++            move_id: if latest_guard { 8 } else { 1 },
++            state: if latest_guard { 0x24 } else { 0x12 }, ..body(own_x) };
++        let younger = if poison {
++            Body { move_id: 0x35, state: 0x89, active: true, front: -400, ..body(-500) }
++        } else { body(own_x + if left { -32 } else { 32 }) };
++        cpu.observe(Percept { frame: 99, me: own, foe: younger, ..view });
++        cpu.last_view = view;
++        cpu.plan = Plan::of(PlanKind::Walk, &[LEFT; 8]);
++        cpu.settle = 95;
++        cpu.reach[1][0] = 40;
++        cpu.reach[1][3] = 46;
++        cpu.reach[0][5] = 72;
++        assert_eq!(view.gap(), view_gap);
++        assert_eq!(cpu.felt(100, view).gap(), felt_gap);
++        let mut route_control = cpu;
++        assert!(!route_control.take_route(ctx, cpu.felt(100, view),
++            &[crate::route_book::Reach::Punish, crate::route_book::Reach::Ground], game::PUNISH_WALK));
++        assert_eq!(route_control, cpu, "bookless fixture introduces no route state or draw");
++        (cpu, view, before)
++    }
++    fn jab_reference(cpu: &mut FairCpu, view: Percept, ctx: &Context) -> Option<Plan> {
++        cpu.rng.chance(ctx.level.quality()).then(||
++            cpu.plan_for(Choice::Normal { crouch: true, button: 0 }, 100, view, ctx, true))
++    }
++
++    #[test]
++    fn issue277_post_hit_range_positive_control() {
++        for revision in [Revision::Arcade1987, Revision::Sf1Plus] {
++            let ctx = context(revision, true);
++            let mut emitted = 0;
++            for seed in 1..=32 {
++                let (mut cpu, view, before) = fixture(seed, 40, 40, false, false, false, false, true, &ctx, false);
++                let mut reference = cpu;
++                let expected = jab_reference(&mut reference, view, &ctx);
++                let actual = cpu.react(100, view, before, &ctx);
++                assert_eq!(actual, expected);
++                assert_eq!(cpu, reference, "existing one quality roll and actual normal generator");
++                if let Some(plan) = actual {
++                    assert_eq!(plan.kind, PlanKind::Act);
++                    assert!(plan.pads[..usize::from(plan.len)].contains(&(DOWN | button(0))));
++                    emitted += 1;
++                }
++            }
++            assert!(emitted > 0, "the met-recovery control must actually generate jabs");
++        }
++    }
++
++    #[test]
++    fn issue277_post_hit_old_near_pose_does_not_admit_an_unreachable_jab() {
++        for revision in [Revision::Arcade1987, Revision::Sf1Plus] {
++            for forced in [false, true] {
++                let ctx = context(revision, !forced);
++                for left in [false, true] {
++                    for (old, felt) in [(41, 62), (46, 67)] {
++                        for seed in 1..=32 {
++                            let (mut cpu, view, before) = fixture(seed, old, felt, left, false, false, false, true, &ctx, forced);
++                            let mut reference = cpu;
++                            let _ = reference.rng.chance(ctx.level.quality());
++                            assert!(cpu.react(100, view, before, &ctx).is_none(), "old hit pose must not supply jab reach");
++                            assert!(cpu.last_normal.is_none());
++                            assert_eq!(cpu, reference, "same quality draw; no unreachable normal's pads or tracker");
++                        }
++                    }
++                }
++            }
++        }
++    }
++
++    #[test]
++    fn issue277_post_hit_old_far_pose_uses_current_own_range() {
++        for revision in [Revision::Arcade1987, Revision::Sf1Plus] {
++            for forced in [false, true] {
++                let ctx = context(revision, !forced);
++                let mut emitted = 0;
++                for left in [false, true] {
++                    for latest_guard in [false, true] {
++                        for seed in 1..=32 {
++                            let (mut cpu, view, before) = fixture(seed, 120, 40, left, false, latest_guard, false, true, &ctx, forced);
++                            let mut reference = cpu;
++                            let expected = jab_reference(&mut reference, view, &ctx);
++                            let actual = cpu.react(100, view, before, &ctx);
++                            assert_eq!(actual, expected, "a stale far own pose cannot hide a current in-range jab");
++                            assert_eq!(cpu, reference, "real generator/full state, same delayed foe and one quality draw");
++                            emitted += usize::from(actual.is_some());
++                        }
++                    }
++                }
++                assert!(emitted > 0);
++            }
++        }
++    }
++
++    #[test]
++    fn issue277_post_hit_active_edge_cannot_bypass_via_short_legacy_cancel() {
++        let ctx = context(Revision::Sf1Plus, true);
++        assert!(ctx.cancels && ctx.kit.cancels_with(Role::Projectile));
++        for felt in [67, 120] {
++            for seed in 1..=64 {
++                let (mut cpu, view, before) = fixture(seed, 41, felt, false, false, false, true, true, &ctx, false);
++                assert!(before.foe.active && !view.foe.active && view.me.reacting());
++                let mut reference = cpu;
++                if felt == 67 { let _ = reference.rng.chance(ctx.level.quality()); }
++                assert!(cpu.react(100, view, before, &ctx).is_none(), "post-hit is not a legacy active-edge whiff; short Cancel must not bypass");
++                assert_eq!(cpu, reference, "no legacy quality/special roll, short Cancel or other punish state");
++            }
++        }
++    }
++
++    #[test]
++    fn issue277_post_hit_range_preserves_productive_nonreacting_guard_geometry() {
++        let mut ctx = context(Revision::Sf1Plus, true);
++        ctx.kit = Kit::of(TournamentFighter::Geki, RulesetPreset::DefinitiveOverhaul, None);
++        let mut emitted = 0;
++        for seed in 1..=32 {
++            let (mut cpu, view, before) = fixture(seed, 56, 88, false, true, true, false, false, &ctx, false);
++            cpu.reach[1][0] = 58;
++            assert!(view.me.guarding() && !view.me.reacting());
++            let mut reference = cpu;
++            let expected = jab_reference(&mut reference, view, &ctx);
++            let actual = cpu.react(100, view, before, &ctx);
++            assert_eq!(actual, expected, "old Guard56/felt88 remains unchanged; younger actual foe is at24");
++            assert_eq!(cpu, reference);
++            emitted += usize::from(actual.is_some());
++        }
++        assert!(emitted > 0);
++    }
++
++    #[test]
++    fn issue277_post_hit_range_leaves_off_later_busy_and_blockstun_unchanged() {
++        let base = context(Revision::Sf1Plus, true);
++        for family in [None, Some(EraFamily::Sf2), Some(EraFamily::SfZ), Some(EraFamily::Sf3), Some(EraFamily::Sf4), Some(EraFamily::Sf5), Some(EraFamily::Sf6)] {
++            let ctx = Context { family, baseline: None, style: None, stronger: family.is_some(), ..base };
++            let (mut cpu, view, before) = fixture(17, 41, 67, false, false, false, true, true, &ctx, false);
++            let reference = cpu;
++            assert!(cpu.react(100, view, before, &ctx).is_none());
++            assert_eq!(cpu, reference, "OFF/later use their delayed own readiness and exact RNG/state");
++        }
++        for locked in [false, true] {
++            let ctx = Context { own_blockstun: locked, ..base };
++            let (mut cpu, view, before) = fixture(17, 41, 67, false, false, false, false, true, &ctx, false);
++            if !locked {
++                cpu.observe(Percept { frame: 99, me: Body { move_id: 0x0d, state: 0xc2, ..body(174) }, ..view });
++            }
++            let reference = cpu;
++            assert!(cpu.react(100, view, before, &ctx).is_none());
++            assert_eq!(cpu, reference, "current busy body or native blockstun still prevents a punish");
++        }
++    }
++
++    #[test]
++    fn issue277_post_hit_range_ignores_younger_foe_geometry_and_attack() {
++        let ctx = context(Revision::Arcade1987, true);
++        for seed in 1..=32 {
++            let mut answers = Vec::new();
++            for poison in [false, true] {
++                let (mut cpu, view, before) = fixture(seed, 120, 40, false, false, false, false, poison, &ctx, false);
++                let mut reference = cpu;
++                let expected = jab_reference(&mut reference, view, &ctx);
++                let actual = cpu.react(100, view, before, &ctx);
++                assert_eq!(actual, expected);
++                assert_eq!(cpu, reference, "younger foe is not used for range, attack or response RNG");
++                answers.push(actual);
++            }
++            assert_eq!(answers[0], answers[1]);
++        }
++    }
+ }
+diff --git a/crates/sf-engine/src/fair_cpu/game.rs b/crates/sf-engine/src/fair_cpu/game.rs
+index 92c87e4..72e33a9 100644
+--- a/crates/sf-engine/src/fair_cpu/game.rs
++++ b/crates/sf-engine/src/fair_cpu/game.rs
+@@ -1128,7 +1128,7 @@ pub(super) fn repeat_score(level: Level, worked: u8, last: bool) -> i32 {
+ /// the CPU's single choices.
+ pub(super) fn plans(fighter: Option<TournamentFighter>, family: Option<EraFamily>) -> &'static [GamePlan] {
+     match (fighter, family) {
+-        (Some(fighter), Some(EraFamily::Sf1987 | EraFamily::Sf1Plus)) => sf1::plans(fighter),
++        (Some(fighter), Some(family @ (EraFamily::Sf1987 | EraFamily::Sf1Plus))) => sf1::plans(fighter, family),
+         (Some(TournamentFighter::Ryu), Some(EraFamily::Sf6)) => &RYU_SF6,
+         (Some(fighter), Some(EraFamily::Sf6)) => sf6::plans(fighter),
+         (Some(fighter), Some(EraFamily::SfZ)) => sfz::plans(fighter),
+diff --git a/crates/sf-engine/src/fair_cpu/game/sf1.rs b/crates/sf-engine/src/fair_cpu/game/sf1.rs
+index fe05149..e496c5a 100644
+--- a/crates/sf-engine/src/fair_cpu/game/sf1.rs
++++ b/crates/sf-engine/src/fair_cpu/game/sf1.rs
+@@ -15,6 +15,7 @@ use super::{
+     RYU_SF6_BAIT, RYU_SF6_JUMP_IN, RYU_SF6_SHOT, RYU_SF6_SHOT_WATCH, RYU_SF6_WALK_THROW,
+     SF2_FRAME_TRAP,
+ };
++use crate::era::EraFamily;
+ use crate::roster::TournamentFighter;
+ use crate::route_book::Reach;
+ 
+@@ -144,6 +145,23 @@ const BIRDIE_ADVANCE: [Step; 3] = [
+         always(None),
+     ),
+ ];
++// Unqualified Classic VH timing trial: LP opens, existing MP follow-up stays.
++const BIRDIE_FAR_LP_OPEN: [Step; 5] = {
++    let mut steps = poke(false, 1);
++    steps[0].act = Act::Reach { crouch: false, button: 0 };
++    steps[1].act = Act::Do(Choice::Normal { crouch: false, button: 0 });
++    steps
++};
++const BIRDIE_FAR_LP: GamePlan = plan(
++    Situation::NeutralFar,
++    70,
++    10,
++    (0, 99),
++    &BIRDIE_FAR_LP_OPEN,
++    Lean::None,
++    Level::VeryHard,
++);
++
+ const BIRDIE_ADVANCE_CLOSE: GamePlan = plan(
+     Situation::NeutralClose,
+     78,
+@@ -249,18 +267,33 @@ const BIRDIE: &[GamePlan] = shared!(
+     BIRDIE_ADVANCE_CLOSE,
+     BIRDIE_ADVANCE_FAR
+ );
+-const LEE: &[GamePlan] =
+-    shared!(@close &LEE_CLOSE_MP_POKE, &POKE_HP, &MEATY_HP, ADVANCE_CLOSE, SPACED_ADVANCE_FAR);
++// Append only: all original thirteen records keep their indices.
++const BIRDIE_ARCADE: &[GamePlan] = shared!(
++    &POKE_MP,
++    &MEATY_MP,
++    BIRDIE_ADVANCE_CLOSE,
++    BIRDIE_ADVANCE_FAR,
++    BIRDIE_FAR_LP
++);
++const LEE: &[GamePlan] = shared!(@close &LEE_CLOSE_MP_POKE, &POKE_HP, &MEATY_HP, ADVANCE_CLOSE, SPACED_ADVANCE_FAR);
++// Arcade Lee closes for the quicker MP opener; SF1+ retains its HP spacing.
++const LEE_ARCADE: &[GamePlan] = &{
++    let mut plans = *shared!(@close &LEE_CLOSE_MP_POKE, &POKE_HP, &MEATY_HP, ADVANCE_CLOSE, SPACED_ADVANCE_FAR);
++    plans[6].steps = &LEE_CLOSE_MP_POKE;
++    plans
++};
+ const HEAVY: &[GamePlan] = shared!(&POKE_HK, &MEATY_HK);
+ const GEKI: &[GamePlan] = shared!(@close &GEKI_CLOSE_POKE, &POKE_HK, &MEATY_HK);
+ 
+-pub(super) fn plans(fighter: TournamentFighter) -> &'static [GamePlan] {
++pub(super) fn plans(fighter: TournamentFighter, family: EraFamily) -> &'static [GamePlan] {
+     use TournamentFighter::*;
+     match fighter {
+         Ryu | Ken | Sagat => HEAVY,
+         Geki => GEKI,
+         Gen => GEN,
++        Birdie if family == EraFamily::Sf1987 => BIRDIE_ARCADE,
+         Birdie => BIRDIE,
++        Lee if family == EraFamily::Sf1987 => LEE_ARCADE,
+         Lee => LEE,
+         Joe => MEDIUM_KICK,
+         Eagle => HEAVY_PUNCH,
+@@ -276,8 +309,9 @@ mod tests {
+ 
+     #[test]
+     fn baseline_plans_keep_plain_pressure_separate_from_optional_rules() {
+-        for fighter in TournamentFighter::ALL {
+-            let table = plans(fighter);
++        for (fighter, family) in TournamentFighter::ALL.into_iter().flat_map(|fighter|
++            [EraFamily::Sf1987, EraFamily::Sf1Plus].map(|family| (fighter, family))) {
++            let table = plans(fighter, family);
+             assert!(
+                 table.len() <= super::super::PLAN_SLOTS,
+                 "{fighter:?}: bounded snapshot records"
+diff --git a/crates/sf-engine/tests/stronger_cpu_sf1.rs b/crates/sf-engine/tests/stronger_cpu_sf1.rs
+index 7f57963..ad0c81b 100644
+--- a/crates/sf-engine/tests/stronger_cpu_sf1.rs
++++ b/crates/sf-engine/tests/stronger_cpu_sf1.rs
+@@ -1162,7 +1162,8 @@ fn all_twenty_four_pairs_wait_the_minimum_reaction_prefix_at_every_level() {
+                     let delay = Level::from_difficulty(level).reaction();
+                     let (mut qualified, mut later_changes) = (0, 0);
+                     // Fixed independent samples, never selected by their pads.
+-                    for seed in 3..=10 {
++                    // Native trajectories can leave few distant neutral forks.
++                    for seed in 3..=50 {
+                         let mut m = local(fighter, revision, true, level, seed);
+                         let mut live = 0u32;
+                         let mut next = 300u32;
+@@ -1231,6 +1232,7 @@ fn all_twenty_four_pairs_wait_the_minimum_reaction_prefix_at_every_level() {
+                             }
+                         }
+                     }
++                    eprintln!("SC21_REACTION_PREFIX\t{fighter:?}\t{revision:?}\t{level}\t{qualified}\t{later_changes}");
+                     assert!(qualified >= 3 && later_changes > 0, "{fighter:?} {revision:?} level{level}: {qualified} qualified native forks, {later_changes} delayed responses");
+                 }
+             }
+@@ -2280,3 +2282,70 @@ fn native_arcade_advance_plans_accept_gen_birdie_and_lee_specials_on_both_cabine
+         }
+     });
+ }
++
++#[test]
++fn lee_uses_a_crouching_jab_after_a_known_whiff_from_guard() {
++    let Some(resources) = data() else { return };
++    // Native crouching LP, also observed in the whole-cast capacity capture.
++    const CLP: u8 = 0x11;
++    assert_eq!(resources.assets.maincpu[0x40885], CLP, "real crouching-punch strength table's light move");
++    deep(|| {
++        let mut m = arcade(TournamentFighter::Lee, true, 4, 2);
++        let (mut live, mut opportunities, mut emitted, mut accepted, mut connected) = (0u32, 0u32, 0u32, 0u32, 0u32);
++        let (mut setup, mut command, mut episode) = (None::<(u32, u32)>, None::<(u32, u32, u32)>, None::<(u32, bool)>);
++        let mut ended = false;
++        let clp_pad = u16::from(D) | (u16::from(LP) << 4); // decimal20, hexadecimal0x14
++        for i in 0..24_000 {
++            let before = seen(&m);
++            let prior_guard = m.fair_cpu().is_some_and(|cpu| cpu.last_view().me.guarding());
++            step(&mut m, sparring(i, &before)); // includes the unchanged immediate native-stop assertion
++            let now = seen(&m);
++            if now.fighting {
++                live += 1;
++                if let Some(cpu) = m.fair_cpu() {
++                    let view = cpu.last_view();
++                    let pad = cpu.pad();
++                    let single = !cpu.entering_route() && cpu.game_plan().is_none();
++                    let known = cpu.situation().situation == sf_engine::fair_cpu::Situation::OpponentWhiffed
++                        && (view.me.guarding() || prior_guard) && !view.foe.jumping();
++                    opportunities += u32::from(known);
++                    let prior_setup = setup.take();
++                    if known && single && pad == u16::from(D) { setup = Some((now.frame, view.frame)); }
++                    if single && pad == clp_pad {
++                        if let Some((at, view_frame)) = prior_setup.filter(|(at, _)| at.checked_add(1) == Some(now.frame)) {
++                            emitted += 1;
++                            command = Some((at, view_frame, now.frame));
++                            assert_eq!(long(&m, CPU_STRUCT + 2), 0xff868e, "mode2 CPU owns its native cabinet byte");
++                            assert_eq!(!m.work_ram()[(0xff868e - BASE) as usize] & 15, D, "native direction copy contains the emitted crouch");
++                        }
++                    }
++                    if command.is_some_and(|(_, _, at)| now.frame > at + 6)
++                        || now.me.reacting() || cpu.entering_route() || (pad >> 4 != 0 && pad != clp_pad) { command = None; }
++                    let starts_clp = now.me.move_id == CLP && now.me.state == 0xc4
++                        && (!before.me.attacking() || before.me.move_id != CLP);
++                    if starts_clp {
++                        if let Some((at, view_frame, press)) = command.take() {
++                            accepted += 1;
++                            episode = Some((now.frame, false));
++                            assert_eq!(long(&m, CPU_STRUCT + 0x12), data().unwrap().bank.table(TournamentFighter::Lee).unwrap());
++                            eprintln!("[ISSUE277-LEE-GUARDED-WHIFF-ACCEPTED] opportunity={at} view={view_frame} button={press} accepted={} move={:#x} state={:#x} no_route=true", now.frame, now.me.move_id, now.me.state);
++                        }
++                    }
++                    if now.me.move_id != CLP || now.me.state & 0x80 == 0 { episode = None; }
++                    if let Some((began, hit)) = &mut episode {
++                        if before.fighting && !before.my_shot && !now.my_shot && now.foe.health < before.foe.health {
++                            if !*hit { connected += 1; *hit = true; }
++                            eprintln!("[ISSUE277-LEE-GUARDED-WHIFF-CONTACT] accepted={began} native={} foe_hp={}->{} same_native_move={:#x} no_own_projectile=true", now.frame, before.foe.health, now.foe.health, now.me.move_id);
++                        }
++                    }
++                }
++            } else { setup = None; command = None; episode = None; }
++            if m.match_over() { ended = true; break; }
++            if live >= 6_000 { break; }
++        }
++        eprintln!("[ISSUE277-LEE-GUARDED-WHIFF-SUMMARY] live={live} naturally_completed={ended} opportunity_frames={opportunities} emitted_commands={emitted} accepted_native_clp={accepted} connected_clp_episodes={connected} native_stops=0");
++        assert!(ended && live > 0, "unchanged bounded native match must end naturally");
++        assert!(opportunities > 0 && emitted > 0 && accepted > 0,
++            "need an actual guarded-known-whiff command and accepted crouching LP; opportunities{opportunities} emitted{emitted} accepted{accepted} connected{connected}");
++    });
++}
+-- 
+2.55.0.windows.3
+

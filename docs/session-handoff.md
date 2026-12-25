@@ -1,5 +1,22 @@
 # Project handoff
 
+- **DF1 (#443) in progress (2026-12-25), on the desktop: the parked work is reviewed and on local `main`, not pushed.** Each of the four was reviewed against its ticket by an independent reviewer, and the maintainer ruled on each:
+  - **PS12 (`54fd8f0`) and the move's design, ADR and handoff commits** were fast-forwarded from `play-styles`. PS12 is plumbing only: a ladder version may play a style and set its numbers. #398's strength check is not built, so #398 stays open.
+  - **PS8 landed beside PS9's drift as `527b53e`, with the gates it moves parked.** The PS1 up-close mixing test is `#[ignore]`d with its reason, and the SC17 to SC21 cells are recorded as parked in the play-styles design. Their numbers are stale (measured before drift); the maintainer ruled not to re-measure. `drift` and `round_posture` now spar in no style. The ladder check names ZONING.
+  - **`very-hard-368` is not merged; it stays as the record.** #368 was split on 2026-12-15. Its fixes for 12/17 are on `main` as 2388dbd, ff45f68 and 567461c. Its 15/24 retune and its other fixes are PS13's (#399).
+  - **`wip/277` is parked as a patch** (`docs/planning/parked/wip-277-f6fddc4.patch`) with a note. Nothing is wired in.
+  - **The review's open findings, left for later (not fixed):**
+    - `force_cpu_style` is public in release builds and is outside the hash. PS9's equivalent seam sits behind `test-seams`.
+    - KESSEN reads its own column, not the SF2 row the design names.
+    - Misspelled era-exception keys in `home-styles.json` are ignored without an error.
+    - The #399 comment says 5917868 never landed; it did, as 2388dbd.
+  - **Next:**
+    1. Run the full two-pass suite.
+    2. Name the freeze commit here and in the design.
+    3. Push on the maintainer's yes.
+    4. Note the rulings on #443, #398, #368 and #277.
+  - **On the laptop:** remove the `sf1-port-368` worktree there safely (unlink junctions at every depth, never force). This machine has none.
+
 - **The move onto the lifted sf1-decomp engine is designed, specced and ticketed (2026-12-25). Read this first: it changes what may be worked on.**
   - **Where it is written:** `docs/design/2026-12-25-decomp-foundation-design.md`, ADR-0037, the new terms in `CONTEXT.md` (translation, lifted engine, seam, read model, content inventory, freeze, cut-over), spec #442, phase 1 tickets DF1 to DF10 = #443 to #452.
   - **The maintainer's rulings (2026-12-25):**
