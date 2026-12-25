@@ -1,5 +1,21 @@
 # Project handoff
 
+- **The move onto the lifted sf1-decomp engine is designed, specced and ticketed (2026-12-25). Read this first: it changes what may be worked on.**
+  - **Where it is written:** `docs/design/2026-12-25-decomp-foundation-design.md`, ADR-0037, the new terms in `CONTEXT.md` (translation, lifted engine, seam, read model, content inventory, freeze, cut-over), spec #442, phase 1 tickets DF1 to DF10 = #443 to #452.
+  - **The maintainer's rulings (2026-12-25):**
+    - Only the content must stay the same. Frames and formats may change; a full reimplementation is fine.
+    - All of sf1-decomp v1.2.0 is copied into this repository. sf1-decomp stays private and unchanged, and nothing here depends on it.
+    - One engine, widened at named seams. The work is done on `main`, with the translation left beside the lifted engine until cut-over.
+    - Five phases: foundation, seams, content, systems, cut-over. Tickets exist for phase 1 only.
+    - The parked work lands first, then **everything is frozen** until cut-over: no content, Fair CPU, matchmaking or native-build work. A 2.0.x patch from a release branch is the one exception.
+    - No release at cut-over. 3.0.0 is the first release on the lifted engine, with roster wave 1 finished on it. The repository gets an MIT licence in DF3.
+    - The Fair CPU does not gate cut-over. After the move the order is era styles, timings and hitboxes, character reworks, then the CPU.
+  - **Nothing has been built.** No ticket is started, the freeze is not declared, and no suite was run this session.
+  - **Next is DF1 (#443), on the maintainer's desktop:** review and bring onto `main` PS12 (`54fd8f0` on `play-styles`), PS8 (`ps8-home-styles-held`, with the SC gate cells it moves marked as parked), #368 (`very-hard-368`, 18 commits, 123 behind `main`) and `wip/277`; one combined full suite run; push only on the maintainer's yes; name the freeze commit.
+  - **Where the work is:** the design, ADR and glossary commits sit on `play-styles` above the PS12 commit, so they reach `main` with it. `play-styles`, `ps8-home-styles-held` and `very-hard-368` were pushed to origin on 2026-12-25 as branches so the desktop can fetch them; none is on `main` and none is reviewed.
+  - **Left on the laptop only:** one stash, "issue 277 stronger CPU WIP (1.5.34) set aside for 2.0.0", and the `sf1-port-368` worktree. sf1-decomp is cloned beside this checkout at v1.2.0, with no ROM set or recordings; the desktop holds those, and DF5 (#447) runs there.
+  - **The entries below predate the freeze.** Their "next" steps (CA6's refine runs among them) are parked.
+
 - **CA6 in progress (2026-12-16), #375: the Fair CPU tuner, proven on Ryu SF1+ at #368's delays.** Committed on `main` locally, **not pushed**. The full two-pass suite has **not** been run on it. Only the touched tests have run: the `tuner::` and `ladder::` library tests and `tests/ladder.rs`.
   - **What's built:**
     - `crates/sf-engine/src/tuner.rs`: CMA-ES, `KnobSpace` over all 120 CA5 knobs, the goals, and Elo from a score.
