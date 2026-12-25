@@ -1,6 +1,12 @@
 # Project handoff
 
-- **DF1 (#443) in progress (2026-12-25), on the desktop: the parked work is reviewed and on local `main`, not pushed.** Each of the four was reviewed against its ticket by an independent reviewer, and the maintainer ruled on each:
+- **DF1 (#443), 2026-12-25, on the desktop: the parked work is on local `main` and the freeze is at `178b531`. Not pushed.** From the freeze until cut-over, only the move goes into the repository; the one exception is a 2.0.x patch from a release branch. The content inventory (DF8) and the data export are taken from `178b531`, and a commit after it that only changes documents doesn't move the freeze.
+  - **The full two-pass suite on `178b531`:**
+    - `cargo suite-parallel`: 2,844 passed, 28 failed, 43 skipped. The skips are 12 that were there before plus the 31 parked below. Of the failures:
+      - **27 are capture-only.** Each panics on the missing `tools/reference/local/captures/move-run-a`, which this checkout doesn't have. The tests are in `blocking_and_shoto_symmetry_toggles`, `command_walk_and_jump_toggles`, `damage_timer_and_ai_toggles`, `frame_meter_and_takeover`, `match_config_and_input_toggles` and `roster_select`.
+      - **One is `sf-game::vendored_shaders` `the_build_copies_shaders_beside_the_executable`.** It also fails under plain `cargo test`: it looks for `shaders/` one level above its executable, and this toolchain puts test binaries under `target/<profile>/build/sf-game/<hash>/`. DF1 changed nothing in `sf-game`, but nobody has checked this test on a commit before DF1.
+    - `cargo suite-serial`: 173 passed, 1 skipped.
+  - Each of the four was reviewed against its ticket by an independent reviewer, and the maintainer ruled on each:
   - **PS12 (`54fd8f0`) and the move's design, ADR and handoff commits** were fast-forwarded from `play-styles`. PS12 is plumbing only: a ladder version may play a style and set its numbers. #398's strength check is not built, so #398 stays open.
   - **PS8 landed beside PS9's drift as `527b53e`, with the gates it moves parked.** The PS1 up-close mixing test is `#[ignore]`d with its reason, and the SC17 to SC21 cells are recorded as parked in the play-styles design. Their numbers are stale (measured before drift); the maintainer ruled not to re-measure. `drift` and `round_posture` now spar in no style. The ladder check names ZONING.
   - **The full suite then found 31 more checks moved by PS8,** in the `stronger_cpu*` files, `cpu_hands`, the World Tour stronger CPU and the replay takeover. The maintainer ruled to park them: each is `#[ignore]`d with a PS8/PS13 reason, and they are listed in the play-styles design. They were measured when HOME played the neutral numbers.
@@ -12,10 +18,9 @@
     - Misspelled era-exception keys in `home-styles.json` are ignored without an error.
     - The #399 comment says 5917868 never landed; it did, as 2388dbd.
   - **Next:**
-    1. Run the full two-pass suite.
-    2. Name the freeze commit here and in the design.
-    3. Push on the maintainer's yes.
-    4. Note the rulings on #443, #398, #368 and #277.
+    1. Push on the maintainer's yes.
+    2. Note the rulings on #443, #398, #368 and #277, and close #443 on the maintainer's word.
+    3. Then DF2 onward (#444 to #452).
   - **On the laptop:** remove the `sf1-port-368` worktree there safely (unlink junctions at every depth, never force). This machine has none.
 
 - **The move onto the lifted sf1-decomp engine is designed, specced and ticketed (2026-12-25). Read this first: it changes what may be worked on.**

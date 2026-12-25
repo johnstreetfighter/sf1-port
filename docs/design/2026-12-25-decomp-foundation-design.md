@@ -119,6 +119,7 @@ The decision is recorded in ADR-0037; the terms (lifted engine, seam, read model
   - PS8 landed with the gates it moves parked, recorded in the play-styles design.
   - `very-hard-368` stays as the record and is not merged. #368 was split on 2026-12-15: its fixes for 12/17 are already on `main`, and the 15/24 retune is PS13's (#399).
   - `wip/277` is parked as a patch file with a note in `docs/planning/parked/`, with nothing wired in.
+  - **The freeze is `178b531`.** The inventory and the data export are taken from it. The two-pass suite ran on it: everything passed except 27 capture-only tests and the shader-copy path test, as the handoff records.
 - **Licence.** sf1-port gets an MIT licence file, added in phase 1 with the copied source. It covers the project's own code. `LICENSE-ymfm` stays beside the chip code, and the vendored screen-look shaders keep their own terms (mostly GPL v2 or later), which the notices must say.
 
 ## Left to the builder
