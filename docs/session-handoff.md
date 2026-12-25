@@ -1,5 +1,12 @@
 # Project handoff
 
+- **DF6 (#448), 2026-12-25, on the desktop: `sf-game --lifted` plays the 1987 game on the lifted engine in the shipped host.** It boots from reset with the cabinet's default DIPs and the optional fixes off. It uses our window, picture path and look, and the player's bindings file. Its sound comes from the lifted sound library (`sf-host/src/lifted_sound.rs`, copied from the runner), with no ymfm. Holding Esc for a second quits. Without the switch nothing changed but the pacer.
+  - **Pacing:** the runner's catch-up is in sf-host's shared pacer (the maintainer's ruling), so the shipped game has it too. New pacer tests cover 360 Hz with and without missed refreshes, and 75 and 100 Hz.
+  - **Live, on the desktop's 360 Hz display:** 45 s of the attract held 59.90 to 60.00 game fps on `EveryNth(6)`, at 358 to 360 presents a second (the log's new `pacing` line). A display whose refresh is not a multiple of 60 was checked only in the simulated tests.
+  - **Session tests** (`sf-host/tests/lifted_session.rs`, with the ROM set): reset to title, with the host's frame equal to the lifted engine's pixel for pixel; a coin and Start through the host's inputs begin a game; the lifted sound library sounds in the attract.
+  - **Not yet checked by a person:** the picture and sound in the window, and a full match played at the keys.
+  - **The full two-pass suite:** `cargo suite-parallel` 3,531 run, 3,503 passed, 28 failed (the freeze's 28), 64 skipped; `cargo suite-serial` 178 passed, 1 skipped. `cargo data-skips`: 361 skipped for missing data, 360 the translation's plus the one ruled leftover in `lifted-engine`.
+
 - **DF5 (#447), 2026-12-25, on the desktop: the copy is still the lifted engine sf1-decomp proved.** The run was on `bfbd8dc`, with sf1-decomp's recordings linked under `decomp/tools/reference/local/` (junctions; `decomp/COPIED.md` gives the layout). Never delete that folder recursively or with force; unlink each junction first.
   - **Result:** all 674 copied tests ran, the 21 `#[ignore]`d ones included. All 674 passed, 0 failed, and nextest skipped none. That covers the 68000, Z80 and YM2151 differential tests, the MAME comparisons, the RAM round trip and the byte-index ledger.
   - **One test skipped for missing data:** `full_game_audit`'s ledger.json check. Its input only comes from sf1-port's translation-era `coverage_ledger.py`. The maintainer ruled it a leftover, so `cargo data-skips --deny` fails on it until a later ticket settles it.

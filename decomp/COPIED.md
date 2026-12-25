@@ -51,6 +51,13 @@ The folder holds junctions, so it must never be removed with a forced or recursi
 
 On `bfbd8dc`, all 674 copied tests ran, the 21 `#[ignore]`d ones included (`--run-ignored all`). All 674 passed, 0 failed, and nextest skipped none. One test skipped for missing data: `full_game_audit`'s `local_ledger_json_confirms_zero_untranslated_and_complete_note_dispositions`. It reads `local/coverage/ledger.json`, which only sf1-port's translation-era `tools/reference/coverage_ledger.py` writes. sf1-decomp never had that script, and the maintainer ruled the test a leftover. So `cargo data-skips --deny` fails on that one test until a later ticket settles it.
 
+## Code from the runner taken into the host (DF6, #448)
+
+`sf-runner` stays as copied, for its own tests; it is not the shipped host. Three pieces of it now also live in `crates/sf-host`, for the game's `--lifted` run:
+- `pacing.rs`'s catch-up: once every-*n*th pacing falls a whole frame behind the 60 Hz clock, the next present steps one frame more. It is in sf-host's shared pacer, so the shipped game has it too (the maintainer's ruling).
+- `sound.rs` is `sf-host/src/lifted_sound.rs`, with only the crate paths and the program name in two messages changed. The shipped game's own sound path (`sf-host/src/audio.rs`) is untouched.
+- `game.rs` is adapted as `sf-host/src/lifted.rs`: it takes the host's `FrameInputs` and returns the shipped picture path's `Frame`. It always runs the faithful match configuration, so the optional fixes stay off.
+
 ## The three optional fixes only sf1-decomp has
 
-The three are: a knock-out on the last tick of TIME counts, shurikens are aimed, and bonus blocks pay in full. They are off, as every optional fix is by default (`OptionalFixes::faithful()`). Nothing in the shipped game reaches them. `sf-runner`, the only place a player could switch them on, is not sf1-port's host.
+The three are: a knock-out on the last tick of TIME counts, shurikens are aimed, and bonus blocks pay in full. They are off, as every optional fix is by default (`OptionalFixes::faithful()`). Nothing in the shipped game reaches them. `sf-runner`, the only place a player could switch them on, is not sf1-port's host, and the `--lifted` run has no switch for them.

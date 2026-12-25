@@ -17,6 +17,12 @@ sf-openmpt = { path = "../sf-openmpt", optional = true }
 sf-engine = { path = "../sf-engine" }
 sf-video = { path = "../sf-video" }
 sf-audio = { path = "../sf-audio" }
+# The lifted engine for the game's `--lifted` run (DF6, #448), with its own
+# picture and sound libraries (no ymfm) and its ROM-set loader.
+lifted-engine = { path = "../../decomp/crates/sf-engine" }
+lifted-video = { path = "../../decomp/crates/sf-video" }
+lifted-audio = { path = "../../decomp/crates/sf-audio" }
+sf-romset = { path = "../../decomp/crates/sf-romset" }
 # Internet rooms (#124): the QUIC relay client runs on its own worker thread.
 sf-relay = { path = "../sf-relay", features = ["net"] }
 minifb = "0.28"

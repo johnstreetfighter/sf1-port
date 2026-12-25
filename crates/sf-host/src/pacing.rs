@@ -7,6 +7,11 @@
 //! game advances on a 60 Hz clock, which starts afresh whenever pacing is
 //! chosen again, so a stale clock never runs the game fast.
 //!
+//! A present that misses its refresh would slow every-*n*th pacing below
+//! 60 frames a second, and the sound with it: once the game is a whole frame
+//! behind the 60 Hz clock, the next present steps one frame more. This
+//! catch-up comes from sf1-decomp's runner (DF6, #448).
+//!
 //! Everything here is pure: times come in as durations since any fixed
 //! start, so the tests drive it with simulated refreshes and no GPU.
 
@@ -66,6 +71,10 @@ pub struct Pacer {
     /// times 60, so a game frame is exactly 10^9 units (`Clock`).
     last: Option<Duration>,
     owed: u128,
+    /// The first present's time and the frames stepped since
+    /// (`EveryNth`'s catch-up).
+    first: Option<Duration>,
+    stepped: u64,
 }
 
 const FRAME_UNITS: u128 = 1_000_000_000;
@@ -78,6 +87,8 @@ impl Pacer {
             since: 0,
             last: None,
             owed: 0,
+            first: None,
+            stepped: 0,
         }
     }
 
@@ -94,9 +105,21 @@ impl Pacer {
     pub fn steps(&mut self, now: Duration) -> u32 {
         match self.pacing {
             Pacing::EveryNth(n) => {
-                let step = self.since == 0;
-                self.since = (self.since + 1) % n.max(1);
-                u32::from(step)
+                let n = n.max(1);
+                let mut steps = u32::from(self.since == 0);
+                self.since = (self.since + 1) % n;
+                let first = *self.first.get_or_insert(now);
+                // Frames the 60 Hz clock has due by now, the first present's
+                // included.
+                let due = (now.saturating_sub(first).as_nanos() * u128::from(GAME_HZ) / FRAME_UNITS) as u64 + 1;
+                if due >= self.stepped + u64::from(steps) + 2 {
+                    // A whole frame behind: step one more, and count the
+                    // cadence from here.
+                    steps += 1;
+                    self.since = 1 % n;
+                }
+                self.stepped += u64::from(steps);
+                steps
             }
             Pacing::Clock => {
                 let Some(last) = self.last.replace(now) else {
@@ -301,6 +324,45 @@ mod tests {
         assert_eq!(frames, 60, "then 60 frames in the next second of 1000 presents");
         let mut again = Pacer::for_display(true, Some(120.0));
         assert_eq!(again.steps(Duration::from_secs(11)), 1);
+    }
+
+    #[test]
+    fn missed_refreshes_on_vsync_are_made_up_so_the_game_holds_60_fps() {
+        // 360 Hz, every-6th pacing, with one present in 150 missing its
+        // refresh (the next present comes a refresh late): the game still
+        // steps 60 frames a second, never more than two before one present.
+        let pacing = Pacing::choose(true, Some(360.0));
+        assert_eq!(pacing, Pacing::EveryNth(6));
+        let mut pacer = Pacer::new(pacing);
+        let (mut refresh, mut frames, mut most) = (0u64, 0u64, 0u32);
+        while refresh < 3600 {
+            let steps = pacer.steps(Duration::from_secs_f64(refresh as f64 / 360.0));
+            frames += u64::from(steps);
+            most = most.max(steps);
+            refresh += if refresh % 150 == 149 { 2 } else { 1 };
+        }
+        assert!((599..=601).contains(&frames), "{frames} frames in 10 s");
+        assert!(most <= 2, "{most} frames before one present");
+    }
+
+    #[test]
+    fn at_360_hz_every_frame_is_shown_for_exactly_six_refreshes() {
+        let pacing = Pacing::choose(true, Some(360.0));
+        assert_eq!(pacing, Pacing::EveryNth(6));
+        let (shown, frames, most) = simulate(pacing, 360.0, 10.0, Duration::from_micros(500));
+        assert!(shown.iter().all(|&s| s == 6), "{shown:?}");
+        assert_eq!((frames, most), (600, 1));
+    }
+
+    #[test]
+    fn at_75_and_100_hz_the_clock_holds_60_fps() {
+        for hz in [75.0, 100.0] {
+            let pacing = Pacing::choose(true, Some(hz));
+            assert_eq!(pacing, Pacing::Clock);
+            let (_, frames, most) = simulate(pacing, hz, 10.0, Duration::from_micros(500));
+            assert!((599..=601).contains(&frames), "{hz} Hz: {frames} frames in 10 s");
+            assert_eq!(most, 1, "{hz} Hz");
+        }
     }
 
     #[test]

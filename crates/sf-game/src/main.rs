@@ -13,6 +13,7 @@
 //!   cargo run -p sf-game --release -- --console  # live diagnostic log
 //!   cargo run -p sf-game --release -- --stronger-cpu  # developer only: the stronger Fair CPU (spec #192)
 //!   cargo run -p sf-game --release -- --version
+//!   cargo run -p sf-game --release -- --lifted  # developer only: the 1987 game on the lifted engine (DF6, #448)
 //!   cargo run -p sf-game --release -- smoke [--roms <folder>]   # the host smoke check
 //!
 //! The ROM set (`roms/sf`) is looked up beside the executable, then in
@@ -59,6 +60,7 @@ mod evil_ryu_art;
 mod evil_ryu_vs;
 mod evil_ryu_vs_name;
 mod kage_frames;
+mod lifted_run;
 
 fn evil_ryu_title(playtest: EvilRyuPlaytest) -> &'static str {
     match playtest {
@@ -231,6 +233,9 @@ fn main() {
         &normal_app_dir,
         settings.rom_folder.as_deref(),
     );
+    if args.iter().any(|arg| arg == "--lifted") {
+        std::process::exit(run_lifted(&candidates, log, bindings, settings, pads, &catalogue));
+    }
     let mut game = Game {
         args,
         evil_ryu_playtest,
@@ -268,6 +273,68 @@ fn main() {
         eprintln!("sf-game: {e}");
     }
     game.finish();
+}
+
+/// The `--lifted` run (DF6, #448): the 1987 game from reset on the lifted
+/// engine, in this window with the player's bindings, look and video
+/// settings, and the lifted sound library. Returns the exit code.
+fn run_lifted(
+    candidates: &[Candidate],
+    mut log: Log,
+    bindings: BindingsTable,
+    settings: Settings,
+    pads: PadReader,
+    catalogue: &Catalogue,
+) -> i32 {
+    let set = match roms::find(candidates) {
+        Ok(set) => set,
+        Err(looked) => {
+            let lines: Vec<String> = looked.iter().map(|l| format!("{}: {}", l.folder, l.problem)).collect();
+            let message = format!("--lifted: no ROM set found ({})", lines.join("; "));
+            log.line("roms", &message);
+            eprintln!("sf-game: {message}");
+            return 1;
+        }
+    };
+    let (game, sound) = match sf_host::lifted::load(&set.folder) {
+        Ok(loaded) => loaded,
+        Err(e) => {
+            log.line("roms", &e);
+            eprintln!("sf-game: {e}");
+            return 1;
+        }
+    };
+    log.line("lifted", &format!("the 1987 game on the lifted engine, ROM set {}", set.folder.display()));
+    let audio = lifted_run::LiftedRun::open_audio(
+        sf_host::lifted_sound::GameSound::power_on(sound.audio2, sound.audiocpu),
+        &mut log,
+    );
+    let mut run = lifted_run::LiftedRun {
+        frame: game.picture(),
+        game,
+        audio,
+        log,
+        bindings,
+        video: video(&settings),
+        look: look_request(catalogue, &settings.crt_look),
+        settings,
+        pads,
+        claims: PadClaims::default(),
+        held: 0,
+        paced: None,
+    };
+    let title = format!(
+        "{} (v{}) - 1987 game, lifted engine",
+        sf_engine::version::EDITION_NAME,
+        sf_engine::version::VERSION
+    );
+    let video = run.video;
+    if let Err(e) = gpu_window::run(&title, video, &mut run, None) {
+        run.log.line("window", &e);
+        eprintln!("sf-game: {e}");
+        return 1;
+    }
+    0
 }
 
 /// The game behind the window: the ROM-missing screen until a set is

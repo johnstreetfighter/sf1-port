@@ -18,6 +18,8 @@ pub mod gpu_window;
 pub mod input;
 pub mod jukebox;
 pub mod keys;
+pub mod lifted;
+pub mod lifted_sound;
 pub mod log;
 pub mod net;
 pub mod look;
