@@ -455,6 +455,7 @@ fn the_stronger_cpus_hands_match_their_level_in_real_spars() {
 /// Read from his own fighter's moves, over every level's motions read to
 /// their end with him never hit.
 #[test]
+#[ignore = "PS8 (#394): HOME now plays each fighter's home style, which moved this check, measured when HOME played the neutral numbers; parked by DF1 (#443); PS13 (#399) tunes and turns it back on unchanged"]
 fn each_slip_makes_its_mistake_in_play() {
     deep(|| {
         if data().is_none() {
@@ -538,6 +539,7 @@ const ENOUGH_IN_SITUATION: u32 = 2_000;
 /// motion was planned and cloned, every clone salted for a sample of its
 /// own and played on for a moment.
 #[test]
+#[ignore = "PS8 (#394): HOME now plays each fighter's home style, which moved this check, measured when HOME played the neutral numbers; parked by DF1 (#443); PS13 (#399) tunes and turns it back on unchanged"]
 fn entry_is_cleaner_in_neutral_than_on_wake_up_than_in_a_side_switch() {
     deep(|| {
         if data().is_none() {

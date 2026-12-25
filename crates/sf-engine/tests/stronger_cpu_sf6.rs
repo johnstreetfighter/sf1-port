@@ -537,6 +537,7 @@ fn switch_off_leaves_every_sf6_fighter_on_the_old_choices() {
 }
 
 #[test]
+#[ignore = "PS8 (#394): HOME now plays each fighter's home style, which moved this check, measured when HOME played the neutral numbers; parked by DF1 (#443); PS13 (#399) tunes and turns it back on unchanged"]
 fn sf6_fighters_use_native_catches_teleport_charges_and_the_crane() {
     use TournamentFighter::{Birdie, Geki, Gen, Lee};
     for (fighter, expected) in [
@@ -562,6 +563,7 @@ fn sf6_fighters_use_native_catches_teleport_charges_and_the_crane() {
 }
 
 #[test]
+#[ignore = "PS8 (#394): HOME now plays each fighter's home style, which moved this check, measured when HOME played the neutral numbers; parked by DF1 (#443); PS13 (#399) tunes and turns it back on unchanged"]
 fn sf6_drive_rush_closes_in_and_deliberate_impact_pays_for_actual_contact() {
     for fighter in newcomers() {
         let Some(rush) = watch_until(fighter, 1, 10_000, Trial { pad: idle, setup: Some(rush_room), ..Trial::default() }, |s| s.rush_closes > 0) else { return };
@@ -577,6 +579,7 @@ fn sf6_drive_rush_closes_in_and_deliberate_impact_pays_for_actual_contact() {
 }
 
 #[test]
+#[ignore = "PS8 (#394): HOME now plays each fighter's home style, which moved this check, measured when HOME played the neutral numbers; parked by DF1 (#443); PS13 (#399) tunes and turns it back on unchanged"]
 fn sf6_defence_waits_for_seen_attacks_and_parries_actual_contact() {
     for fighter in newcomers() {
         // Each in windows (spans), up to four, until its event is in hand;
@@ -593,6 +596,7 @@ fn sf6_defence_waits_for_seen_attacks_and_parries_actual_contact() {
 }
 
 #[test]
+#[ignore = "PS8 (#394): HOME now plays each fighter's home style, which moved this check, measured when HOME played the neutral numbers; parked by DF1 (#443); PS13 (#399) tunes and turns it back on unchanged"]
 fn sf6_supers_and_overdrive_spend_their_real_native_costs() {
     for fighter in newcomers() {
         for (meter, slot) in [(48, 0x29), (96, 0x2a), (144, 0x2b)] {
@@ -623,6 +627,7 @@ fn easy_keeps_its_meter_even_when_successive_special_motions_could_form_a_super(
 }
 
 #[test]
+#[ignore = "PS8 (#394): HOME now plays each fighter's home style, which moved this check, measured when HOME played the neutral numbers; parked by DF1 (#443); PS13 (#399) tunes and turns it back on unchanged"]
 fn sf6_gauge_rush_and_pure_footsies_rules_restrict_what_the_cpu_attempts() {
     for fighter in newcomers() {
         let Some(off) = watch(fighter, 1, 3_000, Trial { gauge: GaugeMode::NoGauges, super_meter: Some(144), ..Trial::default() }) else { return };

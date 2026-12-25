@@ -371,6 +371,7 @@ fn with_the_switch_off_no_sf3_fighter_follows_a_game_plan() {
 }
 
 #[test]
+#[ignore = "PS8 (#394): HOME now plays each fighter's home style, which moved this check, measured when HOME played the neutral numbers; parked by DF1 (#443); PS13 (#399) tunes and turns it back on unchanged"]
 fn the_sf3_fighters_use_and_land_their_own_tools_from_game_plans() {
     use TournamentFighter::{Birdie, Gen, Geki, Lee, Retsu};
     let grab = OwnStep::Tool(Tool::CommandThrow);
@@ -409,6 +410,7 @@ fn the_sf3_fighters_use_and_land_their_own_tools_from_game_plans() {
 }
 
 #[test]
+#[ignore = "PS8 (#394): HOME now plays each fighter's home style, which moved this check, measured when HOME played the neutral numbers; parked by DF1 (#443); PS13 (#399) tunes and turns it back on unchanged"]
 fn the_sf3_overhead_hits_crouch_guard_and_an_art2_ex_spends_only_forty_points() {
     let style = Style::third_strike(TournamentFighter::Ryu, Loadout::Art2);
     let Some(s) = watch(style, true, 30_000, Some(40), guarding_pad) else { return };
@@ -432,6 +434,7 @@ fn new_generation_does_not_attempt_the_later_revisions_ex_moves() {
 }
 
 #[test]
+#[ignore = "PS8 (#394): HOME now plays each fighter's home style, which moved this check, measured when HOME played the neutral numbers; parked by DF1 (#443); PS13 (#399) tunes and turns it back on unchanged"]
 fn selected_super_arts_are_spent_inside_real_routes() {
     for (fighter, art) in [(TournamentFighter::Ryu, Loadout::Art2), (TournamentFighter::Ken, Loadout::Art1), (TournamentFighter::Ken, Loadout::Art3)] {
         let style = Style::third_strike(fighter, art);

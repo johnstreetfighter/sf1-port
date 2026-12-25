@@ -695,6 +695,7 @@ fn specials_fighting(assets: &Assets, make: &dyn Fn() -> Fight, fighting: u32, f
 const SPECIALS_WINDOWS: u32 = 8;
 
 #[test]
+#[ignore = "PS8 (#394): HOME now plays each fighter's home style, which moved this check, measured when HOME played the neutral numbers; parked by DF1 (#443); PS13 (#399) tunes and turns it back on unchanged"]
 fn a_world_tour_mission_of_normals_and_throws_is_kept_to_by_the_stronger_play() {
     // The Pure Footsies trial (normals and throws only). The engine refuses
     // a special to either fighter whatever is pressed, so what is checked

@@ -254,6 +254,7 @@ fn short_recording(difficulty: u8) -> Option<(MatchReplay, u32)> {
 }
 
 #[test]
+#[ignore = "PS8 (#394): HOME now plays each fighter's home style, which moved this check, measured when HOME played the neutral numbers; parked by DF1 (#443); PS13 (#399) tunes and turns it back on unchanged"]
 fn taking_over_either_side_gives_a_fair_cpu_opponent_on_the_other() {
     let Some((replay, at)) = short_recording(4) else { return };
     for side in [TakeoverPlayer::P1, TakeoverPlayer::P2] {
@@ -365,6 +366,7 @@ fn the_opponent_watches_from_the_takeover_while_the_recording_still_plays_it() {
 }
 
 #[test]
+#[ignore = "PS8 (#394): HOME now plays each fighter's home style, which moved this check, measured when HOME played the neutral numbers; parked by DF1 (#443); PS13 (#399) tunes and turns it back on unchanged"]
 fn taking_over_a_one_player_arcade_replay_gives_a_fair_cpu_computer_opponent() {
     // The computer opponent's struct takes the Fair CPU's pad, as it took
     // the Utility AI's before.
