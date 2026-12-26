@@ -1,5 +1,18 @@
 # Project handoff
 
+- **DF10 (#452), 2026-12-26, on the desktop: phase 1 is complete, and phase 2 is ready to be ticketed.** No phase 2 work has started.
+  - **The full suite passes with both engines in the workspace, with no failures.** `cargo suite-parallel` ran 3,533 tests, all passed, 64 skipped by filter, in 59.9 minutes (66.5 with the build). `cargo suite-serial` ran 178, all passed, 1 skipped, in 5.6 minutes. `cargo data-skips` counts 46 tests skipped for missing data, all in the parallel pass: 40 in sf-audio, 3 in sf-engine, 2 in sf-dev, and 1 in lifted-engine.
+    - The lifted-engine one is `full_game_audit`'s ledger.json check, which DF5 ruled a leftover.
+    - The other 45 are translation tests whose audio runs, F8 hooks, music pack, coverage probe data or session files are not on this machine.
+  - **The freeze's 28 known failures are gone.**
+    - The 27 capture tests failed only because this checkout had no `tools/reference/local/captures`. It is now a junction, git-ignored, to the recordings already linked under `decomp/tools/reference/local/captures`.
+    - The 28th was real: since cargo 1.100, `sf-game`'s build put the shaders one folder too deep. It is fixed in `599aec4`.
+  - **ADR-0022** now notes the re-founding. The version stays 2.0.0 through the move, and 3.0.0 is the first release on the lifted engine, with Wave 1 finished on it (`0306d40`).
+  - **Phase 2's first designs, in order**, are posted on #442 for the maintainer's ruling: the read model, a start in a fight, named behaviours, typed fighters on any side, the rules layer (its first rule is DF9's), more than two fighters, and snapshots with a hash.
+  - **Still open:**
+    - #449 (DF7) waits on the maintainer's sign-off of the content inventory and the ruling 3 wording. #452 closes after it.
+    - #443 (DF1) waits on the laptop worktree `sf1-port-368` being removed safely.
+
 - **DF9 (#451), 2026-12-25, on the desktop: the recovery-buffer clear is ours; the lifted engine matches the original.** The original has no recovery buffer. The round's fight begins at `0x3ea3e..0x3ea66`, which clears the four button latches (`0x3b6c6`) and both players' strengths, so no press from before a round reaches its fight. The copied harness holds the lifted engine to that: `every_step_of_the_flow_matches` and the latch reset in `tests/inputs.rs` both passed today, with nothing skipped.
   - **The rule for phase 2:** a press kept by the recovery buffer is forgotten when a round begins. It is a rules-layer rule, not a 1987 fix. `docs/reference/recovery-buffer-between-rounds.md` has the routines and the evidence.
   - **For sf1-decomp's maintainer, from reading only:** with its optional fix on, the lifted engine may carry a winner's kept press across the round change. That is a gap in the fix, not a 1987 fault, so nothing in `decomp/` changed.
