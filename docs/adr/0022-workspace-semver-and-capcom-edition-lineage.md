@@ -35,6 +35,11 @@ In addition, because code-only projects (**Project 7: Rollback Netplay**, **Proj
 6. **Edition branding (November 11, 2026 amendment):**
    - At each edition-name milestone, update the README title and Main Menu logo to match `EDITION_NAME`. The 1987 attract screen uses the original arcade logo.
 
+7. **The re-founding (December 25, 2026 amendment, ADR-0037, spec #442):**
+   - The game moves off the translation onto the lifted engine copied from sf1-decomp v1.2.0, in five phases on `main`. The version stays `2.0.0` throughout, and the shipped game keeps running on the translation until cut-over.
+   - There is no release at bare cut-over. **`3.0.0` is the first release on the lifted engine:** Wave 1 (`RELEASED_WAVES = 1`, *Super Street Fighter: Rising*) is finished on the new foundation and released as `3.0.0`. The edition rule in point 2 is unchanged; only the engine under it changes.
+   - The one exception before then is a `2.0.x` patch from a release branch. Point 5 still applies to it.
+
 ## Consequences
 
 - Every Edition Lineage release has a deterministic major version (`1.0`–`5.0`), and non-wave projects (`Netplay`, `Modes`, `Training/Replays`) can land in any order (including before Project 4's or Wave 1's Nov 27 PixelLab art tickets) with a clean `+0.1.0` minor bump and git tag.
