@@ -1,5 +1,12 @@
 # Project handoff
 
+- **DF8 (#450), 2026-12-25, on the desktop: the translation exports each fighter as built.** All twelve fighters, in every style they can be picked in (304 styles), are in `docs/reference/fighter-export/`, one JSON file each, 7.6 MB in all. `crates/sf-host/tests/fighter_export.rs` writes them with `UPDATE_FIGHTER_EXPORT=1` and otherwise fails when one no longer matches. The README there says how to read them and what they cannot show.
+  - **Sources:** both, compared (the maintainer's ruling). *Played* is every press the combo searcher knows, plus the jumps, from close and far against Ryu, with a guarded run for blockstun. *Table* is the move table walked as data. Each style lists where the two disagree.
+  - **One systematic rule:** the game shows a stream's last frame one tick past its time. The comparison allows exactly that.
+  - **Findings, not faults:** many `frames differ` and `only played` entries are moves the code picks or changes at run time. Birdie's LP is one: the game draws its loose hurtbox 16 wide where the table has 8. Phase 3 should read them.
+  - **Freeze:** the engine, picture crate, recipes and manifest are the same at HEAD as at `178b531`.
+  - **The full two-pass suite:** `cargo suite-parallel` 3,533 run, 3,505 passed, 28 failed (the freeze's 28), 64 skipped; `cargo suite-serial` 178 passed, 1 skipped. `cargo data-skips`: 361 skipped for missing data, as before.
+
 - **DF7 (#449), 2026-12-25, on the desktop: the content inventory is drafted at `docs/planning/content-inventory.md`, waiting on the maintainer's read and sign-off.** It has 1,894 tickable lines taken from the freeze (`178b531`): fighters and gauges 437, rules 192, modes and screens 528, picture and sound 360, settings and files 377.
   - **Evidence check:** every line names a path and line at `178b531`, and a script checked all 2,266 citations: the file exists, the line is in range, and the symbol or label is near it. The 90 it flags are rows of named tables and were read by hand.
   - **How it was made:** seven read-only sweeps, plus a second pass over modes and screens. Nothing was run, so the lines say what the code has, not what a fight does.

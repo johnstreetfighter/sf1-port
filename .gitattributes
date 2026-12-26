@@ -6,3 +6,5 @@ crates/sf-openmpt/vendor/** -text
 *.sh text eol=lf
 # Parked patches stay byte-identical so they still apply.
 docs/planning/parked/*.patch -text
+# The fighter export's check compares the files' text: keep them LF on every checkout.
+docs/reference/fighter-export/*.json text eol=lf

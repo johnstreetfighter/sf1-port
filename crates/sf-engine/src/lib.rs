@@ -53,6 +53,7 @@ pub mod data_bank;
 pub mod fair_cpu;
 pub mod fight;
 pub mod fight_reader;
+pub mod fighter_export;
 pub mod front;
 pub mod impact;
 pub mod jukebox;
