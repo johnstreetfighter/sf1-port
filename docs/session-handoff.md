@@ -1,5 +1,11 @@
 # Project handoff
 
+- **DF7 (#449), 2026-12-25, on the desktop: the content inventory is drafted at `docs/planning/content-inventory.md`, waiting on the maintainer's read and sign-off.** It has 1,894 tickable lines taken from the freeze (`178b531`): fighters and gauges 437, rules 192, modes and screens 528, picture and sound 360, settings and files 377.
+  - **Evidence check:** every line names a path and line at `178b531`, and a script checked all 2,266 citations: the file exists, the line is in range, and the symbol or label is near it. The 90 it flags are rows of named tables and were read by hand.
+  - **How it was made:** seven read-only sweeps, plus a second pass over modes and screens. Nothing was run, so the lines say what the code has, not what a fight does.
+  - **Gaps:** the gaps the sweeps reported are listed at the top of the document. The main one is that `tasks.rs` was read by its index and excerpts.
+  - **Next:** the eight rulings at the top of the document go to the maintainer. Their answers, and the lines they strike or add, are recorded there; DF7 closes on the sign-off.
+
 - **DF6 (#448), 2026-12-25, on the desktop: `sf-game --lifted` plays the 1987 game on the lifted engine in the shipped host.** It boots from reset with the cabinet's default DIPs and the optional fixes off. It uses our window, picture path and look, and the player's bindings file. Its sound comes from the lifted sound library (`sf-host/src/lifted_sound.rs`, copied from the runner), with no ymfm. Holding Esc for a second quits. Without the switch nothing changed but the pacer.
   - **Pacing:** the runner's catch-up is in sf-host's shared pacer (the maintainer's ruling), so the shipped game has it too. New pacer tests cover 360 Hz with and without missed refreshes, and 75 and 100 Hz.
   - **Live, on the desktop's 360 Hz display:** 45 s of the attract held 59.90 to 60.00 game fps on `EveryNth(6)`, at 358 to 360 presents a second (the log's new `pacing` line). A display whose refresh is not a multiple of 60 was checked only in the simulated tests.
