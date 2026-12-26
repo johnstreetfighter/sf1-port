@@ -19,8 +19,11 @@
     "{data}/match_config.toml",
     "{data}/bindings.toml",
     "{data}/world_tour.toml",
+    "{data}/settings.toml.rejected",
+    "{data}/match_config.toml.rejected",
+    "{data}/bindings.toml.rejected",
     "{data}/replays",
-    "{data}/shaders/saved"
+    "{data}/shaders"
   ],
   "config": [
     {
@@ -44,7 +47,7 @@
     },
     {
       "id": "scale", "label": "Window scale", "group": "Video",
-      "help": "How many times the arcade's picture the window is. The game stops at the largest that fits your screen.",
+      "help": "How many times the arcade's picture the window is. These are the usual sizes; settings.toml takes any scale from 1 to 20. The game stops at the largest that fits your screen.",
       "choices": [
         { "label": "2x", "set": { "scale": "2" } },
         { "label": "3x", "set": { "scale": "3" } },

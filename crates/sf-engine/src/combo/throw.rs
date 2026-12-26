@@ -5,8 +5,8 @@
 //! 5.2, ADR-0014).
 //!
 //! **The switch.** [`CoreToggles::throws`](crate::config::CoreToggles) (on in
-//! Definitive Overhaul and Pure Footsies, off in Classic Competitive, never on
-//! in Faithful 1987). Every gate that reads it is on the translated path in
+//! Definitive Overhaul and Custom, off in Classic Competitive and Pure
+//! Footsies, never on in Faithful 1987). Every gate that reads it is on the translated path in
 //! [`crate::fighter`]; with it off nothing here runs, [`ThrowState`] stays at
 //! its default, and the fight is the 1987 fight byte for byte.
 //!

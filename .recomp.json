@@ -22,5 +22,5 @@
       "link": "https://github.com/johnstreetfighter"
     }
   ],
-  "notes": "The original 1987 arcade program runs untouched and can be booted from the Main Menu. On top of it, all twelve tournament fighters are playable, with fighting styles from the later games, training tools, rollback netplay with live spectating, and Dramatic Battle co-op through the optional art pack. Windows and Linux builds ship on each release; the Linux build runs on Steam Deck. No macOS build yet."
+  "notes": "The original 1987 arcade program runs untouched and can be booted from the Main Menu. On top of it, all twelve tournament fighters are playable, with fighting styles from the later games, training tools, rollback netplay with live spectating, and Dramatic Battle co-op, with its art pack included in the release packages. Windows and Linux builds ship on each release; the Linux build runs on Steam Deck. No macOS build yet."
 }

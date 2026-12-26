@@ -62,7 +62,13 @@ The list of every fighter, move, rule, mode, screen, setting and file the game h
 
    *Recommendation:* the wording fixes are document-only and can go in without moving the freeze; I'd do them as a separate small change.
 
-   **Applied:** the lines follow the code. The wording fixes are not made yet.
+   **Applied:** the lines follow the code. The wording fixes were made on 2026-12-26, as a separate document-only change:
+   - the throws comment now names Definitive Overhaul and Custom as the presets with throws on;
+   - `.recomp.json` says the art pack is included in the release packages;
+   - `recomplauncher.json`'s scale help says the file takes 1 to 20;
+   - its saves list adds the three `.rejected` copies and widens `shaders/saved` to `shaders`, so drop-in looks are kept.
+
+   `sf-game.log` stays out of the saves list, because it is overwritten at every launch and `{data}` is already listed as the logs folder.
 4. **The player's files at cut-over.** The spec already says their files, bindings and settings keep working. So cut-over reads `settings.toml`, `match_config.toml`, `bindings.toml` and `world_tour.toml`, including the legacy migrations listed. Replays are tied to version and commit, so old replays are refused by any new build. *Recommendation:* hold the four files and their migrations, and accept that replays from before cut-over are refused, as any release already does.
 
    **Applied:** no lines changed; the file and migration lines are held as written.
