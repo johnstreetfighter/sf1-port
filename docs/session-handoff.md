@@ -8,7 +8,10 @@
     - The 27 capture tests failed only because this checkout had no `tools/reference/local/captures`. It is now a junction, git-ignored, to the recordings already linked under `decomp/tools/reference/local/captures`.
     - The 28th was real: since cargo 1.100, `sf-game`'s build put the shaders one folder too deep. It is fixed in `599aec4`.
   - **ADR-0022** now notes the re-founding. The version stays 2.0.0 through the move, and 3.0.0 is the first release on the lifted engine, with Wave 1 finished on it (`0306d40`).
-  - **Phase 2's first designs, in order**, are posted on #442 for the maintainer's ruling: the read model, a start in a fight, named behaviours, typed fighters on any side, the rules layer (its first rule is DF9's), more than two fighters, and snapshots with a hash.
+  - **Phase 2's seam order is ruled (the maintainer took the recommendation, 2026-12-26):**
+    - The order is the read model, a start in a fight, named behaviours, typed fighters on any side, the rules layer (its first rule is DF9's), more than two fighters, and snapshots with a hash.
+    - Seams 2 and 3 may be designed in parallel once the read model is in place.
+    - The ruling is recorded in the foundation design under "The order of phase 2".
   - **Still open:**
     - #449 (DF7) waits on the maintainer's sign-off of the content inventory and the ruling 3 wording. #452 closes after it.
     - #443 (DF1) waits on the laptop worktree `sf1-port-368` being removed safely.

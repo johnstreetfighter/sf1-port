@@ -122,6 +122,20 @@ The decision is recorded in ADR-0037; the terms (lifted engine, seam, read model
   - **The freeze is `178b531`.** The inventory and the data export are taken from it. The two-pass suite ran on it: everything passed except 27 capture-only tests and the shader-copy path test, as the handoff records.
 - **Licence.** sf1-port gets an MIT licence file, added in phase 1 with the copied source. It covers the project's own code. `LICENSE-ymfm` stays beside the chip code, and the vendored screen-look shaders keep their own terms (mostly GPL v2 or later), which the notices must say.
 
+## The order of phase 2 (the owner's ruling, 2026-12-26)
+
+The seams are designed in this order, each with its own ADR and each shown not to change the 1987 game (DF10, #452, posted on #442):
+
+1. The read model.
+2. A start in a fight.
+3. Named behaviours.
+4. Fighters as typed data, on any side.
+5. The rules layer at named points. Its first rule is DF9's: a press kept by the recovery buffer is forgotten when a round begins.
+6. More than two fighters.
+7. Snapshots and a hash fit for rollback, with sound that follows a restore.
+
+Seams 2 and 3 share nothing, so they may be designed in parallel once the read model is in place. The others go in order, because each one needs what the seams before it settle.
+
 ## Left to the builder
 
 - The exact shape of each seam, designed one at a time in phase 2 with its own ADR.
