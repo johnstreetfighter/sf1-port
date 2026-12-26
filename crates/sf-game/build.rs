@@ -28,17 +28,23 @@ fn main() {
         );
         return;
     }
-    // OUT_DIR is target/<profile>/build/sf-game-<hash>/out: three levels up
-    // is the profile folder that holds sf-game.exe.
-    let profile = out
-        .ancestors()
-        .nth(3)
-        .expect("OUT_DIR has a profile folder above it")
-        .to_path_buf();
+    let profile = profile_folder(&out).expect("OUT_DIR has a profile folder above it");
     let target = profile.join("shaders");
     if let Err(e) = copy_tree(&source, &target) {
         panic!("copying shaders/ to {}: {e}", target.display());
     }
+}
+
+/// The profile folder that holds sf-game.exe: the one holding the nearest
+/// `build` folder above `OUT_DIR`. Cargo has put OUT_DIR at
+/// `target/<profile>/build/sf-game-<hash>/out` and, since 1.100, at
+/// `target/<profile>/build/sf-game/<hash>/out`, so counting levels up is
+/// not enough.
+fn profile_folder(out: &Path) -> Option<PathBuf> {
+    out.ancestors()
+        .find(|dir| dir.file_name().is_some_and(|name| name == "build"))
+        .and_then(Path::parent)
+        .map(Path::to_path_buf)
 }
 
 fn embed_windows_icon(manifest: &Path, out: &Path, target: &str) {

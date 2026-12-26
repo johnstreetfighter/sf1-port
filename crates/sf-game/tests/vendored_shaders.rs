@@ -136,10 +136,15 @@ fn the_readme_names_the_source_and_the_pinned_commit() {
 
 #[test]
 fn the_build_copies_shaders_beside_the_executable() {
-    // The test executable sits in target/<profile>/deps; sf-game.exe and the
-    // copied folder sit one level up.
+    // The test executable sits in target/<profile>/deps, or since cargo 1.100
+    // under target/<profile>/build/sf-game/<hash>/; sf-game.exe and the
+    // copied folder sit in the profile folder, which holds that `build`.
     let exe = std::env::current_exe().unwrap();
-    let profile = exe.parent().unwrap().parent().unwrap();
+    let profile = exe
+        .ancestors()
+        .find(|dir| dir.file_name().is_some_and(|name| name == "build"))
+        .and_then(|build| build.parent())
+        .unwrap_or_else(|| exe.parent().unwrap().parent().unwrap());
     let copied = profile.join("shaders").join("crt").join("crt-guest-advanced.slangp");
     assert!(copied.is_file(), "build.rs did not copy shaders/ to {}", copied.display());
 }
