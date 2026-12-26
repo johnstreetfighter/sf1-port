@@ -4,7 +4,10 @@
   - **Evidence check:** every line names a path and line at `178b531`, and a script checked all 2,266 citations: the file exists, the line is in range, and the symbol or label is near it. The 90 it flags are rows of named tables and were read by hand.
   - **How it was made:** seven read-only sweeps, plus a second pass over modes and screens. Nothing was run, so the lines say what the code has, not what a fight does.
   - **Gaps:** the gaps the sweeps reported are listed at the top of the document. The main one is that `tasks.rs` was read by its index and excerpts.
-  - **Next:** the eight rulings at the top of the document go to the maintainer. Their answers, and the lines they strike or add, are recorded there; DF7 closes on the sign-off.
+  - **Rulings, 2026-12-25:** the maintainer took all eight recommendations. Of the 1,894 lines, 10 are struck, 163 are kept as information, not held (39 by ruling 1, 124 by ruling 2), and 1,721 are held.
+  - **The two faults:** filed as #453 and #454, labelled `waits-on-move`.
+  - **Not done yet:** the wording fixes under ruling 3.
+  - **Next:** the sign-off box stays open until the maintainer has read the document; DF7 closes on the sign-off.
 
 - **DF6 (#448), 2026-12-25, on the desktop: `sf-game --lifted` plays the 1987 game on the lifted engine in the shipped host.** It boots from reset with the cabinet's default DIPs and the optional fixes off. It uses our window, picture path and look, and the player's bindings file. Its sound comes from the lifted sound library (`sf-host/src/lifted_sound.rs`, copied from the runner), with no ymfm. Holding Esc for a second quits. Without the switch nothing changed but the pacer.
   - **Pacing:** the runner's catch-up is in sf-host's shared pacer (the maintainer's ruling), so the shipped game has it too. New pacer tests cover 360 Hz with and without missed refreshes, and 75 and 100 Hz.

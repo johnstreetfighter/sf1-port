@@ -22,11 +22,16 @@ The list of every fighter, move, rule, mode, screen, setting and file the game h
 
 ## Sign-off
 
-- [ ] **Read and signed off by the maintainer.** Date: — . Lines struck: — . Lines added: — .
+- [ ] **Read and signed off by the maintainer.** Date: — . Lines struck: 10 . Lines added: — .
 
-Rulings asked for at sign-off are below. Each answer is recorded here, and the lines it strikes or adds are marked in place.
+### Rulings
 
-### Rulings asked for
+**Ruled 2026-12-25: the maintainer took every recommendation below.** Under each ruling, **Applied** says what it did to the lines. Those lines are marked in place and have no box:
+
+- a struck line reads `~~like this~~ *(struck, ruling N: …)*`;
+- a line kept as a record but not held at cut-over starts `*(information, not held: ruling N, …)*`.
+
+**What the rulings left:** of the 1,894 lines written, 10 are struck, 163 are kept as information, and 1,721 are held.
 
 1. **Built but not reachable by a player at the freeze.** `RELEASED_WAVES = 0` (`crates/sf-video/src/background_bank.rs:176`), so no bonus challenger is on a select screen. Evil Ryu is reached only by the Arcade awakening and developer flags. M. Bison has no player route. Also built but uncalled:
    - the older `bonus.rs` and `bonus_arcade.rs` modules;
@@ -38,14 +43,29 @@ Rulings asked for at sign-off are below. Each answer is recorded here, and the l
    - the legacy `[tour]` keys.
 
    *Recommendation:* hold what a player can reach today: the Evil Ryu awakening, the greyed rows as greyed, and the `[tour]` keys as file keys a player's file may carry. List Evil Ryu's and M. Bison's built kits and the 26 unreleased challengers as information, not held. Strike the uncalled code: `bonus.rs`, `bonus_arcade.rs`, the uncalled `arcade.rs` text, the 16 stage names, the undrawn costume and palette choices, and the unspent Versatile stocks.
+
+   **Applied:** 10 lines struck. They are the five fighters' costume lines, the costume and palette-number choices, the Versatile stocks row, and the two older-module lines. The uncalled `arcade.rs` text and the 16 stage names had no lines.
+
+   39 lines are kept as information:
+   - Evil Ryu as a roster challenger (5);
+   - M. Bison's kit (8);
+   - the 26 unreleased challengers.
+
+   **Held:** the awakening reaches every Evil Ryu form except Kage (`for_awakening`, `crates/sf-engine/src/config.rs:512`), so those form lines are held. One of them, the SF6 profile, was wrongly marked "(developer)", and is corrected.
 2. **Developer-only things.** Developer flags a player can type (`--evil-ryu-*`, `--kage-*`, `--stronger-cpu` and its CPU STYLE rows), the developer binaries (`sf-dev`, `sf-engine`, `sf-compare`, `sf-audio`, `sf-art`) and their flags, the headless `ladder.rs`, and the test-only environment variables `SF_LOOK_IDS`, `SF_LOOKS` and `SF_ROUNDS`. *Recommendation:* listed for information, not held at cut-over. `sf-relay` ships, so it is held.
+
+   **Applied:** 124 lines are kept as information. They are every line marked "(developer)", the Kage lines, and the lines in the two developer sections.
 3. **Where the code and its own words disagree.** The code wins for the inventory in every case:
    - the throws doc comment at `crates/sf-engine/src/combo/throw.rs:8` says throws are on in Pure Footsies, but the preset table turns them off;
    - `.recomp.json` calls the art pack optional for Dramatic Battle, while the packages include it;
    - `recomplauncher.json` offers window scale 2–5 where the file takes 1–20, and its saves list leaves out `sf-game.log`, the `.rejected` copies and drop-in looks.
 
    *Recommendation:* the wording fixes are document-only and can go in without moving the freeze; I'd do them as a separate small change.
+
+   **Applied:** the lines follow the code. The wording fixes are not made yet.
 4. **The player's files at cut-over.** The spec already says their files, bindings and settings keep working. So cut-over reads `settings.toml`, `match_config.toml`, `bindings.toml` and `world_tour.toml`, including the legacy migrations listed. Replays are tied to version and commit, so old replays are refused by any new build. *Recommendation:* hold the four files and their migrations, and accept that replays from before cut-over are refused, as any release already does.
+
+   **Applied:** no lines changed; the file and migration lines are held as written.
 5. **Things a player might expect that the game does not have.**
    - no colour select screen;
    - no dummy recording or playback, and no separate damage readout, in Training;
@@ -55,13 +75,21 @@ Rulings asked for at sign-off are below. Each answer is recorded here, and the l
    - no saved 1987 high scores.
 
    *Recommendation:* none of these is content to hold. They are noted so nobody adds them by mistake.
+
+   **Applied:** no lines.
 6. **How fine the lines are.** Normals, Balanced Roster's tuning changes, Kage's 71 redrawn poses, and the FM effects and samples are each grouped. *Recommendation:* keep them grouped. The data export (DF8) carries the frame-level detail, and cut-over compares against it.
+
+   **Applied:** no lines changed.
 7. **Moves the move list doesn't show.** Throws are not rows in the pause MOVES panel (except Evil Ryu's), and Ryu's and Ken's ST command normals and throws work in fights but aren't in the move-list registry. Evil Ryu and Kage appear under both Ryu and the bonus challengers. *Recommendation:* hold them as moves, since the fight does them. Keep the duplicate Evil Ryu lines, which tick together.
+
+   **Applied:** no lines changed; the throw and command-normal lines are held.
 8. **Two faults found on the way.** These aren't inventory lines:
    - a `world_tour.toml` that fails to parse gets no `.rejected` copy and is overwritten by the next World Tour change;
    - refused replays still count towards the 20 kept on disk.
 
    *Recommendation:* file them as issues labelled `waits-on-move`, to be fixed in the lifted game.
+
+   **Applied:** filed as #453 and #454.
 
 ## Fighters
 
@@ -77,7 +105,7 @@ Conventions: the six plain normals are written `LP MP HP LK MK HK` (standing, cr
 #### Ryu
 
 - [ ] Fighter: Ryu (1987 ROM move table `0x1605c`, driven by the human input handler) — `crates/sf-engine/src/roster.rs:123` (`TournamentFighter::move_table`)
-- [ ] Ryu costumes: 1987, SF2, Alpha, SF5, SF6 (by style family; 8 palettes) — `crates/sf-engine/src/era.rs:657` (`costumes`)
+- ~~Ryu costumes: 1987, SF2, Alpha, SF5, SF6 (by style family; 8 palettes) — `crates/sf-engine/src/era.rs:657` (`costumes`)~~ *(struck, ruling 1: nothing draws the costume or palette choice)*
 - [ ] Ryu × 1987 (`SF1`), normals: LP MP HP LK MK HK, stand/crouch/jump (no throws) — `crates/sf-engine/src/moves.rs:1707` (`NORMALS_LINE`)
 - [ ] Ryu × 1987 specials: HADOKEN, SHORYUKEN, TATSUMAKI — `crates/sf-engine/src/moves.rs:1124` (`REGISTRY`)
 - [ ] Ryu × SF1+: HADOKEN, SHORYUKEN, TATSUMAKI; throw (generic, crosses to the other side) — `crates/sf-engine/src/moves.rs:1124` (`REGISTRY`), `crates/sf-engine/src/combo/throw.rs:72` (`crosses_original_side`)
@@ -117,18 +145,18 @@ Conventions: the six plain normals are written `LP MP HP LK MK HK` (standing, cr
 #### Ryu transformations (?) (see open questions; the bonus challenger Evil Ryu is another section)
 
 - [ ] (?) Satsui awakening: Ryu turns into Evil Ryu in the Arcade Thailand decider, kit chosen by his style — `crates/sf-engine/src/tasks.rs:6453` (`SatsuiAwakening`), `crates/sf-engine/src/config.rs:512` (`for_awakening`)
-- [ ] (developer) Flags `--evil-ryu-usf2`, `-alpha2`, `-alpha3-a/-v/-x`, `-ae2012`, `-ae2012-ultra2`, `-usf4`, `-sf6`, `--kage-sfv`, `--kage-sfv-ii` give P1 Ryu those kits — `crates/sf-game/src/main.rs:182`, `crates/sf-engine/src/config.rs:474` (`EvilRyuPlaytest`)
+- *(information, not held: ruling 2, developer only)* (developer) Flags `--evil-ryu-usf2`, `-alpha2`, `-alpha3-a/-v/-x`, `-ae2012`, `-ae2012-ultra2`, `-usf4`, `-sf6`, `--kage-sfv`, `--kage-sfv-ii` give P1 Ryu those kits — `crates/sf-game/src/main.rs:182`, `crates/sf-engine/src/config.rs:474` (`EvilRyuPlaytest`)
 - [ ] (?) Evil Ryu, SF1+/SF2 form: HADOKEN, SHAKUNETSU HADOKEN, METSU SHORYUKEN, TATSUMAKI, ASHURA SENKU FORWARD/BACKWARD, RAGING DEMON — `crates/sf-engine/src/front/moves.rs:203` (`with_evil_ryu_moves`), `crates/sf-engine/src/front/moves.rs:301`
 - [ ] (?) Evil Ryu, SFZ2 form: SHINKUU HADOKEN, MESSATSU GOSHORYU, SHINKUU TATSUMAKI, COLLARBONE BREAKER, SENPUKYAKU, AIR TATSUMAKI, ASHURA SENKU, HADO NO KAMAE (fake), TOMOE NAGE, Custom Combo, Alpha Counter, RAGING DEMON (Lv3) — `crates/sf-engine/src/era_fight.rs:118` (`EVIL_RYU_ALPHA_MOVES`), `crates/sf-engine/src/front/moves.rs:342`
 - [ ] (?) Evil Ryu, SFZ3 form (A/V/X): as SFZ2 form plus SHAKUNETSU HADOKEN; SHOULDER THROW, AIR SHOULDER THROW, TOMOE NAGE; A/V counters renamed, V gets VARIABLE COMBO, V/X lose supers — `crates/sf-engine/src/era_fight.rs:118`, `crates/sf-engine/src/front/moves.rs:353`
 - [ ] (?) Evil Ryu, AE2012 / USF4 form: METSU HADOKEN, MESSATSU GOSHORYU, HADOKEN, SHORYUKEN, TATSUMAKI SENPUKYAKU, SHAKUNETSU HADOKEN, AIR TATSUMAKI, RYUSOKYAKU (with EX), ZUGAIHASATSU, ASHURA SENKU, RAGING DEMON, SHOULDER THROW, TOMOE NAGE — `crates/sf-engine/src/era_fight/sf4.rs:285` (`EVIL_RYU_SF4`), `crates/sf-engine/src/front/moves.rs:330`
 - [ ] (?) Evil Ryu, SF6 form: HADOKEN, SHORYUKEN, TATSUMAKI, SHAKUNETSU HADOKEN, ASHURA SENKU F/B, RYUSOKYAKU, supers SHINKU HADOKEN, SHIN HASHOGEKI, METSU SHORYUKEN, OD versions, Drive moves, SHUN GOKU SATSU (CA) — `crates/sf-engine/src/era_fight/sf6.rs:369`, `crates/sf-engine/src/front/moves.rs:203`
-- [ ] (developer) Kage (SF5 CE): SHORYUKEN, HADOKEN, SHAKUNETSU HADOKEN, KUREKIJIN, RYUSOKYAKU, EX versions, ZUGAIHASATSU, TENMAKUJINKYAKU, METSU SHORYUKEN (CA), SENHA KASSATSU / SEKIEIKEN, TAIGYAKU MUDO / RIKUDO OSATSU, ASHURA SENKU F/B, MISOGI, SENBUGEKI, YASHAZUKI, V-SHIFT, SHUN GOKU SATSU (VT II) — `crates/sf-engine/src/era_fight/sf5.rs:350` (`KAGE_SPECIALS`), `crates/sf-engine/src/era_fight/sf5.rs:682`
+- *(information, not held: ruling 2, developer only)* (developer) Kage (SF5 CE): SHORYUKEN, HADOKEN, SHAKUNETSU HADOKEN, KUREKIJIN, RYUSOKYAKU, EX versions, ZUGAIHASATSU, TENMAKUJINKYAKU, METSU SHORYUKEN (CA), SENHA KASSATSU / SEKIEIKEN, TAIGYAKU MUDO / RIKUDO OSATSU, ASHURA SENKU F/B, MISOGI, SENBUGEKI, YASHAZUKI, V-SHIFT, SHUN GOKU SATSU (VT II) — `crates/sf-engine/src/era_fight/sf5.rs:350` (`KAGE_SPECIALS`), `crates/sf-engine/src/era_fight/sf5.rs:682`
 
 #### Ken
 
 - [ ] Fighter: Ken (1987 ROM move table `0x1662c`, human input handler) — `crates/sf-engine/src/roster.rs:124`
-- [ ] Ken costumes: 1987, SF2, Alpha, SF6 (no SF5 costume) — `crates/sf-engine/src/era.rs:657` (`costumes`)
+- ~~Ken costumes: 1987, SF2, Alpha, SF6 (no SF5 costume) — `crates/sf-engine/src/era.rs:657` (`costumes`)~~ *(struck, ruling 1: nothing draws the costume or palette choice)*
 - [ ] Ken × 1987 normals: LP MP HP LK MK HK, stand/crouch/jump — `crates/sf-engine/src/moves.rs:1707`
 - [ ] Ken × 1987 specials: HADOKEN, SHORYUKEN, TATSUMAKI — `crates/sf-engine/src/moves.rs:1124`
 - [ ] Ken × SF1+: HADOKEN, SHORYUKEN, TATSUMAKI; throw (generic) — `crates/sf-engine/src/moves.rs:1124`
@@ -233,7 +261,7 @@ Conventions: the six plain normals are written `LP MP HP LK MK HK` (standing, cr
 - [ ] SF6 Drive gauge: 6 stocks, greyed "BURNOUT" when emptied — `crates/sf-engine/src/era_fight/sf6.rs:35` (`FULL_DRIVE`), `crates/sf-engine/src/era_fight/sf6.rs:83` (`DriveState::row`)
 - [ ] SF6 Super Art meter: 3 stocks ("SUPER ART") — `crates/sf-engine/src/era_fight.rs:1069`, `crates/sf-video/src/era_hud/signature.rs:180`
 - [ ] SF KESSEN Super stocks: 2 / 1 / 3 by loadout (Versatile builds at half rate) — `crates/sf-engine/src/era.rs:185` (`kessen_ration`)
-- [ ] SF KESSEN Versatile stocks row: granted per round (Balanced 3 up to 5, Versatile 4 up to 6, Super 3 up to 3); nothing spends them — `crates/sf-engine/src/era.rs:185`, `crates/sf-engine/src/era_fight.rs:504` (`KessenState`)
+- ~~SF KESSEN Versatile stocks row: granted per round (Balanced 3 up to 5, Versatile 4 up to 6, Super 3 up to 3); nothing spends them — `crates/sf-engine/src/era.rs:185`, `crates/sf-engine/src/era_fight.rs:504` (`KessenState`)~~ *(struck, ruling 1: no move spends them)*
 - [ ] SF KESSEN stun total and dizzy (limits 30/34/35, sway pose); no stun bar is drawn — `crates/sf-engine/src/era_fight/stun.rs:12` (`KESSEN_STUN_LIMITS`), `crates/sf-engine/src/fighter/kessen_stun.rs:105` (`kessen_dizzy_sway`)
 - [ ] Shared team gauge in Dramatic fights (allies share super, Revenge, V and Drive) — `crates/sf-engine/src/era_fight.rs:1569` (`era_share_gauge`)
 - [ ] Gauge art setting `GAUGE ART`: RULED, BLOCKS, PLATE — `crates/sf-video/src/era_hud.rs:163` (`GaugeArt`)
@@ -450,7 +478,7 @@ Notes for reading this section (not tickable):
 - [ ] Eagle has no SF5 or SF5 AE style — `crates/sf-engine/src/era.rs:465`
 - [ ] Eagle what-if SF6: kit specials, OD versions of MANCHESTER BLACK, CANTERBURY BLUE, OXFORD RED and ST ANDREWS GREEN, command normals, supers MANCHESTER GOLD, UNION JACK, ALBION TEMPEST, DRIVE IMPACT, DRIVE PARRY, DRIVE RUSH, DRIVE REVERSAL — `crates/sf-engine/src/era_fight/what_if_others.rs:80`, `crates/sf-engine/src/era_fight/sf6.rs:487`
 - [ ] Eagle has no SF KESSEN style — `crates/sf-engine/src/era.rs:429` (`kessen_kit_built`)
-- [ ] Eagle costumes: 1987 only, plus Alpha in SFZ — `crates/sf-engine/src/era.rs:657` (`costumes`)
+- ~~Eagle costumes: 1987 only, plus Alpha in SFZ — `crates/sf-engine/src/era.rs:657` (`costumes`)~~ *(struck, ruling 1: nothing draws the costume or palette choice)*
 - [ ] Eagle as CPU in the 1987 game: his ROM attacks (hit functions 0x47914 to 0x47ba8) — `crates/sf-engine/src/fighter.rs:350`
 
 #### Adon
@@ -481,7 +509,7 @@ Notes for reading this section (not tickable):
 - [ ] Adon has no SF5 or SF5 AE style — `crates/sf-engine/src/era.rs:465`
 - [ ] Adon what-if SF6: kit specials, OD RISING JAGUAR, OD JAGUAR KICK, OD JAGUAR TOOTH, supers JAGUAR VARIED ASSAULT, JAGUAR REVOLVER, JAGUAR AVALANCHE, DRIVE IMPACT, DRIVE PARRY, DRIVE RUSH, DRIVE REVERSAL — `crates/sf-engine/src/era_fight/what_if_others.rs:95`, `crates/sf-engine/src/era_fight/sf6.rs:487`
 - [ ] Adon has no SF KESSEN style — `crates/sf-engine/src/era.rs:429`
-- [ ] Adon costumes: 1987 only, plus Alpha in SFZ — `crates/sf-engine/src/era.rs:657`
+- ~~Adon costumes: 1987 only, plus Alpha in SFZ — `crates/sf-engine/src/era.rs:657`~~ *(struck, ruling 1: nothing draws the costume or palette choice)*
 - [ ] Adon as CPU in the 1987 game: his ROM attacks (hit functions 0x47c16 to 0x47e3c) — `crates/sf-engine/src/fighter.rs:359`
 
 #### Sagat
@@ -520,7 +548,7 @@ Notes for reading this section (not tickable):
 - [ ] Sagat what-if SF6, specials: TIGER SHOT, GROUND TIGER SHOT, TIGER UPPERCUT, TIGER KNEE CRUSH, TIGER NEXUS (QCB+K, with a follow-up after hit or guard), and OD of each — `crates/sf-engine/src/era_fight/what_if_others.rs:128` (`SAGAT_SF6`), `crates/sf-engine/src/data_bank.rs:294`
 - [ ] Sagat what-if SF6, supers and system: TIGER CANNON (QCF2+P), SAVAGE TIGER (QCB2+K), TIGER VANQUISHER (QCF2+K), DRIVE IMPACT, DRIVE PARRY, DRIVE RUSH, DRIVE REVERSAL — `crates/sf-engine/src/era_fight/what_if_others.rs:166` (`super_input`), `crates/sf-engine/src/era_fight/sf6.rs:487`
 - [ ] Sagat has no SF KESSEN style — `crates/sf-engine/src/era.rs:429`
-- [ ] Sagat costumes: 1987 only, plus SF2 in SF2 and Alpha in SFZ — `crates/sf-engine/src/era.rs:657`
+- ~~Sagat costumes: 1987 only, plus SF2 in SF2 and Alpha in SFZ — `crates/sf-engine/src/era.rs:657`~~ *(struck, ruling 1: nothing draws the costume or palette choice)*
 - [ ] Sagat as CPU in the 1987 game: his ROM attacks (hit functions 0x47eaa to 0x480d0) — `crates/sf-engine/src/fighter.rs:367`
 
 #### Shared by Eagle, Adon, Sagat
@@ -536,12 +564,12 @@ Notes for reading this section (not tickable):
 
 #### Evil Ryu (wave 1; built, not offered on the select; reachable by the routes below)
 
-- [ ] Evil Ryu, bonus challenger slot 12, wave 1, fights on a table copied from Ryu's with Satsui overrides — `crates/sf-engine/src/roster.rs:294`, `crates/sf-engine/src/roster.rs:552` (`fight_host`)
+- *(information, not held: ruling 1, Evil Ryu as a roster challenger is not offered at the freeze)* Evil Ryu, bonus challenger slot 12, wave 1, fights on a table copied from Ryu's with Satsui overrides — `crates/sf-engine/src/roster.rs:294`, `crates/sf-engine/src/roster.rs:552` (`fight_host`)
 - [ ] Route: Arcade awakening. In the Thailand final round of Ryu vs Sagat (either side), Ryu turns into Evil Ryu, with the kit chosen by his style (needs full cast and era rules) — `crates/sf-engine/src/tasks.rs:6421` (`start_satsui_awakening`), `crates/sf-engine/src/config.rs:512` (`for_awakening`)
-- [ ] Route (developer): launch flags `--evil-ryu-usf2`, `--evil-ryu-alpha2`, `--evil-ryu-alpha3-a`, `--evil-ryu-alpha3-v`, `--evil-ryu-alpha3-x`, `--evil-ryu-ae2012`, `--evil-ryu-ae2012-ultra2`, `--evil-ryu-usf4`, `--kage-sfv`, `--kage-sfv-ii`, `--evil-ryu-sf6`; each opens Evil Ryu vs Sagat at the Thailand final — `crates/sf-game/src/main.rs:182`, `crates/sf-engine/src/front/session.rs:1235`
-- [ ] Evil Ryu SF1 kit (own table): HADOKEN (LP/MP), SHAKUNETSU HADOKEN (HP), METSU SHORYUKEN, TATSUMAKI, ASHURA SENKU FORWARD (DP+K), ASHURA SENKU BACKWARD (RDP+K) — `crates/sf-engine/src/moves/challengers.rs:98` (`EVIL_RYU_SPECIALS`)
-- [ ] Evil Ryu SF1+ kit (own table): the six SF1 specials plus ZUGAIHASATSU (forward+MP) and SENPUKYAKU (forward+MK) — `crates/sf-engine/src/moves/challengers.rs:108` (`EVIL_RYU_COMMAND_NORMALS`)
-- [ ] Evil Ryu normals: Ryu's 1987 normals copied to his table — `crates/sf-engine/src/roster.rs:546` (doc comment on `fight_host`)
+- *(information, not held: ruling 2, developer only)* Route (developer): launch flags `--evil-ryu-usf2`, `--evil-ryu-alpha2`, `--evil-ryu-alpha3-a`, `--evil-ryu-alpha3-v`, `--evil-ryu-alpha3-x`, `--evil-ryu-ae2012`, `--evil-ryu-ae2012-ultra2`, `--evil-ryu-usf4`, `--kage-sfv`, `--kage-sfv-ii`, `--evil-ryu-sf6`; each opens Evil Ryu vs Sagat at the Thailand final — `crates/sf-game/src/main.rs:182`, `crates/sf-engine/src/front/session.rs:1235`
+- *(information, not held: ruling 1, Evil Ryu as a roster challenger is not offered at the freeze)* Evil Ryu SF1 kit (own table): HADOKEN (LP/MP), SHAKUNETSU HADOKEN (HP), METSU SHORYUKEN, TATSUMAKI, ASHURA SENKU FORWARD (DP+K), ASHURA SENKU BACKWARD (RDP+K) — `crates/sf-engine/src/moves/challengers.rs:98` (`EVIL_RYU_SPECIALS`)
+- *(information, not held: ruling 1, Evil Ryu as a roster challenger is not offered at the freeze)* Evil Ryu SF1+ kit (own table): the six SF1 specials plus ZUGAIHASATSU (forward+MP) and SENPUKYAKU (forward+MK) — `crates/sf-engine/src/moves/challengers.rs:108` (`EVIL_RYU_COMMAND_NORMALS`)
+- *(information, not held: ruling 1, Evil Ryu as a roster challenger is not offered at the freeze)* Evil Ryu normals: Ryu's 1987 normals copied to his table — `crates/sf-engine/src/roster.rs:546` (doc comment on `fight_host`)
 - [ ] Evil Ryu USF2 profile (ST): HADOKEN, SHAKUNETSU HADOKEN, METSU SHORYUKEN, TATSUMAKI, AIR TATSUMAKI, ASHURA SENKU FORWARD/BACKWARD (DP+K / RDP+K), RAGING DEMON (LP, LP, forward, LK, HP, full gauge) — `crates/sf-engine/src/front/moves.rs:203` (`with_evil_ryu_moves`)
 - [ ] Evil Ryu Alpha 2 profile, specials and normals: HADOKEN, SHORYUKEN, TATSUMAKI, AIR TATSUMAKI, COLLARBONE BREAKER, SENPUKYAKU, ASHURA SENKU FORWARD/BACKWARD (PPP/KKK), HADO NO KAMAE (FAKE) — `crates/sf-engine/src/era_fight.rs:118` (`EVIL_RYU_ALPHA_MOVES`), `crates/sf-engine/src/front/moves.rs:203`
 - [ ] Evil Ryu Alpha 2 profile, supers, system and throw: SHINKUU HADOKEN, MESSATSU GOSHORYU, SHINKUU TATSUMAKI, RAGING DEMON (LV 3), ALPHA COUNTER (P)/(K), CUSTOM COMBO, TOMOE NAGE (MK/HK) — `crates/sf-engine/src/era_fight.rs:118`, `crates/sf-engine/src/front/moves.rs:203`
@@ -552,57 +580,57 @@ Notes for reading this section (not tickable):
 - [ ] Evil Ryu AE2012 (Ultra I or II), specials: HADOKEN, SHORYUKEN, TATSUMAKI SENPUKYAKU, SHAKUNETSU HADOKEN, AIR TATSUMAKI, RYUSOKYAKU, ZUGAIHASATSU, EX of all but SHAKUNETSU and ZUGAIHASATSU, ASHURA SENKU FORWARD/BACKWARD — `crates/sf-engine/src/era_fight/sf4.rs:285` (`EVIL_RYU_SF4`)
 - [ ] Evil Ryu AE2012, supers, system and throws: Ultra I METSU HADOKEN or Ultra II MESSATSU GOSHORYU, RAGING DEMON (full gauge), FOCUS ATTACK, FADC, SHOULDER THROW, TOMOE NAGE — `crates/sf-engine/src/era_fight/sf4.rs:285`, `crates/sf-engine/src/front/moves.rs:203`
 - [ ] Evil Ryu USF4: the AE2012 specials with both Ultras (METSU HADOKEN, MESSATSU GOSHORYU), RAGING DEMON, FOCUS ATTACK, FADC, RED FOCUS (2 STOCKS), EX RED FOCUS (3 STOCKS), SHOULDER THROW, TOMOE NAGE — `crates/sf-engine/src/era_fight/sf4.rs:285`, `crates/sf-engine/src/front/moves.rs:203`
-- [ ] Kage (developer, `--kage-sfv` / `--kage-sfv-ii`), specials and normals: SHORYUKEN, HADOKEN, SHAKUNETSU HADOKEN, KUREKIJIN, RYUSOKYAKU, EX SHORYUKEN, EX HADOKEN, EX KUREKIJIN, ZUGAIHASATSU, TENMAKUJINKYAKU, Critical Art METSU SHORYUKEN — `crates/sf-engine/src/era_fight/sf5.rs:350` (`KAGE_SPECIALS`), `crates/sf-engine/src/era_fight/sf5.rs:682`
-- [ ] Kage V-Skill I / V-Trigger I: SENHA KASSATSU, TAIGYAKU MUDO, ASHURA SENKU FORWARD/BACKWARD, SENBUGEKI, V-SHIFT, YASHAZUKI — `crates/sf-engine/src/era_fight/sf5.rs:544`, `crates/sf-engine/src/era_fight/sf5.rs:552`, `crates/sf-engine/src/era_fight/sf5.rs:783`
-- [ ] Kage V-Skill II / V-Trigger II: SEKIEIKEN, RIKUDO OSATSU, MISOGI, SHUN GOKU SATSU (VT II), SENBUGEKI, V-SHIFT, YASHAZUKI — `crates/sf-engine/src/era_fight/sf5.rs:544`, `crates/sf-engine/src/era_fight/sf5.rs:780`, `crates/sf-engine/src/front/moves.rs:203`
-- [ ] Evil Ryu SF6 profile (developer), specials: HADOKEN, SHORYUKEN, TATSUMAKI, SHAKUNETSU HADOKEN, ASHURA SENKU FORWARD/BACKWARD, RYUSOKYAKU, OD HADOKEN, OD SHORYUKEN, OD TATSUMAKI, OD SHAKUNETSU HADOKEN, OD RYUSOKYAKU — `crates/sf-engine/src/era_fight/sf6.rs:369` (`sf6_active_moves`)
+- *(information, not held: ruling 2, developer only)* Kage (developer, `--kage-sfv` / `--kage-sfv-ii`), specials and normals: SHORYUKEN, HADOKEN, SHAKUNETSU HADOKEN, KUREKIJIN, RYUSOKYAKU, EX SHORYUKEN, EX HADOKEN, EX KUREKIJIN, ZUGAIHASATSU, TENMAKUJINKYAKU, Critical Art METSU SHORYUKEN — `crates/sf-engine/src/era_fight/sf5.rs:350` (`KAGE_SPECIALS`), `crates/sf-engine/src/era_fight/sf5.rs:682`
+- *(information, not held: ruling 2, developer only)* Kage V-Skill I / V-Trigger I: SENHA KASSATSU, TAIGYAKU MUDO, ASHURA SENKU FORWARD/BACKWARD, SENBUGEKI, V-SHIFT, YASHAZUKI — `crates/sf-engine/src/era_fight/sf5.rs:544`, `crates/sf-engine/src/era_fight/sf5.rs:552`, `crates/sf-engine/src/era_fight/sf5.rs:783`
+- *(information, not held: ruling 2, developer only)* Kage V-Skill II / V-Trigger II: SEKIEIKEN, RIKUDO OSATSU, MISOGI, SHUN GOKU SATSU (VT II), SENBUGEKI, V-SHIFT, YASHAZUKI — `crates/sf-engine/src/era_fight/sf5.rs:544`, `crates/sf-engine/src/era_fight/sf5.rs:780`, `crates/sf-engine/src/front/moves.rs:203`
+- [ ] Evil Ryu SF6 profile (awakening with Ryu on SF6, or a developer flag), specials: HADOKEN, SHORYUKEN, TATSUMAKI, SHAKUNETSU HADOKEN, ASHURA SENKU FORWARD/BACKWARD, RYUSOKYAKU, OD HADOKEN, OD SHORYUKEN, OD TATSUMAKI, OD SHAKUNETSU HADOKEN, OD RYUSOKYAKU — `crates/sf-engine/src/era_fight/sf6.rs:369` (`sf6_active_moves`)
 - [ ] Evil Ryu SF6 profile, supers and system: SHINKU HADOKEN, SHIN HASHOGEKI, METSU SHORYUKEN, SHUN GOKU SATSU (CA), DRIVE IMPACT, DRIVE PARRY, DRIVE RUSH, DRIVE REVERSAL — `crates/sf-engine/src/era_fight/sf6.rs:219`, `crates/sf-engine/src/era_fight/sf6.rs:487`
-- [ ] Evil Ryu has no SF2, SFZ, SF3, SF4, SF5, SF6 or KESSEN entry of his own as a roster challenger (his later eras are only the awakening/flag profiles above) — `crates/sf-engine/src/era.rs:544` (`bonus_families`)
+- *(information, not held: ruling 1, Evil Ryu as a roster challenger is not offered at the freeze)* Evil Ryu has no SF2, SFZ, SF3, SF4, SF5, SF6 or KESSEN entry of his own as a roster challenger (his later eras are only the awakening/flag profiles above) — `crates/sf-engine/src/era.rs:544` (`bonus_families`)
 
 #### M. Bison (wave 1; built, not reachable by a player at the freeze)
 
-- [ ] M. Bison, bonus challenger slot 13, wave 1 (defined, not released): own table from his own drawings, Sagat as fight host (walk-in, sounds, theme, Training CPU) — `crates/sf-engine/src/data_bank.rs:1305` (`build_bison_slot`), `crates/sf-engine/src/roster.rs:295`
-- [ ] M. Bison SF1 specials (charge): PSYCHO CRUSHER (back-forward+P), DOUBLE KNEE PRESS (back-forward+K), HEAD PRESS (down-up+K), DEVIL REVERSE (down-up+P) (defined, not released) — `crates/sf-engine/src/moves/challengers.rs:141` (`BISON_SPECIALS`)
-- [ ] M. Bison SF1+: the four charge specials plus PSYCHO SHOT (QCF+P), PSYCHO BLAST (QCF+K), PSYCHO INFERNO (QCB+P) (defined, not released) — `crates/sf-engine/src/moves/challengers.rs:151` (`BISON_EXTRAS`)
-- [ ] M. Bison SF1+ Bison Warp: WARP BEHIND (DP+PPP), WARP IN FRONT (DP+KKK), WARP BACK (RDP+PPP), WARP TO THE WALL (RDP+KKK) (defined, not released) — `crates/sf-engine/src/moves/challengers.rs:151`
-- [ ] M. Bison SF1+: command normal PSYCHO AXE (forward+HP) and follow-up SKULL DIVER (punch in the Head Press bounce) (defined, not released) — `crates/sf-engine/src/moves/challengers.rs:163`, `crates/sf-engine/src/moves/challengers.rs:184`
-- [ ] M. Bison normals: standing jab, strong, fierce, short, forward, roundhouse; crouching jab, strong, fierce, short, and the slide; jumping jab, strong, punch, short, forward, heavy kick (defined, not released) — `crates/sf-engine/src/data_bank/bison.rs:522`, `crates/sf-engine/src/data_bank/bison.rs:1027`
-- [ ] M. Bison throw (defined, not released) — `crates/sf-engine/src/data_bank.rs:1323` (`set_throw_entry`)
-- [ ] M. Bison has no other era style (defined, not released) — `crates/sf-engine/src/era.rs:544`
+- *(information, not held: ruling 1, M. Bison has no player route at the freeze)* M. Bison, bonus challenger slot 13, wave 1 (defined, not released): own table from his own drawings, Sagat as fight host (walk-in, sounds, theme, Training CPU) — `crates/sf-engine/src/data_bank.rs:1305` (`build_bison_slot`), `crates/sf-engine/src/roster.rs:295`
+- *(information, not held: ruling 1, M. Bison has no player route at the freeze)* M. Bison SF1 specials (charge): PSYCHO CRUSHER (back-forward+P), DOUBLE KNEE PRESS (back-forward+K), HEAD PRESS (down-up+K), DEVIL REVERSE (down-up+P) (defined, not released) — `crates/sf-engine/src/moves/challengers.rs:141` (`BISON_SPECIALS`)
+- *(information, not held: ruling 1, M. Bison has no player route at the freeze)* M. Bison SF1+: the four charge specials plus PSYCHO SHOT (QCF+P), PSYCHO BLAST (QCF+K), PSYCHO INFERNO (QCB+P) (defined, not released) — `crates/sf-engine/src/moves/challengers.rs:151` (`BISON_EXTRAS`)
+- *(information, not held: ruling 1, M. Bison has no player route at the freeze)* M. Bison SF1+ Bison Warp: WARP BEHIND (DP+PPP), WARP IN FRONT (DP+KKK), WARP BACK (RDP+PPP), WARP TO THE WALL (RDP+KKK) (defined, not released) — `crates/sf-engine/src/moves/challengers.rs:151`
+- *(information, not held: ruling 1, M. Bison has no player route at the freeze)* M. Bison SF1+: command normal PSYCHO AXE (forward+HP) and follow-up SKULL DIVER (punch in the Head Press bounce) (defined, not released) — `crates/sf-engine/src/moves/challengers.rs:163`, `crates/sf-engine/src/moves/challengers.rs:184`
+- *(information, not held: ruling 1, M. Bison has no player route at the freeze)* M. Bison normals: standing jab, strong, fierce, short, forward, roundhouse; crouching jab, strong, fierce, short, and the slide; jumping jab, strong, punch, short, forward, heavy kick (defined, not released) — `crates/sf-engine/src/data_bank/bison.rs:522`, `crates/sf-engine/src/data_bank/bison.rs:1027`
+- *(information, not held: ruling 1, M. Bison has no player route at the freeze)* M. Bison throw (defined, not released) — `crates/sf-engine/src/data_bank.rs:1323` (`set_throw_entry`)
+- *(information, not held: ruling 1, M. Bison has no player route at the freeze)* M. Bison has no other era style (defined, not released) — `crates/sf-engine/src/era.rs:544`
 
 #### Unreleased bonus challengers (no kit; `bonus_families` is empty)
 
-- [ ] Gou (Gou Hibiki), wave 2 (defined, not released) — `crates/sf-engine/src/roster.rs:296`
-- [ ] Dan, wave 2 (defined, not released) — `crates/sf-engine/src/roster.rs:297`
-- [ ] Gouken, wave 2 (defined, not released) — `crates/sf-engine/src/roster.rs:298`
-- [ ] Akuma, wave 2 (defined, not released) — `crates/sf-engine/src/roster.rs:299`
-- [ ] Goutetsu, wave 2 (defined, not released) — `crates/sf-engine/src/roster.rs:300`
-- [ ] Chun-Li, wave 2 (defined, not released) — `crates/sf-engine/src/roster.rs:301`
-- [ ] Guile, wave 2 (defined, not released) — `crates/sf-engine/src/roster.rs:302`
-- [ ] Dhalsim, wave 2 (defined, not released) — `crates/sf-engine/src/roster.rs:303`
-- [ ] Oro, wave 2 (defined, not released) — `crates/sf-engine/src/roster.rs:304`
-- [ ] Dorai, wave 2 (defined, not released) — `crates/sf-engine/src/roster.rs:305`
-- [ ] Guy, wave 3 (defined, not released) — `crates/sf-engine/src/roster.rs:306`
-- [ ] Cody, wave 3 (defined, not released) — `crates/sf-engine/src/roster.rs:307`
-- [ ] Rolento, wave 3 (defined, not released) — `crates/sf-engine/src/roster.rs:308`
-- [ ] Sodom, wave 3 (defined, not released) — `crates/sf-engine/src/roster.rs:309`
-- [ ] Rose, wave 3 (defined, not released) — `crates/sf-engine/src/roster.rs:310`
-- [ ] Nash, wave 3 (defined, not released) — `crates/sf-engine/src/roster.rs:311`
-- [ ] Haggar, wave 3 (defined, not released) — `crates/sf-engine/src/roster.rs:312`
-- [ ] Zangief, wave 3 (defined, not released) — `crates/sf-engine/src/roster.rs:313`
-- [ ] Vega, wave 3 (defined, not released) — `crates/sf-engine/src/roster.rs:314`
-- [ ] Balrog, wave 3 (defined, not released) — `crates/sf-engine/src/roster.rs:315`
-- [ ] Zeku, wave 3 (defined, not released) — `crates/sf-engine/src/roster.rs:316`
-- [ ] Belger, wave 3 (defined, not released) — `crates/sf-engine/src/roster.rs:317`
-- [ ] Poison, wave 3 (defined, not released) — `crates/sf-engine/src/roster.rs:318`
-- [ ] Hugo, wave 3 (defined, not released) — `crates/sf-engine/src/roster.rs:319`
-- [ ] Abigail, wave 3 (defined, not released) — `crates/sf-engine/src/roster.rs:320`
-- [ ] Damnd, wave 3 (defined, not released) — `crates/sf-engine/src/roster.rs:321`
+- *(information, not held: ruling 1, not released)* Gou (Gou Hibiki), wave 2 (defined, not released) — `crates/sf-engine/src/roster.rs:296`
+- *(information, not held: ruling 1, not released)* Dan, wave 2 (defined, not released) — `crates/sf-engine/src/roster.rs:297`
+- *(information, not held: ruling 1, not released)* Gouken, wave 2 (defined, not released) — `crates/sf-engine/src/roster.rs:298`
+- *(information, not held: ruling 1, not released)* Akuma, wave 2 (defined, not released) — `crates/sf-engine/src/roster.rs:299`
+- *(information, not held: ruling 1, not released)* Goutetsu, wave 2 (defined, not released) — `crates/sf-engine/src/roster.rs:300`
+- *(information, not held: ruling 1, not released)* Chun-Li, wave 2 (defined, not released) — `crates/sf-engine/src/roster.rs:301`
+- *(information, not held: ruling 1, not released)* Guile, wave 2 (defined, not released) — `crates/sf-engine/src/roster.rs:302`
+- *(information, not held: ruling 1, not released)* Dhalsim, wave 2 (defined, not released) — `crates/sf-engine/src/roster.rs:303`
+- *(information, not held: ruling 1, not released)* Oro, wave 2 (defined, not released) — `crates/sf-engine/src/roster.rs:304`
+- *(information, not held: ruling 1, not released)* Dorai, wave 2 (defined, not released) — `crates/sf-engine/src/roster.rs:305`
+- *(information, not held: ruling 1, not released)* Guy, wave 3 (defined, not released) — `crates/sf-engine/src/roster.rs:306`
+- *(information, not held: ruling 1, not released)* Cody, wave 3 (defined, not released) — `crates/sf-engine/src/roster.rs:307`
+- *(information, not held: ruling 1, not released)* Rolento, wave 3 (defined, not released) — `crates/sf-engine/src/roster.rs:308`
+- *(information, not held: ruling 1, not released)* Sodom, wave 3 (defined, not released) — `crates/sf-engine/src/roster.rs:309`
+- *(information, not held: ruling 1, not released)* Rose, wave 3 (defined, not released) — `crates/sf-engine/src/roster.rs:310`
+- *(information, not held: ruling 1, not released)* Nash, wave 3 (defined, not released) — `crates/sf-engine/src/roster.rs:311`
+- *(information, not held: ruling 1, not released)* Haggar, wave 3 (defined, not released) — `crates/sf-engine/src/roster.rs:312`
+- *(information, not held: ruling 1, not released)* Zangief, wave 3 (defined, not released) — `crates/sf-engine/src/roster.rs:313`
+- *(information, not held: ruling 1, not released)* Vega, wave 3 (defined, not released) — `crates/sf-engine/src/roster.rs:314`
+- *(information, not held: ruling 1, not released)* Balrog, wave 3 (defined, not released) — `crates/sf-engine/src/roster.rs:315`
+- *(information, not held: ruling 1, not released)* Zeku, wave 3 (defined, not released) — `crates/sf-engine/src/roster.rs:316`
+- *(information, not held: ruling 1, not released)* Belger, wave 3 (defined, not released) — `crates/sf-engine/src/roster.rs:317`
+- *(information, not held: ruling 1, not released)* Poison, wave 3 (defined, not released) — `crates/sf-engine/src/roster.rs:318`
+- *(information, not held: ruling 1, not released)* Hugo, wave 3 (defined, not released) — `crates/sf-engine/src/roster.rs:319`
+- *(information, not held: ruling 1, not released)* Abigail, wave 3 (defined, not released) — `crates/sf-engine/src/roster.rs:320`
+- *(information, not held: ruling 1, not released)* Damnd, wave 3 (defined, not released) — `crates/sf-engine/src/roster.rs:321`
 
 #### Older 13-challenger modules (not wired into play)
 
-- [ ] (?) Older list of 13 challengers with special names, stages and costumes (includes Sheng Long, which is not among the 28); the game uses its names only to check jukebox settings — `crates/sf-engine/src/bonus.rs:15` (`Challenger`), `crates/sf-game/src/main.rs:519`
-- [ ] (?) Older bonus arcade route with secret rival intrusions and endings; only tests use it — `crates/sf-engine/src/bonus_arcade.rs:29` (`BonusRun`)
+- ~~(?) Older list of 13 challengers with special names, stages and costumes (includes Sheng Long, which is not among the 28); the game uses its names only to check jukebox settings — `crates/sf-engine/src/bonus.rs:15` (`Challenger`), `crates/sf-game/src/main.rs:519`~~ *(struck, ruling 1: not wired into play)*
+- ~~(?) Older bonus arcade route with secret rival intrusions and endings; only tests use it — `crates/sf-engine/src/bonus_arcade.rs:29` (`BonusRun`)~~ *(struck, ruling 1: not wired into play)*
 
 #### Questions raised here
 
@@ -849,12 +877,12 @@ Default is Definitive Overhaul's value.
 - [ ] Fair CPU levels Easy, Normal, Hard, Very Hard from DIFFICULTY 1 to 4 — `crates/sf-engine/src/fair_cpu.rs:151` (`Level`), `crates/sf-engine/src/fair_cpu.rs:166`
 - [ ] Fair CPU is used in Arcade and Training CPU under any preset but Faithful — `crates/sf-engine/src/front/session.rs:1204`
 - [ ] (developer, `--stronger-cpu`) stronger Fair CPU — `crates/sf-game/src/main.rs:14`, `crates/sf-engine/src/config.rs:628` (`stronger_cpu`)
-- [ ] (developer) P1 / P2 CPU STYLE rows: HOME — `crates/sf-engine/src/fair_cpu/style.rs:113`, `crates/sf-engine/src/front/settings.rs:957`
-- [ ] (developer) CPU style RUSHDOWN — `crates/sf-engine/src/fair_cpu/style.rs:114`
-- [ ] (developer) CPU style ZONING — `crates/sf-engine/src/fair_cpu/style.rs:115`
-- [ ] (developer) CPU style FOOTSIES — `crates/sf-engine/src/fair_cpu/style.rs:116`
-- [ ] (developer) CPU style TURTLE — `crates/sf-engine/src/fair_cpu/style.rs:117`
-- [ ] (developer) CPU style GRAPPLER — `crates/sf-engine/src/fair_cpu/style.rs:118`
+- *(information, not held: ruling 2, developer only)* (developer) P1 / P2 CPU STYLE rows: HOME — `crates/sf-engine/src/fair_cpu/style.rs:113`, `crates/sf-engine/src/front/settings.rs:957`
+- *(information, not held: ruling 2, developer only)* (developer) CPU style RUSHDOWN — `crates/sf-engine/src/fair_cpu/style.rs:114`
+- *(information, not held: ruling 2, developer only)* (developer) CPU style ZONING — `crates/sf-engine/src/fair_cpu/style.rs:115`
+- *(information, not held: ruling 2, developer only)* (developer) CPU style FOOTSIES — `crates/sf-engine/src/fair_cpu/style.rs:116`
+- *(information, not held: ruling 2, developer only)* (developer) CPU style TURTLE — `crates/sf-engine/src/fair_cpu/style.rs:117`
+- *(information, not held: ruling 2, developer only)* (developer) CPU style GRAPPLER — `crates/sf-engine/src/fair_cpu/style.rs:118`
 
 ### Questions raised here
 
@@ -961,7 +989,7 @@ Default is Definitive Overhaul's value.
 - [ ] FAIR CPU — `crates/sf-engine/src/front/settings.rs:836` (`TOGGLES`)
 - [ ] CPU REACTION (0-30F) — `crates/sf-engine/src/front/settings.rs:837` (`TOGGLES`)
 - [ ] MODERN PENALTY — `crates/sf-engine/src/front/settings.rs:838` (`TOGGLES`)
-- [ ] CPU STYLE rows (developer) — `crates/sf-engine/src/front/settings.rs:956` (`rows_for`)
+- *(information, not held: ruling 2, developer only)* CPU STYLE rows (developer) — `crates/sf-engine/src/front/settings.rs:956` (`rows_for`)
 - [ ] DIFFICULTY (1-4) — `crates/sf-engine/src/front/settings.rs:959` (`rows_for`)
 - [ ] ROUND TIME (100, 150, 200, 250) — `crates/sf-engine/src/front/settings.rs:1404` (round times)
 - [ ] Tab left and tab right switch Settings tabs — `crates/sf-engine/src/front/settings.rs:1715` (`apply`)
@@ -1225,7 +1253,7 @@ Default is Definitive Overhaul's value.
 - [ ] Ranking table with the new entry blinking; kept for the session — `crates/sf-engine/src/front/session.rs:1767` (`arcade_over`)
 - [ ] Arcade's game over returns to the attract — `crates/sf-engine/src/front/session.rs:1767` (`arcade_over`)
 - [ ] Attract-mode INSERT COIN blinking text on the cabinet — `crates/sf-engine/src/tasks.rs:7889` (`watch`)
-- [ ] "UNTRANSLATED BRANCH" notice if a fight reaches code that was not translated (developer) — `crates/sf-engine/src/front/session.rs:1900` (`abandon`)
+- *(information, not held: ruling 2, developer only)* "UNTRANSLATED BRANCH" notice if a fight reaches code that was not translated (developer) — `crates/sf-engine/src/front/session.rs:1900` (`abandon`)
 
 ### Endings and win quotes
 - [ ] Ending: five-scene country montage — `crates/sf-engine/src/tasks.rs:5900` (`ending_start`)
@@ -1379,31 +1407,31 @@ Default is Definitive Overhaul's value.
 - [ ] Move list for the bonus challenger M. Bison, with SKULL DIVER follow-up (not released) (?) — `crates/sf-engine/src/moves/challengers.rs:141` (`BISON_SPECIALS`)
 - [ ] Move list footer "UP DOWN SCROLLS" and scrolling — `crates/sf-engine/src/front/moves.rs:679` (`panel`)
 - [ ] Move list hints "CONFIRM CHOOSES BACK DROPS IT" / "BACK RETURNS TO THE PAUSE BOX" — `crates/sf-engine/src/front/moves.rs:689` (`panel`)
-- [ ] (developer) Playtest move list rows ASHURA SENKU FORWARD and BACKWARD — `crates/sf-engine/src/front/moves.rs:290` (`with_evil_ryu_moves`)
-- [ ] (developer) Playtest move list row RAGING DEMON (SHUN GOKU SATSU for Kage II and SF6) — `crates/sf-engine/src/front/moves.rs:301` (`Line::RagingDemon`)
-- [ ] (developer) Playtest move list rows EX RED FOCUS and FADC (SF4) — `crates/sf-engine/src/front/moves.rs:316` (`with_evil_ryu_moves`)
-- [ ] (developer) Playtest move list row HADO NO KAMAE (FAKE) (Alpha 2) — `crates/sf-engine/src/front/moves.rs:342` (`with_evil_ryu_moves`)
+- *(information, not held: ruling 2, developer only)* (developer) Playtest move list rows ASHURA SENKU FORWARD and BACKWARD — `crates/sf-engine/src/front/moves.rs:290` (`with_evil_ryu_moves`)
+- *(information, not held: ruling 2, developer only)* (developer) Playtest move list row RAGING DEMON (SHUN GOKU SATSU for Kage II and SF6) — `crates/sf-engine/src/front/moves.rs:301` (`Line::RagingDemon`)
+- *(information, not held: ruling 2, developer only)* (developer) Playtest move list rows EX RED FOCUS and FADC (SF4) — `crates/sf-engine/src/front/moves.rs:316` (`with_evil_ryu_moves`)
+- *(information, not held: ruling 2, developer only)* (developer) Playtest move list row HADO NO KAMAE (FAKE) (Alpha 2) — `crates/sf-engine/src/front/moves.rs:342` (`with_evil_ryu_moves`)
 
 ### Developer switches a player can reach
-- [ ] (developer) `--stage <name>` fixes the Local/Training stage and skips stage select — `crates/sf-game/src/main.rs:501` (`stage_arg`)
-- [ ] (developer) `--stronger-cpu` stronger Fair CPU — `crates/sf-game/src/main.rs:466` (`with_stronger_cpu`)
-- [ ] (developer) `--evil-ryu-usf2` playtest — `crates/sf-game/src/main.rs:182` (flags)
-- [ ] (developer) `--evil-ryu-alpha2` playtest — `crates/sf-game/src/main.rs:183` (flags)
-- [ ] (developer) `--evil-ryu-alpha3-a` playtest — `crates/sf-game/src/main.rs:184` (flags)
-- [ ] (developer) `--evil-ryu-alpha3-v` playtest — `crates/sf-game/src/main.rs:185` (flags)
-- [ ] (developer) `--evil-ryu-alpha3-x` playtest — `crates/sf-game/src/main.rs:186` (flags)
-- [ ] (developer) `--evil-ryu-ae2012` playtest — `crates/sf-game/src/main.rs:187` (flags)
-- [ ] (developer) `--evil-ryu-ae2012-ultra2` playtest — `crates/sf-game/src/main.rs:188` (flags)
-- [ ] (developer) `--evil-ryu-usf4` playtest — `crates/sf-game/src/main.rs:189` (flags)
-- [ ] (developer) `--kage-sfv` playtest — `crates/sf-game/src/main.rs:190` (flags)
-- [ ] (developer) `--kage-sfv-ii` playtest — `crates/sf-game/src/main.rs:191` (flags)
-- [ ] (developer) `--evil-ryu-sf6` playtest — `crates/sf-game/src/main.rs:192` (flags)
-- [ ] (developer) `--roms <path>` names a ROM folder or archive — `crates/sf-game/src/main.rs:87` (`roms_arg`)
-- [ ] (developer) `--console` live log — `crates/sf-game/src/main.rs:168` (flag)
-- [ ] (developer) `--version` — `crates/sf-game/src/main.rs:173` (command)
-- [ ] (developer) `smoke` host check — `crates/sf-game/src/main.rs:177` (command)
-- [ ] (developer) Window title names the playtest ("... Playtest - Evil Ryu vs. Sagat") — `crates/sf-game/src/main.rs:62` (`evil_ryu_title`)
-- [ ] (developer) Each playtest keeps its own settings folder — `crates/sf-game/src/main.rs:195` (`app_dir`)
+- *(information, not held: ruling 2, developer only)* (developer) `--stage <name>` fixes the Local/Training stage and skips stage select — `crates/sf-game/src/main.rs:501` (`stage_arg`)
+- *(information, not held: ruling 2, developer only)* (developer) `--stronger-cpu` stronger Fair CPU — `crates/sf-game/src/main.rs:466` (`with_stronger_cpu`)
+- *(information, not held: ruling 2, developer only)* (developer) `--evil-ryu-usf2` playtest — `crates/sf-game/src/main.rs:182` (flags)
+- *(information, not held: ruling 2, developer only)* (developer) `--evil-ryu-alpha2` playtest — `crates/sf-game/src/main.rs:183` (flags)
+- *(information, not held: ruling 2, developer only)* (developer) `--evil-ryu-alpha3-a` playtest — `crates/sf-game/src/main.rs:184` (flags)
+- *(information, not held: ruling 2, developer only)* (developer) `--evil-ryu-alpha3-v` playtest — `crates/sf-game/src/main.rs:185` (flags)
+- *(information, not held: ruling 2, developer only)* (developer) `--evil-ryu-alpha3-x` playtest — `crates/sf-game/src/main.rs:186` (flags)
+- *(information, not held: ruling 2, developer only)* (developer) `--evil-ryu-ae2012` playtest — `crates/sf-game/src/main.rs:187` (flags)
+- *(information, not held: ruling 2, developer only)* (developer) `--evil-ryu-ae2012-ultra2` playtest — `crates/sf-game/src/main.rs:188` (flags)
+- *(information, not held: ruling 2, developer only)* (developer) `--evil-ryu-usf4` playtest — `crates/sf-game/src/main.rs:189` (flags)
+- *(information, not held: ruling 2, developer only)* (developer) `--kage-sfv` playtest — `crates/sf-game/src/main.rs:190` (flags)
+- *(information, not held: ruling 2, developer only)* (developer) `--kage-sfv-ii` playtest — `crates/sf-game/src/main.rs:191` (flags)
+- *(information, not held: ruling 2, developer only)* (developer) `--evil-ryu-sf6` playtest — `crates/sf-game/src/main.rs:192` (flags)
+- *(information, not held: ruling 2, developer only)* (developer) `--roms <path>` names a ROM folder or archive — `crates/sf-game/src/main.rs:87` (`roms_arg`)
+- *(information, not held: ruling 2, developer only)* (developer) `--console` live log — `crates/sf-game/src/main.rs:168` (flag)
+- *(information, not held: ruling 2, developer only)* (developer) `--version` — `crates/sf-game/src/main.rs:173` (command)
+- *(information, not held: ruling 2, developer only)* (developer) `smoke` host check — `crates/sf-game/src/main.rs:177` (command)
+- *(information, not held: ruling 2, developer only)* (developer) Window title names the playtest ("... Playtest - Evil Ryu vs. Sagat") — `crates/sf-game/src/main.rs:62` (`evil_ryu_title`)
+- *(information, not held: ruling 2, developer only)* (developer) Each playtest keeps its own settings folder — `crates/sf-game/src/main.rs:195` (`app_dir`)
 
 ### 1987 Cabinet setup screen and service mode
 - [ ] "1987 CABINET" DIP switch screen — `crates/sf-engine/src/front/faithful.rs:203` (render)
@@ -1474,7 +1502,7 @@ Default is Definitive Overhaul's value.
 - [ ] Stage Eagle (England): Eagle's 1987 stage, layout, palettes and tune read from ROM tables; used when Eagle is the 1987 ladder opponent and listed on the stage select — `crates/sf-video/src/rom_stages.rs:95` (`rom_stage`), `crates/sf-video/src/rom_stages.rs:45` (`PLACES`); theme `crates/sf-engine/src/theme.rs:136` (`stage_members`)
 - [ ] Stage Adon (Thailand): Adon's 1987 stage, layout, palettes and tune read from ROM tables; used when Adon is the 1987 ladder opponent and listed on the stage select — `crates/sf-video/src/rom_stages.rs:95` (`rom_stage`), `crates/sf-video/src/rom_stages.rs:45` (`PLACES`); theme `crates/sf-engine/src/theme.rs:137` (`stage_members`)
 - [ ] Stage Sagat (Thailand): Sagat's 1987 stage, layout, palettes and tune read from ROM tables; used when Sagat is the 1987 ladder opponent and listed on the stage select — `crates/sf-video/src/rom_stages.rs:95` (`rom_stage`), `crates/sf-video/src/rom_stages.rs:45` (`PLACES`); theme `crates/sf-engine/src/theme.rs:138` (`stage_members`)
-- [ ] Test stage `test-stage`: Joe's foreground over Geki's background, ROM pixels rearranged, plays the test theme; never listed to players, reached with `--stage test-stage` (developer) — `art/stages/test-stage.json:2` (`test-stage`)
+- *(information, not held: ruling 2, developer only)* Test stage `test-stage`: Joe's foreground over Geki's background, ROM pixels rearranged, plays the test theme; never listed to players, reached with `--stage test-stage` (developer) — `art/stages/test-stage.json:2` (`test-stage`)
 - [ ] RANDOM pick on the stage select — `crates/sf-engine/src/front/stage_select.rs:60` (`RANDOM`)
 - [ ] Half-size stage previews on the stage select, rendered from each stage's own backdrop — `crates/sf-video/src/stage_preview.rs:40` (`stage_preview`)
 - [ ] VS screens for every pairing of the twelve, composed from ROM busts and nameplates (mirrored where the ROM has no such side) — `crates/sf-video/src/vs_screens.rs:301` (`add_vs_screens`)
@@ -1505,7 +1533,7 @@ Default is Definitive Overhaul's value.
 - [ ] M. Bison's own colours (15 pens) — `art/bonus/bison.json:4` (`pens`)
 - [ ] M. Bison second-side (mirror) colours: reds turned navy — `crates/sf-engine/src/data_bank/bison.rs:33` (`MIRROR_PENS`)
 - [ ] Kage's 15 body colours (developer: Kage playtest) — `crates/sf-game/src/kage_frames.rs:54` (`KAGE_ART_PENS`)
-- [ ] Kage's VS portrait colours (developer) — `crates/sf-game/src/evil_ryu_art.rs:47` (`KAGE_BUST_COLOURS`)
+- *(information, not held: ruling 2, developer only)* Kage's VS portrait colours (developer) — `crates/sf-game/src/evil_ryu_art.rs:47` (`KAGE_BUST_COLOURS`)
 - [ ] Evil Ryu's VS portrait colours — `crates/sf-game/src/evil_ryu_art.rs:34` (`VS_PENS`)
 - [ ] SF3-style tints: parry flash (blue, or red for red parry), EX flash, and the other SF3 state tint — `crates/sf-engine/src/era_fight/sf3.rs:464` (`sf3_tint`)
 - [ ] SF4-style Focus tint and Evil Ryu's Metsu charge glow — `crates/sf-engine/src/era_fight/sf4.rs:472` (`sf4_tint`)
@@ -1516,8 +1544,8 @@ Default is Definitive Overhaul's value.
 - [ ] Coloured afterimage trails (Custom Combo blue, what-if, SF4 dash, SF5, Evil Ryu Ashura violet, SF6 green) — `crates/sf-engine/src/era_fight.rs:854` (`trail_color`)
 - [ ] M. Bison flashes pale blue inside his Psycho Crusher flame — `crates/sf-engine/src/front/fight/move_effects.rs:205` (`PaletteTint`)
 - [ ] Ken's burn tint on the fighter he sets alight — `crates/sf-engine/src/front/fight/move_effects.rs:208` (`burn_tint`)
-- [ ] (?) Costume choices per style (1987, SF2, Alpha, SF5, SF6) on the style screen; I found no drawing code that reads the choice — `crates/sf-engine/src/era.rs:657` (`costumes`)
-- [ ] (?) Palette number 0-7 per style on the style screen; I found no drawing code that reads it — `crates/sf-engine/src/era.rs:250` (`PALETTES`)
+- ~~(?) Costume choices per style (1987, SF2, Alpha, SF5, SF6) on the style screen; I found no drawing code that reads the choice — `crates/sf-engine/src/era.rs:657` (`costumes`)~~ *(struck, ruling 1: nothing draws the costume or palette choice)*
+- ~~(?) Palette number 0-7 per style on the style screen; I found no drawing code that reads it — `crates/sf-engine/src/era.rs:250` (`PALETTES`)~~ *(struck, ruling 1: nothing draws the costume or palette choice)*
 
 ### HUD gauge colour sets (era palettes)
 
@@ -1637,28 +1665,28 @@ Default is Definitive Overhaul's value.
 - [ ] Evil Ryu sprite `sgs-grab` — `assets/sf1-port-art/evil-ryu/sgs-grab.png`, `crates/sf-game/src/evil_ryu_art.rs:194` (`SATSUI_FRAMES`)
 - [ ] Evil Ryu sprite `sgs-finish` — `assets/sf1-port-art/evil-ryu/sgs-finish.png`, `crates/sf-game/src/evil_ryu_art.rs:199` (`SATSUI_FRAMES`)
 - [ ] Kage: 71 redrawn versions of Ryu's ROM poses, `assets/sf1-port-art/kage/rom-*.png` (grouped; developer: `--kage-sfv`, `--kage-sfv-ii`) — `crates/sf-game/src/kage_frames.rs:171` (`POSES`)
-- [ ] Kage own-move sprite `senha-1` (developer) — `assets/sf1-port-art/kage/senha-1.png`, `crates/sf-game/src/kage_frames.rs:67` (`OWN_MOVES`)
-- [ ] Kage own-move sprite `senha-2` (developer) — `assets/sf1-port-art/kage/senha-2.png`, `crates/sf-game/src/kage_frames.rs:72` (`OWN_MOVES`)
-- [ ] Kage own-move sprite `ashura-senku` (developer) — `assets/sf1-port-art/kage/ashura-senku.png`, `crates/sf-game/src/kage_frames.rs:77` (`OWN_MOVES`)
-- [ ] Kage own-move sprite `kurekijin-1` (developer) — `assets/sf1-port-art/kage/kurekijin-1.png`, `crates/sf-game/src/kage_frames.rs:82` (`OWN_MOVES`)
-- [ ] Kage own-move sprite `kurekijin-2` (developer) — `assets/sf1-port-art/kage/kurekijin-2.png`, `crates/sf-game/src/kage_frames.rs:87` (`OWN_MOVES`)
-- [ ] Kage own-move sprite `kurekijin-3` (developer) — `assets/sf1-port-art/kage/kurekijin-3.png`, `crates/sf-game/src/kage_frames.rs:92` (`OWN_MOVES`)
-- [ ] Kage own-move sprite `sekieiken-1` (developer) — `assets/sf1-port-art/kage/sekieiken-1.png`, `crates/sf-game/src/kage_frames.rs:97` (`OWN_MOVES`)
-- [ ] Kage own-move sprite `sekieiken-2` (developer) — `assets/sf1-port-art/kage/sekieiken-2.png`, `crates/sf-game/src/kage_frames.rs:102` (`OWN_MOVES`)
-- [ ] Kage own-move sprite `sekieiken-3` (developer) — `assets/sf1-port-art/kage/sekieiken-3.png`, `crates/sf-game/src/kage_frames.rs:107` (`OWN_MOVES`)
-- [ ] Kage own-move sprite `sekieiken-4` (developer) — `assets/sf1-port-art/kage/sekieiken-4.png`, `crates/sf-game/src/kage_frames.rs:112` (`OWN_MOVES`)
-- [ ] Kage own-move sprite `misogi-1` (developer) — `assets/sf1-port-art/kage/misogi-1.png`, `crates/sf-game/src/kage_frames.rs:117` (`OWN_MOVES`)
-- [ ] Kage own-move sprite `misogi-2` (developer) — `assets/sf1-port-art/kage/misogi-2.png`, `crates/sf-game/src/kage_frames.rs:122` (`OWN_MOVES`)
-- [ ] Kage own-move sprite `misogi-3` (developer) — `assets/sf1-port-art/kage/misogi-3.png`, `crates/sf-game/src/kage_frames.rs:127` (`OWN_MOVES`)
-- [ ] Kage own-move sprite `ryusokyaku-1` (developer) — `assets/sf1-port-art/kage/ryusokyaku-1.png`, `crates/sf-game/src/kage_frames.rs:132` (`OWN_MOVES`)
-- [ ] Kage own-move sprite `ryusokyaku-2` (developer) — `assets/sf1-port-art/kage/ryusokyaku-2.png`, `crates/sf-game/src/kage_frames.rs:137` (`OWN_MOVES`)
-- [ ] Kage own-move sprite `sgs-grab` (developer) — `assets/sf1-port-art/kage/sgs-grab.png`, `crates/sf-game/src/kage_frames.rs:142` (`OWN_MOVES`)
-- [ ] Kage own-move sprite `sgs-finish` (developer) — `assets/sf1-port-art/kage/sgs-finish.png`, `crates/sf-game/src/kage_frames.rs:147` (`OWN_MOVES`)
-- [ ] Kage own-move sprite `zugaihasatsu-1` (developer) — `assets/sf1-port-art/kage/zugaihasatsu-1.png`, `crates/sf-game/src/kage_frames.rs:152` (`OWN_MOVES`)
-- [ ] Kage own-move sprite `zugaihasatsu-2` (developer) — `assets/sf1-port-art/kage/zugaihasatsu-2.png`, `crates/sf-game/src/kage_frames.rs:157` (`OWN_MOVES`)
-- [ ] Kage own-move sprite `tenmakujinkyaku-1` (developer) — `assets/sf1-port-art/kage/tenmakujinkyaku-1.png`, `crates/sf-game/src/kage_frames.rs:162` (`OWN_MOVES`)
-- [ ] Kage own-move sprite `tenmakujinkyaku-2` (developer) — `assets/sf1-port-art/kage/tenmakujinkyaku-2.png`, `crates/sf-game/src/kage_frames.rs:167` (`OWN_MOVES`)
-- [ ] Kage VS bust (developer) — `assets/sf1-port-art/kage/vs-bust.png`, `crates/sf-game/src/evil_ryu_art.rs:43` (`KAGE_BUST`)
+- *(information, not held: ruling 2, developer only)* Kage own-move sprite `senha-1` (developer) — `assets/sf1-port-art/kage/senha-1.png`, `crates/sf-game/src/kage_frames.rs:67` (`OWN_MOVES`)
+- *(information, not held: ruling 2, developer only)* Kage own-move sprite `senha-2` (developer) — `assets/sf1-port-art/kage/senha-2.png`, `crates/sf-game/src/kage_frames.rs:72` (`OWN_MOVES`)
+- *(information, not held: ruling 2, developer only)* Kage own-move sprite `ashura-senku` (developer) — `assets/sf1-port-art/kage/ashura-senku.png`, `crates/sf-game/src/kage_frames.rs:77` (`OWN_MOVES`)
+- *(information, not held: ruling 2, developer only)* Kage own-move sprite `kurekijin-1` (developer) — `assets/sf1-port-art/kage/kurekijin-1.png`, `crates/sf-game/src/kage_frames.rs:82` (`OWN_MOVES`)
+- *(information, not held: ruling 2, developer only)* Kage own-move sprite `kurekijin-2` (developer) — `assets/sf1-port-art/kage/kurekijin-2.png`, `crates/sf-game/src/kage_frames.rs:87` (`OWN_MOVES`)
+- *(information, not held: ruling 2, developer only)* Kage own-move sprite `kurekijin-3` (developer) — `assets/sf1-port-art/kage/kurekijin-3.png`, `crates/sf-game/src/kage_frames.rs:92` (`OWN_MOVES`)
+- *(information, not held: ruling 2, developer only)* Kage own-move sprite `sekieiken-1` (developer) — `assets/sf1-port-art/kage/sekieiken-1.png`, `crates/sf-game/src/kage_frames.rs:97` (`OWN_MOVES`)
+- *(information, not held: ruling 2, developer only)* Kage own-move sprite `sekieiken-2` (developer) — `assets/sf1-port-art/kage/sekieiken-2.png`, `crates/sf-game/src/kage_frames.rs:102` (`OWN_MOVES`)
+- *(information, not held: ruling 2, developer only)* Kage own-move sprite `sekieiken-3` (developer) — `assets/sf1-port-art/kage/sekieiken-3.png`, `crates/sf-game/src/kage_frames.rs:107` (`OWN_MOVES`)
+- *(information, not held: ruling 2, developer only)* Kage own-move sprite `sekieiken-4` (developer) — `assets/sf1-port-art/kage/sekieiken-4.png`, `crates/sf-game/src/kage_frames.rs:112` (`OWN_MOVES`)
+- *(information, not held: ruling 2, developer only)* Kage own-move sprite `misogi-1` (developer) — `assets/sf1-port-art/kage/misogi-1.png`, `crates/sf-game/src/kage_frames.rs:117` (`OWN_MOVES`)
+- *(information, not held: ruling 2, developer only)* Kage own-move sprite `misogi-2` (developer) — `assets/sf1-port-art/kage/misogi-2.png`, `crates/sf-game/src/kage_frames.rs:122` (`OWN_MOVES`)
+- *(information, not held: ruling 2, developer only)* Kage own-move sprite `misogi-3` (developer) — `assets/sf1-port-art/kage/misogi-3.png`, `crates/sf-game/src/kage_frames.rs:127` (`OWN_MOVES`)
+- *(information, not held: ruling 2, developer only)* Kage own-move sprite `ryusokyaku-1` (developer) — `assets/sf1-port-art/kage/ryusokyaku-1.png`, `crates/sf-game/src/kage_frames.rs:132` (`OWN_MOVES`)
+- *(information, not held: ruling 2, developer only)* Kage own-move sprite `ryusokyaku-2` (developer) — `assets/sf1-port-art/kage/ryusokyaku-2.png`, `crates/sf-game/src/kage_frames.rs:137` (`OWN_MOVES`)
+- *(information, not held: ruling 2, developer only)* Kage own-move sprite `sgs-grab` (developer) — `assets/sf1-port-art/kage/sgs-grab.png`, `crates/sf-game/src/kage_frames.rs:142` (`OWN_MOVES`)
+- *(information, not held: ruling 2, developer only)* Kage own-move sprite `sgs-finish` (developer) — `assets/sf1-port-art/kage/sgs-finish.png`, `crates/sf-game/src/kage_frames.rs:147` (`OWN_MOVES`)
+- *(information, not held: ruling 2, developer only)* Kage own-move sprite `zugaihasatsu-1` (developer) — `assets/sf1-port-art/kage/zugaihasatsu-1.png`, `crates/sf-game/src/kage_frames.rs:152` (`OWN_MOVES`)
+- *(information, not held: ruling 2, developer only)* Kage own-move sprite `zugaihasatsu-2` (developer) — `assets/sf1-port-art/kage/zugaihasatsu-2.png`, `crates/sf-game/src/kage_frames.rs:157` (`OWN_MOVES`)
+- *(information, not held: ruling 2, developer only)* Kage own-move sprite `tenmakujinkyaku-1` (developer) — `assets/sf1-port-art/kage/tenmakujinkyaku-1.png`, `crates/sf-game/src/kage_frames.rs:162` (`OWN_MOVES`)
+- *(information, not held: ruling 2, developer only)* Kage own-move sprite `tenmakujinkyaku-2` (developer) — `assets/sf1-port-art/kage/tenmakujinkyaku-2.png`, `crates/sf-game/src/kage_frames.rs:167` (`OWN_MOVES`)
+- *(information, not held: ruling 2, developer only)* Kage VS bust (developer) — `assets/sf1-port-art/kage/vs-bust.png`, `crates/sf-game/src/evil_ryu_art.rs:43` (`KAGE_BUST`)
 - [ ] 3.0 title word SUPER behind the logo (Super Street Fighter: Rising) — `assets/sf1-port-art/title/super.png`, `crates/sf-engine/src/front/title_art.rs:57` (`SUPER_RISING`)
 - [ ] 3.0 title subtitle RISING under the logo — `assets/sf1-port-art/title/rising.png`, `crates/sf-engine/src/front/title_art.rs:58` (`SUPER_RISING`)
 
@@ -1759,7 +1787,7 @@ Default is Definitive Overhaul's value.
 
 ### Music: added scores (FM, SF1 sound driver)
 
-- [ ] Test theme (command 0x40), an original piece, used by the test stage (developer) — `art/themes/test-theme.score:7` (`title`)
+- *(information, not held: ruling 2, developer only)* Test theme (command 0x40), an original piece, used by the test stage (developer) — `art/themes/test-theme.score:7` (`title`)
 - [ ] Abigail's theme (command 0x5d): Abigail - Final Fight Bay Area 3 (SF1 instruments); listed as a theme of stage name `belger` — `assets/sf1-port-music/abigail.score:3` (`command`), `crates/sf-engine/src/theme.rs:75`
 - [ ] Akuma's theme (command 0x56): Akuma - Alpha 2 (SF1 instruments); listed as a theme of stage name `gouken` — `assets/sf1-port-music/akuma.score:3` (`command`), `crates/sf-engine/src/theme.rs:68`
 - [ ] Balrog's theme (command 0x54): Balrog (boxer) - World Warrior (SF1 instruments); listed as a theme of stage name `vega` — `assets/sf1-port-music/balrog.score:3` (`command`), `crates/sf-engine/src/theme.rs:66`
@@ -1887,7 +1915,7 @@ Default is Definitive Overhaul's value.
 - [ ] Linux/Unix player folder: $XDG_DATA_HOME/sf1-port (absolute paths only), else ~/.local/share/sf1-port — `crates/sf-engine/src/user_folder.rs:60` (`XDG_DATA_HOME, HOME`)
 - [ ] Under RecompLauncher the player folder is exactly the folder RECOMPLAUNCHER_DATA names (no sf1-port subfolder) — `crates/sf-engine/src/user_folder.rs:53` (`LAUNCHER_DATA`)
 - [ ] With none of those variables set, the folder is sf1-port in the working folder — `crates/sf-engine/src/user_folder.rs:63` (`FOLDER`)
-- [ ] Each Evil Ryu / Kage playtest flag uses its own subfolder for settings, saves and log: evil-ryu-spike, evil-ryu-alpha2, evil-ryu-alpha3-a, evil-ryu-alpha3-v, evil-ryu-alpha3-x, evil-ryu-ae2012, evil-ryu-ae2012-ultra2, evil-ryu-usf4, kage-sfv, kage-sfv-ii, evil-ryu-sf6 (developer) — `crates/sf-game/src/main.rs:196` (`app_dir`)
+- *(information, not held: ruling 2, developer only)* Each Evil Ryu / Kage playtest flag uses its own subfolder for settings, saves and log: evil-ryu-spike, evil-ryu-alpha2, evil-ryu-alpha3-a, evil-ryu-alpha3-v, evil-ryu-alpha3-x, evil-ryu-ae2012, evil-ryu-ae2012-ultra2, evil-ryu-usf4, kage-sfv, kage-sfv-ii, evil-ryu-sf6 (developer) — `crates/sf-game/src/main.rs:196` (`app_dir`)
 
 ### Files the game writes
 
@@ -2186,23 +2214,23 @@ Default is Definitive Overhaul's value.
 - [ ] --roms <folder or archive>: ROM source tried first — `crates/sf-game/src/main.rs:88` (`--roms`)
 - [ ] --console: show the log live in a console (Windows) — `crates/sf-game/src/main.rs:168` (`--console`)
 - [ ] --version / -V: print edition, version and commit, then exit — `crates/sf-game/src/main.rs:173` (`--version`)
-- [ ] --stage <name>: fight Local/Training overhaul matches on a named background-bank stage (developer) — `crates/sf-game/src/main.rs:94` (`--stage`)
-- [ ] --stronger-cpu: stronger Fair CPU and the CPU STYLE rows (developer) — `crates/sf-game/src/main.rs:466` (`--stronger-cpu`)
-- [ ] smoke: host smoke check of pads, window, looks, settings files and ROM lookup (developer) — `crates/sf-game/src/main.rs:177` (`smoke`)
-- [ ] smoke --frame-delay-sweep: try every frame delay (developer) — `crates/sf-game/src/main.rs:966` (`--frame-delay-sweep`)
-- [ ] smoke --sharp: run the sweep with the CRT look off (developer) — `crates/sf-game/src/main.rs:989` (`--sharp`)
-- [ ] smoke --look <id>: check only that built-in look beside Arcade Cabinet (developer) — `crates/sf-game/src/main.rs:972` (`--look`)
-- [ ] --evil-ryu-usf2: Ultra SFII Evil Ryu vs Sagat playtest (developer) — `crates/sf-game/src/main.rs:182` (`--evil-ryu-usf2`)
-- [ ] --evil-ryu-alpha2: Alpha 2 Evil Ryu vs Sagat playtest (developer) — `crates/sf-game/src/main.rs:183` (`--evil-ryu-alpha2`)
-- [ ] --evil-ryu-alpha3-a: Alpha 3 A-ISM Evil Ryu vs Sagat playtest (developer) — `crates/sf-game/src/main.rs:184` (`--evil-ryu-alpha3-a`)
-- [ ] --evil-ryu-alpha3-v: Alpha 3 V-ISM Evil Ryu vs Sagat playtest (developer) — `crates/sf-game/src/main.rs:185` (`--evil-ryu-alpha3-v`)
-- [ ] --evil-ryu-alpha3-x: Alpha 3 X-ISM Evil Ryu vs Sagat playtest (developer) — `crates/sf-game/src/main.rs:186` (`--evil-ryu-alpha3-x`)
-- [ ] --evil-ryu-ae2012: AE 2012 Ultra I Evil Ryu vs Sagat playtest (developer) — `crates/sf-game/src/main.rs:187` (`--evil-ryu-ae2012`)
-- [ ] --evil-ryu-ae2012-ultra2: AE 2012 Ultra II Evil Ryu vs Sagat playtest (developer) — `crates/sf-game/src/main.rs:188` (`--evil-ryu-ae2012-ultra2`)
-- [ ] --evil-ryu-usf4: USF4 Evil Ryu vs Sagat playtest (developer) — `crates/sf-game/src/main.rs:189` (`--evil-ryu-usf4`)
-- [ ] --kage-sfv: SFV Kage (V-Skill I / V-Trigger I) vs Sagat playtest (developer) — `crates/sf-game/src/main.rs:190` (`--kage-sfv`)
-- [ ] --kage-sfv-ii: SFV Kage (V-Skill II / V-Trigger II) playtest (developer) — `crates/sf-game/src/main.rs:191` (`--kage-sfv-ii`)
-- [ ] --evil-ryu-sf6: SF6 what-if Evil Ryu playtest (developer) — `crates/sf-game/src/main.rs:192` (`--evil-ryu-sf6`)
+- *(information, not held: ruling 2, developer only)* --stage <name>: fight Local/Training overhaul matches on a named background-bank stage (developer) — `crates/sf-game/src/main.rs:94` (`--stage`)
+- *(information, not held: ruling 2, developer only)* --stronger-cpu: stronger Fair CPU and the CPU STYLE rows (developer) — `crates/sf-game/src/main.rs:466` (`--stronger-cpu`)
+- *(information, not held: ruling 2, developer only)* smoke: host smoke check of pads, window, looks, settings files and ROM lookup (developer) — `crates/sf-game/src/main.rs:177` (`smoke`)
+- *(information, not held: ruling 2, developer only)* smoke --frame-delay-sweep: try every frame delay (developer) — `crates/sf-game/src/main.rs:966` (`--frame-delay-sweep`)
+- *(information, not held: ruling 2, developer only)* smoke --sharp: run the sweep with the CRT look off (developer) — `crates/sf-game/src/main.rs:989` (`--sharp`)
+- *(information, not held: ruling 2, developer only)* smoke --look <id>: check only that built-in look beside Arcade Cabinet (developer) — `crates/sf-game/src/main.rs:972` (`--look`)
+- *(information, not held: ruling 2, developer only)* --evil-ryu-usf2: Ultra SFII Evil Ryu vs Sagat playtest (developer) — `crates/sf-game/src/main.rs:182` (`--evil-ryu-usf2`)
+- *(information, not held: ruling 2, developer only)* --evil-ryu-alpha2: Alpha 2 Evil Ryu vs Sagat playtest (developer) — `crates/sf-game/src/main.rs:183` (`--evil-ryu-alpha2`)
+- *(information, not held: ruling 2, developer only)* --evil-ryu-alpha3-a: Alpha 3 A-ISM Evil Ryu vs Sagat playtest (developer) — `crates/sf-game/src/main.rs:184` (`--evil-ryu-alpha3-a`)
+- *(information, not held: ruling 2, developer only)* --evil-ryu-alpha3-v: Alpha 3 V-ISM Evil Ryu vs Sagat playtest (developer) — `crates/sf-game/src/main.rs:185` (`--evil-ryu-alpha3-v`)
+- *(information, not held: ruling 2, developer only)* --evil-ryu-alpha3-x: Alpha 3 X-ISM Evil Ryu vs Sagat playtest (developer) — `crates/sf-game/src/main.rs:186` (`--evil-ryu-alpha3-x`)
+- *(information, not held: ruling 2, developer only)* --evil-ryu-ae2012: AE 2012 Ultra I Evil Ryu vs Sagat playtest (developer) — `crates/sf-game/src/main.rs:187` (`--evil-ryu-ae2012`)
+- *(information, not held: ruling 2, developer only)* --evil-ryu-ae2012-ultra2: AE 2012 Ultra II Evil Ryu vs Sagat playtest (developer) — `crates/sf-game/src/main.rs:188` (`--evil-ryu-ae2012-ultra2`)
+- *(information, not held: ruling 2, developer only)* --evil-ryu-usf4: USF4 Evil Ryu vs Sagat playtest (developer) — `crates/sf-game/src/main.rs:189` (`--evil-ryu-usf4`)
+- *(information, not held: ruling 2, developer only)* --kage-sfv: SFV Kage (V-Skill I / V-Trigger I) vs Sagat playtest (developer) — `crates/sf-game/src/main.rs:190` (`--kage-sfv`)
+- *(information, not held: ruling 2, developer only)* --kage-sfv-ii: SFV Kage (V-Skill II / V-Trigger II) playtest (developer) — `crates/sf-game/src/main.rs:191` (`--kage-sfv-ii`)
+- *(information, not held: ruling 2, developer only)* --evil-ryu-sf6: SF6 what-if Evil Ryu playtest (developer) — `crates/sf-game/src/main.rs:192` (`--evil-ryu-sf6`)
 - [ ] Environment: RECOMPLAUNCHER_DATA (player folder) — `crates/sf-engine/src/user_folder.rs:52` (`LAUNCHER_DATA`)
 - [ ] Environment: APPDATA (Windows player folder) — `crates/sf-engine/src/user_folder.rs:57` (`APPDATA`)
 - [ ] Environment: XDG_DATA_HOME, then HOME (Linux player folder) — `crates/sf-engine/src/user_folder.rs:60` (`XDG_DATA_HOME`)
@@ -2218,50 +2246,50 @@ Default is Definitive Overhaul's value.
 
 ### Developer binaries (not in the release packages)
 
-- [ ] sf-dev with no command: versus scene in a window (developer) — `crates/sf-dev/src/main.rs:140` (`run_versus`)
-- [ ] sf-dev --version / -V (developer) — `crates/sf-dev/src/main.rs:121` (`--version`)
-- [ ] sf-dev cpu (developer) — `crates/sf-dev/src/main.rs:122` (`cpu`)
-- [ ] sf-dev power-on (developer) — `crates/sf-dev/src/main.rs:123` (`power-on`)
-- [ ] sf-dev select (developer) — `crates/sf-dev/src/main.rs:124` (`select`)
-- [ ] sf-dev era-hud [era1] [era2] [ruled|blocks|plate] (developer) — `crates/sf-dev/src/main.rs:125` (`era-hud`)
-- [ ] sf-dev music (developer) — `crates/sf-dev/src/main.rs:126` (`music`)
-- [ ] sf-dev smoke (developer) — `crates/sf-dev/src/main.rs:127` (`smoke`)
-- [ ] sf-dev kit (developer) — `crates/sf-dev/src/main.rs:128` (`kit`)
-- [ ] sf-dev kit-sound-test (developer) — `crates/sf-dev/src/main.rs:129` (`kit-sound-test`)
-- [ ] sf-dev record <cpu|versus> <session.tsv> (developer) — `crates/sf-dev/src/main.rs:130` (`record`)
-- [ ] sf-dev record-synthetic <session.tsv> (developer) — `crates/sf-dev/src/main.rs:131` (`record-synthetic`)
-- [ ] sf-dev convert <session.tsv> <scenario.json> [id] (developer) — `crates/sf-dev/src/main.rs:132` (`convert`)
-- [ ] sf-dev verify <session.tsv> <scenario.json> <run-a> <run-b> (developer) — `crates/sf-dev/src/main.rs:133` (`verify`)
-- [ ] sf-dev rebind <input> <Key> [bindings.toml] (developer) — `crates/sf-dev/src/main.rs:134` (`rebind`)
-- [ ] sf-dev preset [name [file]] | preset set <key> <value> [file] (developer) — `crates/sf-dev/src/main.rs:135` (`preset`)
-- [ ] sf-dev replay <cpu|versus> <scenario.json> [window_frames] (developer) — `crates/sf-dev/src/main.rs:136` (`replay`)
-- [ ] sf-dev combo-sweep, combo-replay, combo-verify <replay.json | fighter folder signatures... | --command file>, --help (developer) — `crates/sf-dev/src/main.rs:137` (`combo-sweep`)
-- [ ] sf-engine capture-idle --fixture-capture --roms --manifest --out (developer) — `crates/sf-engine/src/main.rs:48` (`capture-idle`)
-- [ ] sf-engine capture-versus --fixture-capture --scenario --roms --manifest --out (developer) — `crates/sf-engine/src/main.rs:66` (`capture-versus`)
-- [ ] sf-engine capture-crouch --fixture-capture --scenario --roms --manifest --out (developer) — `crates/sf-engine/src/main.rs:87` (`capture-crouch`)
-- [ ] sf-engine capture-jump --fixture-capture --scenario --roms --manifest --out (developer) — `crates/sf-engine/src/main.rs:108` (`capture-jump`)
-- [ ] sf-engine capture-punch --fixture-capture --scenario --roms --manifest --out (developer) — `crates/sf-engine/src/main.rs:129` (`capture-punch`)
-- [ ] sf-engine capture-cpu --fixture-capture --roms --manifest --out (developer) — `crates/sf-engine/src/main.rs:150` (`capture-cpu`)
-- [ ] sf-compare verify-roms --manifest --roms (developer) — `crates/sf-compare/src/main.rs:31` (`VerifyRoms`)
-- [ ] sf-compare compare --scenario --reference --candidate --candidate-kind <reference|native> --roms --manifest --from --to --fields (developer) — `crates/sf-compare/src/main.rs:40` (`Compare`)
-- [ ] sf-audio compare-writes --taps --native-capture --native-from --roms --manifest --from-frame --to-frame (developer) — `crates/sf-audio/src/main.rs:70` (`CompareWrites`)
-- [ ] sf-audio compare-dac --taps --native-capture --native-from --roms --manifest --hook-dir (developer) — `crates/sf-audio/src/main.rs:80` (`CompareDac`)
-- [ ] sf-audio measure --a --b --a-start --b-start --seconds (developer) — `crates/sf-audio/src/main.rs:89` (`Measure`)
-- [ ] sf-audio hook-wav --hook-dir --out (developer) — `crates/sf-audio/src/main.rs:106` (`HookWav`)
-- [ ] sf-audio compare-opm --taps --hook-dir (developer) — `crates/sf-audio/src/main.rs:114` (`CompareOpm`)
-- [ ] sf-audio compare-music --taps --capture --fixture-frame --to-frame --idle-phase --power-on --wav --hook-dir --roms --manifest (developer) — `crates/sf-audio/src/main.rs:123` (`CompareMusic`)
-- [ ] sf-audio render --taps --native-capture --native-from --roms --manifest --from-frame --to-frame --out (developer) — `crates/sf-audio/src/main.rs:154` (`Render`)
-- [ ] sf-audio render-score --score --out --seconds --roms --manifest (developer) — `crates/sf-audio/src/main.rs:165` (`RenderScore`)
-- [ ] sf-audio voice-encode --wav --vox --heard (developer) — `crates/sf-audio/src/main.rs:181` (`VoiceEncode`)
-- [ ] sf-audio voice-rom-sample --command --out --roms --manifest (developer) — `crates/sf-audio/src/main.rs:192` (`VoiceRomSample`)
-- [ ] sf-audio voice-pack --plan --out (developer) — `crates/sf-audio/src/main.rs:207` (`VoicePack`)
-- [ ] Environment SF_MUSIC_TRACE=<from>..<to>: music CPU trace window in seconds (developer) — `crates/sf-audio/src/check.rs:922` (`SF_MUSIC_TRACE`)
-- [ ] sf-art review <fighter> --port 8787 --recipes <dir> --review <file>; also --roms, --pack (developer) — `crates/sf-art/src/main.rs:129` (`review`)
-- [ ] sf-art palettes --port 8788 --dump <folder>; also --roms, --pack (developer) — `crates/sf-art/src/main.rs:134` (`palettes`)
-- [ ] sf-art palette <fighter>; also --roms, --pack (developer) — `crates/sf-art/src/main.rs:135` (`palette`)
-- [ ] sf-art reference <fighter> <code> <large|small> <rows> <cols> <out.png>; also --roms, --pack (developer) — `crates/sf-art/src/main.rs:144` (`reference`)
-- [ ] sf-art pack <fighter> <pose> <picture.png> --canvas keep; also --roms, --pack (developer) — `crates/sf-art/src/main.rs:155` (`pack`)
-- [ ] sf-art budget; also --roms, --pack (developer) — `crates/sf-art/src/main.rs:109` (`budget`)
+- *(information, not held: ruling 2, developer only)* sf-dev with no command: versus scene in a window (developer) — `crates/sf-dev/src/main.rs:140` (`run_versus`)
+- *(information, not held: ruling 2, developer only)* sf-dev --version / -V (developer) — `crates/sf-dev/src/main.rs:121` (`--version`)
+- *(information, not held: ruling 2, developer only)* sf-dev cpu (developer) — `crates/sf-dev/src/main.rs:122` (`cpu`)
+- *(information, not held: ruling 2, developer only)* sf-dev power-on (developer) — `crates/sf-dev/src/main.rs:123` (`power-on`)
+- *(information, not held: ruling 2, developer only)* sf-dev select (developer) — `crates/sf-dev/src/main.rs:124` (`select`)
+- *(information, not held: ruling 2, developer only)* sf-dev era-hud [era1] [era2] [ruled|blocks|plate] (developer) — `crates/sf-dev/src/main.rs:125` (`era-hud`)
+- *(information, not held: ruling 2, developer only)* sf-dev music (developer) — `crates/sf-dev/src/main.rs:126` (`music`)
+- *(information, not held: ruling 2, developer only)* sf-dev smoke (developer) — `crates/sf-dev/src/main.rs:127` (`smoke`)
+- *(information, not held: ruling 2, developer only)* sf-dev kit (developer) — `crates/sf-dev/src/main.rs:128` (`kit`)
+- *(information, not held: ruling 2, developer only)* sf-dev kit-sound-test (developer) — `crates/sf-dev/src/main.rs:129` (`kit-sound-test`)
+- *(information, not held: ruling 2, developer only)* sf-dev record <cpu|versus> <session.tsv> (developer) — `crates/sf-dev/src/main.rs:130` (`record`)
+- *(information, not held: ruling 2, developer only)* sf-dev record-synthetic <session.tsv> (developer) — `crates/sf-dev/src/main.rs:131` (`record-synthetic`)
+- *(information, not held: ruling 2, developer only)* sf-dev convert <session.tsv> <scenario.json> [id] (developer) — `crates/sf-dev/src/main.rs:132` (`convert`)
+- *(information, not held: ruling 2, developer only)* sf-dev verify <session.tsv> <scenario.json> <run-a> <run-b> (developer) — `crates/sf-dev/src/main.rs:133` (`verify`)
+- *(information, not held: ruling 2, developer only)* sf-dev rebind <input> <Key> [bindings.toml] (developer) — `crates/sf-dev/src/main.rs:134` (`rebind`)
+- *(information, not held: ruling 2, developer only)* sf-dev preset [name [file]] | preset set <key> <value> [file] (developer) — `crates/sf-dev/src/main.rs:135` (`preset`)
+- *(information, not held: ruling 2, developer only)* sf-dev replay <cpu|versus> <scenario.json> [window_frames] (developer) — `crates/sf-dev/src/main.rs:136` (`replay`)
+- *(information, not held: ruling 2, developer only)* sf-dev combo-sweep, combo-replay, combo-verify <replay.json | fighter folder signatures... | --command file>, --help (developer) — `crates/sf-dev/src/main.rs:137` (`combo-sweep`)
+- *(information, not held: ruling 2, developer only)* sf-engine capture-idle --fixture-capture --roms --manifest --out (developer) — `crates/sf-engine/src/main.rs:48` (`capture-idle`)
+- *(information, not held: ruling 2, developer only)* sf-engine capture-versus --fixture-capture --scenario --roms --manifest --out (developer) — `crates/sf-engine/src/main.rs:66` (`capture-versus`)
+- *(information, not held: ruling 2, developer only)* sf-engine capture-crouch --fixture-capture --scenario --roms --manifest --out (developer) — `crates/sf-engine/src/main.rs:87` (`capture-crouch`)
+- *(information, not held: ruling 2, developer only)* sf-engine capture-jump --fixture-capture --scenario --roms --manifest --out (developer) — `crates/sf-engine/src/main.rs:108` (`capture-jump`)
+- *(information, not held: ruling 2, developer only)* sf-engine capture-punch --fixture-capture --scenario --roms --manifest --out (developer) — `crates/sf-engine/src/main.rs:129` (`capture-punch`)
+- *(information, not held: ruling 2, developer only)* sf-engine capture-cpu --fixture-capture --roms --manifest --out (developer) — `crates/sf-engine/src/main.rs:150` (`capture-cpu`)
+- *(information, not held: ruling 2, developer only)* sf-compare verify-roms --manifest --roms (developer) — `crates/sf-compare/src/main.rs:31` (`VerifyRoms`)
+- *(information, not held: ruling 2, developer only)* sf-compare compare --scenario --reference --candidate --candidate-kind <reference|native> --roms --manifest --from --to --fields (developer) — `crates/sf-compare/src/main.rs:40` (`Compare`)
+- *(information, not held: ruling 2, developer only)* sf-audio compare-writes --taps --native-capture --native-from --roms --manifest --from-frame --to-frame (developer) — `crates/sf-audio/src/main.rs:70` (`CompareWrites`)
+- *(information, not held: ruling 2, developer only)* sf-audio compare-dac --taps --native-capture --native-from --roms --manifest --hook-dir (developer) — `crates/sf-audio/src/main.rs:80` (`CompareDac`)
+- *(information, not held: ruling 2, developer only)* sf-audio measure --a --b --a-start --b-start --seconds (developer) — `crates/sf-audio/src/main.rs:89` (`Measure`)
+- *(information, not held: ruling 2, developer only)* sf-audio hook-wav --hook-dir --out (developer) — `crates/sf-audio/src/main.rs:106` (`HookWav`)
+- *(information, not held: ruling 2, developer only)* sf-audio compare-opm --taps --hook-dir (developer) — `crates/sf-audio/src/main.rs:114` (`CompareOpm`)
+- *(information, not held: ruling 2, developer only)* sf-audio compare-music --taps --capture --fixture-frame --to-frame --idle-phase --power-on --wav --hook-dir --roms --manifest (developer) — `crates/sf-audio/src/main.rs:123` (`CompareMusic`)
+- *(information, not held: ruling 2, developer only)* sf-audio render --taps --native-capture --native-from --roms --manifest --from-frame --to-frame --out (developer) — `crates/sf-audio/src/main.rs:154` (`Render`)
+- *(information, not held: ruling 2, developer only)* sf-audio render-score --score --out --seconds --roms --manifest (developer) — `crates/sf-audio/src/main.rs:165` (`RenderScore`)
+- *(information, not held: ruling 2, developer only)* sf-audio voice-encode --wav --vox --heard (developer) — `crates/sf-audio/src/main.rs:181` (`VoiceEncode`)
+- *(information, not held: ruling 2, developer only)* sf-audio voice-rom-sample --command --out --roms --manifest (developer) — `crates/sf-audio/src/main.rs:192` (`VoiceRomSample`)
+- *(information, not held: ruling 2, developer only)* sf-audio voice-pack --plan --out (developer) — `crates/sf-audio/src/main.rs:207` (`VoicePack`)
+- *(information, not held: ruling 2, developer only)* Environment SF_MUSIC_TRACE=<from>..<to>: music CPU trace window in seconds (developer) — `crates/sf-audio/src/check.rs:922` (`SF_MUSIC_TRACE`)
+- *(information, not held: ruling 2, developer only)* sf-art review <fighter> --port 8787 --recipes <dir> --review <file>; also --roms, --pack (developer) — `crates/sf-art/src/main.rs:129` (`review`)
+- *(information, not held: ruling 2, developer only)* sf-art palettes --port 8788 --dump <folder>; also --roms, --pack (developer) — `crates/sf-art/src/main.rs:134` (`palettes`)
+- *(information, not held: ruling 2, developer only)* sf-art palette <fighter>; also --roms, --pack (developer) — `crates/sf-art/src/main.rs:135` (`palette`)
+- *(information, not held: ruling 2, developer only)* sf-art reference <fighter> <code> <large|small> <rows> <cols> <out.png>; also --roms, --pack (developer) — `crates/sf-art/src/main.rs:144` (`reference`)
+- *(information, not held: ruling 2, developer only)* sf-art pack <fighter> <pose> <picture.png> --canvas keep; also --roms, --pack (developer) — `crates/sf-art/src/main.rs:155` (`pack`)
+- *(information, not held: ruling 2, developer only)* sf-art budget; also --roms, --pack (developer) — `crates/sf-art/src/main.rs:109` (`budget`)
 
 ### Launcher manifest: recomplauncher.json
 
