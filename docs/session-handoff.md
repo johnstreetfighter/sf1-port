@@ -1,5 +1,9 @@
 # Project handoff
 
+- **DF9 (#451), 2026-12-25, on the desktop: the recovery-buffer clear is ours; the lifted engine matches the original.** The original has no recovery buffer. The round's fight begins at `0x3ea3e..0x3ea66`, which clears the four button latches (`0x3b6c6`) and both players' strengths, so no press from before a round reaches its fight. The copied harness holds the lifted engine to that: `every_step_of_the_flow_matches` and the latch reset in `tests/inputs.rs` both passed today, with nothing skipped.
+  - **The rule for phase 2:** a press kept by the recovery buffer is forgotten when a round begins. It is a rules-layer rule, not a 1987 fix. `docs/reference/recovery-buffer-between-rounds.md` has the routines and the evidence.
+  - **For sf1-decomp's maintainer, from reading only:** with its optional fix on, the lifted engine may carry a winner's kept press across the round change. That is a gap in the fix, not a 1987 fault, so nothing in `decomp/` changed.
+
 - **DF8 (#450), 2026-12-25, on the desktop: the translation exports each fighter as built.** All twelve fighters, in every style they can be picked in (304 styles), are in `docs/reference/fighter-export/`, one JSON file each, 7.6 MB in all. `crates/sf-host/tests/fighter_export.rs` writes them with `UPDATE_FIGHTER_EXPORT=1` and otherwise fails when one no longer matches. The README there says how to read them and what they cannot show.
   - **Sources:** both, compared (the maintainer's ruling). *Played* is every press the combo searcher knows, plus the jumps, from close and far against Ryu, with a guarded run for blockstun. *Table* is the move table walked as data. Each style lists where the two disagree.
   - **One systematic rule:** the game shows a stream's last frame one tick past its time. The comparison allows exactly that.
