@@ -1,5 +1,5 @@
 ---
-status: accepted; the first of the seams ADR-0037 opens
+status: accepted; the first of the seams ADR-0037 opens; amended by SM2 (#456) with moves and boxes
 ---
 
 # The read model names the fight, and nothing outside the engine reads it by address
@@ -16,7 +16,22 @@ A shared reference is all it takes, so reading it changes nothing. A session tes
 
 The rule: **nothing outside the engine reads the fight by address.** Our crates read it through the read model alone. The only code that still reads the original's RAM is the proof's own: the projection (feature `projection`), which writes the state in the original's layout to compare it with MAME's recordings, and the differential harness's entry (feature `seam`). Both are test-only, and the copied guard tests keep them out of product builds. When the read model cannot answer a question, the answer is to widen the read model, never to read memory.
 
-SM2 (#456) adds moves and boxes to the read model.
+## Moves and boxes (SM2, #456)
+
+Each player's reading also names the fighter and what they are doing, with the boxes of the frame they show:
+
+- **The fighter** (`TournamentFighter`), one of the twelve, by the move table their player runs: the ROM's tables are all that tells them apart, and `fighters::layout` now names all twelve.
+- **The move** (`current_move`, a `MoveReading`): its slot in the fighter's table, its strength (1 light to 3 heavy), its name where the read model has one, and which of its frames shows, from 1.
+  - The names are the move registry's and the fighter export's: `LP`, `cr.MK`, `SHORYUKEN`, `fj.HK`. Every fighter's shared moves are named as the engine's `Move` constants name them (stance, the walks, guards, crouch, jumps). Ryu's and Ken's own moves are named, and a slot two strengths share names each. The other fighters' own moves have no names yet: phase 3 brings their typed data.
+  - The frame is counted along the move's stream in the ROM, from its header to where the fighter's stream points, following jumps and stepping over the routines it calls, as the export's table walk does. A jump's attack is counted from where the jump's top loaded it. Nothing new is kept in the state: the count is read each time, so the state's schema and the proof do not change. Where a routine sends the stream elsewhere, the frame is `None`. A loop counts again each time round.
+- **The boxes** (`Boxes`): the point they are measured from (the middle of the pose, on the screen), the push box's reach each way, the tight and loose hurtboxes and the attack box, each by its middle ahead of and above that point and its half size, and whether the fighter is invulnerable. The attack box is there only while it can hit. `PlayerReading::on_screen` and `push_on_screen` give them as rectangles on the screen, whichever way the fighter faces.
+
+The proof is `crates/sf-host/tests/lifted_moves.rs`. The export (DF8) played each press in the translation's Arcade 1987 style, under Definitive Overhaul. The test plays the same presses in a versus fight, from the export's far place, and reads every frame of every move through the read model alone, 108 moves in all (54 for each fighter). On every frame the read model must name the move as the export does and count its frames from 1.
+
+- **Under Definitive Overhaul's fixes**, as many as the lifted engine carries, every move's boxes, invulnerability and frames agree with the export, with one listed difference. 66 moves agree on every frame. The other 42 are all moves in the air (the jump attacks, the Shoryuken, the hurricane kick), and each ends one game frame sooner, on the frame it lands, where the export shows its last frame once more; every frame before that agrees. The test allows this for a move in the air and for nothing else. It does not show why. The lifted engine is the 1987 code, its fights proven frame for frame against recordings of the original, so the frame more is the translation's, whose play the export records; that it holds a landing move's last frame is what the rows show, not a cause traced in the translation's code.
+- Where the export's move hit (the fireballs, the hurricane kicks, the forward jump kicks), the hit spends the attack at a frame that hangs on the defender (Ryu there, Ken here) and where they stand, so later frames may have an attack box on one side only; where both have one, it must agree. The attack must still come out on the export's frame, or strike the defender on that frame: a hit on the attack's first live frame spends it before the frame is read, as the 1987 game's forward jump kicks do.
+- **In the 1987 game itself**, all fixes off, as `--lifted` plays it, 58 moves agree as they are. The other 50 differ, and each comes to agree once the fixes the test names for it are turned on: `balanced_roster` (cr.HK, the Shoryuken, j.HK, and Ken's MK and forward jump kicks), `anytime_jump_attacks` (the forward jump punches), `positive_edge_attacks` with `interruptible_walk_cycle` and `disable_fireball_slowdown` (the fireball, and for Ken's `balanced_roster` too), and `positive_edge_attacks` with `balanced_roster` (the hurricane kick). The export's presses let go of forward before the 1987 game takes the button, and its fireball's pose lasts as long as the fireball is slowed. The test checks each listed reason: the move differs without its fixes and agrees with them.
+- The export calls the push box's last two reaches "back, front". In the ROM's order they are the reach ahead and the reach behind: the engine pushes the fighters apart by them, and that shows which is which. The read model names them by that. The numbers are the same.
 
 ## The word "seam"
 
@@ -26,7 +41,8 @@ The lifted engine already has a module and a feature named `seam`: the different
 
 - **Hand out the engine's own state types.** That shows the whole layout of 1987 state, and anything that reads them ties itself to how the lifted engine happens to store a thing. The read model names only what a reader needs, and the engine is free to change underneath it.
 - **Keep reading the projection's RAM image outside the engine.** That is the address-reading the move set out to end, and the projection is test-only.
-- **A borrowed view with accessor methods** in place of a value. A value is simpler to keep between frames (the `--lifted` run's log compares this frame's with the last), and it costs nothing at this size. If it grows heavy with boxes, SM2 may change that.
+- **A borrowed view with accessor methods** in place of a value. A value is simpler to keep between frames (the `--lifted` run's log compares this frame's with the last), and it costs nothing at this size. With the boxes it is still a small `Copy` value, so SM2 kept it.
+- **Keep a frame index in the fighter's state** in place of walking the stream. That changes the state's schema, which the proof reads and writes in the original's layout. A walk of a few dozen entries a read costs nothing that matters.
 - **Rename the harness's `seam` to free the word.** That touches copied crates and their guard tests for a naming gain, against COPIED.md's rule that sf1-decomp's terms win in the 1987 core.
 
 ## Consequences

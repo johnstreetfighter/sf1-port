@@ -411,7 +411,7 @@ impl PowerOnMachine {
     /// The read model: the fight at a glance, by name (sf1-port's
     /// ADR-0038). Reading it changes nothing.
     pub fn read(&self) -> crate::read::ReadModel {
-        crate::read::ReadModel::of(&self.program.game, self.scheduler.tasks[1])
+        crate::read::ReadModel::of(&self.program.game, self.scheduler.tasks[1], &self.program.rom)
     }
 
     /// The match configuration: which optional fixes are on.

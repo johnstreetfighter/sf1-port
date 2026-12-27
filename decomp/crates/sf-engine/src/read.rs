@@ -1,7 +1,8 @@
 //! The read model (sf1-port's ADR-0038): what the engine tells the rest of
 //! the game about a fight, by name. Each player's health, place on the
-//! screen and facing, the rounds won, the round and its TIME, who won, and
-//! where the game is.
+//! screen and facing, the rounds won, the fighter, the move and its frame,
+//! and the boxes of that frame; the round and its TIME, who won, and where
+//! the game is.
 //!
 //! [`crate::power_on::PowerOnMachine::read`] makes a [`ReadModel`] from the
 //! state in types. Reading it takes the machine by shared reference, so it
@@ -11,6 +12,14 @@
 //! differential harness's `seam`) still read the original's RAM.
 
 use crate::fighter::PlayerId;
+use crate::fighters::layout::{
+    self, ADON_MOVES, BIRDIE_MOVES, CALL, CALL_SIZE, EAGLE_MOVES, END, GEKI_MOVES, GEN_MOVES,
+    GO_TO, HEADER_STREAM, JOE_MOVES, KEN_MOVES, LEE_MOVES, MIKE_MOVES, MOVE_SIZE, RETSU_MOVES,
+    RYU_MOVES, SAGAT_MOVES, TARGET,
+};
+use crate::fighters::state::{HitBox, Reach};
+use crate::fighters::calls::JumpAttacks;
+use crate::fighters::values::{FrameFlags, Move};
 use crate::flow::layout::{players as sides_of, FULL_CELLS, FULL_QUARTERS};
 use crate::flow::Flow;
 use crate::scheduler::state::Mode;
@@ -73,7 +82,8 @@ pub struct PlayerReading {
     pub wins: u8,
     /// The middle of the fighter on the screen, in pixels from its left
     /// edge (0 to 383 on the screen; a fighter may stand partly off it),
-    /// leaving out the frame's own shift of its pose.
+    /// leaving out the frame's own shift of its pose. The boxes are
+    /// measured from the pose itself, [`Boxes::centre`].
     pub x: i16,
     /// The middle of the fighter's pose on the screen, in pixels from its
     /// top edge.
@@ -82,6 +92,153 @@ pub struct PlayerReading {
     pub facing: Facing,
     /// The fighter is down for good: knocked out.
     pub knocked_out: bool,
+    /// Which fighter it is, by the move table its player runs.
+    pub fighter: Option<TournamentFighter>,
+    /// The move the fighter is in, and how far into it.
+    pub current_move: MoveReading,
+    /// The boxes of the frame it shows.
+    pub boxes: Boxes,
+}
+
+impl PlayerReading {
+    /// A box of the fighter's on the screen.
+    pub fn on_screen(&self, b: BodyBox) -> ScreenBox {
+        let ahead = match self.facing {
+            Facing::Right => b.front,
+            Facing::Left => -b.front,
+        };
+        let (x, y) = (self.boxes.centre.0 + ahead, self.boxes.centre.1 - b.up);
+        let (w, h) = (b.half_width as i16, b.half_height as i16);
+        ScreenBox { left: x - w, top: y - h, right: x + w, bottom: y + h }
+    }
+
+    /// The push box on the screen.
+    pub fn push_on_screen(&self) -> ScreenBox {
+        let PushBox { up, down, back, front } = self.boxes.push;
+        let (left, right) = match self.facing {
+            Facing::Right => (back, front),
+            Facing::Left => (front, back),
+        };
+        let (x, y) = self.boxes.centre;
+        ScreenBox {
+            left: x - i16::from(left),
+            top: y - i16::from(up),
+            right: x + i16::from(right),
+            bottom: y + i16::from(down),
+        }
+    }
+}
+
+/// The twelve fighters of the 1987 tournament, told apart by the move table
+/// their player runs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TournamentFighter {
+    Ryu,
+    Ken,
+    Retsu,
+    Geki,
+    Joe,
+    Mike,
+    Lee,
+    Gen,
+    Birdie,
+    Eagle,
+    Adon,
+    Sagat,
+}
+
+/// Each fighter's move table, where the ROM has it.
+const MOVE_TABLES: [(TournamentFighter, u32); 12] = [
+    (TournamentFighter::Ryu, RYU_MOVES),
+    (TournamentFighter::Ken, KEN_MOVES),
+    (TournamentFighter::Retsu, RETSU_MOVES),
+    (TournamentFighter::Geki, GEKI_MOVES),
+    (TournamentFighter::Joe, JOE_MOVES),
+    (TournamentFighter::Mike, MIKE_MOVES),
+    (TournamentFighter::Lee, LEE_MOVES),
+    (TournamentFighter::Gen, GEN_MOVES),
+    (TournamentFighter::Birdie, BIRDIE_MOVES),
+    (TournamentFighter::Eagle, EAGLE_MOVES),
+    (TournamentFighter::Adon, ADON_MOVES),
+    (TournamentFighter::Sagat, SAGAT_MOVES),
+];
+
+impl TournamentFighter {
+    fn of_moves(table: u32) -> Option<TournamentFighter> {
+        MOVE_TABLES.into_iter().find(|&(_, at)| at == table).map(|(fighter, _)| fighter)
+    }
+}
+
+/// What a fighter is doing: its move and how far into it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct MoveReading {
+    /// The move's number in its fighter's table.
+    pub slot: u8,
+    /// Its name as the move registry and the fighter export give it: `LP`,
+    /// `cr.MK`, `SHORYUKEN`. Ryu's and Ken's moves are named, and the moves
+    /// every fighter has (stance, walks, guards, crouch, jumps); the other
+    /// fighters' own moves are not yet.
+    pub name: Option<&'static str>,
+    /// How strong the button was, 1 light to 3 heavy; 0 for no button.
+    pub strength: u8,
+    /// Which of the move's frames shows, from 1, counted along its stream
+    /// in the ROM. None where a routine the stream calls has sent it
+    /// elsewhere. A move that loops counts its frames again each time round.
+    pub frame: Option<u8>,
+}
+
+/// The push box: how far the body reaches from [`Boxes::centre`] each way,
+/// in pixels. Two fighters closer than their reaches are pushed apart.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PushBox {
+    /// Above the centre, and below it.
+    pub up: u8,
+    pub down: u8,
+    /// Behind the fighter, and ahead of it, towards the way it faces.
+    pub back: u8,
+    pub front: u8,
+}
+
+/// A box about the fighter: its middle ahead of and above the point the
+/// boxes are measured from, and half its size, in pixels.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct BodyBox {
+    /// How far its middle is ahead of the point, towards the way the
+    /// fighter faces; behind it when negative.
+    pub front: i16,
+    /// How far its middle is above the point; below it when negative.
+    pub up: i16,
+    /// Half its width and half its height.
+    pub half_width: u16,
+    pub half_height: u16,
+}
+
+/// A rectangle on the screen, in pixels from its top left: its edges
+/// across and down.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ScreenBox {
+    pub left: i16,
+    pub top: i16,
+    pub right: i16,
+    pub bottom: i16,
+}
+
+/// The boxes of the frame a fighter shows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Boxes {
+    /// Where on the screen the boxes are measured from, across and down:
+    /// the centre of the fighter's pose as the frame places it, which the
+    /// frame's own shift moves off [`PlayerReading::x`].
+    pub centre: (i16, i16),
+    /// How far the body reaches, to keep the two fighters apart.
+    pub push: PushBox,
+    /// The two hurtboxes, a box in a box: the tight one inside the loose.
+    pub tight: BodyBox,
+    pub loose: BodyBox,
+    /// The attack box, while the attack can hit.
+    pub attack: Option<BodyBox>,
+    /// Nothing can hit the fighter on this frame.
+    pub invulnerable: bool,
 }
 
 /// The fight at a glance.
@@ -118,12 +275,12 @@ impl ReadModel {
         self.players.iter().flatten().find(|p| p.who == who)
     }
 
-    pub(crate) fn of(game: &GameState, flow_task: Option<Task>) -> Self {
+    pub(crate) fn of(game: &GameState, flow_task: Option<Task>, rom: &[u8]) -> Self {
         let play = &game.play;
         let digits = game.timers.time;
         ReadModel {
             place: place(game.system.mode, flow_task),
-            players: sides_of(play.mode).map(|who| reading(game, who)),
+            players: sides_of(play.mode).map(|who| reading(game, rom, who)),
             round: play.round + 1,
             timer: digits.iter().fold(0, |n, &d| n * 10 + u16::from(d)),
             round_winner: play.round_winner,
@@ -133,7 +290,7 @@ impl ReadModel {
     }
 }
 
-fn reading(game: &GameState, who: PlayerId) -> Option<PlayerReading> {
+fn reading(game: &GameState, rom: &[u8], who: PlayerId) -> Option<PlayerReading> {
     let player = match who {
         PlayerId::P1 => &game.players.p1,
         PlayerId::P2 => &game.players.p2,
@@ -141,15 +298,157 @@ fn reading(game: &GameState, who: PlayerId) -> Option<PlayerReading> {
     };
     let fighter = &game.fighters[player.fighter?];
     let on_screen = |at: u16, origin: u16| at.wrapping_sub(origin) as i16;
+    let named = TournamentFighter::of_moves(player.moves);
+    let left = fighter.faces_left();
+    // The boxes across are kept the way the fighter faces; the read model
+    // gives them ahead of it.
+    let body = |b: HitBox| BodyBox {
+        front: if left { -i16::from(b.x) } else { i16::from(b.x) },
+        up: i16::from(b.up),
+        half_width: u16::from(b.half_width),
+        half_height: u16::from(b.half_height),
+    };
+    let Reach { up, down, front, back } = fighter.reach;
+    let slot = fighter.mv.0;
     Some(PlayerReading {
         who,
         health: player.health.points(),
         wins: player.wins,
         x: on_screen(fighter.middle(), SCREEN_ORIGIN.0),
         y: on_screen(fighter.centre_y(), SCREEN_ORIGIN.1),
-        facing: if fighter.faces_left() { Facing::Left } else { Facing::Right },
+        facing: if left { Facing::Left } else { Facing::Right },
         knocked_out: fighter.is_knocked_out(),
+        fighter: named,
+        current_move: MoveReading {
+            slot,
+            name: move_name(named, slot, fighter.strength),
+            strength: fighter.strength,
+            frame: frame_of(rom, player.moves, slot, fighter.strength, fighter.stream),
+        },
+        boxes: Boxes {
+            centre: (
+                on_screen(fighter.centre_x(), SCREEN_ORIGIN.0),
+                on_screen(fighter.centre_y(), SCREEN_ORIGIN.1),
+            ),
+            push: PushBox { up, down, back, front },
+            tight: body(fighter.inner),
+            loose: body(fighter.outer),
+            attack: fighter.flags.has(FrameFlags::CAN_HIT).then(|| body(fighter.attack)),
+            invulnerable: fighter.flags.has(FrameFlags::SAFE),
+        },
     })
+}
+
+/// Which of a move's frames shows, from 1, by walking its stream to where
+/// the fighter's stream now is, which points past the frame shown. The
+/// walk starts at the header, whose own frame is the first; or, for a
+/// jump's attack, where the jump's top loaded its first frame. It follows
+/// the stream's jumps and steps over the routines it calls, as the fighter
+/// export's table walk does: a routine that sends the stream elsewhere
+/// leaves the frame unknown.
+fn frame_of(rom: &[u8], moves: u32, slot: u8, strength: u8, now: u32) -> Option<u8> {
+    let header = rom_long(rom, moves + u32::from(slot) * MOVE_SIZE + HEADER_STREAM)?;
+    // A jump's attack starts where the jump's top loads it, not at its
+    // header's stream.
+    let jumps = match JumpAttacks::of_moves(moves) {
+        Some(attacks) if Move(slot).is_jump_attack() => attacks.streams(rom, strength),
+        _ => Vec::new(),
+    };
+    // From the header, the header's own frame is the first; from a loaded
+    // frame, that frame is.
+    let loaded = |start| walk_to(rom, start, now)?.checked_sub(1).filter(|&f| f > 0);
+    walk_to(rom, header, now).or_else(|| jumps.into_iter().find_map(loaded))
+}
+
+/// How many entries a stream walked from `start` reaches `now` after, plus
+/// one: its frames, and none for its jumps and calls.
+fn walk_to(rom: &[u8], start: u32, now: u32) -> Option<u8> {
+    let mut entry = start;
+    let mut frame = 1;
+    // No 1987 move has this many frames: a walk this long is a loop.
+    for _ in 0..64 {
+        if entry == now {
+            return Some(frame);
+        }
+        match *rom.get(entry as usize)? {
+            END => return None,
+            CALL => entry += CALL_SIZE,
+            GO_TO => entry = rom_long(rom, entry + TARGET)?,
+            _ => {
+                entry += layout::frame::SIZE;
+                frame += 1;
+            }
+        }
+    }
+    None
+}
+
+/// The ROM's word at `at`, if the ROM is that long.
+pub(crate) fn rom_word(rom: &[u8], at: u32) -> Option<u16> {
+    let at = at as usize;
+    Some(u16::from_be_bytes(*rom.get(at..at + 2)?.first_chunk()?))
+}
+
+/// The ROM's long word at `at`, if the ROM is that long.
+pub(crate) fn rom_long(rom: &[u8], at: u32) -> Option<u32> {
+    let at = at as usize;
+    Some(u32::from_be_bytes(*rom.get(at..at + 4)?.first_chunk()?))
+}
+
+/// A move's name, where the read model has one. The moves every fighter
+/// has are named as [`Move`]'s constants name them; Ryu's and Ken's own
+/// as the move registry and the fighter export do. A slot two strengths
+/// share names each, and has no name at a strength it never plays.
+fn move_name(fighter: Option<TournamentFighter>, slot: u8, strength: u8) -> Option<&'static str> {
+    let shared = match Move(slot) {
+        Move::ENTER => Some("enter"),
+        Move::STANCE => Some("stance"),
+        Move::WALK_FORWARD => Some("walk forward"),
+        Move::WALK_BACK => Some("walk back"),
+        Move::GUARD => Some("guard"),
+        Move::CROUCH => Some("crouch"),
+        Move::CROUCH_FORWARD => Some("crouch forward"),
+        Move::CROUCH_BACK => Some("crouch back"),
+        Move::LOW_GUARD => Some("low guard"),
+        Move::JUMP_UP => Some("jump up"),
+        Move::JUMP_FORWARD => Some("jump forward"),
+        Move::JUMP_BACK => Some("jump back"),
+        Move::VICTORY => Some("victory"),
+        _ => None,
+    };
+    if shared.is_some() || !matches!(fighter, Some(TournamentFighter::Ryu | TournamentFighter::Ken)) {
+        return shared;
+    }
+    let by_strength = |names: [Option<&'static str>; 3]| *names.get(usize::from(strength).checked_sub(1)?)?;
+    // Ryu's and Ken's attacks by their slot in the table, as the fighter
+    // export numbers them; the engine names the specials.
+    match Move(slot) {
+        Move::SHORYUKEN => Some("SHORYUKEN"),
+        Move::HADOKEN => Some("HADOKEN"),
+        Move::TATSUMAKI => Some("TATSUMAKI"),
+        _ => match slot {
+            13 => Some("LP"),
+            15 => Some("MP"),
+            16 => Some("HP"),
+            17 => Some("cr.LP"),
+            19 => Some("db+LP"),
+            20 => Some("LK"),
+            21 => Some("MK"),
+            22 => Some("HK"),
+            23 => by_strength([Some("cr.LK"), Some("cr.MK"), None]),
+            24 => Some("cr.HK"),
+            28 => by_strength([None, Some("cr.MP"), Some("cr.HP")]),
+            30 => by_strength([None, Some("db+MP"), Some("db+HP")]),
+            32 => by_strength([Some("j.LP"), Some("j.MP"), Some("j.HP")]),
+            33 => by_strength([Some("fj.LP"), Some("fj.MP"), Some("fj.HP")]),
+            34 => by_strength([Some("bj.LP"), Some("bj.MP"), Some("bj.HP")]),
+            35 => by_strength([Some("j.LK"), Some("j.MK"), None]),
+            36 => by_strength([Some("fj.LK"), Some("fj.MK"), Some("fj.HK")]),
+            37 => by_strength([Some("bj.LK"), Some("bj.MK"), Some("bj.HK")]),
+            38 => Some("j.HK"),
+            _ => None,
+        },
+    }
 }
 
 /// Where the game is, from the machine's mode and where slot 1, the game's

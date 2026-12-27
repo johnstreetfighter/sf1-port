@@ -11,6 +11,17 @@ pub(crate) const HEADER_STREAM: u32 = 0x2c;
 /// Ryu's and Ken's move tables.
 pub(crate) const RYU_MOVES: u32 = 0x1605c;
 pub(crate) const KEN_MOVES: u32 = 0x1662c;
+/// The CPU's fighters' move tables, which are all that tells them apart.
+pub(crate) const RETSU_MOVES: u32 = 0x1698c;
+pub(crate) const GEKI_MOVES: u32 = 0x16bfc;
+pub(crate) const MIKE_MOVES: u32 = 0x170dc;
+pub(crate) const JOE_MOVES: u32 = 0x1734c;
+pub(crate) const LEE_MOVES: u32 = 0x175bc;
+pub(crate) const GEN_MOVES: u32 = 0x1782c;
+pub(crate) const BIRDIE_MOVES: u32 = 0x17a9c;
+pub(crate) const EAGLE_MOVES: u32 = 0x17d0c;
+pub(crate) const ADON_MOVES: u32 = 0x17f7c;
+pub(crate) const SAGAT_MOVES: u32 = 0x181ec;
 
 /// A stream's entry, by its first byte: a call of a routine (its address
 /// from the third byte), a jump, the move's end, or else a frame.

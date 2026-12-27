@@ -49,7 +49,7 @@ pub(super) const LANDING: u32 = routine::LANDING_SOUND;
 
 /// The attacks at a jump's top, for each way to jump: a strength table, and
 /// the streams by strength.
-pub(super) struct JumpAttacks {
+pub(crate) struct JumpAttacks {
     punches: u32,
     kicks: u32,
 }
@@ -63,6 +63,45 @@ pub(super) const KEN_JUMP: JumpAttacks = JumpAttacks {
 };
 const JUMP_ENTRY_SIZE: u32 = 8;
 const JUMP_STREAMS: u32 = 4;
+
+impl JumpAttacks {
+    /// Ryu's or Ken's, by the move table their player runs.
+    pub(crate) fn of_moves(moves: u32) -> Option<JumpAttacks> {
+        match moves {
+            RYU_MOVES => Some(RYU_JUMP),
+            KEN_MOVES => Some(KEN_JUMP),
+            _ => None,
+        }
+    }
+
+    /// Where the jump's top starts an attack of `strength` (1 to 3): a
+    /// stream for each way to jump and each of punch and kick, read from
+    /// `rom` as [`Bus::jump_top`] reads them. For the read model, which
+    /// counts a jump attack's frames from there.
+    pub(crate) fn streams(&self, rom: &[u8], strength: u8) -> Vec<u32> {
+        let Some(index) = u32::from(strength).checked_sub(1) else {
+            return Vec::new();
+        };
+        [self.punches, self.kicks]
+            .into_iter()
+            .flat_map(|table| (0..3).map(move |jump| Self::entry(table, jump)))
+            .filter_map(|attack| {
+                let streams = crate::read::rom_long(rom, attack + JUMP_STREAMS)?;
+                crate::read::rom_word(rom, Self::stream(streams, index)).map(u32::from)
+            })
+            .collect()
+    }
+
+    /// A strength table's entry for a way to jump: 0 up, 1 forward, 2 back.
+    fn entry(table: u32, jump: u32) -> u32 {
+        table.wrapping_add(jump.wrapping_mul(JUMP_ENTRY_SIZE))
+    }
+
+    /// Where an entry's streams keep the stream of a strength, from 0 light.
+    fn stream(streams: u32, index: u32) -> u32 {
+        streams + 2 * index
+    }
+}
 
 /// The effects' templates.
 const HADOKEN_EFFECT: u32 = 0x186dc;
@@ -185,7 +224,7 @@ impl Bus<'_> {
             .into_iter()
             .zip([attacks.punches, attacks.kicks])
         {
-            let attack = table.wrapping_add(jump.wrapping_mul(JUMP_ENTRY_SIZE));
+            let attack = JumpAttacks::entry(table, jump);
             let strength = self.fighter(me).held(button);
             let Some(mv) = self.attack_for(strength, self.rl(attack), me) else {
                 continue;
@@ -198,7 +237,7 @@ impl Bus<'_> {
             }
             let strength = u32::from(self.fighter(me).strength) - 1;
             let streams = self.rl(attack + JUMP_STREAMS);
-            return Resume::LoadAt(u32::from(self.rw(streams + 2 * strength)));
+            return Resume::LoadAt(u32::from(self.rw(JumpAttacks::stream(streams, strength))));
         }
         Resume::Load
     }

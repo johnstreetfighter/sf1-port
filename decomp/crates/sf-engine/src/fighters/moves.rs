@@ -2,7 +2,6 @@
 //! object; its stream then gives a frame at a time, each held, repeated a
 //! step on, or followed by what the stream calls ([`super::calls`]).
 
-use super::frame_options::ADON_MOVES;
 use super::layout::*;
 use super::state::FighterSlot;
 use super::values::{Action, Facing, Move, State};

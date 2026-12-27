@@ -10,13 +10,6 @@ use crate::balanced_roster::{self, JOE_STANDING_LOOSE, JOE_STANDING_TIGHT};
 use crate::fighter::Bus;
 use crate::fighters::player::PlayerId;
 
-/// The move tables of the CPU's fighters that a fix changes.
-const GEKI_MOVES: u32 = 0x16bfc;
-const JOE_MOVES: u32 = 0x1734c;
-const LEE_MOVES: u32 = 0x175bc;
-const BIRDIE_MOVES: u32 = 0x17a9c;
-pub(super) const ADON_MOVES: u32 = 0x17f7c;
-
 /// The boxes of a fighter that stands: the inner and the outer.
 type Standing = [HitBox; 2];
 const LEE_STANDING: Standing = [HitBox::of([32, 8, -8, 8]), HitBox::of([-4, 44, -16, 16])];

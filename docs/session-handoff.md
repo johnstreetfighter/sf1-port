@@ -1,5 +1,18 @@
 # Project handoff
 
+- **SM2 (#456), 2026-12-27, on the desktop: the read model gives moves and boxes.** Each player's reading now has:
+  - **What it adds:** the fighter (`TournamentFighter`, the glossary's word, by the move table their player runs), the move they are in (`current_move`: slot, strength, name, and which of its frames shows, from 1), and that frame's boxes: the push box, the tight and loose hurtboxes, the attack box while it can hit, and invulnerability. `on_screen` and `push_on_screen` give them as rectangles on the screen.
+  - **How the frame is counted:** along the move's stream in the ROM, from its header, following jumps and stepping over calls, as the export's walk does; a jump's attack from where the jump's top loaded it. Nothing new is kept in the state. **Names:** every fighter's shared moves, and Ryu's and Ken's own. The other ten fighters' own moves have no names yet; phase 3 brings their data.
+  - **ADR-0038 is amended** with all of this and with the comparison below. `decomp/COPIED.md` lists what changed in the copy: the twelve move tables named in `fighters/layout.rs`, and `JumpAttacks::of_moves`, `streams` and two address helpers in `fighters/calls.rs`, which `jump_top` now uses for the same arithmetic.
+  - **Tests** (`crates/sf-host/tests/lifted_moves.rs`): the export's 108 far moves (54 each for Ryu and Ken) are played in a versus fight from the export's far place and read through the read model alone, frame by frame.
+    - Under Definitive Overhaul's fixes, 66 are the export's on every frame. The other 42, all moves in the air, end one game frame sooner on landing. That is the one listed difference. The rows show it; its cause in the translation is not traced.
+    - In the 1987 game with every fix off, 58 agree, and each of the other 50 agrees once the fixes the test names for it are on, and differs without them.
+    - Where the export's move hit, a spent attack box is allowed only after the attack came out on the export's frame, or struck the defender on it.
+    - Planted faults (a wrong attack box, frames counted from 2, a misnamed move) fail both tests.
+  - **Review:** both axes found no blocking defect. The fixes: the glossary's name for the fighter, `Move` constants in place of slot numbers, one ROM reader, one map of the move tables, structs for the test's tuples, a stronger check for hits (it showed the 1987 game's forward jump kicks hit on their first live frame), and the `db+` names checked.
+  - **The copied proof:** all 674 copied tests ran on the final source, the ignored ones included, and all passed in 17 minutes. `cargo data-skips` counts one skip, DF5's ledger leftover. The guard tests, the engine's unit tests, and the session and moves tests passed too. Clippy's count for the engine is unchanged (5).
+  - **Not done:** the close place is not compared, because every move hits there. Nobody has drawn the boxes on the screen.
+
 - **SM1 (#455), 2026-12-27, on the desktop: the read model names the fight.** `PowerOnMachine::read()` (`decomp/crates/sf-engine/src/read.rs`) returns a `ReadModel`:
   - **What it names:** where the game is, read from slot 1's flow; the two players, each with their health out of 48, rounds won, place on the screen and facing, and whether they are knocked out; the round, its TIME, the round's and match's winners, and the camera.
   - **ADR-0038** records its shape and the rule that nothing outside the engine reads the fight by address. It settles "seam": the engine's own `seam` (the differential harness's entry) keeps sf1-decomp's name, and a seam on its own means ours. `CONTEXT.md` and `decomp/COPIED.md` say so too.
