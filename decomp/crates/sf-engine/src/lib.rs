@@ -24,6 +24,8 @@
 //! - [`fighter`]: what the parts work on: that state, the program's ROM, and
 //!   the machine's text layer and registers.
 //! - [`config`]: the optional fixes, all off by default.
+//! - [`read`]: the read model, what the rest of sf1-port is told about a
+//!   fight, by name (sf1-port's ADR-0038).
 //!
 //! Move tables, animation frames, text and the CPU's tables are read from the
 //! program ROM, which is data here: no original code runs. A recording gives
@@ -51,6 +53,7 @@ mod opponent;
 pub mod power_on;
 #[cfg(feature = "projection")]
 pub mod projection;
+pub mod read;
 pub mod rom;
 mod scheduler;
 #[cfg(feature = "seam")]

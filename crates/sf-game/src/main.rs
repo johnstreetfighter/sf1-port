@@ -311,6 +311,7 @@ fn run_lifted(
     );
     let mut run = lifted_run::LiftedRun {
         frame: game.picture(),
+        seen: game.read(),
         game,
         audio,
         log,

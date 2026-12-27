@@ -5,7 +5,8 @@
 //! sound is the lifted sound library's, with no ymfm in the path. There are
 //! no menus: the DIP switches are the cabinet's defaults, the optional
 //! fixes only sf1-decomp has are off, and holding Esc for one second (or
-//! closing the window) quits.
+//! closing the window) quits. The log tells the fight (where the game is,
+//! each round and match won) from the engine's read model (SM1, #455).
 
 use std::time::Duration;
 
@@ -14,7 +15,8 @@ use sf_host::bindings::BindingsTable;
 use sf_host::gpu_window::{Driver, VideoMode, WindowState};
 use sf_host::input::{claim_note, frame_inputs, PadClaims};
 use sf_host::keys::Keyboard;
-use sf_host::lifted::LiftedGame;
+use sf_host::lifted::read::ReadModel;
+use sf_host::lifted::{fight_notes, LiftedGame};
 use sf_host::lifted_sound::{Audio, GameSound};
 use sf_host::log::Log;
 use sf_host::look::{LookEvent, LookRequest};
@@ -37,6 +39,9 @@ pub struct LiftedRun {
     pub video: VideoMode,
     pub look: Option<LookRequest>,
     pub frame: Frame,
+    /// The fight as last read, through the lifted engine's read model
+    /// (ADR-0038): the log says what changes in it.
+    pub seen: ReadModel,
     /// Frames Esc has been held.
     pub held: u32,
     /// When the last pacing line was logged, and the window's counts then.
@@ -105,6 +110,11 @@ impl Driver for LiftedRun {
         if let Some(audio) = &self.audio {
             audio.push(latch);
         }
+        let now = self.game.read();
+        for note in fight_notes(&self.seen, &now) {
+            self.log.line("fight", &note);
+        }
+        self.seen = now;
         self.frame = self.game.picture();
         true
     }

@@ -49,7 +49,7 @@ impl Fighter {
 
     /// Where the fighter's middle is, across, without the frame's own
     /// shift of its pose.
-    pub(super) fn middle(&self) -> u16 {
+    pub(crate) fn middle(&self) -> u16 {
         self.centre_x().wrapping_sub(self.pose_x as u16)
     }
 

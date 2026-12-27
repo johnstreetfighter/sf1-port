@@ -61,3 +61,9 @@ On `bfbd8dc`, all 674 copied tests ran, the 21 `#[ignore]`d ones included (`--ru
 ## The three optional fixes only sf1-decomp has
 
 The three are: a knock-out on the last tick of TIME counts, shurikens are aimed, and bonus blocks pay in full. They are off, as every optional fix is by default (`OptionalFixes::faithful()`). Nothing in the shipped game reaches them. `sf-runner`, the only place a player could switch them on, is not sf1-port's host, and the `--lifted` run has no switch for them.
+
+## The seams (phase 2 of #442)
+
+Phase 2 opens the lifted engine at named seams, each with its own sf1-port ADR, and each shown not to change the 1987 game. What each one adds to the copy:
+
+- **The read model** (SM1, #455; ADR-0038): `sf-engine/src/read.rs`, and `PowerOnMachine::read()` in `power_on.rs`. It reads the state in types and changes nothing. `Fighter::middle` in `fighters/pose.rs` is now `pub(crate)` for it. The engine's own `seam` module and feature, the differential harness's entry, keep their name.

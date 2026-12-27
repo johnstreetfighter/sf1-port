@@ -13,7 +13,12 @@ use std::path::Path;
 
 use lifted_audio::live::LatchFrame;
 use lifted_engine::config::MatchConfig;
+use lifted_engine::fighter::PlayerId;
 use lifted_engine::power_on::PowerOnMachine;
+use lifted_engine::read::{Place, ReadModel};
+
+/// The lifted engine's read model (ADR-0038), for the game binary.
+pub use lifted_engine::read;
 use lifted_video::romset::Assets;
 use sf_engine::front::FrameInputs;
 use sf_video::render::Frame;
@@ -98,8 +103,57 @@ impl LiftedGame {
         &self.machine
     }
 
+    /// The fight at a glance, by name: the lifted engine's read model
+    /// (ADR-0038). Reading it changes nothing.
+    pub fn read(&self) -> ReadModel {
+        self.machine.read()
+    }
+
     /// The assets the picture is drawn from.
     pub fn assets(&self) -> &Assets {
         &self.assets
+    }
+}
+
+/// What changed in the fight between two readings, as log lines for the
+/// `--lifted` run: where the game is, each round won and the match.
+pub fn fight_notes(before: &ReadModel, now: &ReadModel) -> Vec<String> {
+    let mut notes = Vec::new();
+    if now.place != before.place {
+        notes.push(match now.place {
+            Place::Fight => {
+                let [a, b] = now.players.map(|p| p.map_or("nobody".to_owned(), |p| name(p.who).to_owned()));
+                format!("round {} fights: {a} against {b}", now.round)
+            }
+            Place::Attract => "the attract".to_owned(),
+            Place::StartScreen => "the start screen".to_owned(),
+            Place::Select => "the country select".to_owned(),
+            Place::BetweenRounds => "between the rounds".to_owned(),
+            Place::Bonus => "a bonus stage".to_owned(),
+            Place::Continue => "the continue".to_owned(),
+            Place::NameEntry => "the name entry".to_owned(),
+            Place::Ending => "the ending".to_owned(),
+            Place::GameOver => "the game over".to_owned(),
+            Place::Service => "the service mode".to_owned(),
+        });
+    }
+    let wins = |r: &ReadModel| r.players.iter().flatten().map(|p| p.wins).sum::<u8>();
+    if wins(now) > wins(before) {
+        if let Some(winner) = now.round_winner {
+            let [a, b] = now.players.map(|p| p.map_or(String::new(), |p| format!("{} {}", name(p.who), p.wins)));
+            notes.push(format!("round {} won by {} ({a}, {b})", now.round, name(winner)));
+        }
+    }
+    if let (None, Some(winner)) = (before.match_winner, now.match_winner) {
+        notes.push(format!("match won by {}", name(winner)));
+    }
+    notes
+}
+
+fn name(who: PlayerId) -> &'static str {
+    match who {
+        PlayerId::P1 => "P1",
+        PlayerId::P2 => "P2",
+        PlayerId::Cpu => "the CPU",
     }
 }

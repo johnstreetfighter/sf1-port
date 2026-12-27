@@ -1,12 +1,16 @@
 //! The `--lifted` run's game and sound, headless (DF6, #448): the 1987 game
 //! on the lifted engine steps from reset to the title screen through the
 //! host's inputs, its picture is the lifted engine's own, coins and Start
-//! begin a game, and the lifted sound library plays its sound. They need
-//! the ROM set, and skip without it.
+//! begin a game, and the lifted sound library plays its sound. A
+//! one-player game plays into a fight and through a round, seen through
+//! the read model alone (SM1, #455). They need the ROM set, and skip
+//! without it.
 
 use std::path::Path;
 
+use lifted_engine::fighter::PlayerId;
 use lifted_engine::power_on::PowerOnMachine;
+use lifted_engine::read::{Facing, Place, ReadModel, FULL_HEALTH};
 use sf_engine::front::FrameInputs;
 use sf_host::lifted::{self, LiftedGame, SoundRoms};
 use sf_host::lifted_sound::GameSound;
@@ -88,4 +92,120 @@ fn the_lifted_sound_library_plays_the_games_sound() {
     }
     assert!(t > f64::from(TITLE) / 60.0 - 0.5, "the output kept up with the game: {t:.2} s");
     assert!(loudest > 0.01, "the attract has sound (loudest sample {loudest})");
+}
+
+/// Coin 1 and Start 1 tapped at the title, then nothing: P1 plays the CPU
+/// and stands still.
+fn one_player_inputs(f: u32) -> FrameInputs {
+    let mut inputs = FrameInputs::default();
+    inputs.cabinet[0] = (TITLE..TITLE + 6).contains(&f);
+    inputs.cabinet[2] = (TITLE + 60..TITLE + 66).contains(&f);
+    inputs
+}
+
+/// The frames a one-player game is given to reach its second round.
+const SECOND_ROUND_BY: u32 = 12_000;
+
+/// The screen's width in pixels.
+const SCREEN_WIDTH: i16 = sf_video::render::WIDTH as i16;
+
+/// Play the one-player game until its second round's fight begins (or
+/// [`SECOND_ROUND_BY`]), calling `each` with the frame and its reading;
+/// returns the last reading.
+fn play_to_round_two(game: &mut LiftedGame, mut each: impl FnMut(u32, &ReadModel)) -> ReadModel {
+    let mut now = game.read();
+    for f in 1..=SECOND_ROUND_BY {
+        game.step(&one_player_inputs(f));
+        now = game.read();
+        each(f, &now);
+        if now.round == 2 && now.place == Place::Fight {
+            break;
+        }
+    }
+    now
+}
+
+#[test]
+fn a_one_player_game_plays_into_a_fight_and_through_a_round_seen_through_the_read_model() {
+    let Some((mut game, _)) = load() else { return };
+    assert_eq!(game.read().place, Place::Attract, "power-on is the attract");
+    let (mut places, mut first_fight, mut round_over) = (vec![Place::Attract], None, None);
+    let mut last: Option<ReadModel> = None;
+    let next = play_to_round_two(&mut game, |f, &now| {
+        if places.last() != Some(&now.place) {
+            places.push(now.place);
+        }
+        if now.place == Place::Fight && first_fight.is_none() {
+            first_fight = Some(now);
+        }
+        if let (Some(before), true) = (last, now.place == Place::Fight && now.round == 1) {
+            if before.place == Place::Fight {
+                assert!(now.timer <= before.timer, "frame {f}: TIME counts down");
+                let p1 = |r: &ReadModel| r.player(PlayerId::P1).expect("P1 fights").health;
+                assert!(p1(&now) <= p1(&before), "frame {f}: P1 heals in no round");
+            }
+        }
+        if now.round_winner.is_some() && round_over.is_none() {
+            round_over = Some(now);
+        }
+        last = Some(now);
+    });
+    let fight = first_fight.expect("a fight began");
+    assert_eq!(fight.round, 1);
+    assert_eq!(fight.timer, 100, "a round's TIME begins at 100");
+    assert_eq!((fight.round_winner, fight.match_winner), (None, None));
+    let [p1, cpu] = fight.players.map(|p| p.expect("both fighters set up"));
+    assert_eq!((p1.who, cpu.who), (PlayerId::P1, PlayerId::Cpu), "P1 plays the CPU");
+    for p in [p1, cpu] {
+        assert_eq!((p.health, p.wins, p.knocked_out), (FULL_HEALTH, 0, false), "{:?} begins whole", p.who);
+        assert!((0..SCREEN_WIDTH).contains(&p.x), "{:?} begins on the screen: x {}", p.who, p.x);
+    }
+    assert!(p1.x < cpu.x, "P1 begins on the left: {} and {}", p1.x, cpu.x);
+    assert_eq!((p1.facing, cpu.facing), (Facing::Right, Facing::Left), "they face each other");
+
+    let over = round_over.expect("the first round was won");
+    assert_eq!(over.round, 1);
+    assert_eq!(over.round_winner, Some(PlayerId::Cpu), "the CPU beats a P1 who stands still");
+    let wins = |who| over.player(who).expect("in the fight").wins;
+    assert_eq!((wins(PlayerId::P1), wins(PlayerId::Cpu)), (0, 1));
+    assert!(over.player(PlayerId::P1).expect("P1").health < FULL_HEALTH, "the CPU hit P1");
+
+    assert_eq!((next.place, next.round), (Place::Fight, 2), "the second round began by frame {SECOND_ROUND_BY}");
+    assert_eq!(next.timer, 100, "and its TIME begins again");
+    for p in next.players.map(|p| p.expect("set up")) {
+        assert_eq!(p.health, FULL_HEALTH, "{:?} begins round 2 whole", p.who);
+    }
+    let seen: Vec<_> = places.iter().copied().filter(|p| *p != Place::BetweenRounds).collect();
+    assert_eq!(seen[..4], [Place::Attract, Place::StartScreen, Place::Select, Place::Fight], "the way into the fight: {places:?}");
+}
+
+#[test]
+fn reading_the_fight_every_frame_changes_nothing() {
+    let Some((mut read, _)) = load() else { return };
+    let (mut unread, _) = load().expect("loaded once");
+    let mut fights = 0;
+    for f in 1..=SECOND_ROUND_BY {
+        read.step(&one_player_inputs(f));
+        unread.step(&one_player_inputs(f));
+        fights += usize::from(read.read().place == Place::Fight);
+        assert_eq!(read.machine().gameplay_hash(), unread.machine().gameplay_hash(), "frame {f}");
+    }
+    assert!(fights > 600, "the run read a fight: {fights} frames of one");
+    assert!(read.picture().argb == unread.picture().argb, "and both show the same picture");
+}
+
+#[test]
+fn the_lifted_runs_log_tells_the_fight_from_the_read_model() {
+    let Some((mut game, _)) = load() else { return };
+    let mut before = game.read();
+    let mut notes = Vec::new();
+    play_to_round_two(&mut game, |_, now| {
+        notes.extend(lifted::fight_notes(&before, now));
+        before = *now;
+    });
+    let has = |line: &str| notes.iter().any(|n| n == line);
+    assert!(has("round 1 fights: P1 against the CPU"), "{notes:#?}");
+    assert!(has("round 1 won by the CPU (P1 0, the CPU 1)"), "{notes:#?}");
+    assert!(has("round 2 fights: P1 against the CPU"), "{notes:#?}");
+    assert!(!notes.iter().any(|n| n.starts_with("match won")), "one round won is no match: {notes:#?}");
 }

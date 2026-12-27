@@ -1,5 +1,14 @@
 # Project handoff
 
+- **SM1 (#455), 2026-12-27, on the desktop: the read model names the fight.** `PowerOnMachine::read()` (`decomp/crates/sf-engine/src/read.rs`) returns a `ReadModel`:
+  - **What it names:** where the game is, read from slot 1's flow; the two players, each with their health out of 48, rounds won, place on the screen and facing, and whether they are knocked out; the round, its TIME, the round's and match's winners, and the camera.
+  - **ADR-0038** records its shape and the rule that nothing outside the engine reads the fight by address. It settles "seam": the engine's own `seam` (the differential harness's entry) keeps sf1-decomp's name, and a seam on its own means ours. `CONTEXT.md` and `decomp/COPIED.md` say so too.
+  - **`sf-game --lifted`** read nothing of the fight before. Its log now tells where the game is, each round won and each match won, from the read model (`sf_host::lifted::fight_notes`).
+  - **Tests** (`crates/sf-host/tests/lifted_session.rs`): a one-player game is played into a fight and through a round, checked through the read model only. A run that reads it every frame keeps the same gameplay hash on every frame as one that never reads it. Planted wrong expectations failed as they should.
+  - **The copied proof:** all 674 copied tests ran, the ignored ones included, and all passed in 17 minutes. `cargo data-skips` counts one test skipped for missing data: DF5's ledger leftover (`full_game_audit`). The review's fixes, which touched only names and docs, went in after that run. The guard tests, the engine's unit tests and the session tests passed again on the final source.
+  - **Not done:** nobody has watched the `--lifted` log in a real window. The 1987 game never clears the last round's winner, and the read model keeps that, as its docs say.
+  - **SM2's body on GitHub had been posted without its criteria** (a filing hiccup on 2026-12-26). It was restored from the approved draft on 2026-12-27.
+
 - **DF10 (#452), 2026-12-26, on the desktop: phase 1 is complete, and phase 2 is ready to be ticketed.** No phase 2 work has started.
   - **The full suite passes with both engines in the workspace, with no failures.** `cargo suite-parallel` ran 3,533 tests, all passed, 64 skipped by filter, in 59.9 minutes (66.5 with the build). `cargo suite-serial` ran 178, all passed, 1 skipped, in 5.6 minutes. `cargo data-skips` counts 46 tests skipped for missing data, all in the parallel pass: 40 in sf-audio, 3 in sf-engine, 2 in sf-dev, and 1 in lifted-engine.
     - The lifted-engine one is `full_game_audit`'s ledger.json check, which DF5 ruled a leftover.
