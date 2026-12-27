@@ -12,9 +12,8 @@
     - The order is the read model, a start in a fight, named behaviours, typed fighters on any side, the rules layer (its first rule is DF9's), more than two fighters, and snapshots with a hash.
     - Seams 2 and 3 may be designed in parallel once the read model is in place.
     - The ruling is recorded in the foundation design under "The order of phase 2".
-  - **Still open:**
-    - #449 (DF7) waits on the maintainer's sign-off of the content inventory and the ruling 3 wording. #452 closes after it.
-    - #443 (DF1) waits on the laptop worktree `sf1-port-368` being removed safely.
+  - **The content inventory is signed off** (2026-12-26). The maintainer struck 10 lines and added none, and ruling 3's wording fixes landed in `2866d08`. #449 (DF7) and #452 (DF10) are closed.
+  - **Still open:** #443 (DF1) waits on the laptop worktree `sf1-port-368` being removed safely.
 
 - **DF9 (#451), 2026-12-25, on the desktop: the recovery-buffer clear is ours; the lifted engine matches the original.** The original has no recovery buffer. The round's fight begins at `0x3ea3e..0x3ea66`, which clears the four button latches (`0x3b6c6`) and both players' strengths, so no press from before a round reaches its fight. The copied harness holds the lifted engine to that: `every_step_of_the_flow_matches` and the latch reset in `tests/inputs.rs` both passed today, with nothing skipped.
   - **The rule for phase 2:** a press kept by the recovery buffer is forgotten when a round begins. It is a rules-layer rule, not a 1987 fix. `docs/reference/recovery-buffer-between-rounds.md` has the routines and the evidence.

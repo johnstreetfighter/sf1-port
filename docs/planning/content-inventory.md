@@ -22,7 +22,7 @@ The list of every fighter, move, rule, mode, screen, setting and file the game h
 
 ## Sign-off
 
-- [ ] **Read and signed off by the maintainer.** Date: — . Lines struck: 10 . Lines added: — .
+- [x] **Read and signed off by the maintainer.** Date: 2026-12-26. Lines struck: 10. Lines added: none.
 
 ### Rulings
 
