@@ -9,6 +9,9 @@ use crate::fighters::player::PlayerId;
 /// The countries, and the fights in each.
 pub(crate) const STAGES: u8 = 5;
 pub(crate) const FIGHTS_PER_STAGE: u8 = 2;
+/// The orders the opponents come in (the game's `route`): one for each
+/// country a game can start in.
+pub(crate) const ROUTES: u32 = 4;
 /// The rounds of a match, and the wins it takes.
 pub(crate) const ROUNDS: u8 = 3;
 pub(crate) const WINS: u8 = 2;

@@ -1,9 +1,13 @@
 //! Setting up the tables the CPU decides by: for the opponent, the
 //! difficulty and the route.
 
-use super::state::{self, OpponentTables, ROLLS};
+use super::state::{self, Deed, OpponentTables, ROLLS};
 use crate::fighter::Bus;
 use crate::fighters::player::PlayerId;
+use crate::flow::layout::{
+    FIGHTS_PER_STAGE, ROUTES, ROUTE_CODE, ROUTE_STORE_BYTES, ROUTE_STORE_POINTER, STAGES,
+};
+use crate::rom::Rom;
 
 /// The difficulties, a row of a table each. A game started in the USA or
 /// in the country after it has the rows after these.
@@ -135,4 +139,75 @@ impl Bus<'_> {
         self.read_opponent_tables();
         self.scale_thailand();
     }
+}
+
+/// The opponents a game meets: two in each stage.
+const OPPONENTS: u32 = (STAGES * FIGHTS_PER_STAGE) as u32;
+
+/// Every table of this number in the ROM: for each country a game can
+/// start in, each opponent's, as [`Bus::opponent_table`] reads the one of
+/// this fight.
+fn every_table(rom: Rom<'_>, number: u32) -> impl Iterator<Item = u32> + '_ {
+    opponents().map(move |(route, opponent)| table_of(rom, route, opponent, number))
+}
+
+/// Each opponent of each route, by the route's number and its own.
+fn opponents() -> impl Iterator<Item = (u32, u32)> {
+    (0..ROUTES).flat_map(|route| (0..OPPONENTS).map(move |opponent| (route, opponent)))
+}
+
+/// The table of this number for an opponent of a route.
+fn table_of(rom: Rom<'_>, route: u32, opponent: u32, number: u32) -> u32 {
+    let stores = rom.long(ROUTE_CODE + 4 * route);
+    let tables = rom.long(stores + ROUTE_STORE_BYTES * number + ROUTE_STORE_POINTER);
+    rom.long(tables + 4 * opponent)
+}
+
+/// Every table of this number in the ROM, for the check at load.
+pub(crate) fn tables_numbered(rom: Rom<'_>, number: u32) -> Vec<u32> {
+    every_table(rom, number).collect()
+}
+
+/// The CPU's fighters' move tables.
+pub(crate) fn move_tables(rom: Rom<'_>) -> Vec<u32> {
+    tables_numbered(rom, 0)
+}
+
+/// Every stream a deed of the CPU's goes on with: each answer and attack
+/// of every row of every opponent's tables, for every country a game can
+/// start in.
+pub(crate) fn deed_streams(rom: Rom<'_>) -> Vec<u32> {
+    [HIGH_ANSWERS, LOW_ANSWERS]
+        .into_iter()
+        .chain(ATTACKS)
+        .flat_map(|table| {
+            let rows = match table.rows {
+                One => 1,
+                ByDifficulty | ByDifficultyLowestShared => 2 * DIFFICULTIES,
+            };
+            let deeds = rows * (table.bytes / Deed::SIZE) as u32;
+            every_table(rom, table.number).flat_map(move |at| {
+                (0..deeds).map(move |deed| rom.long(at + deed * Deed::SIZE as u32))
+            })
+        })
+        .collect()
+}
+
+/// Every move the CPU can start with this move table, by its tables of
+/// moves and of moves when hit, for every opponent that has it
+/// ([`Bus::cpu_decide`]).
+pub(crate) fn moves_started(rom: Rom<'_>, moves: u32) -> std::collections::BTreeSet<u8> {
+    let at = |route, opponent, number| table_of(rom, route, opponent, number);
+    let rows = 2 * DIFFICULTIES;
+    opponents()
+        .filter(|&(route, opponent)| at(route, opponent, 0) == moves)
+        .flat_map(|(route, opponent)| {
+            let chosen = at(route, opponent, MOVES.number);
+            let when_hit = at(route, opponent, MOVES_WHEN_HIT.number);
+            let chosen = (0..rows * MOVES.bytes as u32).map(move |k| rom.byte(chosen + k));
+            // A move when hit, then its wait.
+            let when_hit = (0..rows * MOVES_WHEN_HIT.bytes as u32 / 2).map(move |k| rom.byte(when_hit + 2 * k));
+            chosen.chain(when_hit)
+        })
+        .collect()
 }

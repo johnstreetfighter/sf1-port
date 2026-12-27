@@ -9,6 +9,7 @@ use crate::display::state::Sprite;
 use crate::fighter::Bus;
 use crate::fighters::player::{Button, PlayerId};
 use crate::flow::state::GameMode;
+use crate::routines::Handler;
 
 /// Which fighter runs first: a table by a random nibble, then for each
 /// game mode the two orders of its players.
@@ -210,11 +211,10 @@ impl Bus<'_> {
         let frame = loop {
             match self.rb(entry) {
                 CALL => {
-                    let routine = self.rl(entry + TARGET);
-                    let Some(resume) = self.stream_call(me, other, routine, entry) else {
-                        self.note(routine);
+                    let Some(routine) = self.routine(Handler::of(self.rl(entry + TARGET))) else {
                         return;
                     };
+                    let resume = self.stream_call(me, other, routine, entry);
                     let next = entry + CALL_SIZE;
                     match resume {
                         Resume::Load => break next,

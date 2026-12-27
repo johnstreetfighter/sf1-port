@@ -3,6 +3,7 @@
 
 use super::boxes::Area;
 use super::damage::entry;
+use super::{guarded_entries, HitReach};
 use crate::display::decimal;
 use crate::display::effects::{HITS_TARGET, MEETS_ATTACKS, MEETS_PROJECTILES};
 use crate::display::state::{Effect, EffectState};
@@ -12,6 +13,7 @@ use crate::fighters::state::FighterSlot;
 use crate::fighters::values::{Action, FrameFlags};
 use crate::flow::numbers;
 use crate::flow::state::GameMode;
+use crate::rom::Rom;
 use crate::routines::{EffectRoutine, Handler, MeetingRoutine};
 
 /// The damage entries: the shuriken's; the Hadoken's, and how much further
@@ -32,6 +34,10 @@ const PUTS_OUT_HADOKEN: u32 = 0x434d0;
 const EXPLOSION: u32 = 0x186fc;
 const SPENT_SHURIKEN: u32 = 0x18944;
 const PIECES: u32 = 0x18ec4;
+/// The effects a projectile's collisions make, for the check at load
+/// ([`crate::known`]): it turns into the first two, and the blocks make
+/// the pieces.
+pub(crate) const EFFECTS_MADE: [u32; 3] = [EXPLOSION, SPENT_SHURIKEN, PIECES];
 
 /// How a struck shuriken goes on: down this fast, back where it came from,
 /// for longer than the way to the ground.
@@ -49,6 +55,35 @@ struct Blocks {
     /// others' are shown at the end of the stage, but never paid.
     pays: bool,
 }
+/// Where an effect's routine can take a fight, for the check at load
+/// ([`crate::known`]). It goes with [`Bus::effect_hits`].
+pub(crate) fn reach(rom: Rom<'_>, routine: EffectRoutine) -> HitReach {
+    use EffectRoutine::*;
+    let blocks = |blocks: &Blocks| HitReach {
+        animations: vec![blocks.broken],
+        ..HitReach::default()
+    };
+    let entries = |entries: Vec<u32>| HitReach {
+        entries,
+        ..HitReach::default()
+    };
+    match routine {
+        ShurikenHits => entries(vec![SHURIKEN_HIT]),
+        HadokenHits => entries(
+            std::iter::once(HADOKEN_HIT)
+                .chain(guarded_entries(rom, HADOKEN_CHIPS, HADOKEN_HIT))
+                .collect(),
+        ),
+        TigerShotHits => entries(vec![TIGER_SHOT_HIT, TIGER_SHOT_GUARDED]),
+        FirstBlocks => blocks(&BLOCKS[0]),
+        SecondBlocks => blocks(&BLOCKS[1]),
+        ThirdBlocks => blocks(&BLOCKS[2]),
+        FourthBlocks => blocks(&BLOCKS[3]),
+        FifthBlocks => blocks(&BLOCKS[4]),
+        ShurikenStruck | HadokenStruck | Ends | EndsUnnamed => HitReach::default(),
+    }
+}
+
 const BLOCKS: [Blocks; 5] = {
     const fn stack(broken: u32, points: u32, pays: bool) -> Blocks {
         Blocks {

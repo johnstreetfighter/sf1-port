@@ -8,8 +8,10 @@ use super::{
     request_stage_palette, route_table, text_block,
 };
 use crate::fighter::Bus;
+use crate::rom::Rom;
 use crate::flow::layout::{
-    BACKGROUND, BG_PALETTE, FG_PALETTE, FOREGROUND, TEXT, TITLE_BG_COLOURS, TITLE_FG_COLOURS,
+    BACKGROUND, BG_PALETTE, FG_PALETTE, FOREGROUND, ROUTES, STAGES, TEXT, TITLE_BG_COLOURS,
+    TITLE_FG_COLOURS,
 };
 use crate::flow::stage::fight_number;
 use crate::flow::state::GameMode;
@@ -47,6 +49,17 @@ pub(super) fn travel(bus: &mut Bus, io: &Io) -> Next {
     request_palette(bus, TITLE_FG_COLOURS, FG_PALETTE);
     let frames = bus.rw(MAP_FRAMES) as u8;
     sleep(frames, Screen::TravelMapSpawn { plane })
+}
+
+/// The planes, one for each flight to a stage after the first, for every
+/// country a game can start in, for the check at load ([`crate::known`]).
+pub(crate) fn plane_templates(rom: Rom<'_>) -> Vec<u32> {
+    (0..ROUTES)
+        .flat_map(|route| {
+            let planes = rom.long(PLANES + 4 * route);
+            (1..u32::from(STAGES)).map(move |stage| rom.long(planes + 4 * (stage - 1)))
+        })
+        .collect()
 }
 
 pub(super) fn launch_plane(bus: &mut Bus, plane: u32) -> Next {

@@ -45,6 +45,7 @@ pub(crate) mod watch;
 
 use crate::display::{request_event, TextWriter};
 use crate::fighter::Bus;
+use crate::rom::Rom;
 #[cfg(any(test, feature = "projection"))]
 use crate::scheduler::restore::Saved;
 use crate::scheduler::{speed_sleep_frames, Scheduler};
@@ -292,6 +293,16 @@ crate::canonical::canonical_enum!(RankingReturn, "RankingReturn.v1";
 
 /// Where slot 1 sleeps next, and for how long.
 type Next = (Flow, Yield);
+
+/// The effects the flow makes outside a fight: the breaking stages'
+/// stacks, the name entry's cursor and the game over's, for the check at
+/// load ([`crate::known`]).
+pub(crate) fn templates(rom: Rom<'_>) -> Vec<u32> {
+    let mut templates = breaking::STACKS.to_vec();
+    templates.push(layout::CURSOR_EFFECT);
+    templates.extend(continuation::game_over_templates(rom));
+    templates
+}
 
 /// Sleep for `frames`, to go on at `next`.
 fn sleep(frames: u8, next: Flow) -> Next {

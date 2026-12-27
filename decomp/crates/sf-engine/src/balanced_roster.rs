@@ -267,6 +267,15 @@ const CPU_DAMAGE: &[CpuDamage] = {
     ]
 };
 
+/// The frames Balanced roster makes able to hit, which the ROM's flags say
+/// cannot.
+pub(crate) fn frames_made_to_hit() -> impl Iterator<Item = u32> {
+    FRAME_PATCHES
+        .iter()
+        .filter(|patch| patch.flags_or.has(FrameFlags::CAN_HIT))
+        .map(|patch| patch.frame)
+}
+
 /// Balanced damage of the attack with this hit function, in the inner box
 /// and out of it; `None` keeps the ROM's value under the specials' cap.
 pub(crate) fn cpu_damage(routine: AttackRoutine) -> Option<(u8, u8)> {

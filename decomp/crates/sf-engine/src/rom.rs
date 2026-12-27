@@ -15,6 +15,11 @@ impl Rom<'_> {
     pub fn word(self, address: u32) -> u16 {
         u16::from_be_bytes([self.byte(address), self.byte(address + 1)])
     }
+
+    /// The big-endian long word at `address`.
+    pub fn long(self, address: u32) -> u32 {
+        u32::from(self.word(address)) << 16 | u32::from(self.word(address + 2))
+    }
 }
 
 #[cfg(test)]

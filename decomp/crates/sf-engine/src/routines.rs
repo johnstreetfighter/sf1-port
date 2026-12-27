@@ -1,6 +1,7 @@
 //! The original's routines that the ROM's records name by address: what a
-//! frame does where its attack touches, and what an effect does where it
-//! touches a fighter, an attack or another projectile. This module is the
+//! frame does where its attack touches, what an effect does where it
+//! touches a fighter, an attack or another projectile, and what a move's
+//! stream and an effect's animation call. This module is the
 //! one place their addresses are: the rest of the engine has their names,
 //! and dispatches on them (ADR-0040).
 //!
@@ -9,16 +10,19 @@
 //! effect that collides with nothing) may hold any bytes there: those are
 //! kept as [`Handler::NeverCalled`], so the record's bytes stay the original's.
 //! A record that calls an address no name maps is a ROM this engine does
-//! not know: the call is noted as an untranslated branch, which stops
-//! every run of the engine there ([`Bus::routine`]).
+//! not know. The game refuses such a ROM when it loads ([`crate::known`]);
+//! a run of one anyway, as the copied tamper tests make, notes the call as
+//! an untranslated branch, which stops every run of the engine there
+//! ([`Bus::routine`]).
 
 use crate::canonical::{Canonical, CanonicalHasher};
 use crate::fighter::Bus;
 
 /// A family of the original's routines, each by its name and its address.
 pub(crate) trait Routine: Copy + Eq + std::fmt::Debug + 'static {
+    /// The family's name.
+    const FAMILY: &'static str;
     /// Every routine of the family, in the ROM's order.
-    #[cfg(test)]
     const ALL: &'static [Self];
     /// Where the original has it.
     fn address(self) -> u32;
@@ -33,7 +37,7 @@ macro_rules! routines {
         pub(crate) enum $name { $($(#[$doc])* $variant,)* }
 
         impl Routine for $name {
-            #[cfg(test)]
+            const FAMILY: &'static str = stringify!($name);
             const ALL: &'static [Self] = &[$($name::$variant,)*];
 
             fn address(self) -> u32 {
@@ -257,6 +261,61 @@ routines! {
     }
 }
 
+routines! {
+    /// What an entry of a move's stream calls.
+    enum StreamRoutine {
+        /// The top of a jump, where a held button makes it an attack.
+        RyuJumpTop = 0x452e0,
+        KenJumpTop = 0x453b6,
+        /// The Hadoken's projectile, with its sound.
+        Hadoken = 0x4548c,
+        /// An effect without a sound, which nothing in the ROM asks for.
+        SilentEffect = 0x454ae,
+        /// The move's sound on a miss, and on landing.
+        MissSound = 0x454c6,
+        LandingSound = 0x454ee,
+        /// The Tatsumaki's turns: the first, and back to it.
+        RyuSpin = 0x4550a,
+        RyuSpinAgain = 0x45526,
+        KenSpin = 0x4554a,
+        KenSpinAgain = 0x45566,
+        /// Turn to the other fighter.
+        Turn = 0x4558a,
+        /// The sound the entry names.
+        Sound = 0x455de,
+        /// The longer first frame of a strong crouching punch.
+        LowPunch = 0x455fc,
+        /// The CPU's next move.
+        CpuFollowUp = 0x45630,
+        /// Geki's smoke, his shurikens, and where he comes out of the smoke.
+        Smoke = 0x4594c,
+        Shurikens = 0x4596e,
+        Teleport = 0x45a34,
+        /// The body's posture.
+        Rising = 0x45a7a,
+        Low = 0x45a96,
+        Falling = 0x45ab2,
+        /// The Tiger Shot, with its sound.
+        TigerShot = 0x45ace,
+    }
+}
+
+routines! {
+    /// What an entry of an effect's animation calls.
+    enum AnimationRoutine {
+        /// The ranking's name entry: the cursor, and the letter it picks.
+        MoveCursor = 0x427e2,
+        ChooseLetter = 0x42920,
+        /// A loop: its start, and its end.
+        LoopStart = 0x432c4,
+        LoopNext = 0x432e0,
+        /// Turn the effect upside down.
+        TurnOver = 0x43306,
+        /// The sound the entry names.
+        PlaySound = 0x4331a,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -276,6 +335,8 @@ mod tests {
         each_name_has_one_address::<AttackRoutine>();
         each_name_has_one_address::<EffectRoutine>();
         each_name_has_one_address::<MeetingRoutine>();
+        each_name_has_one_address::<StreamRoutine>();
+        each_name_has_one_address::<AnimationRoutine>();
     }
 
     #[test]

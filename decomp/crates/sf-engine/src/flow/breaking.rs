@@ -79,7 +79,7 @@ crate::canonical::canonical_enum!(Breaking, "Breaking.v1";
 
 /// The stacks, effect templates 0x20 bytes apart: the first stage has the
 /// first three, the second the last four.
-const STACKS: [u32; 5] = [0x18e24, 0x18e44, 0x18e64, 0x18e84, 0x18ea4];
+pub(super) const STACKS: [u32; 5] = [0x18e24, 0x18e44, 0x18e64, 0x18e84, 0x18ea4];
 
 impl BreakingStage {
     #[cfg(any(test, feature = "projection"))]

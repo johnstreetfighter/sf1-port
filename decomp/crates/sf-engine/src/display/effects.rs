@@ -8,6 +8,7 @@ use crate::fighter::Bus;
 use crate::fighters::state::FighterSlot;
 use crate::fighters::values::{Action, State};
 use crate::flow::ranking;
+use crate::routines::{AnimationRoutine, Handler};
 
 /// [`Effect::collides`]'s bits.
 pub(crate) const HITS_TARGET: u8 = 0x80;
@@ -16,22 +17,13 @@ pub(crate) const MEETS_PROJECTILES: u8 = 0x20;
 
 /// A stream's entries: a call (a parameter, then a code address), a jump
 /// and the end; anything else is a frame, by how long it lasts.
-const CALL: u8 = 0xff;
-const JUMP: u8 = 0xfe;
-const END: u8 = 0xfd;
+pub(crate) const CALL: u8 = 0xff;
+pub(crate) const JUMP: u8 = 0xfe;
+pub(crate) const END: u8 = 0xfd;
 const ENTRY_PARAMETER: u32 = 1;
-const ENTRY_ADDRESS: u32 = 2;
-const CALL_BYTES: u32 = 6;
-const FRAME_BYTES: u32 = 8;
-
-/// The routines the streams call, by address: the name entry's cursor, and
-/// the plane's.
-const MOVE_CURSOR: u32 = 0x427e2;
-const CHOOSE_LETTER: u32 = 0x42920;
-const LOOP_START: u32 = 0x432c4;
-const LOOP_NEXT: u32 = 0x432e0;
-const TURN_OVER: u32 = 0x43306;
-const PLAY_SOUND: u32 = 0x4331a;
+pub(crate) const ENTRY_ADDRESS: u32 = 2;
+pub(crate) const CALL_BYTES: u32 = 6;
+pub(crate) const FRAME_BYTES: u32 = 8;
 
 /// Where an effect's centre may be; outside, it is freed.
 const VISIBLE_X: std::ops::RangeInclusive<u16> = 0x60..=0x1a0;
@@ -241,8 +233,8 @@ impl Bus<'_> {
     }
 
     /// Follow the stream to its next frame. At its end the effect is freed
-    /// and there is none; nor is there after a call that is not known,
-    /// which is reported.
+    /// and there is none; nor is there after a call no name maps, which
+    /// is noted ([`Bus::routine`]).
     ///
     /// ROM: maincpu 0x42dd2..0x42dfe (pass 2)
     fn next_effect_frame(&mut self, s: usize) -> Option<u32> {
@@ -253,11 +245,8 @@ impl Bus<'_> {
                 Next::Entry(at) if self.rb(at) == CALL => {
                     let routine = self.rl(at + ENTRY_ADDRESS);
                     self.effect_stream_calls.insert(routine);
-                    let Some(after) = self.call_from_stream(s, at, routine) else {
-                        self.note(routine);
-                        return None;
-                    };
-                    next = after;
+                    let routine = self.routine(Handler::of(routine))?;
+                    next = self.call_from_stream(s, at, routine);
                     continue;
                 }
                 Next::Entry(at) | Next::Jump(at) => at,
@@ -318,25 +307,25 @@ impl Bus<'_> {
 
     // ---- the streams' calls ----------------------------------------------------------
 
-    /// Run what the stream's entry at `at` calls. None if it is not known.
+    /// Run what the stream's entry at `at` calls.
     ///
     /// ROM: maincpu 0x43306..0x4333a (pass 2)
-    fn call_from_stream(&mut self, s: usize, at: u32, routine: u32) -> Option<Next> {
-        Some(match routine {
-            MOVE_CURSOR => Next::Jump(ranking::move_cursor(self, s, at)),
-            CHOOSE_LETTER => Next::Jump(ranking::choose_letter(self, at)),
-            LOOP_START => self.start_loop(s, at),
-            LOOP_NEXT => self.next_loop(s),
-            TURN_OVER => {
+    fn call_from_stream(&mut self, s: usize, at: u32, routine: AnimationRoutine) -> Next {
+        use AnimationRoutine::*;
+        match routine {
+            MoveCursor => Next::Jump(ranking::move_cursor(self, s, at)),
+            ChooseLetter => Next::Jump(ranking::choose_letter(self, at)),
+            LoopStart => self.start_loop(s, at),
+            LoopNext => self.next_loop(s),
+            TurnOver => {
                 self.effect_mut(s).sprite.attribute |= Sprite::FLIP_Y;
                 self.after_call(s)
             }
-            PLAY_SOUND => {
+            PlaySound => {
                 self.queue_sound(self.rb(at + ENTRY_PARAMETER) as u16);
                 self.after_call(s)
             }
-            _ => return None,
-        })
+        }
     }
 
     /// A loop from the next entry on, with the parameter's passes after

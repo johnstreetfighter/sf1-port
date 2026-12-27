@@ -262,7 +262,7 @@ A fight begun on the lifted engine from who plays, the country, the settings and
 _Avoid_: warp, skip to fight, cabinet driver (that one presses the coins and Start)
 
 **Named behaviour**:
-A routine of the original that the ROM's records call by its code address, known to the lifted engine by a name: a frame's attack routine (`AttackRoutine`), what an effect does where it touches (`EffectRoutine`, `MeetingRoutine`). The address becomes the name where the record is read, in the one mapping that has the addresses, and the engine dispatches on the name (ADR-0040).
+A routine of the original that the ROM's records call by its code address, known to the lifted engine by a name: a frame's attack routine (`AttackRoutine`), what an effect does where it touches (`EffectRoutine`, `MeetingRoutine`), what a move's stream and an effect's animation call (`StreamRoutine`, `AnimationRoutine`). The address becomes the name where the record is read, in the one mapping that has the addresses, and the engine dispatches on the name. A ROM with a record that calls bytes no name maps is refused when it loads (ADR-0040).
 _Avoid_: hit function address, handler address
 
 **Screen**:

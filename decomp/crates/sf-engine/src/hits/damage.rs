@@ -8,7 +8,9 @@ use crate::fighters::state::{FighterSlot, LastHit};
 use crate::fighters::values::{Action, Move, State};
 use crate::flow::layout::FULL_CELLS;
 use crate::flow::numbers;
+use crate::rom::Rom;
 use crate::scheduler::state::Mode;
+use std::collections::BTreeSet;
 
 /// A damage entry, by offset: its points (where they are in [`POINTS`]),
 /// the quarters of health it takes, and the moves the fighter goes into,
@@ -146,20 +148,10 @@ impl Bus<'_> {
             (entry::REACTIONS, FIRST_REACTION)
         };
         let number = self.rb(entry + moves + self.posture(other));
-        let record = self
-            .records(player, falls)
-            .wrapping_add_signed((i32::from(number) - i32::from(first.0)) * RECORD_SIZE);
+        let record = record_of(self.records(player, falls), number, first);
         let action = Action(self.rb(record + RECORD_ACTION));
         self.fighter_mut(other).mv = Move(number);
-        let stream = self.rw(record);
-        // A player's word is signed, the CPU's is not, kept deliberately:
-        // every player's stream is low enough for either.
-        let stream = if player.is_person() {
-            stream as i16 as u32
-        } else {
-            stream as u32
-        };
-        self.fighter_mut(other).stream = stream;
+        self.fighter_mut(other).stream = record_stream(self.rw(record), player.is_person());
         self.fighter_mut(other).action = action;
         if falls {
             self.fighter_mut(other).state = State::KNOCKED_OUT;
@@ -213,4 +205,53 @@ impl Bus<'_> {
             fighter.repeats = fighter.repeats.min(MOST);
         }
     }
+}
+
+/// The postures a damage entry has a move for: standing, crouching, in a
+/// jump.
+const POSTURES: u32 = 3;
+
+/// The record of move `number` in a table of records from move `first`.
+fn record_of(records: u32, number: u8, first: Move) -> u32 {
+    records.wrapping_add_signed((i32::from(number) - i32::from(first.0)) * RECORD_SIZE)
+}
+
+/// A record's stream, from its word. A player's word is signed, the
+/// CPU's is not, kept deliberately: every player's stream is low enough
+/// for either.
+fn record_stream(word: u16, person: bool) -> u32 {
+    if person {
+        word as i16 as u32
+    } else {
+        u32::from(word)
+    }
+}
+
+/// The streams the reactions and knock-outs of these damage entries go on
+/// with, for every fighter, for the check at load ([`crate::known`]). It
+/// goes with [`Bus::react`].
+pub(crate) fn reaction_streams(rom: Rom<'_>, entries: &[u32]) -> Vec<u32> {
+    let numbers = |moves: u32| -> BTreeSet<u8> {
+        entries
+            .iter()
+            .flat_map(|&entry| (0..POSTURES).map(move |posture| rom.byte(entry + moves + posture)))
+            .collect()
+    };
+    let kinds = [
+        (numbers(entry::REACTIONS), FIRST_REACTION),
+        (numbers(entry::KNOCK_OUTS), FIRST_KNOCK_OUT),
+    ];
+    let mut streams = Vec::new();
+    for (falls, (numbers, first)) in kinds.iter().enumerate() {
+        let players = [RYU_RECORDS[falls], KEN_RECORDS[falls]].map(|records| (records, true));
+        let cpu = crate::opponent::tables_numbered(rom, CPU_RECORDS[falls])
+            .into_iter()
+            .map(|records| (records, false));
+        for (records, person) in players.into_iter().chain(cpu) {
+            streams.extend(numbers.iter().map(|&number| {
+                record_stream(rom.word(record_of(records, number, *first)), person)
+            }));
+        }
+    }
+    streams
 }

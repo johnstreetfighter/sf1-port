@@ -3,10 +3,11 @@
 //! with its own constants.
 
 use super::damage::{INNER_HIT, STRENGTH_ENTRIES};
-use super::GUARD_SOUND;
+use super::{guarded_entries, HitReach, GUARD_SOUND};
 use crate::fighter::Bus;
 use crate::fighters::state::FighterSlot;
 use crate::fighters::values::{Action, FrameFlags, Move};
+use crate::rom::Rom;
 use crate::routines::AttackRoutine;
 
 /// The Shoryuken's and the Tatsumaki's damage entries, and how much further
@@ -49,7 +50,10 @@ struct Normal {
     /// The damage entries: the outer box's and the inner one's; or those
     /// two for each strength.
     entries: u32,
-    by_strength: bool,
+    /// How many strengths have their own entries, from 1: 1 for an attack
+    /// whose entries are the same for every strength. The crouching kick
+    /// has two; its third strength is the sweep.
+    strengths: i32,
     /// Where the attacker's stream goes on if the attack is guarded.
     recoil: Option<u32>,
 }
@@ -76,25 +80,72 @@ enum Spark {
     ByMove(u32, u32),
 }
 
+/// Where an attack routine can take a fight, for the check at load
+/// ([`crate::known`]). It goes with [`Bus::strike`].
+pub(crate) fn reach(rom: Rom<'_>, routine: AttackRoutine) -> HitReach {
+    let both_boxes = |entry: u32| [entry, entry + INNER_HIT];
+    match attack(routine) {
+        Attack::Normal(Normal {
+            spark,
+            entries,
+            strengths,
+            recoil,
+            ..
+        }) => {
+            let templates = match spark {
+                Spark::Same(template) => vec![template],
+                Spark::ByStrength(one, other) | Spark::ByMove(one, other) => vec![one, other],
+            };
+            let entries = (1..=strengths)
+                .map(|strength| entries.wrapping_add_signed((strength - 1) * STRENGTH_ENTRIES))
+                .flat_map(both_boxes)
+                .collect();
+            HitReach {
+                templates,
+                streams: recoil.into_iter().collect(),
+                entries,
+                ..HitReach::default()
+            }
+        }
+        Attack::Shoryuken { spark } => HitReach {
+            templates: vec![spark],
+            entries: vec![SHORYUKEN_HIT],
+            ..HitReach::default()
+        },
+        Attack::Tatsumaki { spark } => HitReach {
+            templates: vec![spark],
+            entries: std::iter::once(TATSUMAKI_HIT)
+                .chain(guarded_entries(rom, TATSUMAKI_CHIPS, TATSUMAKI_HIT))
+                .collect(),
+            ..HitReach::default()
+        },
+        Attack::Cpu { spark, entries, .. } => HitReach {
+            templates: vec![spark],
+            entries: both_boxes(entries).to_vec(),
+            ..HitReach::default()
+        },
+    }
+}
+
 /// What a hit function does: its spark, its damage entries, its guard. Of
 /// two in a row alike the first is Ryu's and the second Ken's.
 fn attack(routine: AttackRoutine) -> Attack {
     use Height::{High, Jumping, Low};
     use Spark::{ByMove, ByStrength, Same};
-    let normal = |spark, height, entries, by_strength, recoil| {
+    let normal = |spark, height, entries, strengths, recoil| {
         Attack::Normal(Normal {
             spark,
             height,
             entries,
-            by_strength,
+            strengths,
             recoil,
         })
     };
-    let high = |spark, entries| normal(spark, High, entries, false, None);
-    let low = |spark, entries| normal(spark, Low, entries, false, None);
-    let recoiling = |spark, entries, recoil| normal(spark, High, entries, false, Some(recoil));
-    let low_by_strength = |spark, entries| normal(spark, Low, entries, true, None);
-    let jumping = |spark, entries| normal(spark, Jumping, entries, true, None);
+    let high = |spark, entries| normal(spark, High, entries, 1, None);
+    let low = |spark, entries| normal(spark, Low, entries, 1, None);
+    let recoiling = |spark, entries, recoil| normal(spark, High, entries, 1, Some(recoil));
+    let low_by_strength = |spark, entries, strengths| normal(spark, Low, entries, strengths, None);
+    let jumping = |spark, entries| normal(spark, Jumping, entries, 3, None);
     let cpu = |spark, entries, guard| Attack::Cpu {
         spark,
         entries,
@@ -115,8 +166,8 @@ fn attack(routine: AttackRoutine) -> Attack {
         RyuHeavyPunch => high(Same(0x1853c), 0x45d16),
         KenHeavyPunch => high(Same(0x1879c), 0x45d16),
         // The crouching punches.
-        RyuCrouchingPunch => low_by_strength(ByStrength(0x1855c, 0x1857c), 0x45de0),
-        KenCrouchingPunch => low_by_strength(ByStrength(0x187bc, 0x187dc), 0x45de0),
+        RyuCrouchingPunch => low_by_strength(ByStrength(0x1855c, 0x1857c), 0x45de0, 3),
+        KenCrouchingPunch => low_by_strength(ByStrength(0x187bc, 0x187dc), 0x45de0, 3),
         // The punches in a jump.
         RyuJumpPunch => jumping(ByMove(0x1859c, 0x185bc), 0x45eca),
         KenJumpPunch => jumping(ByMove(0x187fc, 0x1881c), 0x45eca),
@@ -138,8 +189,8 @@ fn attack(routine: AttackRoutine) -> Attack {
         KenHeavyKick => recoiling(Same(0x1887c), 0x46240, 0x3192),
         KenHeavyKickLater => recoiling(Same(0x1885c), 0x46240, 0x3172),
         // The light and medium crouching kicks.
-        RyuCrouchingKick => low_by_strength(Same(0x1863c), 0x462e0),
-        KenCrouchingKick => low_by_strength(Same(0x1889c), 0x462e0),
+        RyuCrouchingKick => low_by_strength(Same(0x1863c), 0x462e0, 2),
+        KenCrouchingKick => low_by_strength(Same(0x1889c), 0x462e0, 2),
         // The sweep.
         RyuSweep => low(Same(0x1865c), 0x4637e),
         KenSweep => low(Same(0x188bc), 0x4637e),
@@ -291,7 +342,7 @@ impl Bus<'_> {
         }
         let strength = self.fighter(me).strength;
         let mut entry = attack.entries + depth;
-        if attack.by_strength {
+        if attack.strengths > 1 {
             entry = entry.wrapping_add_signed((strength as i8 as i32 - 1) * STRENGTH_ENTRIES);
         }
         let spark = match attack.spark {

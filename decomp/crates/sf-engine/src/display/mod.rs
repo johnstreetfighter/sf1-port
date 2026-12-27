@@ -30,6 +30,7 @@ pub(crate) use layers::{
     add_bg_scroll, add_fg_scroll, gfx_off, gfx_on, request_country_palette, request_palette,
     request_stage_palette,
 };
+pub(crate) use intros::plane_templates;
 pub(crate) use screens::request_event;
 pub(crate) use text::{
     clear_text_layer, erase_block, erase_block_2x2, text_block, text_block_2x2, TextWriter,

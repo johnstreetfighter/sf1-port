@@ -5,8 +5,13 @@ use super::values::Move;
 
 /// The bytes of a move's header, of which a player has a table by [`Move`].
 pub(crate) const MOVE_SIZE: u32 = 0x30;
-/// Where a header has its move's stream.
+/// Where a header has its flags, its hit function and its move's stream.
+pub(crate) const HEADER_FLAGS: u32 = 0xf;
+pub(crate) const HEADER_HIT_FUNCTION: u32 = 0x28;
 pub(crate) const HEADER_STREAM: u32 = 0x2c;
+/// The moves in Ryu's and Ken's tables, and in each of the CPU's fighters'.
+pub(crate) const PLAYER_MOVE_COUNT: u32 = 31;
+pub(crate) const CPU_MOVE_COUNT: u32 = 13;
 
 /// Ryu's and Ken's move tables.
 pub(crate) const RYU_MOVES: u32 = 0x1605c;
@@ -32,6 +37,7 @@ pub(crate) const END: u8 = 0xfd;
 pub(crate) const PARAMETER: u32 = 1;
 pub(crate) const TARGET: u32 = 2;
 pub(crate) const CALL_SIZE: u32 = 6;
+pub(crate) const END_SIZE: u32 = 2;
 
 /// A frame, by offset.
 pub(crate) mod frame {

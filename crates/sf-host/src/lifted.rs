@@ -63,6 +63,20 @@ pub fn load_fight(path: &Path, start: &direct::DirectStart) -> Result<(LiftedGam
     Ok((LiftedGame { machine, assets }, sound))
 }
 
+/// Why a ROM set whose program the engine does not know is refused: the
+/// records that call bytes no routine has (ADR-0040).
+fn refusal(path: &Path, unknown: &[lifted_engine::known::UnknownCall]) -> String {
+    let calls: Vec<String> = unknown
+        .iter()
+        .map(|call| format!("{:#07x} calls {:#07x}", call.record, call.address))
+        .collect();
+    format!(
+        "The ROM set at {} is not one the lifted engine knows: its program calls code the engine does not have ({}).\nIt needs the `sf` set (Street Fighter, US set 1).",
+        path.display(),
+        calls.join(", ")
+    )
+}
+
 fn load_set(path: &Path) -> Result<(Assets, SoundRoms), String> {
     let set = sf_romset::load(path).map_err(|e| {
         format!(
@@ -71,6 +85,7 @@ fn load_set(path: &Path) -> Result<(Assets, SoundRoms), String> {
         )
     })?;
     let a = set.assets;
+    lifted_engine::known::check(&a.maincpu).map_err(|unknown| refusal(path, &unknown))?;
     let assets = Assets {
         maincpu: a.maincpu,
         gfx1: a.gfx1,
@@ -171,5 +186,19 @@ fn name(who: PlayerId) -> &'static str {
         PlayerId::P1 => "P1",
         PlayerId::P2 => "P2",
         PlayerId::Cpu => "the CPU",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use lifted_engine::known::UnknownCall;
+
+    #[test]
+    fn a_rom_the_engine_does_not_know_is_refused_by_its_calls() {
+        let unknown = [UnknownCall { record: 0x103d6, address: 0x492d6 }];
+        let message = refusal(Path::new("roms/sf"), &unknown);
+        assert!(message.contains("not one the lifted engine knows"), "{message}");
+        assert!(message.contains("0x103d6 calls 0x492d6"), "{message}");
     }
 }

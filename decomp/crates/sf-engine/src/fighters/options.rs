@@ -3,7 +3,7 @@
 //! easier commands, a walk left at once, and an attack at any point of a
 //! jump. None of it is the original's.
 
-use super::calls::{KEN_JUMP, LANDING, RYU_JUMP};
+use super::calls::{KEN_JUMP, RYU_JUMP};
 use super::commands::*;
 use super::input::pad;
 use super::layout::*;
@@ -13,6 +13,7 @@ use crate::fighter::Bus;
 use crate::fighters::player::{Button, PlayerId};
 use crate::fighters::state::FighterSlot;
 use crate::fighters::values::{Action, Move, State};
+use crate::routines::{Routine, StreamRoutine};
 
 /// The least strength of a button that is kept.
 const HELD_ABOVE: u8 = 0x10;
@@ -342,7 +343,11 @@ impl Bus<'_> {
         let mut frames = Vec::new();
         for _ in 0..MOST_ENTRIES {
             match self.rb(entry) {
-                CALL if self.rl(entry + TARGET) == LANDING => return (frames, true),
+                CALL if StreamRoutine::of_address(self.rl(entry + TARGET))
+                    == Some(StreamRoutine::LandingSound) =>
+                {
+                    return (frames, true)
+                }
                 CALL => entry += CALL_SIZE,
                 END | GO_TO => break,
                 _ => {

@@ -16,6 +16,16 @@ canonical_struct!(Sprite, "Sprite.v1", { code, attribute, y, x });
 /// The bytes of an object, and of the part of it a template gives.
 pub(crate) const OBJECT_SIZE: usize = 0x40;
 pub(crate) const TEMPLATE_SIZE: usize = 0x20;
+/// A template's bytes, as [`Effect::from_bytes`] reads them: what it
+/// collides with, its stream, and what it does against the fighter it is
+/// aimed at, that fighter's attack, and another projectile.
+pub(crate) mod template {
+    pub(crate) const COLLIDES: u32 = 0xe;
+    pub(crate) const STREAM: u32 = 0x10;
+    pub(crate) const ON_TARGET: u32 = 0x14;
+    pub(crate) const ON_ATTACK: u32 = 0x18;
+    pub(crate) const ON_PROJECTILE: u32 = 0x1c;
+}
 /// The objects before the effects', and the effects' slots.
 const PLAIN: usize = 4;
 pub(crate) const SLOTS: usize = 12;

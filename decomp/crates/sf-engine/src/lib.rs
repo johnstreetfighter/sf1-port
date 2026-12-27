@@ -49,6 +49,7 @@ mod fighters;
 mod flow;
 mod hits;
 mod inputs;
+pub mod known;
 pub mod machine;
 mod opponent;
 pub mod power_on;

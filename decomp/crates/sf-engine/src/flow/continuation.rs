@@ -16,6 +16,7 @@ use crate::display::{
 };
 use crate::fighter::Bus;
 use crate::fighters::player::PlayerId;
+use crate::rom::Rom;
 use crate::scheduler::boot::queue_boot_sounds;
 use crate::scheduler::state::Mode;
 use crate::scheduler::Scheduler;
@@ -136,9 +137,19 @@ fn run_out(bus: &mut Bus) -> Next {
     show_effect(bus, 0, MORE_EFFECTS)
 }
 
+/// The game over's effects, for the check at load ([`crate::known`]).
+pub(super) fn game_over_templates(rom: Rom<'_>) -> impl Iterator<Item = u32> + '_ {
+    (0..=u16::from(MORE_EFFECTS)).map(move |index| rom.long(game_over_entry(index)))
+}
+
+/// The game over's entry for effect `index`.
+fn game_over_entry(index: u16) -> u32 {
+    GAME_OVER_EFFECTS + 8 * u32::from(index)
+}
+
 /// Add effect `index` and run them all; `entries_left` more follow it.
 fn show_effect(bus: &mut Bus, index: u16, entries_left: u8) -> Next {
-    let entry = GAME_OVER_EFFECTS + 8 * index as u32;
+    let entry = game_over_entry(index);
     bus.spawn_effect_absolute(bus.rl(entry), None);
     bus.run_effects();
     let effect_ticks = bus.rw(entry + 4);

@@ -72,7 +72,8 @@ pub(crate) struct Deed {
 canonical_struct!(Deed, "Deed.v1", { stream, action, mv, miss_sound_or_wait, landing_sound });
 
 impl Deed {
-    const SIZE: usize = 8;
+    /// Its bytes, which begin with the stream.
+    pub(super) const SIZE: usize = 8;
 
     fn from_bytes(bytes: &[u8]) -> Self {
         let &[a, b, c, d, action, mv, miss_sound_or_wait, landing_sound] = bytes else {

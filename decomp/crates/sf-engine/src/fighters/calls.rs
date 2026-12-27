@@ -1,4 +1,4 @@
-//! What a move's stream calls: the original's routines, by address.
+//! What a move's stream calls: the original's routines, by name.
 
 use super::layout::*;
 use super::Resume;
@@ -7,45 +7,9 @@ use crate::fighters::player::{Button, PlayerId};
 use crate::fighters::state::{FighterSlot, Spin};
 use crate::fighters::values::{Action, Facing, FrameFlags, Move};
 use crate::flow::numbers;
+use crate::rom::Rom;
+use crate::routines::StreamRoutine;
 use std::cmp::Ordering;
-
-/// The routines a stream calls.
-mod routine {
-    /// The body's posture: rising, falling, low.
-    pub(super) const RISING: u32 = 0x45a7a;
-    pub(super) const FALLING: u32 = 0x45ab2;
-    pub(super) const LOW: u32 = 0x45a96;
-    /// Sounds: the move's on landing and on a miss, and the entry's own.
-    pub(super) const LANDING_SOUND: u32 = 0x454ee;
-    pub(super) const MISS_SOUND: u32 = 0x454c6;
-    pub(super) const SOUND: u32 = 0x455de;
-    /// The top of a jump.
-    pub(super) const RYU_JUMP_TOP: u32 = 0x452e0;
-    pub(super) const KEN_JUMP_TOP: u32 = 0x453b6;
-    /// Projectiles: the Hadoken's, the Tiger Shot, the shurikens; and an
-    /// effect nothing in the ROM asks for.
-    pub(super) const HADOKEN: u32 = 0x4548c;
-    pub(super) const TIGER_SHOT: u32 = 0x45ace;
-    pub(super) const SHURIKENS: u32 = 0x4596e;
-    pub(super) const SILENT_EFFECT: u32 = 0x454ae;
-    /// The Tatsumaki's turns: the first, and back to it.
-    pub(super) const RYU_SPIN: u32 = 0x4550a;
-    pub(super) const RYU_SPIN_AGAIN: u32 = 0x45526;
-    pub(super) const KEN_SPIN: u32 = 0x4554a;
-    pub(super) const KEN_SPIN_AGAIN: u32 = 0x45566;
-    /// Turn to the other fighter.
-    pub(super) const TURN: u32 = 0x4558a;
-    /// The longer first frame of a strong crouching punch.
-    pub(super) const LOW_PUNCH: u32 = 0x455fc;
-    /// The CPU's next move.
-    pub(super) const CPU_FOLLOW_UP: u32 = 0x45630;
-    /// Geki's smoke, and where he comes out of it.
-    pub(super) const SMOKE: u32 = 0x4594c;
-    pub(super) const TELEPORT: u32 = 0x45a34;
-}
-
-/// The call a move makes as it lands.
-pub(super) const LANDING: u32 = routine::LANDING_SOUND;
 
 /// The attacks at a jump's top, for each way to jump: a strength table, and
 /// the streams by strength.
@@ -130,67 +94,119 @@ const LOW_PUNCH_HOLDS: u32 = 0x45620;
 /// random state.
 const TELEPORT_PLACES: u32 = 0x45a6a;
 const TELEPORT_ROLL: usize = 4;
+const TELEPORT_ROLLS: u32 = 16;
+
+/// The strengths a jump's top can attack with, from 1.
+const STRENGTHS: u8 = 3;
+
+/// Where a stream's call can take a move, for the check at load
+/// ([`crate::known`]): the streams it can go on with, the effects it can
+/// make, and whether the stream can go on past it.
+pub(crate) struct Reach {
+    pub(crate) streams: Vec<u32>,
+    pub(crate) templates: Vec<u32>,
+    pub(crate) goes_on: bool,
+}
+
+/// Where the call at `entry` can take a move. It goes with
+/// [`Bus::stream_call`], which runs the same routines.
+pub(crate) fn reach(rom: Rom<'_>, routine: StreamRoutine, entry: u32) -> Reach {
+    use StreamRoutine::*;
+    let mut reach = Reach {
+        streams: Vec::new(),
+        templates: Vec::new(),
+        goes_on: true,
+    };
+    let jump = |attacks: JumpAttacks| -> Vec<u32> {
+        (1..=STRENGTHS).flat_map(|strength| attacks.streams(rom.0, strength)).collect()
+    };
+    match routine {
+        RyuJumpTop => reach.streams = jump(RYU_JUMP),
+        KenJumpTop => reach.streams = jump(KEN_JUMP),
+        Hadoken => reach.templates.push(HADOKEN_EFFECT),
+        TigerShot => reach.templates.push(TIGER_SHOT_EFFECT),
+        SilentEffect => reach.templates.push(SILENT_EFFECT),
+        Smoke => reach.templates.push(SMOKE_EFFECT),
+        Shurikens => reach.templates.extend(SHURIKEN_EFFECTS),
+        Teleport => {
+            reach.streams = (0..TELEPORT_ROLLS)
+                .map(|roll| teleport_place(entry, rom.byte(TELEPORT_PLACES + roll)))
+                .collect();
+            reach.goes_on = false;
+        }
+        // While the CPU waits it goes on past the move's end.
+        CpuFollowUp => reach.streams.push(crate::opponent::past_the_end(entry)),
+        Rising | Falling | Low | LandingSound | MissSound | Sound | RyuSpin | RyuSpinAgain
+        | KenSpin | KenSpinAgain | Turn | LowPunch => {}
+    }
+    reach
+}
+
+/// Where Geki comes out of the smoke: the entry has three frames after it,
+/// each after a call entry's worth of bytes.
+fn teleport_place(entry: u32, place: u8) -> u32 {
+    entry + CALL_SIZE + u32::from(place) * (frame::SIZE + CALL_SIZE)
+}
 
 /// The two spins of the state.
 const RYU_SPIN: usize = 0;
 const KEN_SPIN: usize = 1;
 
 impl Bus<'_> {
-    /// Do what the entry at `entry` calls; how the move goes on, or `None`
-    /// for a routine that is not one of the ROM's.
+    /// Do what the entry at `entry` calls; how the move goes on.
     ///
     /// ROM: maincpu 0x4594c..0x45a6a (pass 2); maincpu 0x45a7a..0x45af0 (pass 2); maincpu 0x4548c..0x45630 (pass 2)
     pub(super) fn stream_call(
         &mut self,
         me: FighterSlot,
         other: FighterSlot,
-        routine: u32,
+        routine: StreamRoutine,
         entry: u32,
-    ) -> Option<Resume> {
+    ) -> Resume {
+        use StreamRoutine::*;
         match routine {
-            routine::RISING => self.set_posture(me, Action::RISING),
-            routine::FALLING => self.set_posture(me, Action::FALLING),
-            routine::LOW => self.set_posture(me, Action::LOW),
-            routine::LANDING_SOUND => {
+            Rising => self.set_posture(me, Action::RISING),
+            Falling => self.set_posture(me, Action::FALLING),
+            Low => self.set_posture(me, Action::LOW),
+            LandingSound => {
                 self.end_air_corrections(self.player_of(me));
                 self.sound_unless_0(self.fighter(me).landing_sound);
             }
             // A hit has cleared the flag.
-            routine::MISS_SOUND => {
+            MissSound => {
                 if self.fighter(me).flags.has(FrameFlags::CAN_HIT) {
                     self.sound_unless_0(self.fighter(me).miss_sound);
                 }
             }
-            routine::SOUND => self.queue_sound(u16::from(self.rb(entry + PARAMETER))),
-            routine::RYU_JUMP_TOP => return Some(self.jump_top(me, RYU_JUMP)),
-            routine::KEN_JUMP_TOP => return Some(self.jump_top(me, KEN_JUMP)),
-            routine::HADOKEN => {
+            Sound => self.queue_sound(u16::from(self.rb(entry + PARAMETER))),
+            RyuJumpTop => return self.jump_top(me, RYU_JUMP),
+            KenJumpTop => return self.jump_top(me, KEN_JUMP),
+            Hadoken => {
                 self.queue_sound(PROJECTILE_SOUND);
                 self.spawn_effect(me, HADOKEN_EFFECT);
             }
-            routine::TIGER_SHOT => {
+            TigerShot => {
                 self.queue_sound(PROJECTILE_SOUND);
                 self.spawn_effect(me, TIGER_SHOT_EFFECT);
             }
-            routine::SILENT_EFFECT => self.spawn_effect(me, SILENT_EFFECT),
-            routine::SHURIKENS => self.throw_shurikens(me, other),
-            routine::SMOKE => {
+            SilentEffect => self.spawn_effect(me, SILENT_EFFECT),
+            Shurikens => self.throw_shurikens(me, other),
+            Smoke => {
                 self.spawn_effect(me, SMOKE_EFFECT);
                 self.queue_sound(GEKI_SOUND);
             }
-            routine::RYU_SPIN => self.begin_spin(RYU_SPIN, entry),
-            routine::KEN_SPIN => self.begin_spin(KEN_SPIN, entry),
-            routine::RYU_SPIN_AGAIN => return Some(self.spin_again(RYU_SPIN)),
-            routine::KEN_SPIN_AGAIN => return Some(self.spin_again(KEN_SPIN)),
-            routine::TURN => {
+            RyuSpin => self.begin_spin(RYU_SPIN, entry),
+            KenSpin => self.begin_spin(KEN_SPIN, entry),
+            RyuSpinAgain => return self.spin_again(RYU_SPIN),
+            KenSpinAgain => return self.spin_again(KEN_SPIN),
+            Turn => {
                 self.turn_to(me, other);
             }
-            routine::LOW_PUNCH => return Some(self.hold_low_punch(me)),
-            routine::CPU_FOLLOW_UP => return Some(self.cpu_follow_up(me, other, entry)),
-            routine::TELEPORT => return Some(self.teleport(entry)),
-            _ => return None,
+            LowPunch => return self.hold_low_punch(me),
+            CpuFollowUp => return self.cpu_follow_up(me, other, entry),
+            Teleport => return self.teleport(entry),
         }
-        Some(Resume::Load)
+        Resume::Load
     }
 
     fn set_posture(&mut self, me: FighterSlot, posture: Action) {
@@ -276,12 +292,10 @@ impl Bus<'_> {
         self.queue_sound(GEKI_SOUND);
     }
 
-    /// Geki comes out of the smoke at one of three places: the entry has
-    /// three frames after it, each after a call entry's worth of bytes.
+    /// Geki comes out of the smoke at one of three places.
     fn teleport(&self, entry: u32) -> Resume {
         let roll = u32::from(self.game.inputs.random.nibble(TELEPORT_ROLL));
-        let place = u32::from(self.rb(TELEPORT_PLACES + roll));
-        Resume::LoadAt(entry + CALL_SIZE + place * (frame::SIZE + CALL_SIZE))
+        Resume::LoadAt(teleport_place(entry, self.rb(TELEPORT_PLACES + roll)))
     }
 
     /// The entry's parameter is how many more turns the spin has; the frame

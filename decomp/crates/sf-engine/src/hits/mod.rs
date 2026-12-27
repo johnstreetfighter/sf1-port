@@ -12,7 +12,33 @@ mod damage;
 mod options;
 mod projectiles;
 
+pub(crate) use attacks::reach as attack_reach;
+pub(crate) use damage::reaction_streams;
+pub(crate) use projectiles::{reach as effect_reach, EFFECTS_MADE as PROJECTILE_EFFECTS};
+
 use crate::fighter::Bus;
+use crate::flow::layout::STAGES;
+use crate::rom::Rom;
+
+/// Where a hit can take a fight, for the check at load ([`crate::known`]):
+/// the effects it can make, the streams it can go on with, the damage
+/// entries it can take, and the animations it can start.
+#[derive(Default)]
+pub(crate) struct HitReach {
+    pub(crate) templates: Vec<u32>,
+    pub(crate) streams: Vec<u32>,
+    pub(crate) entries: Vec<u32>,
+    pub(crate) animations: Vec<u32>,
+}
+
+/// Every damage entry [`Bus::guarded_entry`] can give for these.
+fn guarded_entries(rom: Rom<'_>, offsets: u32, full: u32) -> impl Iterator<Item = u32> + '_ {
+    let by_country = (0..u32::from(STAGES))
+        .map(move |stage| rom.byte(offsets + stage))
+        .filter(|&offset| offset != 0)
+        .map(move |offset| full + u32::from(offset));
+    std::iter::once(full + damage::ENTRY_SIZE).chain(by_country)
+}
 
 /// The sound of a guarded attack.
 const GUARD_SOUND: u16 = 8;
