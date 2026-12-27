@@ -257,6 +257,10 @@ _Avoid_: faithful mode, arcade mode
 The front-end component that feeds coin and Start inputs to the running faithful machine, hidden, to carry it from the attract to the country-select screen.
 _Avoid_: fight launcher, entry point, warp
 
+**Direct start**:
+A fight begun on the lifted engine from who plays, the country, the settings and the random state, with no coin, Start or select pressed for it: `PowerOnMachine::start_fight` (ADR-0039). Its first fight frame is the coin-and-Start path's in the read model and in the state the fight plays from.
+_Avoid_: warp, skip to fight, cabinet driver (that one presses the coins and Start)
+
 **Screen**:
 One front-end state machine that takes menu inputs and yields a frame and a transition, with no window or I/O of its own.
 _Avoid_: page, view, menu (as a type)

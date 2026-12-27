@@ -136,6 +136,13 @@ impl Scheduler {
         self.tasks[slot as usize] = Some(Task::New { entry });
     }
 
+    /// Put `task` in `slot`, asleep for `frames`, as if it had run there
+    /// and slept (a direct start's flow, sf1-port's SM3).
+    pub(crate) fn sleep_task(&mut self, bus: &mut Bus, slot: u8, task: Task, frames: u8) {
+        Slot(slot).put_to_sleep(bus, frames);
+        self.tasks[slot as usize] = Some(task);
+    }
+
     /// Kill the task in `slot`.
     pub fn kill(&mut self, bus: &mut Bus, slot: u8) {
         Slot(slot).kill(bus);

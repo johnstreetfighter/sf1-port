@@ -3,8 +3,9 @@
 //! host's inputs, its picture is the lifted engine's own, coins and Start
 //! begin a game, and the lifted sound library plays its sound. A
 //! one-player game plays into a fight and through a round, seen through
-//! the read model alone (SM1, #455). They need the ROM set, and skip
-//! without it.
+//! the read model alone (SM1, #455). A fight started directly begins at
+//! the fight and plays on the host's inputs (SM3, #457). They need the ROM
+//! set, and skip without it.
 
 use std::path::Path;
 
@@ -12,6 +13,7 @@ use lifted_engine::fighter::PlayerId;
 use lifted_engine::power_on::PowerOnMachine;
 use lifted_engine::read::{Facing, Place, ReadModel, FULL_HEALTH};
 use sf_engine::front::FrameInputs;
+use sf_host::lifted::direct::{Country, DirectStart, Players};
 use sf_host::lifted::{self, LiftedGame, SoundRoms};
 use sf_host::lifted_sound::GameSound;
 
@@ -208,4 +210,34 @@ fn the_lifted_runs_log_tells_the_fight_from_the_read_model() {
     assert!(has("round 1 won by the CPU (P1 0, the CPU 1)"), "{notes:#?}");
     assert!(has("round 2 fights: P1 against the CPU"), "{notes:#?}");
     assert!(!notes.iter().any(|n| n.starts_with("match won")), "one round won is no match: {notes:#?}");
+}
+
+/// P1 holding forward for a second and a half.
+const WALK: u32 = 90;
+
+#[test]
+fn a_fight_started_directly_through_the_host_begins_at_the_fight_and_plays_on_its_inputs() {
+    if !Path::new(ROMS).is_dir() {
+        eprintln!("skipping: local ROM set not present");
+        return;
+    }
+    for (players, country) in [(Players::OnePlayer, Country::Usa), (Players::Versus, Country::Japan)] {
+        let start = DirectStart { players, country, random: None };
+        let (mut game, _) = lifted::load_fight(Path::new(ROMS), &start).expect("the fight starts");
+        let read = game.read();
+        assert_eq!((read.place, read.round, read.timer), (Place::Fight, 1, 100), "{start:?}: the first reading is the fight");
+        let fighters = read.players.map(|p| p.and_then(|p| p.fighter));
+        assert_eq!(fighters, start.fighters().map(Some), "{start:?}: the fighters it names");
+        assert!(game.frame() < TITLE, "{start:?}: fighting at frame {}, before the title would show", game.frame());
+        let n = colours(&game.picture().argb);
+        assert!(n > 8, "{start:?}: the fight's picture has {n} colours");
+        let x = |game: &LiftedGame| game.read().player(PlayerId::P1).expect("P1 fights").x;
+        let before = x(&game);
+        let mut inputs = FrameInputs::default();
+        inputs.p1.directions = [true, false, false, false];
+        for _ in 0..WALK {
+            game.step(&inputs);
+        }
+        assert!(x(&game) > before, "{start:?}: P1 walked forward on the host's stick: {before} to {}", x(&game));
+    }
 }

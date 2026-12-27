@@ -12,7 +12,7 @@ pub(crate) const HEADER_STREAM: u32 = 0x2c;
 pub(crate) const RYU_MOVES: u32 = 0x1605c;
 pub(crate) const KEN_MOVES: u32 = 0x1662c;
 /// The CPU's fighters' move tables, which are all that tells them apart.
-pub(crate) const RETSU_MOVES: u32 = 0x1698c;
+pub(crate) const RETSU_MOVES: u32 = 0x16e6c;
 pub(crate) const GEKI_MOVES: u32 = 0x16bfc;
 pub(crate) const MIKE_MOVES: u32 = 0x170dc;
 pub(crate) const JOE_MOVES: u32 = 0x1734c;

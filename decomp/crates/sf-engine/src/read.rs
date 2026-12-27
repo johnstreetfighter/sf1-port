@@ -164,7 +164,7 @@ const MOVE_TABLES: [(TournamentFighter, u32); 12] = [
 ];
 
 impl TournamentFighter {
-    fn of_moves(table: u32) -> Option<TournamentFighter> {
+    pub(crate) fn of_moves(table: u32) -> Option<TournamentFighter> {
         MOVE_TABLES.into_iter().find(|&(_, at)| at == table).map(|(fighter, _)| fighter)
     }
 }

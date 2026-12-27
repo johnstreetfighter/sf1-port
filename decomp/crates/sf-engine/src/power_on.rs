@@ -62,7 +62,7 @@ impl crate::canonical::Canonical for PowerOnGameplay<'_> {
 }
 
 impl PowerOnSnapshot {
-    #[cfg(test)]
+    #[cfg(any(test, feature = "projection"))]
     pub(crate) fn encode_gameplay(&self, out: &mut crate::canonical::CanonicalHasher) {
         use crate::canonical::Canonical;
         let Self {
@@ -440,6 +440,57 @@ impl PowerOnMachine {
     pub fn with_match_config(mut self, config: crate::config::MatchConfig) -> Self {
         self.set_match_config(config);
         self
+    }
+
+    /// A fight started directly (sf1-port's SM3, ADR-0039): the machine
+    /// boots with the cabinet's `io` and the match's `config` to the
+    /// attract mode, begins `start`'s game there with no coin, start button
+    /// or select, and runs on to the fight's first frame, where it is
+    /// returned. No input is held on the way. `None` if it never gets
+    /// there, as when the switches put the cabinet in its service mode.
+    pub fn start_fight(
+        program_rom: Vec<u8>,
+        io: crate::tasks::Io,
+        config: crate::config::MatchConfig,
+        start: &crate::direct::DirectStart,
+    ) -> Option<Self> {
+        use crate::direct::{ready, FIGHT_BY, READY_BY};
+        let mut machine = Self::with_io(program_rom, io).with_match_config(config);
+        while !ready(&machine.program.game, &machine.scheduler.tasks) {
+            if machine.state.frame == READY_BY {
+                return None;
+            }
+            machine.step();
+        }
+        let begun = machine.state.frame;
+        let mut bus = machine.program.bus_with_dsw1(&mut machine.state, io.dsw1);
+        let (flow, then) = crate::flow::start_directly(
+            &mut machine.scheduler,
+            &mut bus,
+            &io,
+            start.mode(),
+            start.country.route(),
+        );
+        let crate::tasks::Yield::Sleep(frames) = then else {
+            unreachable!("the select's leave sleeps");
+        };
+        machine.scheduler.sleep_task(&mut bus, 1, crate::tasks::Task::Flow(flow), frames);
+        if let Some(random) = start.random {
+            random.put(&mut machine.program.game, &mut machine.scheduler.tasks);
+        }
+        while machine.read().place != crate::read::Place::Fight {
+            if machine.state.frame == begun + FIGHT_BY {
+                return None;
+            }
+            machine.step();
+        }
+        Some(machine)
+    }
+
+    /// The random state as it stands, which a direct start can begin its
+    /// game with ([`crate::direct::DirectStart::random`]).
+    pub fn random_state(&self) -> crate::direct::RandomState {
+        crate::direct::RandomState::of(&self.program.game, &self.scheduler.tasks)
     }
 
     /// A hash of the machine's gameplay state: two machines with the same

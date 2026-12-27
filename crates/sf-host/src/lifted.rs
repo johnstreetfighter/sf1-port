@@ -16,6 +16,7 @@ use lifted_engine::config::MatchConfig;
 use lifted_engine::fighter::PlayerId;
 use lifted_engine::power_on::PowerOnMachine;
 use lifted_engine::read::{Place, ReadModel};
+use lifted_engine::tasks::Io;
 
 /// The lifted engine's read model (ADR-0038), for the game binary.
 pub use lifted_engine::read;
@@ -41,9 +42,28 @@ pub struct LiftedGame {
     assets: Assets,
 }
 
-/// Load and check the player's ROM set (a folder, `.zip` or `.7z`). The
-/// error is a message for the player.
+/// The lifted engine's direct start (SM3, ADR-0039), for the game binary.
+pub use lifted_engine::direct;
+
+/// Load and check the player's ROM set (a folder, `.zip` or `.7z`), and
+/// power the game on. The error is a message for the player.
 pub fn load(path: &Path) -> Result<(LiftedGame, SoundRoms), String> {
+    let (assets, sound) = load_set(path)?;
+    let machine = PowerOnMachine::new(assets.maincpu.clone()).with_match_config(MatchConfig::faithful());
+    Ok((LiftedGame { machine, assets }, sound))
+}
+
+/// Load the ROM set as [`load`] does and start `start`'s fight directly,
+/// under the cabinet's default switches: the game stands at the fight's
+/// first frame, with no coin, Start or select pressed for it.
+pub fn load_fight(path: &Path, start: &direct::DirectStart) -> Result<(LiftedGame, SoundRoms), String> {
+    let (assets, sound) = load_set(path)?;
+    let machine = PowerOnMachine::start_fight(assets.maincpu.clone(), Io::idle(), MatchConfig::faithful(), start)
+        .ok_or_else(|| "The lifted engine did not reach the fight it was asked to start.".to_owned())?;
+    Ok((LiftedGame { machine, assets }, sound))
+}
+
+fn load_set(path: &Path) -> Result<(Assets, SoundRoms), String> {
     let set = sf_romset::load(path).map_err(|e| {
         format!(
             "The ROM set at {} cannot be used by the lifted engine: {e}.\nIt needs the `sf` set (Street Fighter, US set 1) as a folder, .zip or .7z.",
@@ -59,11 +79,7 @@ pub fn load(path: &Path) -> Result<(LiftedGame, SoundRoms), String> {
         gfx4: a.gfx4,
         tilerom: a.tilerom,
     };
-    let game = LiftedGame {
-        machine: PowerOnMachine::new(assets.maincpu.clone()).with_match_config(MatchConfig::faithful()),
-        assets,
-    };
-    Ok((game, SoundRoms { audio2: set.audio2, audiocpu: set.audiocpu }))
+    Ok((assets, SoundRoms { audio2: set.audio2, audiocpu: set.audiocpu }))
 }
 
 impl LiftedGame {

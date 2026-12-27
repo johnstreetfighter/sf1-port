@@ -40,6 +40,7 @@ pub mod config;
 #[cfg(any(test, feature = "projection"))]
 pub mod cpu;
 mod cycles;
+pub mod direct;
 mod display;
 #[cfg(any(test, feature = "projection"))]
 pub mod fight;

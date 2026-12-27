@@ -27,6 +27,30 @@ pub(super) fn credits(bus: &Bus) -> u32 {
 
 /// ROM: maincpu 0x3dec2..0x3df4c (pass 2)
 pub(super) fn open(scheduler: &mut Scheduler, bus: &mut Bus, io: &Io) -> Next {
+    set_up(bus);
+    let texts = if credits(bus) > 1 {
+        START_TEXTS_2P
+    } else {
+        START_TEXTS_1P
+    };
+    for i in 0..START_TEXT_COUNT {
+        text_block(bus, bus.rl(texts + 4 * i));
+    }
+    bus.game.play.blink_erase = 0;
+    bus.game.play.blink_draw = 0;
+    frame(scheduler, bus, io)
+}
+
+/// A game begun with no start screen (a direct start, sf1-port's SM3): the
+/// screen's set-up, and the mode its start button would give.
+pub(super) fn begin_directly(bus: &mut Bus, mode: GameMode) {
+    set_up(bus);
+    bus.game.play.mode = mode;
+}
+
+/// The game's mode, no objects, the sound stopped, nothing played yet, and
+/// only the cleared text layer shown: the start of [`open`].
+fn set_up(bus: &mut Bus) {
     bus.game.system.mode = Mode::Game;
     objects::clear_all(bus);
     bus.queue_sound(sound::STOP);
@@ -39,17 +63,6 @@ pub(super) fn open(scheduler: &mut Scheduler, bus: &mut Bus, io: &Io) -> Next {
     gfx_off(bus, SPRITES | FOREGROUND | BACKGROUND | TEXT);
     gfx_on(bus, TEXT);
     clear_text_layer(bus);
-    let texts = if credits(bus) > 1 {
-        START_TEXTS_2P
-    } else {
-        START_TEXTS_1P
-    };
-    for i in 0..START_TEXT_COUNT {
-        text_block(bus, bus.rl(texts + 4 * i));
-    }
-    bus.game.play.blink_erase = 0;
-    bus.game.play.blink_draw = 0;
-    frame(scheduler, bus, io)
 }
 
 /// One pass: the blink, the credits, the start buttons. A second player's

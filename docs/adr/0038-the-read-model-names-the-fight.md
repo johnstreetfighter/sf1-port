@@ -20,7 +20,7 @@ The rule: **nothing outside the engine reads the fight by address.** Our crates 
 
 Each player's reading also names the fighter and what they are doing, with the boxes of the frame they show:
 
-- **The fighter** (`TournamentFighter`), one of the twelve, by the move table their player runs: the ROM's tables are all that tells them apart, and `fighters::layout` now names all twelve.
+- **The fighter** (`TournamentFighter`), one of the twelve, by the move table their player runs: the ROM's tables are all that tells them apart, and `fighters::layout` now names all twelve. SM2 gave Retsu's wrongly; SM3 (#457, ADR-0039) corrected it and checks every route's opponents by name.
 - **The move** (`current_move`, a `MoveReading`): its slot in the fighter's table, its strength (1 light to 3 heavy), its name where the read model has one, and which of its frames shows, from 1.
   - The names are the move registry's and the fighter export's: `LP`, `cr.MK`, `SHORYUKEN`, `fj.HK`. Every fighter's shared moves are named as the engine's `Move` constants name them (stance, the walks, guards, crouch, jumps). Ryu's and Ken's own moves are named, and a slot two strengths share names each. The other fighters' own moves have no names yet: phase 3 brings their typed data.
   - The frame is counted along the move's stream in the ROM, from its header to where the fighter's stream points, following jumps and stepping over the routines it calls, as the export's table walk does. A jump's attack is counted from where the jump's top loaded it. Nothing new is kept in the state: the count is read each time, so the state's schema and the proof do not change. Where a routine sends the stream elsewhere, the frame is `None`. A loop counts again each time round.

@@ -344,6 +344,26 @@ impl Flow {
     }
 }
 
+/// Begin a game at its first country with no credit, start screen or
+/// select (a direct start, sf1-port's SM3): what a credit in the attract
+/// mode, the start button for `mode` and the choice of `route` leave.
+/// Returns where slot 1 then sleeps.
+pub(crate) fn start_directly(
+    scheduler: &mut Scheduler,
+    bus: &mut Bus,
+    io: &Io,
+    mode: state::GameMode,
+    route: u8,
+) -> Next {
+    // As the credit does (inputs/random.rs), which spawns the start screen
+    // in slot 1. The difficulty it sets back is still the switch's: no game
+    // has been played since the boot.
+    scheduler.kill(bus, layout::SCREEN_SLOT);
+    scheduler.spawn(bus, 1, crate::inputs::layout::START_SCREEN_ENTRY);
+    start::begin_directly(bus, mode);
+    select::leave_directly(scheduler, bus, io, route)
+}
+
 /// Slot 1's step: from the place `at` to its next sleep.
 pub(crate) fn run(scheduler: &mut Scheduler, bus: &mut Bus, io: &Io, at: &mut Flow) -> Yield {
     let (next, then) = step(scheduler, bus, io, *at);

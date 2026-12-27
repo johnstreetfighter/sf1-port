@@ -161,6 +161,14 @@ pub(super) fn frame_four(
     sleep(1, Flow::CountrySelect4Loop { first, column, row })
 }
 
+/// A country taken with no select shown (a direct start, sf1-port's SM3).
+/// The select's own countdown and latches are not set going: nothing
+/// after it reads them before starting them anew.
+pub(super) fn leave_directly(scheduler: &mut Scheduler, bus: &mut Bus, io: &Io, route: u8) -> Next {
+    bus.game.play.route = route;
+    leave(scheduler, bus, io)
+}
+
 /// The route's opponents, and slot 2 for the screens between the fights.
 /// The original has a run of 15 stores for each route; the pointers are
 /// read out of them.
