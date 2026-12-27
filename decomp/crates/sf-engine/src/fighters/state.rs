@@ -9,6 +9,7 @@ use crate::display::state::Sprite;
 #[cfg(any(test, feature = "projection"))]
 use crate::display::state::OBJECT_SIZE;
 use crate::fighter::Bus;
+use crate::routines::{AttackRoutine, Handler};
 #[cfg(any(test, feature = "projection"))]
 use crate::fighter::OBJ_BASE;
 #[cfg(any(test, feature = "projection"))]
@@ -141,8 +142,8 @@ pub(crate) struct Fighter {
     pub(crate) attack: HitBox,
     /// How far across the pose is drawn from its place.
     pub(crate) pose_x: i8,
-    /// What the attack does where it touches: the original's routine.
-    pub(crate) hit_function: u32,
+    /// What the attack does where it touches.
+    pub(crate) hit_function: Handler<AttackRoutine>,
     /// Where the move's stream goes on.
     pub(crate) stream: u32,
     /// The frames the move has run for.
@@ -219,7 +220,7 @@ impl Fighter {
         set(0x34, &[self.strength, self.held_kick]);
         set(0x36, &[self.scroll_request as u8, self.facing.0]);
         for (at, long) in [
-            (0x28, self.hit_function),
+            (0x28, self.hit_function.address()),
             (0x2c, self.stream),
             (0x38, structure(self.player)),
             (0x3c, structure(self.opponent)),
@@ -245,7 +246,7 @@ impl Fighter {
         [self.y_step, self.x_step] = [0x14, 0x15].map(|i| header[i] as i8);
         self.take_body(header[0x16..].first_chunk().expect("a body's bytes"));
         self.pose_x = header[0x26] as i8;
-        self.hit_function = long(0x28);
+        self.hit_function = Handler::of(long(0x28));
         self.stream = long(0x2c);
     }
 
@@ -284,7 +285,7 @@ impl Fighter {
         );
         self.flags = FrameFlags(byte(at::FLAGS));
         self.pose_x = byte(at::POSE_X) as i8;
-        self.hit_function = long(at::HIT_FUNCTION);
+        self.hit_function = Handler::of(long(at::HIT_FUNCTION));
     }
 
     pub(crate) fn is_busy(&self) -> bool {

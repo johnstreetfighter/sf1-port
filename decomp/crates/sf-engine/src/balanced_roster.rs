@@ -14,6 +14,7 @@
 //! never touched: only boxes, steps, durations, flags and damage.
 
 use crate::fighters::values::FrameFlags;
+use crate::routines::AttackRoutine;
 
 /// A box in a frame record's order: `[dy, hh, dx, hw]` (signed bytes,
 /// facing right; the engine flips `dx` for a fighter facing left).
@@ -194,19 +195,19 @@ pub fn frame_patch(frame: u32) -> Option<&'static FramePatch> {
     FRAME_PATCHES.iter().find(|p| p.frame == frame)
 }
 
-/// What an attack of the CPU's takes: the attack by its hit function in the
-/// ROM, and the health for a hit in the inner box and for any other.
+/// What an attack of the CPU's takes: the attack by its routine, and the
+/// health for a hit in the inner box and for any other.
 struct CpuDamage {
-    function: u32,
+    routine: AttackRoutine,
     #[allow(dead_code)] // For the reader.
     name: &'static str,
     inner: u8,
     outer: u8,
 }
 
-const fn hit(function: u32, name: &'static str, inner: u8, outer: u8) -> CpuDamage {
+const fn hit(routine: AttackRoutine, name: &'static str, inner: u8, outer: u8) -> CpuDamage {
     CpuDamage {
-        function,
+        routine,
         name,
         inner,
         outer,
@@ -218,55 +219,58 @@ const fn hit(function: u32, name: &'static str, inner: u8, outer: u8) -> CpuDama
 /// two to three times that, so each is brought into its band. The ROM's
 /// own two numbers are beside each.
 #[rustfmt::skip]
-const CPU_DAMAGE: &[CpuDamage] = &[
-    // Lights: 3-5.
-    hit(0x466b8, "Retsu's jab", 4, 3), // 6, 4
-    hit(0x4692e, "Mike's jab", 5, 4), // 8, 6
-    hit(0x46ae6, "Joe's jab", 4, 3), // 4, 2
-    hit(0x46c9e, "Joe's low kick", 4, 3), // 6, 4
-    hit(0x46e56, "Lee's palm", 4, 3), // 6, 4
-    hit(0x47234, "Gen's jab", 4, 3), // 8, 6
-    hit(0x475a4, "Birdie's jab", 5, 4), // 6, 4
-    hit(0x47ba8, "Eagle's jab", 5, 4), // 12, 10
-    hit(0x47c16, "Adon's jab", 4, 3), // 10, 8
-    hit(0x47e3c, "Adon's low kick", 5, 4), // 14, 12
-    hit(0x47eaa, "Sagat's jab", 5, 4), // 10, 8
-    hit(0x47f86, "Sagat's low kick", 6, 5), // 12, 10
-    // Mediums: 6-8.
-    hit(0x46500, "Geki's crouching claw", 6, 5), // 6, 4
-    hit(0x4656e, "Geki's front kick", 6, 5), // 4, 3
-    hit(0x46794, "Retsu's high/mid kick", 8, 7), // 12, 10
-    hit(0x46b54, "Joe's straight", 7, 6), // 10, 8
-    hit(0x46bc2, "Joe's body punch", 7, 6), // 10, 8
-    hit(0x46ec4, "Lee's straight", 7, 6), // 10, 8
-    hit(0x46fa0, "Lee's side kick", 7, 6), // 10, 8
-    hit(0x472a2, "Gen's straight", 7, 6), // 10, 8
-    hit(0x4737e, "Gen's front kick", 7, 6), // 10, 8
-    hit(0x47612, "Birdie's hook", 8, 7), // 10, 8
-    hit(0x476ee, "Birdie's low kick", 7, 6), // 10, 8
-    hit(0x479f0, "Eagle's low thrust", 7, 6), // 12, 10
-    // Heavies: 8-11.
-    hit(0x46492, "Geki's claw", 9, 7), // 10, 6
-    hit(0x465dc, "Geki's dive claw", 9, 7), // 10, 6
-    hit(0x4664a, "Retsu's palm", 9, 8), // 12, 8
-    hit(0x468de, "Retsu's sweep", 9, 8), // 10, 8
-    hit(0x4699c, "Mike's ducking punch", 10, 9), // 18, 16
-    hit(0x46a78, "Mike's straight", 11, 9), // 18, 16
-    hit(0x46d0c, "Joe's high kick", 9, 8), // 10, 8
-    hit(0x4700e, "Lee's high kick", 9, 8), // 12, 10
-    hit(0x471c6, "Lee's sweep", 9, 8), // 12, 10
-    hit(0x47536, "Gen's sweep", 9, 8), // 14, 12
-    hit(0x47680, "Birdie's hammer", 10, 8), // 12, 10
-    hit(0x47914, "Eagle's sticks", 9, 8), // 14, 12
-    hit(0x47c84, "Adon's body punch", 9, 8), // 14, 12
-    hit(0x47f18, "Sagat's step punch", 10, 8), // 14, 12
-    hit(0x47ff4, "Sagat's high kick", 10, 8), // 14, 12
-];
+const CPU_DAMAGE: &[CpuDamage] = {
+    use AttackRoutine::*;
+    &[
+        // Lights: 3-5.
+        hit(Retsu2, "Retsu's jab", 4, 3), // 6, 4
+        hit(Mike1, "Mike's jab", 5, 4), // 8, 6
+        hit(Joe1, "Joe's jab", 4, 3), // 4, 2
+        hit(Joe5, "Joe's low kick", 4, 3), // 6, 4
+        hit(Lee1, "Lee's palm", 4, 3), // 6, 4
+        hit(Gen1, "Gen's jab", 4, 3), // 8, 6
+        hit(Birdie1, "Birdie's jab", 5, 4), // 6, 4
+        hit(Eagle7, "Eagle's jab", 5, 4), // 12, 10
+        hit(Adon1, "Adon's jab", 4, 3), // 10, 8
+        hit(Adon6, "Adon's low kick", 5, 4), // 14, 12
+        hit(Sagat1, "Sagat's jab", 5, 4), // 10, 8
+        hit(Sagat3, "Sagat's low kick", 6, 5), // 12, 10
+        // Mediums: 6-8.
+        hit(Geki2, "Geki's crouching claw", 6, 5), // 6, 4
+        hit(Geki3, "Geki's front kick", 6, 5), // 4, 3
+        hit(Retsu4, "Retsu's high/mid kick", 8, 7), // 12, 10
+        hit(Joe2, "Joe's straight", 7, 6), // 10, 8
+        hit(Joe3, "Joe's body punch", 7, 6), // 10, 8
+        hit(Lee2, "Lee's straight", 7, 6), // 10, 8
+        hit(Lee4, "Lee's side kick", 7, 6), // 10, 8
+        hit(Gen2, "Gen's straight", 7, 6), // 10, 8
+        hit(Gen4, "Gen's front kick", 7, 6), // 10, 8
+        hit(Birdie2, "Birdie's hook", 8, 7), // 10, 8
+        hit(Birdie4, "Birdie's low kick", 7, 6), // 10, 8
+        hit(Eagle3, "Eagle's low thrust", 7, 6), // 12, 10
+        // Heavies: 8-11.
+        hit(Geki1, "Geki's claw", 9, 7), // 10, 6
+        hit(Geki4, "Geki's dive claw", 9, 7), // 10, 6
+        hit(Retsu1, "Retsu's palm", 9, 8), // 12, 8
+        hit(Retsu7, "Retsu's sweep", 9, 8), // 10, 8
+        hit(Mike2, "Mike's ducking punch", 10, 9), // 18, 16
+        hit(Mike4, "Mike's straight", 11, 9), // 18, 16
+        hit(Joe6, "Joe's high kick", 9, 8), // 10, 8
+        hit(Lee5, "Lee's high kick", 9, 8), // 12, 10
+        hit(Lee9, "Lee's sweep", 9, 8), // 12, 10
+        hit(Gen8, "Gen's sweep", 9, 8), // 14, 12
+        hit(Birdie3, "Birdie's hammer", 10, 8), // 12, 10
+        hit(Eagle1, "Eagle's sticks", 9, 8), // 14, 12
+        hit(Adon2, "Adon's body punch", 9, 8), // 14, 12
+        hit(Sagat2, "Sagat's step punch", 10, 8), // 14, 12
+        hit(Sagat4, "Sagat's high kick", 10, 8), // 14, 12
+    ]
+};
 
 /// Balanced damage of the attack with this hit function, in the inner box
 /// and out of it; `None` keeps the ROM's value under the specials' cap.
-pub fn cpu_damage(function: u32) -> Option<(u8, u8)> {
-    let hit = CPU_DAMAGE.iter().find(|hit| hit.function == function)?;
+pub(crate) fn cpu_damage(routine: AttackRoutine) -> Option<(u8, u8)> {
+    let hit = CPU_DAMAGE.iter().find(|hit| hit.routine == routine)?;
     Some((hit.inner, hit.outer))
 }
 
@@ -297,6 +301,7 @@ pub fn shoto_entry_damage(entry: u32) -> Option<u8> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::routines::Routine;
 
     #[test]
     fn each_frame_is_patched_once_and_says_why() {
@@ -317,10 +322,10 @@ mod tests {
 
     #[test]
     fn the_damage_tables_sit_in_the_researchs_bands() {
-        for f in 0x46400..0x48100u32 {
+        for &f in AttackRoutine::ALL {
             if let Some((crit, other)) = cpu_damage(f) {
-                assert!(other <= crit, "{f:#x}");
-                assert!((3..=11).contains(&other) && (4..=11).contains(&crit), "{f:#x}");
+                assert!(other <= crit, "{f:?}");
+                assert!((3..=11).contains(&other) && (4..=11).contains(&crit), "{f:?}");
             }
         }
         for e in [0x45b6e, 0x45b76, 0x45de0, 0x462e0, 0x462e8, 0x45eca] {

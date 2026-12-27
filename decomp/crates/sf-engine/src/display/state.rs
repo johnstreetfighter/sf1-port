@@ -3,6 +3,7 @@
 
 use super::effects::MEETS_PROJECTILES;
 use crate::canonical::{canonical_enum, canonical_struct};
+use crate::routines::{EffectRoutine, Handler, MeetingRoutine};
 #[cfg(any(test, feature = "projection"))]
 use crate::fighter::OBJ_BASE;
 use crate::fighters::player::PlayerId;
@@ -67,11 +68,10 @@ pub(crate) struct Effect {
     pub(crate) sound: u8,
     /// The next entry of its stream.
     pub(crate) stream: u32,
-    /// What handles a collision with each of the three: the template names
-    /// the original's routine by its address.
-    pub(crate) on_target: u32,
-    pub(crate) on_attack: u32,
-    pub(crate) on_projectile: u32,
+    /// What handles a collision with each of the three.
+    pub(crate) on_target: Handler<EffectRoutine>,
+    pub(crate) on_attack: Handler<EffectRoutine>,
+    pub(crate) on_projectile: Handler<MeetingRoutine>,
     /// The player it belongs to, and the one it is aimed at. An effect that
     /// hits nothing leaves the ones its slot had; none before the first
     /// that does.
@@ -103,9 +103,9 @@ impl Effect {
             collides: bytes[0xe],
             sound: bytes[0xf],
             stream: long(0x10),
-            on_target: long(0x14),
-            on_attack: long(0x18),
-            on_projectile: long(0x1c),
+            on_target: Handler::of(long(0x14)),
+            on_attack: Handler::of(long(0x18)),
+            on_projectile: Handler::of(long(0x1c)),
             owner: PlayerId::of_structure(long(0x20)),
             target: PlayerId::of_structure(long(0x24)),
             loops: bytes[0x28],
@@ -140,9 +140,9 @@ impl Effect {
         set(0x28, &[self.loops]);
         for (at, long) in [
             (0x10, self.stream),
-            (0x14, self.on_target),
-            (0x18, self.on_attack),
-            (0x1c, self.on_projectile),
+            (0x14, self.on_target.address()),
+            (0x18, self.on_attack.address()),
+            (0x1c, self.on_projectile.address()),
             (0x20, structure(self.owner)),
             (0x24, structure(self.target)),
             (0x2a, self.loop_start),

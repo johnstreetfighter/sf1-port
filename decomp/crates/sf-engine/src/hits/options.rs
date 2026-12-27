@@ -6,6 +6,7 @@ use super::attacks::{Height, SHORYUKEN_HIT, TATSUMAKI_HIT};
 use super::damage::entry;
 use super::projectiles::{HADOKEN_HIT, TIGER_SHOT_HIT};
 use crate::balanced_roster;
+use crate::routines::AttackRoutine;
 use crate::display::effects::HITS_TARGET;
 use crate::fighter::Bus;
 use crate::fighters::player::PlayerId;
@@ -122,12 +123,12 @@ impl Bus<'_> {
     }
 
     /// The health an attack of the CPU's takes.
-    pub(super) fn cpu_damage(&self, function: u32, entry: u32, inner: bool) -> u8 {
+    pub(super) fn cpu_damage(&self, routine: AttackRoutine, entry: u32, inner: bool) -> u8 {
         let original = self.rb(entry + entry::DAMAGE);
         if !self.fixes.balanced_roster {
             return original;
         }
-        match balanced_roster::cpu_damage(function) {
+        match balanced_roster::cpu_damage(routine) {
             Some((damage, _)) if inner => damage,
             Some((_, damage)) => damage,
             None => original.min(balanced_roster::CPU_DAMAGE_CAP),

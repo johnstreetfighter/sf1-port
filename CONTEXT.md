@@ -261,6 +261,10 @@ _Avoid_: fight launcher, entry point, warp
 A fight begun on the lifted engine from who plays, the country, the settings and the random state, with no coin, Start or select pressed for it: `PowerOnMachine::start_fight` (ADR-0039). Its first fight frame is the coin-and-Start path's in the read model and in the state the fight plays from.
 _Avoid_: warp, skip to fight, cabinet driver (that one presses the coins and Start)
 
+**Named behaviour**:
+A routine of the original that the ROM's records call by its code address, known to the lifted engine by a name: a frame's attack routine (`AttackRoutine`), what an effect does where it touches (`EffectRoutine`, `MeetingRoutine`). The address becomes the name where the record is read, in the one mapping that has the addresses, and the engine dispatches on the name (ADR-0040).
+_Avoid_: hit function address, handler address
+
 **Screen**:
 One front-end state machine that takes menu inputs and yields a frame and a transition, with no window or I/O of its own.
 _Avoid_: page, view, menu (as a type)

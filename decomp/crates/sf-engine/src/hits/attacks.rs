@@ -7,6 +7,7 @@ use super::GUARD_SOUND;
 use crate::fighter::Bus;
 use crate::fighters::state::FighterSlot;
 use crate::fighters::values::{Action, FrameFlags, Move};
+use crate::routines::AttackRoutine;
 
 /// The Shoryuken's and the Tatsumaki's damage entries, and how much further
 /// on the guarded Tatsumaki's is in each country.
@@ -75,10 +76,9 @@ enum Spark {
     ByMove(u32, u32),
 }
 
-/// The attack of the hit function at `function`: its spark, its damage
-/// entries, its guard. Of two in a row alike the first is Ryu's and the
-/// second Ken's.
-fn attack(function: u32) -> Option<Attack> {
+/// What a hit function does: its spark, its damage entries, its guard. Of
+/// two in a row alike the first is Ryu's and the second Ken's.
+fn attack(routine: AttackRoutine) -> Attack {
     use Height::{High, Jumping, Low};
     use Spark::{ByMove, ByStrength, Same};
     let normal = |spark, height, entries, by_strength, recoil| {
@@ -100,134 +100,134 @@ fn attack(function: u32) -> Option<Attack> {
         entries,
         guard,
     };
-    Some(match function {
+    use AttackRoutine::*;
+    match routine {
         // A light punch.
-        0x45af0 => high(Same(0x184fc), 0x45b6e),
-        0x45afa => high(Same(0x1875c), 0x45b6e),
+        RyuLightPunch => high(Same(0x184fc), 0x45b6e),
+        KenLightPunch => high(Same(0x1875c), 0x45b6e),
         // Move 0xe, a punch no button picks.
-        0x45b7e => high(Same(0x1851c), 0x45bfc),
-        0x45b88 => high(Same(0x1877c), 0x45bfc),
+        RyuPunchNoButtonPicks => high(Same(0x1851c), 0x45bfc),
+        KenPunchNoButtonPicks => high(Same(0x1877c), 0x45bfc),
         // A medium punch.
-        0x45c0c => high(Same(0x1853c), 0x45c88),
-        0x45c16 => high(Same(0x1879c), 0x45c88),
+        RyuMediumPunch => high(Same(0x1853c), 0x45c88),
+        KenMediumPunch => high(Same(0x1879c), 0x45c88),
         // A heavy punch.
-        0x45c98 => high(Same(0x1853c), 0x45d16),
-        0x45ca2 => high(Same(0x1879c), 0x45d16),
+        RyuHeavyPunch => high(Same(0x1853c), 0x45d16),
+        KenHeavyPunch => high(Same(0x1879c), 0x45d16),
         // The crouching punches.
-        0x45d26 => low_by_strength(ByStrength(0x1855c, 0x1857c), 0x45de0),
-        0x45d44 => low_by_strength(ByStrength(0x187bc, 0x187dc), 0x45de0),
+        RyuCrouchingPunch => low_by_strength(ByStrength(0x1855c, 0x1857c), 0x45de0),
+        KenCrouchingPunch => low_by_strength(ByStrength(0x187bc, 0x187dc), 0x45de0),
         // The punches in a jump.
-        0x45e10 => jumping(ByMove(0x1859c, 0x185bc), 0x45eca),
-        0x45e2e => jumping(ByMove(0x187fc, 0x1881c), 0x45eca),
+        RyuJumpPunch => jumping(ByMove(0x1859c, 0x185bc), 0x45eca),
+        KenJumpPunch => jumping(ByMove(0x187fc, 0x1881c), 0x45eca),
         // The Shoryuken.
-        0x45efa => Attack::Shoryuken { spark: 0x1853c },
-        0x45f04 => Attack::Shoryuken { spark: 0x1879c },
+        RyuShoryuken => Attack::Shoryuken { spark: 0x1853c },
+        KenShoryuken => Attack::Shoryuken { spark: 0x1879c },
         // The Tatsumaki.
-        0x45f5a => Attack::Tatsumaki { spark: 0x186bc },
-        0x45f64 => Attack::Tatsumaki { spark: 0x1891c },
+        RyuTatsumaki => Attack::Tatsumaki { spark: 0x186bc },
+        KenTatsumaki => Attack::Tatsumaki { spark: 0x1891c },
         // A light kick.
-        0x4602a => high(Same(0x185bc), 0x460a8),
-        0x46034 => high(Same(0x1881c), 0x460a8),
+        RyuLightKick => high(Same(0x185bc), 0x460a8),
+        KenLightKick => high(Same(0x1881c), 0x460a8),
         // A medium kick.
-        0x460b8 => recoiling(Same(0x185dc), 0x46154, 0xf4a),
-        0x460d8 => recoiling(Same(0x1883c), 0x46154, 0x3028),
+        RyuMediumKick => recoiling(Same(0x185dc), 0x46154, 0xf4a),
+        KenMediumKick => recoiling(Same(0x1883c), 0x46154, 0x3028),
         // A heavy kick's two frames, Ryu's and then Ken's.
-        0x46164 => recoiling(Same(0x1861c), 0x46240, 0x10b4),
-        0x46184 => recoiling(Same(0x185fc), 0x46240, 0x1094),
-        0x461a4 => recoiling(Same(0x1887c), 0x46240, 0x3192),
-        0x461c4 => recoiling(Same(0x1885c), 0x46240, 0x3172),
+        RyuHeavyKick => recoiling(Same(0x1861c), 0x46240, 0x10b4),
+        RyuHeavyKickLater => recoiling(Same(0x185fc), 0x46240, 0x1094),
+        KenHeavyKick => recoiling(Same(0x1887c), 0x46240, 0x3192),
+        KenHeavyKickLater => recoiling(Same(0x1885c), 0x46240, 0x3172),
         // The light and medium crouching kicks.
-        0x46250 => low_by_strength(Same(0x1863c), 0x462e0),
-        0x4625a => low_by_strength(Same(0x1889c), 0x462e0),
+        RyuCrouchingKick => low_by_strength(Same(0x1863c), 0x462e0),
+        KenCrouchingKick => low_by_strength(Same(0x1889c), 0x462e0),
         // The sweep.
-        0x46300 => low(Same(0x1865c), 0x4637e),
-        0x4630a => low(Same(0x188bc), 0x4637e),
+        RyuSweep => low(Same(0x1865c), 0x4637e),
+        KenSweep => low(Same(0x188bc), 0x4637e),
         // The kicks in a jump.
-        0x4638e => jumping(Same(0x1867c), 0x46462),
-        0x46398 => jumping(Same(0x188dc), 0x46462),
-        0x463ae => jumping(Same(0x1869c), 0x46462),
-        0x463b8 => jumping(Same(0x188fc), 0x46462),
-        0x463ce => jumping(Same(0x186bc), 0x46462),
-        0x463d8 => jumping(Same(0x1891c), 0x46462),
+        RyuJumpKickUp => jumping(Same(0x1867c), 0x46462),
+        KenJumpKickUp => jumping(Same(0x188dc), 0x46462),
+        RyuJumpKickUpLater => jumping(Same(0x1869c), 0x46462),
+        KenJumpKickUpLater => jumping(Same(0x188fc), 0x46462),
+        RyuJumpKickAcross => jumping(Same(0x186bc), 0x46462),
+        KenJumpKickAcross => jumping(Same(0x1891c), 0x46462),
         // Geki's.
-        0x46492 => cpu(0x18984, 0x464f0, Some(High)),
-        0x46500 => cpu(0x18984, 0x4655e, Some(Low)),
-        0x4656e => cpu(0x18984, 0x465cc, Some(High)),
-        0x465dc => cpu(0x18b04, 0x4663a, Some(High)),
+        Geki1 => cpu(0x18984, 0x464f0, Some(High)),
+        Geki2 => cpu(0x18984, 0x4655e, Some(Low)),
+        Geki3 => cpu(0x18984, 0x465cc, Some(High)),
+        Geki4 => cpu(0x18b04, 0x4663a, Some(High)),
         // Retsu's.
-        0x4664a => cpu(0x18984, 0x466a8, Some(High)),
-        0x466b8 => cpu(0x18964, 0x46716, Some(High)),
-        0x46726 => cpu(0x18a24, 0x46784, Some(High)),
-        0x46794 => cpu(0x18a44, 0x467f2, Some(High)),
-        0x46802 => cpu(0x18ac4, 0x46860, Some(High)),
-        0x46870 => cpu(0x18b04, 0x468ce, Some(High)),
-        0x468de => cpu(0x18aa4, 0x4691e, None),
+        Retsu1 => cpu(0x18984, 0x466a8, Some(High)),
+        Retsu2 => cpu(0x18964, 0x46716, Some(High)),
+        Retsu3 => cpu(0x18a24, 0x46784, Some(High)),
+        Retsu4 => cpu(0x18a44, 0x467f2, Some(High)),
+        Retsu5 => cpu(0x18ac4, 0x46860, Some(High)),
+        Retsu6 => cpu(0x18b04, 0x468ce, Some(High)),
+        Retsu7 => cpu(0x18aa4, 0x4691e, None),
         // Mike's.
-        0x4692e => cpu(0x18964, 0x4698c, Some(High)),
-        0x4699c => cpu(0x18984, 0x469fa, Some(Low)),
-        0x46a0a => cpu(0x18984, 0x46a68, Some(High)),
-        0x46a78 => cpu(0x18984, 0x46ad6, Some(High)),
+        Mike1 => cpu(0x18964, 0x4698c, Some(High)),
+        Mike2 => cpu(0x18984, 0x469fa, Some(Low)),
+        Mike3 => cpu(0x18984, 0x46a68, Some(High)),
+        Mike4 => cpu(0x18984, 0x46ad6, Some(High)),
         // Joe's.
-        0x46ae6 => cpu(0x18984, 0x46b44, Some(High)),
-        0x46b54 => cpu(0x18984, 0x46bb2, Some(High)),
-        0x46bc2 => cpu(0x18984, 0x46c20, Some(Low)),
-        0x46c30 => cpu(0x18984, 0x46c8e, Some(High)),
-        0x46c9e => cpu(0x18a24, 0x46cfc, Some(Low)),
-        0x46d0c => cpu(0x18a44, 0x46d6a, Some(High)),
-        0x46d7a => cpu(0x18ac4, 0x46dd8, Some(High)),
-        0x46de8 => cpu(0x18b04, 0x46e46, Some(High)),
+        Joe1 => cpu(0x18984, 0x46b44, Some(High)),
+        Joe2 => cpu(0x18984, 0x46bb2, Some(High)),
+        Joe3 => cpu(0x18984, 0x46c20, Some(Low)),
+        Joe4 => cpu(0x18984, 0x46c8e, Some(High)),
+        Joe5 => cpu(0x18a24, 0x46cfc, Some(Low)),
+        Joe6 => cpu(0x18a44, 0x46d6a, Some(High)),
+        Joe7 => cpu(0x18ac4, 0x46dd8, Some(High)),
+        Joe8 => cpu(0x18b04, 0x46e46, Some(High)),
         // Lee's.
-        0x46e56 => cpu(0x18944, 0x46eb4, Some(High)),
-        0x46ec4 => cpu(0x18984, 0x46f22, Some(High)),
-        0x46f32 => cpu(0x18984, 0x46f90, Some(High)),
-        0x46fa0 => cpu(0x18a24, 0x46ffe, Some(High)),
-        0x4700e => cpu(0x18a44, 0x4706c, Some(High)),
-        0x4707c => cpu(0x18ac4, 0x470da, Some(High)),
-        0x470ea => cpu(0x18b04, 0x47148, Some(High)),
-        0x47158 => cpu(0x18b04, 0x471b6, Some(High)),
-        0x471c6 => cpu(0x18aa4, 0x47224, Some(Low)),
+        Lee1 => cpu(0x18944, 0x46eb4, Some(High)),
+        Lee2 => cpu(0x18984, 0x46f22, Some(High)),
+        Lee3 => cpu(0x18984, 0x46f90, Some(High)),
+        Lee4 => cpu(0x18a24, 0x46ffe, Some(High)),
+        Lee5 => cpu(0x18a44, 0x4706c, Some(High)),
+        Lee6 => cpu(0x18ac4, 0x470da, Some(High)),
+        Lee7 => cpu(0x18b04, 0x47148, Some(High)),
+        Lee8 => cpu(0x18b04, 0x471b6, Some(High)),
+        Lee9 => cpu(0x18aa4, 0x47224, Some(Low)),
         // Gen's.
-        0x47234 => cpu(0x18984, 0x47292, Some(High)),
-        0x472a2 => cpu(0x18984, 0x47300, Some(High)),
-        0x47310 => cpu(0x189a4, 0x4736e, Some(Low)),
-        0x4737e => cpu(0x18984, 0x473dc, Some(High)),
-        0x473ec => cpu(0x18ac4, 0x4744a, Some(High)),
-        0x4745a => cpu(0x18b04, 0x474b8, Some(High)),
-        0x474c8 => cpu(0x18b04, 0x47526, Some(High)),
-        0x47536 => cpu(0x18aa4, 0x47594, Some(Low)),
+        Gen1 => cpu(0x18984, 0x47292, Some(High)),
+        Gen2 => cpu(0x18984, 0x47300, Some(High)),
+        Gen3 => cpu(0x189a4, 0x4736e, Some(Low)),
+        Gen4 => cpu(0x18984, 0x473dc, Some(High)),
+        Gen5 => cpu(0x18ac4, 0x4744a, Some(High)),
+        Gen6 => cpu(0x18b04, 0x474b8, Some(High)),
+        Gen7 => cpu(0x18b04, 0x47526, Some(High)),
+        Gen8 => cpu(0x18aa4, 0x47594, Some(Low)),
         // Birdie's.
-        0x475a4 => cpu(0x18964, 0x47602, Some(High)),
-        0x47612 => cpu(0x18984, 0x47670, Some(High)),
-        0x47680 => cpu(0x18984, 0x476de, Some(Low)),
-        0x476ee => cpu(0x18964, 0x4774c, Some(Low)),
-        0x4775c => cpu(0x18984, 0x477ba, Some(High)),
-        0x477ca => cpu(0x18a04, 0x47828, Some(High)),
-        0x47838 => cpu(0x18a04, 0x47896, Some(High)),
-        0x478a6 => cpu(0x18ac4, 0x47904, Some(High)),
+        Birdie1 => cpu(0x18964, 0x47602, Some(High)),
+        Birdie2 => cpu(0x18984, 0x47670, Some(High)),
+        Birdie3 => cpu(0x18984, 0x476de, Some(Low)),
+        Birdie4 => cpu(0x18964, 0x4774c, Some(Low)),
+        Birdie5 => cpu(0x18984, 0x477ba, Some(High)),
+        Birdie6 => cpu(0x18a04, 0x47828, Some(High)),
+        Birdie7 => cpu(0x18a04, 0x47896, Some(High)),
+        Birdie8 => cpu(0x18ac4, 0x47904, Some(High)),
         // Eagle's.
-        0x47914 => cpu(0x18984, 0x47972, Some(High)),
-        0x47982 => cpu(0x18984, 0x479e0, Some(High)),
-        0x479f0 => cpu(0x18964, 0x47a4e, Some(Low)),
-        0x47a5e => cpu(0x18984, 0x47abc, Some(High)),
-        0x47acc => cpu(0x18ac4, 0x47b2a, Some(High)),
-        0x47b3a => cpu(0x18a04, 0x47b98, Some(High)),
-        0x47ba8 => cpu(0x189c4, 0x47c06, Some(Low)),
+        Eagle1 => cpu(0x18984, 0x47972, Some(High)),
+        Eagle2 => cpu(0x18984, 0x479e0, Some(High)),
+        Eagle3 => cpu(0x18964, 0x47a4e, Some(Low)),
+        Eagle4 => cpu(0x18984, 0x47abc, Some(High)),
+        Eagle5 => cpu(0x18ac4, 0x47b2a, Some(High)),
+        Eagle6 => cpu(0x18a04, 0x47b98, Some(High)),
+        Eagle7 => cpu(0x189c4, 0x47c06, Some(Low)),
         // Adon's.
-        0x47c16 => cpu(0x18984, 0x47c74, Some(High)),
-        0x47c84 => cpu(0x18964, 0x47ce2, Some(Low)),
-        0x47cf2 => cpu(0x18984, 0x47d50, Some(High)),
-        0x47d60 => cpu(0x18964, 0x47dbe, Some(High)),
-        0x47dce => cpu(0x18ac4, 0x47e2c, Some(High)),
-        0x47e3c => cpu(0x189c4, 0x47e9a, Some(Low)),
+        Adon1 => cpu(0x18984, 0x47c74, Some(High)),
+        Adon2 => cpu(0x18964, 0x47ce2, Some(Low)),
+        Adon3 => cpu(0x18984, 0x47d50, Some(High)),
+        Adon4 => cpu(0x18964, 0x47dbe, Some(High)),
+        Adon5 => cpu(0x18ac4, 0x47e2c, Some(High)),
+        Adon6 => cpu(0x189c4, 0x47e9a, Some(Low)),
         // Sagat's.
-        0x47eaa => cpu(0x18984, 0x47f08, Some(High)),
-        0x47f18 => cpu(0x18984, 0x47f76, Some(High)),
-        0x47f86 => cpu(0x18964, 0x47fe4, Some(Low)),
-        0x47ff4 => cpu(0x18984, 0x48052, Some(High)),
-        0x48062 => cpu(0x18ac4, 0x480c0, Some(High)),
-        0x480d0 => cpu(0x18a04, 0x4812e, Some(High)),
-        _ => return None,
-    })
+        Sagat1 => cpu(0x18984, 0x47f08, Some(High)),
+        Sagat2 => cpu(0x18984, 0x47f76, Some(High)),
+        Sagat3 => cpu(0x18964, 0x47fe4, Some(Low)),
+        Sagat4 => cpu(0x18984, 0x48052, Some(High)),
+        Sagat5 => cpu(0x18ac4, 0x480c0, Some(High)),
+        Sagat6 => cpu(0x18a04, 0x4812e, Some(High)),
+    }
 }
 
 impl Bus<'_> {
@@ -255,22 +255,23 @@ impl Bus<'_> {
         } else {
             0
         };
-        let function = attacker.hit_function;
-        match attack(function) {
-            None => return self.note(function),
-            Some(Attack::Normal(attack)) => self.land_normal(me, other, attack, depth),
-            Some(Attack::Shoryuken { spark }) => self.land_shoryuken(me, other, spark),
-            Some(Attack::Tatsumaki { spark }) => self.land_tatsumaki(me, other, spark),
-            Some(Attack::Cpu {
+        let Some(routine) = self.routine(attacker.hit_function) else {
+            return;
+        };
+        match attack(routine) {
+            Attack::Normal(attack) => self.land_normal(me, other, attack, depth),
+            Attack::Shoryuken { spark } => self.land_shoryuken(me, other, spark),
+            Attack::Tatsumaki { spark } => self.land_tatsumaki(me, other, spark),
+            Attack::Cpu {
                 spark,
                 entries,
                 guard,
-            }) => {
+            } => {
                 if self.guards_against_cpu(me, other, guard) {
                     self.queue_sound(GUARD_SOUND);
                 } else {
                     let entry = entries + depth;
-                    let damage = self.cpu_damage(function, entry, depth == INNER_HIT);
+                    let damage = self.cpu_damage(routine, entry, depth == INNER_HIT);
                     self.land_cpu(me, other, spark, entry, damage);
                 }
             }

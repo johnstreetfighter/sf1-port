@@ -12,18 +12,7 @@ use crate::fighters::state::FighterSlot;
 use crate::fighters::values::{Action, FrameFlags};
 use crate::flow::numbers;
 use crate::flow::state::GameMode;
-
-/// The handlers, by address: Geki's shuriken against a fighter and against
-/// its attack (the smoke he leaves has it too); the Hadoken against each of
-/// the three; the Tiger Shot against a fighter; and two that only end the
-/// effect, the first of which no template names.
-const SHURIKEN_HITS: u32 = 0x43348;
-const SHURIKEN_STRUCK: u32 = 0x43396;
-const HADOKEN_HITS: u32 = 0x433ba;
-const HADOKEN_STRUCK: u32 = 0x43490;
-const PROJECTILES_MEET: u32 = 0x43476;
-const TIGER_SHOT_HITS: u32 = 0x43652;
-const ENDS: [u32; 2] = [0x4333a, 0x434d6];
+use crate::routines::{EffectRoutine, Handler, MeetingRoutine};
 
 /// The damage entries: the shuriken's; the Hadoken's, and how much further
 /// on the guarded one's is in each country; the Tiger Shot's, unguarded
@@ -50,10 +39,9 @@ const DEFLECTED_FALL: i8 = 4;
 const DEFLECTED_FRAMES: u8 = 99;
 const DEFLECTED_SOUND: u16 = 0x22;
 
-/// A stack of blocks of a breaking stage: its handler, the stream of
-/// what is left of it, and where its points are.
+/// A stack of blocks of a breaking stage, by its routine's order: the
+/// stream of what is left of it, and where its points are.
 struct Blocks {
-    handler: u32,
     broken: u32,
     points: u32,
     /// Whether the points go to the player's score. Only the second stack's
@@ -62,20 +50,19 @@ struct Blocks {
     pays: bool,
 }
 const BLOCKS: [Blocks; 5] = {
-    const fn stack(handler: u32, broken: u32, points: u32, pays: bool) -> Blocks {
+    const fn stack(broken: u32, points: u32, pays: bool) -> Blocks {
         Blocks {
-            handler,
             broken,
             points,
             pays,
         }
     }
     [
-        stack(0x434e4, 0x1943a, 0x43524, false),
-        stack(0x4352c, 0x19456, 0x43572, true),
-        stack(0x4357a, 0x19472, 0x435ba, false),
-        stack(0x435c2, 0x1948e, 0x43602, false),
-        stack(0x4360a, 0x194aa, 0x4364a, false),
+        stack(0x1943a, 0x43524, false),
+        stack(0x19456, 0x43572, true),
+        stack(0x19472, 0x435ba, false),
+        stack(0x1948e, 0x43602, false),
+        stack(0x194aa, 0x4364a, false),
     ]
 };
 /// The digits of the points a block is worth, the first of the eight.
@@ -137,9 +124,9 @@ impl Bus<'_> {
             .effect_box(self.effect(s))
             .overlaps_projectile(&self.effect_box(&self.object_as_effect(other)))
         {
-            match self.effect(s).on_projectile {
-                PROJECTILES_MEET => self.projectiles_meet(s, other),
-                handler => self.note(handler),
+            match self.routine(self.effect(s).on_projectile) {
+                Some(MeetingRoutine::HadokenMeets) => self.projectiles_meet(s, other),
+                None => {}
             }
         }
     }
@@ -171,18 +158,23 @@ impl Bus<'_> {
     }
 
     /// ROM: maincpu 0x434d6..0x434e4 (pass 2)
-    fn effect_hits(&mut self, s: usize, handler: u32) {
-        match handler {
-            SHURIKEN_HITS => self.shuriken_hits(s),
-            SHURIKEN_STRUCK => self.shuriken_struck(s),
-            HADOKEN_HITS => self.hadoken_hits(s),
-            HADOKEN_STRUCK => self.hadoken_struck(s),
-            TIGER_SHOT_HITS => self.tiger_shot_hits(s),
-            handler if ENDS.contains(&handler) => self.end_effect(s),
-            handler => match BLOCKS.iter().find(|b| b.handler == handler) {
-                Some(blocks) => self.break_blocks(s, blocks),
-                None => self.note(handler),
-            },
+    fn effect_hits(&mut self, s: usize, handler: Handler<EffectRoutine>) {
+        use EffectRoutine::*;
+        let Some(routine) = self.routine(handler) else {
+            return;
+        };
+        match routine {
+            ShurikenHits => self.shuriken_hits(s),
+            ShurikenStruck => self.shuriken_struck(s),
+            HadokenHits => self.hadoken_hits(s),
+            HadokenStruck => self.hadoken_struck(s),
+            TigerShotHits => self.tiger_shot_hits(s),
+            Ends | EndsUnnamed => self.end_effect(s),
+            FirstBlocks => self.break_blocks(s, &BLOCKS[0]),
+            SecondBlocks => self.break_blocks(s, &BLOCKS[1]),
+            ThirdBlocks => self.break_blocks(s, &BLOCKS[2]),
+            FourthBlocks => self.break_blocks(s, &BLOCKS[3]),
+            FifthBlocks => self.break_blocks(s, &BLOCKS[4]),
         }
     }
 
