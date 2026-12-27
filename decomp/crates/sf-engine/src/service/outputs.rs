@@ -9,6 +9,8 @@ use crate::display::{gfx_off, gfx_on, request_palette};
 use crate::fighter::Bus;
 use crate::flow::layout::{BG_PALETTE, FG_PALETTE, TEXT_LAYER, TITLE_BG_COLOURS, TITLE_FG_COLOURS};
 use crate::inputs::outputs::{aux_control_off, aux_control_on, coin_control_off, coin_control_on};
+use crate::rom::Rom;
+use crate::routines::{Handler, OutputRoutine};
 
 /// Where the output test sleeps.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -111,22 +113,34 @@ fn all_off(bus: &mut Bus) {
     bus.ww(CHARACTER, bus.rw(CHARACTER) & !CHARACTER_FLIPS);
 }
 
+/// The entry of an output.
+fn entry_of(output: u8) -> u32 {
+    OUTPUTS + OUTPUT_SIZE * u32::from(output)
+}
+
+/// Each output's entry and the bytes it names in its routine's place, for
+/// the check at load ([`crate::known`]).
+pub(crate) fn routines(rom: Rom<'_>) -> impl Iterator<Item = (u32, u32)> + '_ {
+    (0..OUTPUT_COUNT).map(move |output| (entry_of(output), rom.long(entry_of(output))))
+}
+
 /// ROM: maincpu 0x491d0..0x4929c (pass 2)
 fn switch_on(bus: &mut Bus, output: u8) {
-    let entry = OUTPUTS + OUTPUT_SIZE * output as u32;
+    let entry = entry_of(output);
     let bits = bus.rw(entry + 4);
-    match bus.rl(entry) {
-        0x49284 => {
+    let Some(routine) = bus.routine(Handler::<OutputRoutine>::of(bus.rl(entry))) else {
+        return;
+    };
+    match routine {
+        OutputRoutine::FlipSprite => {
             let mut sprite = bus.game.sprite(FIRST_SPRITE);
             sprite.attribute |= bits;
             *bus.game.sprite_mut(FIRST_SPRITE) = sprite;
         }
-        0x49290 => bus.ww(CHARACTER, bus.rw(CHARACTER) | bits),
-        0x3b654 => coin_control_on(bus, bits),
-        0x3b664 => aux_control_on(bus, bits),
-        0x3b690 => gfx_off(bus, bits as u8),
-        0x3b644 => gfx_on(bus, bits as u8),
-        // The table is the original's, and has no others.
-        routine => unreachable!("an output at {routine:#x}"),
+        OutputRoutine::FlipCharacter => bus.ww(CHARACTER, bus.rw(CHARACTER) | bits),
+        OutputRoutine::CoinControlOn => coin_control_on(bus, bits),
+        OutputRoutine::AuxControlOn => aux_control_on(bus, bits),
+        OutputRoutine::GraphicsOff => gfx_off(bus, bits as u8),
+        OutputRoutine::GraphicsOn => gfx_on(bus, bits as u8),
     }
 }

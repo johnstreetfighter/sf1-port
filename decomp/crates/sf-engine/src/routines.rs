@@ -1,7 +1,8 @@
 //! The original's routines that the ROM's records name by address: what a
 //! frame does where its attack touches, what an effect does where it
-//! touches a fighter, an attack or another projectile, and what a move's
-//! stream and an effect's animation call. This module is the
+//! touches a fighter, an attack or another projectile, what a move's
+//! stream and an effect's animation call, and what the service mode's
+//! output test switches on. This module is the
 //! one place their addresses are: the rest of the engine has their names,
 //! and dispatches on them (ADR-0040).
 //!
@@ -316,6 +317,23 @@ routines! {
     }
 }
 
+routines! {
+    /// What an entry of the service mode's output test calls to switch its
+    /// output on.
+    enum OutputRoutine {
+        /// Layers of the graphics on.
+        GraphicsOn = 0x3b644,
+        /// Bits of the coin control, and of the other control port.
+        CoinControlOn = 0x3b654,
+        AuxControlOn = 0x3b664,
+        /// Layers of the graphics off.
+        GraphicsOff = 0x3b690,
+        /// The scene's sprite flipped, and a character of the heading.
+        FlipSprite = 0x49284,
+        FlipCharacter = 0x49290,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -337,6 +355,7 @@ mod tests {
         each_name_has_one_address::<MeetingRoutine>();
         each_name_has_one_address::<StreamRoutine>();
         each_name_has_one_address::<AnimationRoutine>();
+        each_name_has_one_address::<OutputRoutine>();
     }
 
     #[test]

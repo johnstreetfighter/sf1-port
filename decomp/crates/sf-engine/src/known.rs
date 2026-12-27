@@ -12,7 +12,8 @@
 //!   take, for every fighter;
 //! - every effect those make, the screens' (the planes, the breaking
 //!   stages, the name entry, the game over) and the projectiles', each
-//!   entry of its animation, and the animations of broken blocks.
+//!   entry of its animation, and the animations of broken blocks;
+//! - each output of the service mode's output test.
 //!
 //! A frame names its attack routine only where it can hit: the ROM's flags
 //! say so, or the balanced roster makes it. An effect names its routines
@@ -30,7 +31,8 @@ use crate::fighters::layout::{
 use crate::fighters::values::{FrameFlags, Move};
 use crate::rom::Rom;
 use crate::routines::{
-    AnimationRoutine, AttackRoutine, EffectRoutine, MeetingRoutine, Routine, StreamRoutine,
+    AnimationRoutine, AttackRoutine, EffectRoutine, MeetingRoutine, OutputRoutine, Routine,
+    StreamRoutine,
 };
 use std::collections::BTreeSet;
 
@@ -44,7 +46,8 @@ const UNUSED_HEADER: u32 = JOE_MOVES + Move::CROUCH.0 as u32 * MOVE_SIZE;
 /// A record of the ROM that calls bytes no routine has.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub struct UnknownCall {
-    /// The frame, header, stream entry or effect template.
+    /// The frame, header, stream entry, effect template or output test
+    /// entry.
     pub record: u32,
     /// The bytes it names in the routine's place.
     pub address: u32,
@@ -66,6 +69,7 @@ impl Known {
         self.unreached_of::<MeetingRoutine>(&mut names);
         self.unreached_of::<StreamRoutine>(&mut names);
         self.unreached_of::<AnimationRoutine>(&mut names);
+        self.unreached_of::<OutputRoutine>(&mut names);
         names
     }
 
@@ -139,6 +143,9 @@ impl<'a> Walk<'a> {
     }
 
     fn run(&mut self) {
+        for (entry, address) in crate::service::outputs::routines(self.rom) {
+            self.name::<OutputRoutine>(entry, address);
+        }
         let cpu_tables: BTreeSet<u32> = crate::opponent::move_tables(self.rom).into_iter().collect();
         let tables = [(RYU_MOVES, PLAYER_MOVE_COUNT), (KEN_MOVES, PLAYER_MOVE_COUNT)]
             .into_iter()

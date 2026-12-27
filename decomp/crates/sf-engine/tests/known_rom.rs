@@ -98,3 +98,13 @@ fn joes_crouch_is_walked_once_a_table_of_his_chooses_it() {
     // Its stream read out of line has a frame that can hit with no routine.
     assert_eq!(refused(&rom), [UnknownCall { record: 0xe38a, address: 0 }]);
 }
+
+#[test]
+fn an_output_of_no_routine_is_refused() {
+    let Some(mut rom) = rom() else { return };
+    // The output test's entries, 6 bytes each from 0x491ee: the routine
+    // that switches the output on, then its bits.
+    let entry = 0x491ee + 6 * 3;
+    rom[entry..entry + 4].copy_from_slice(&NO_ROUTINE.to_be_bytes());
+    assert_eq!(refused(&rom), [UnknownCall { record: entry as u32, address: NO_ROUTINE }]);
+}
