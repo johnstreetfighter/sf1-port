@@ -100,6 +100,9 @@ pub(crate) fn health_bars(bus: &mut Bus) {
 ///
 /// ROM: maincpu 0x3bed2..0x3bf22 (pass 2)
 pub(crate) fn round_markers(bus: &mut Bus, player: PlayerId) {
+    if !bus.on_the_hud(player) {
+        return;
+    }
     let first = bus.player(player).markers;
     for win in 0..bus.player(player).wins as u16 {
         for (cell, tile) in [(0, 0), (2, 1), (0x80, 0x10), (0x82, 0x11)] {

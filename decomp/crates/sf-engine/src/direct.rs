@@ -34,6 +34,32 @@ pub enum Seat {
     Given(Box<crate::fighter_data::FighterData>),
 }
 
+/// A side of the screen, where a fighter starts and whom he fights: the
+/// fighters on the other side.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Side {
+    Left,
+    Right,
+}
+
+/// Who drives a fighter: the person at his player's stick, or the CPU.
+/// The CPU can drive more than one; the CPU's own player has no stick.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Driver {
+    Person,
+    Cpu,
+}
+
+/// One of the three in a fight of more than two (ADR-0043): the fighter
+/// seated, his side, and who drives him. A fight's three are given in
+/// the order of the players, P1's, P2's, then the CPU's.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Entrant {
+    pub seat: Seat,
+    pub side: Side,
+    pub driver: Driver,
+}
+
 /// Who plays a directly started game.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Players {

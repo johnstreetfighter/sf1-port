@@ -153,7 +153,7 @@ pub fn fight_notes(before: &ReadModel, now: &ReadModel) -> Vec<String> {
     if now.place != before.place {
         notes.push(match now.place {
             Place::Fight => {
-                let [a, b] = now.players.map(|p| p.map_or("nobody".to_owned(), |p| name(p.who).to_owned()));
+                let [a, b, _] = now.players.map(|p| p.map_or("nobody".to_owned(), |p| name(p.who).to_owned()));
                 format!("round {} fights: {a} against {b}", now.round)
             }
             Place::Attract => "the attract".to_owned(),
@@ -171,7 +171,7 @@ pub fn fight_notes(before: &ReadModel, now: &ReadModel) -> Vec<String> {
     let wins = |r: &ReadModel| r.players.iter().flatten().map(|p| p.wins).sum::<u8>();
     if wins(now) > wins(before) {
         if let Some(winner) = now.round_winner {
-            let [a, b] = now.players.map(|p| p.map_or(String::new(), |p| format!("{} {}", name(p.who), p.wins)));
+            let [a, b, _] = now.players.map(|p| p.map_or(String::new(), |p| format!("{} {}", name(p.who), p.wins)));
             notes.push(format!("round {} won by {} ({a}, {b})", now.round, name(winner)));
         }
     }

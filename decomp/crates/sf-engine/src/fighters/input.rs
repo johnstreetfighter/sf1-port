@@ -53,6 +53,9 @@ impl Bus<'_> {
     /// A frame of the fight's inputs: each player's, or the player's and
     /// what the CPU decides.
     pub fn drive_fight_inputs(&mut self) {
+        if let Some(lineup) = self.game.lineup {
+            return self.drive_lineup(lineup);
+        }
         match self.game.play.mode {
             GameMode::P1VsCpu => {
                 self.input_handler(PlayerId::P1);

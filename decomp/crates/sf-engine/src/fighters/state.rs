@@ -25,17 +25,20 @@ const FIGHTER_SIZE: usize = CELLS * OBJECT_SIZE;
 
 /// Which of the two places in the object RAM a fighter is in. The board draws
 /// one over the other, and a frame can swap them, so a fighter is found
-/// through its player ([`Bus::player_entities`]).
+/// through its player ([`Bus::player_entities`]). A fight of more than two
+/// has a third, in an object the original never uses (ADR-0043).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FighterSlot {
     First,
     Second,
+    Third,
 }
 
-canonical_enum!(FighterSlot, "FighterSlot.v1"; First => 0, Second => 1);
+canonical_enum!(FighterSlot, "FighterSlot.v2"; First => 0, Second => 1, Third => 2);
 
 impl FighterSlot {
     pub const BOTH: [FighterSlot; 2] = [FighterSlot::First, FighterSlot::Second];
+    pub const ALL: [FighterSlot; 3] = [FighterSlot::First, FighterSlot::Second, FighterSlot::Third];
 
     /// The place's offset in the object RAM, by which the original names
     /// the fighter.
@@ -43,11 +46,12 @@ impl FighterSlot {
         match self {
             FighterSlot::First => 0x400,
             FighterSlot::Second => 0xa00,
+            FighterSlot::Third => 0x1000,
         }
     }
 
     pub fn of_offset(offset: u16) -> Option<Self> {
-        Self::BOTH.into_iter().find(|slot| slot.offset() == offset)
+        Self::ALL.into_iter().find(|slot| slot.offset() == offset)
     }
 
     #[cfg(any(test, feature = "projection"))]
@@ -351,17 +355,19 @@ pub(crate) struct LastHit {
 
 canonical_struct!(LastHit, "LastHit.v1", { code, mv, action });
 
-/// The two fighters, and what the fight keeps of both.
+/// The two fighters, and what the fight keeps of both; and a third, in a
+/// fight of more than two.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Fighters {
     pub(crate) first: Fighter,
     pub(crate) second: Fighter,
+    pub(crate) third: Option<Fighter>,
     /// The spins of Ryu's Tatsumaki and of Ken's.
     pub(crate) spins: [Spin; 2],
     pub(crate) last_hit: LastHit,
 }
 
-canonical_struct!(Fighters, "Fighters.v1", { first, second, spins, last_hit });
+canonical_struct!(Fighters, "Fighters.v2", { first, second, third, spins, last_hit });
 
 #[cfg(any(test, feature = "projection"))]
 const SPINS: u32 = 0xff8704;
@@ -377,6 +383,7 @@ impl Fighters {
         Fighters {
             first: fighter(FighterSlot::First),
             second: fighter(FighterSlot::Second),
+            third: None,
             spins: [0, 1].map(|k| Spin {
                 turns: image::byte(ram, SPINS + SPIN_SIZE * k),
                 frame: At::Rom(image::long(ram, SPINS + SPIN_SIZE * k + 2)),
@@ -416,19 +423,41 @@ impl Fighters {
     pub(crate) fn clear(&mut self) {
         self.first.clear();
         self.second.clear();
+        if let Some(third) = &mut self.third {
+            third.clear();
+        }
     }
 
     /// Their sprites, in the order of the objects.
     pub(crate) fn sprites(&self) -> impl Iterator<Item = Sprite> + '_ {
-        let both = [&self.first, &self.second];
-        both.into_iter().flat_map(|fighter| fighter.cells)
+        let all = [&self.first, &self.second].into_iter().chain(&self.third);
+        all.flat_map(|fighter| fighter.cells)
     }
 
-    /// The cell `k` of the two, the second's after the first's.
+    /// The cell `k` of the fighters, each one's after the one before.
     pub(crate) fn cell_mut(&mut self, k: usize) -> Option<&mut Sprite> {
-        match k.checked_sub(CELLS) {
-            None => self.first.cells.get_mut(k),
-            Some(k) => self.second.cells.get_mut(k),
+        let slot = *FighterSlot::ALL.get(k / CELLS)?;
+        let fighter = match slot {
+            FighterSlot::Third => self.third.as_mut()?,
+            slot => &mut self[slot],
+        };
+        fighter.cells.get_mut(k % CELLS)
+    }
+
+    /// Two of the fighters at once.
+    fn pair_mut(&mut self, a: FighterSlot, b: FighterSlot) -> (&mut Fighter, &mut Fighter) {
+        use FighterSlot::*;
+        let third = self.third.as_mut();
+        let (first, second) = (&mut self.first, &mut self.second);
+        let third = || third.expect("a third fighter");
+        match (a, b) {
+            (First, Second) => (first, second),
+            (Second, First) => (second, first),
+            (First, Third) => (first, third()),
+            (Third, First) => (third(), first),
+            (Second, Third) => (second, third()),
+            (Third, Second) => (third(), second),
+            _ => panic!("two fighters, not one"),
         }
     }
 }
@@ -440,6 +469,7 @@ impl Index<FighterSlot> for Fighters {
         match slot {
             FighterSlot::First => &self.first,
             FighterSlot::Second => &self.second,
+            FighterSlot::Third => self.third.as_ref().expect("a third fighter"),
         }
     }
 }
@@ -449,6 +479,7 @@ impl IndexMut<FighterSlot> for Fighters {
         match slot {
             FighterSlot::First => &mut self.first,
             FighterSlot::Second => &mut self.second,
+            FighterSlot::Third => self.third.as_mut().expect("a third fighter"),
         }
     }
 }
@@ -520,6 +551,13 @@ impl Bus<'_> {
         &mut self.game.fighters[slot]
     }
 
+    /// The places of the fighters in the fight: the two, and a third if
+    /// there is one.
+    pub(crate) fn slots_in_fight(&self) -> impl Iterator<Item = FighterSlot> {
+        let third = self.game.fighters.third.is_some();
+        FighterSlot::ALL.into_iter().filter(move |&s| s != FighterSlot::Third || third)
+    }
+
     /// The fighter of the player `id` and the other one, once a round is
     /// set up.
     pub(crate) fn player_entities(&self, id: PlayerId) -> (FighterSlot, FighterSlot) {
@@ -544,21 +582,27 @@ impl Bus<'_> {
         opponent.expect("a fighter with an opponent")
     }
 
-    /// The two fighters trade places in the object RAM.
+    /// A fighter and the other trade places in the object RAM. The original
+    /// has two places; that a fighter can trade with the third, in a line-up,
+    /// is ours (ADR-0043).
     ///
     /// ROM: maincpu 0x3b852..0x3b8bc (pass 2); maincpu 0x3b8bc..0x3b900 (pass 2)
-    pub(super) fn swap_places(&mut self, me: FighterSlot) {
-        let buffer = &mut self.game.swap;
-        let Fighters { first, second, .. } = &mut self.game.fighters;
-        match me {
-            FighterSlot::First => buffer.swap(first, second),
-            FighterSlot::Second => buffer.swap(second, first),
-        }
+    pub(super) fn swap_places(&mut self, me: FighterSlot, other: FighterSlot) {
+        let players: Vec<PlayerId> = self.slots_in_fight().map(|s| self.player_of(s)).collect();
+        let (mine, theirs) = self.game.fighters.pair_mut(me, other);
+        self.game.swap.swap(mine, theirs);
         // Their players take the new places.
-        for slot in FighterSlot::BOTH {
-            let id = self.player_of(slot);
+        let trade = |slot: &mut Option<FighterSlot>| {
+            *slot = slot.map(|s| match s {
+                s if s == me => other,
+                s if s == other => me,
+                s => s,
+            })
+        };
+        for id in players {
             let player = self.player_mut(id);
-            std::mem::swap(&mut player.fighter, &mut player.other_fighter);
+            trade(&mut player.fighter);
+            trade(&mut player.other_fighter);
         }
         // The swap clears the places of the last two objects before the
         // effects' too.

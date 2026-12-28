@@ -130,7 +130,7 @@ impl Bus<'_> {
 
     pub(super) fn clear_command(&mut self, id: PlayerId, command: &Command) {
         *self.tracker_mut(id, command) = Tracker::default();
-        let slot = id.slot();
+        let slot = self.place_of(id);
         self.fix_state.tracker_release_age[slot][command.index] = 0;
     }
 

@@ -36,6 +36,19 @@ pub(crate) fn players(mode: GameMode) -> [PlayerId; 2] {
     }
 }
 
+/// The players in the fight: the mode's two, or all three when a line-up
+/// seats a third (ADR-0043).
+pub(crate) fn in_fight(game: &crate::state::GameState) -> &'static [PlayerId] {
+    if game.lineup.is_some() {
+        return &PlayerId::ALL;
+    }
+    match game.play.mode {
+        GameMode::P1VsCpu => &[PlayerId::P1, PlayerId::Cpu],
+        GameMode::P2VsCpu => &[PlayerId::P2, PlayerId::Cpu],
+        _ => &[PlayerId::P1, PlayerId::P2],
+    }
+}
+
 // ---- the other slots' tasks -------------------------------------------------------
 
 /// Slot 2's screens between the fights, and slot 3's watch.

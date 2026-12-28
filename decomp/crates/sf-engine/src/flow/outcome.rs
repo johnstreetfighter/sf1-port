@@ -5,7 +5,9 @@ use super::layout::{sound, text, ROUNDS, WINS};
 use super::state::{Event, Scene};
 use super::{attract, match_end, objects, pause, request, stage, Flow, Next};
 use crate::display::hud::{draw_time_digits, round_markers};
+use crate::direct::{Driver, Side};
 use crate::display::layers::drift_stage;
+use crate::lineup::Lineup;
 use crate::display::{erase_block, text_block};
 use crate::fighter::Bus;
 use crate::fighters::player::PlayerId;
@@ -20,7 +22,7 @@ const TEXT_PASSES: u16 = 130;
 
 /// Whether either fighter is still in a move.
 fn fighters_busy(bus: &Bus) -> bool {
-    FighterSlot::BOTH.iter().any(|&f| bus.fighter(f).is_busy())
+    bus.slots_in_fight().any(|f| bus.fighter(f).is_busy())
 }
 
 /// Keep TIME as it stands, for the bonus.
@@ -63,6 +65,15 @@ pub(super) fn settle_knock_out(scheduler: &mut Scheduler, bus: &mut Bus, io: &Io
     if fighters_busy(bus) {
         return settle(bus, io, Flow::KoSettle);
     }
+    if let Some(lineup) = bus.game.lineup {
+        // The side still in wins; with both out it is a double knock-out.
+        let [left, right] = lineup.leads();
+        return match Side::BOTH.map(|side| bus.side_is_out(lineup, side)) {
+            [true, true] => double_knock_out(bus, io),
+            [true, false] => win_round(scheduler, bus, io, right),
+            _ => win_round(scheduler, bus, io, left),
+        };
+    }
     if !bus.fighter(FighterSlot::First).is_knocked_out() {
         let winner = bus.player_of(FighterSlot::First);
         return win_round(scheduler, bus, io, winner);
@@ -80,6 +91,9 @@ fn win_round(scheduler: &mut Scheduler, bus: &mut Bus, io: &Io, winner: PlayerId
     if bus.game.system.mode == Mode::Attract {
         return attract::end_demo(scheduler, bus);
     }
+    if let Some(lineup) = bus.game.lineup {
+        return win_lineup_round(bus, io, lineup, winner);
+    }
     let wins = &mut bus.player_mut(winner).wins;
     *wins = wins.wrapping_add(1);
     round_markers(bus, winner);
@@ -90,6 +104,30 @@ fn win_round(scheduler: &mut Scheduler, bus: &mut Bus, io: &Io, winner: PlayerId
     bus.start_move(fighter, winner, Move::VICTORY);
     if winner != PlayerId::Cpu {
         bus.input_handler(winner);
+    }
+    settle(bus, io, Flow::Victory)
+}
+
+/// A line-up's round goes to the side of its lead `winner`: each on the
+/// side has the win, and each of them standing takes the pose (ADR-0043).
+fn win_lineup_round(bus: &mut Bus, io: &Io, lineup: Lineup, winner: PlayerId) -> Next {
+    let side = lineup.side(winner);
+    for id in lineup.on(side) {
+        let wins = &mut bus.player_mut(id).wins;
+        *wins = wins.wrapping_add(1);
+    }
+    round_markers(bus, winner);
+    bus.game.play.scene.event = true;
+    bus.game.play.event = Event::RoundResult;
+    bus.game.play.round_winner = Some(winner);
+    for id in lineup.on(side) {
+        let fighter = bus.fighter_of(id);
+        if !bus.fighter(fighter).is_knocked_out() {
+            bus.start_move(fighter, id, Move::VICTORY);
+        }
+        if lineup.driver(id) == Driver::Person {
+            bus.input_handler(id);
+        }
     }
     settle(bus, io, Flow::Victory)
 }
@@ -151,8 +189,12 @@ fn count_wins(bus: &mut Bus, io: &Io) -> Next {
     match_end::won_by(bus, io, winner)
 }
 
-/// The two players: the first fighter's, and that one's opponent.
+/// The two players: the first fighter's, and that one's opponent; in a
+/// line-up the leads, the left one first.
 fn both_players(bus: &Bus) -> [PlayerId; 2] {
+    if let Some(lineup) = bus.game.lineup {
+        return lineup.leads();
+    }
     [
         bus.player_of(FighterSlot::First),
         bus.opponent_of(FighterSlot::First),
@@ -189,10 +231,17 @@ fn judge(scheduler: &mut Scheduler, bus: &mut Bus, io: &Io) -> Next {
     keep_time(bus);
     erase_block(bus, text::TIME_OVER);
     let [one, other] = both_players(bus);
-    let (health, other_health) = (
-        bus.player(one).health.points(),
-        bus.player(other).health.points(),
-    );
+    let (health, other_health) = match bus.game.lineup {
+        // A line-up's sides by all their health (ADR-0043).
+        Some(lineup) => (
+            bus.side_health(lineup, Side::Left),
+            bus.side_health(lineup, Side::Right),
+        ),
+        None => (
+            u32::from(bus.player(one).health.points()),
+            u32::from(bus.player(other).health.points()),
+        ),
+    };
     if health != other_health {
         let winner = if health > other_health { one } else { other };
         return win_round(scheduler, bus, io, winner);

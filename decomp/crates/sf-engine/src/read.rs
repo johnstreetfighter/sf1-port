@@ -273,8 +273,9 @@ pub struct ReadModel {
     /// no reading before its fighter is first set up. Away from the fight
     /// the readings are what the last round left, or what the screens
     /// between the fights drew with the fighters' objects: read them in
-    /// [`Place::Fight`] and on the screens straight after it.
-    pub players: [Option<PlayerReading>; 2],
+    /// [`Place::Fight`] and on the screens straight after it. The third is
+    /// the CPU's fighter in a fight of three (ADR-0043), and none in 1987's.
+    pub players: [Option<PlayerReading>; 3],
     /// The round of the match, from 1.
     pub round: u8,
     /// The round's TIME as the game counts it, three decimal digits: 100
@@ -302,7 +303,13 @@ impl ReadModel {
         let digits = game.timers.time;
         ReadModel {
             place: place(game.system.mode, flow_task),
-            players: sides_of(play.mode).map(|who| reading(game, rom, who)),
+            players: match game.lineup {
+                Some(_) => PlayerId::ALL.map(|who| reading(game, rom, who)),
+                None => {
+                    let [one, other] = sides_of(play.mode).map(|who| reading(game, rom, who));
+                    [one, other, None]
+                }
+            },
             round: play.round + 1,
             timer: digits.iter().fold(0, |n, &d| n * 10 + u16::from(d)),
             round_winner: play.round_winner,

@@ -1,5 +1,8 @@
 # Project handoff
 
+- **SM12 (#466), 2026-12-28, on the desktop: a fight holds more than two fighters.** A line-up (`PowerOnMachine::start_lineup`, `direct::Entrant`) seats P1, P2 and the CPU, each with a fighter, a side and a driver. The CPU can drive more than one, and any player can be on any side. Each fighter's opponent is the nearest one standing on the other side, chosen each frame. A frame that can hit tries every fighter on the other side and never its own, and a side is out once all its fighters are down. The third fighter lives in an object the original never uses, and nothing projects it. ADR-0043; the maintainer's four rulings are in it.
+  - **Not done:** the third fighter's health bar, name and walk in; the screens after a line-up's match; each fighter's own CPU tables (phase 3). No 1987 move throws or holds its target, so the one-target exception has nothing to apply to yet.
+
 - **SM11 (#465), 2026-12-28, on the desktop: the rules layer and its first rule.** Our rules run as a layer the engine calls at named points (`rules`, ADR-0042), with its own state (`RulesState`), saved and hashed. The recovery input buffer, sf1-decomp's fix, is now the layer's rule under the same switch, and it forgets a kept press when a round begins (DF9's finding); a test showed the press firing in the next round before. The host's lifted runs have every fix off.
   - **Not done:** our other rules come in with phase 3; the Tatsumaki's count shared in a Ryu or Ken mirror (ADR-0041) is not taken up.
 

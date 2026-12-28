@@ -466,7 +466,7 @@ impl PowerOnMachine {
         config: crate::config::MatchConfig,
         start: &crate::direct::DirectStart,
     ) -> Option<Self> {
-        Self::start(program_rom, io, config, start, [None, None])
+        Self::start(program_rom, io, config, start, [None, None, None], None)
     }
 
     /// The same, with the people's sides seated as `seats` says, P1's and
@@ -486,7 +486,37 @@ impl PowerOnMachine {
             start.players == crate::direct::Players::Versus || seats[1].is_none(),
             "one player has no P2 to seat"
         );
-        Self::start(program_rom, io, config, start, seats)
+        let [p1, p2] = seats;
+        Self::start(program_rom, io, config, start, [p1, p2, None], None)
+    }
+
+    /// A fight of three (ADR-0043), started directly as [`Self::start_fight`]
+    /// starts one: `entrants` seats P1's fighter, P2's and the CPU's, each
+    /// on his side and driven by a person or by the CPU. Each side has one
+    /// at least, and the CPU drives its own player. The game is a versus
+    /// game underneath, the country the CPU's tables come from.
+    pub fn start_lineup(
+        program_rom: Vec<u8>,
+        io: crate::tasks::Io,
+        config: crate::config::MatchConfig,
+        start: &crate::direct::DirectStart,
+        entrants: [crate::direct::Entrant; 3],
+    ) -> Option<Self> {
+        use crate::direct::{Driver, Side};
+        assert_eq!(start.players, crate::direct::Players::Versus, "a fight of three is a versus game");
+        assert_eq!(entrants[2].driver, Driver::Cpu, "the CPU drives its own player");
+        let sides = entrants.each_ref().map(|e| e.side);
+        assert!(
+            Side::BOTH.iter().all(|side| sides.contains(side)),
+            "each side has a fighter"
+        );
+        let lineup = crate::lineup::Lineup {
+            sides,
+            drivers: entrants.each_ref().map(|e| e.driver),
+            ranges: Default::default(),
+        };
+        let seats = entrants.map(|e| Some(e.seat));
+        Self::start(program_rom, io, config, start, seats, Some(lineup))
     }
 
     fn start(
@@ -494,7 +524,8 @@ impl PowerOnMachine {
         io: crate::tasks::Io,
         config: crate::config::MatchConfig,
         start: &crate::direct::DirectStart,
-        seats: [Option<crate::direct::Seat>; 2],
+        seats: [Option<crate::direct::Seat>; 3],
+        lineup: Option<crate::lineup::Lineup>,
     ) -> Option<Self> {
         use crate::direct::{ready, FIGHT_BY, READY_BY};
         let mut machine = Self::with_io(program_rom, io).with_match_config(config);
@@ -518,6 +549,11 @@ impl PowerOnMachine {
         };
         machine.scheduler.sleep_task(&mut bus, 1, crate::tasks::Task::Flow(flow), frames);
         machine.seat(seats);
+        if lineup.is_some() {
+            let game = &mut machine.program.game;
+            game.lineup = lineup;
+            game.fighters.third = Some(Default::default());
+        }
         if let Some(random) = start.random {
             random.put(&mut machine.program.game, &mut machine.scheduler.tasks);
         }
@@ -530,13 +566,13 @@ impl PowerOnMachine {
         Some(machine)
     }
 
-    /// Seat the people's sides: each a table of the ROM's, or a fighter the
-    /// book is given.
-    fn seat(&mut self, seats: [Option<crate::direct::Seat>; 2]) {
+    /// Seat the players: each a table of the ROM's, or a fighter the book
+    /// is given.
+    fn seat(&mut self, seats: [Option<crate::direct::Seat>; 3]) {
         use crate::direct::Seat;
         use crate::fighter_data::MoveTable;
         let mut book = None;
-        for (id, seat) in [PlayerId::P1, PlayerId::P2].into_iter().zip(seats) {
+        for (id, seat) in PlayerId::ALL.into_iter().zip(seats) {
             let moves = match seat {
                 None => continue,
                 Some(Seat::Fighter(fighter)) => MoveTable::Rom(fighter.moves()),

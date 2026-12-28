@@ -41,7 +41,7 @@ impl Bus<'_> {
         if !self.fixes.fair_cpu_and_sagat_scaling {
             return true;
         }
-        let slot = self.player_of(other).slot();
+        let slot = self.place_of(self.player_of(other));
         self.fix_state.human_attack_frames[slot] >= self.fixes.cpu_reaction_delay
     }
 

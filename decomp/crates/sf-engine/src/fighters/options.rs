@@ -92,7 +92,7 @@ impl Bus<'_> {
         if !self.fixes.lenient_command_trackers {
             return None;
         }
-        let slot = id.slot();
+        let slot = self.place_of(id);
         let ages = self.fix_state.tracker_release_age[slot];
         let [_, _, down_forward, _] = STICK[usize::from(self.fighter(me).faces_left())];
         let held = self.pad_directions(id);
@@ -129,7 +129,7 @@ impl Bus<'_> {
     pub(super) fn track_leniently(&mut self, id: PlayerId, command: &Command, direction: u8) {
         let tracker = *self.tracker(id, command);
         let stage = tracker.stage;
-        let slot = id.slot();
+        let slot = self.place_of(id);
         let window = self.fixes.command_tracker_window;
         let count = tracker.frames;
         match stage {
@@ -185,17 +185,19 @@ impl Bus<'_> {
                 || (self.fixes.standard_high_low_block && guards()))
     }
 
-    /// The place of a button's mark among the four.
-    fn mark(id: PlayerId, button: Button) -> usize {
-        2 * id.slot() + button as usize
+    /// The place of a button's mark among the four, or the six of a
+    /// line-up.
+    fn mark(&self, id: PlayerId, button: Button) -> usize {
+        2 * self.place_of(id) + button as usize
     }
 
     pub(crate) fn set_neg_edge_latch(&mut self, id: PlayerId, button: Button, neg_edge: bool) {
-        self.fix_state.neg_edge_latch[Self::mark(id, button)] = neg_edge;
+        let mark = self.mark(id, button);
+        self.fix_state.neg_edge_latch[mark] = neg_edge;
     }
 
     fn is_neg_edge_latch(&self, id: PlayerId, button: Button) -> bool {
-        self.fix_state.neg_edge_latch[Self::mark(id, button)]
+        self.fix_state.neg_edge_latch[self.mark(id, button)]
     }
 
     pub(super) fn clear_neg_edge_latches_for_player(&mut self, id: PlayerId) {
@@ -287,7 +289,7 @@ impl Bus<'_> {
     }
 
     pub(crate) fn end_air_corrections(&mut self, id: PlayerId) {
-        self.fix_state.air_corrections[id.slot()] = Default::default();
+        self.fix_state.air_corrections[self.place_of(id)] = Default::default();
     }
 
     /// How long a jump attack's stream is in the air, and how far down it
@@ -311,7 +313,7 @@ impl Bus<'_> {
         if !self.fixes.anytime_jump_attacks || !self.fighter(me).mv.is_jump_attack() {
             return;
         }
-        let slot = self.player_of(me).slot();
+        let slot = self.place_of(self.player_of(me));
         let corrections = &mut self.fix_state.air_corrections[slot];
         if let Some(correction) = corrections.iter_mut().find(|c| c.frames > 0) {
             let step = correction.step();
@@ -357,7 +359,7 @@ impl Bus<'_> {
                     missing / 2
                 };
                 let half = time / 2;
-                self.fix_state.air_corrections[id.slot()] = [
+                self.fix_state.air_corrections[self.place_of(id)] = [
                     AirCorrection {
                         frames: half,
                         pixels: first,
@@ -373,7 +375,7 @@ impl Bus<'_> {
             self.correct_air_attack(me);
             let (me, other) = self.swap_if_asked(me, other);
             self.keep_in_place(me, other);
-            self.strike(me, other);
+            self.strike_others(me, other);
             return true;
         }
         false

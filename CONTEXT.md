@@ -68,6 +68,10 @@ _Avoid_: hook, overhaul-only gate (the translation's way), extension point
 Our rules, run where the lifted engine calls them at named points (a round begins, a fighter cannot act, he can, he is knocked out) and not as checks inside the 1987 routines (ADR-0042). It keeps its own state (`RulesState`). Its first rule is the recovery input buffer.
 _Avoid_: toggle checks, patches
 
+**Line-up**:
+A fight of more than two fighters in the lifted engine: each of the three players has a fighter, a side and a driver (a person or the CPU), and fights the nearest one standing on the other side. A side is out of the round when all its fighters are down (ADR-0043). It is where Dramatic Battle goes.
+_Avoid_: trio, team
+
 **Read model**:
 What the lifted engine tells the rest of the game about a fight (health, positions, moves, boxes, round, where the game is), by name: `PowerOnMachine::read()` (ADR-0038). Nothing outside the engine reads the fight any other way.
 _Avoid_: RAM view, percept (the Fair CPU builds its percept from the read model)

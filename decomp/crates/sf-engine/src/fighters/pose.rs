@@ -191,7 +191,7 @@ impl Bus<'_> {
         if me != from {
             return (me, other);
         }
-        self.swap_places(me);
+        self.swap_places(me, other);
         (other, me)
     }
 }

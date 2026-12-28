@@ -3,9 +3,9 @@
 
 use super::add_fg_scroll;
 use crate::fighter::Bus;
+use crate::fighters::player::PlayerId;
 use crate::fighters::state::{FighterSlot, Reach};
 use crate::fighters::values::Facing;
-use crate::flow::layout::players;
 
 /// How far the camera goes along a stage.
 const CAMERA_END: u16 = 0x180;
@@ -21,7 +21,16 @@ impl Bus<'_> {
     ///
     /// ROM: maincpu 0x4392c..0x43aa8 (pass 2)
     pub fn resolve_camera(&mut self) {
-        let fighters = players(self.game.play.mode).map(|p| self.fighter_of(p));
+        let sides = self.sides();
+        if self.game.lineup.is_some() {
+            // In a line-up the camera follows the leads; the others'
+            // requests are dropped (ADR-0043).
+            for id in PlayerId::ALL.into_iter().filter(|id| !sides.contains(id)) {
+                let other = self.fighter_of(id);
+                self.fighter_mut(other).scroll_request = 0;
+            }
+        }
+        let fighters = sides.map(|p| self.fighter_of(p));
         let asked =
             fighters.map(|f| i16::from(std::mem::take(&mut self.fighter_mut(f).scroll_request)));
         if asked == [0, 0] || asked[0] * asked[1] < 0 {

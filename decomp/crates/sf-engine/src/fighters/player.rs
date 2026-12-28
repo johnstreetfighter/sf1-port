@@ -56,10 +56,9 @@ impl PlayerId {
         Self::ALL.into_iter().find(|p| p.structure() == structure)
     }
 
-    /// The options' counts have a place for each side of the screen: the
-    /// CPU shares P2's.
-    pub(crate) fn slot(self) -> usize {
-        usize::from(self != PlayerId::P1)
+    /// The player's place among the three.
+    pub(crate) fn index(self) -> usize {
+        self as usize
     }
 
     /// A person's side, not the CPU's.

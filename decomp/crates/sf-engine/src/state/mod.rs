@@ -16,6 +16,7 @@ use crate::flow::state::{Bonus, Play, Ranking, Tally, View};
 use crate::flow::timers::Timers;
 use crate::flow::watch::WatchPlaces;
 use crate::inputs::state::Inputs;
+use crate::lineup::Lineup;
 use crate::opponent::state::OpponentTables;
 use crate::scheduler::state::{Settings, System};
 #[cfg(any(test, feature = "projection"))]
@@ -50,11 +51,13 @@ pub struct GameState {
     /// reset clears them before the service mode, and only one ends it.
     pub(crate) swap: SwapBuffer,
     pub(crate) service: ServiceScreens,
+    /// A fight of more than two fighters: none in 1987 (ADR-0043).
+    pub(crate) lineup: Option<Lineup>,
 }
 
-crate::canonical::canonical_struct!(GameState, "GameState.v8", {
+crate::canonical::canonical_struct!(GameState, "GameState.v9", {
     inputs, system, settings, watch, play, view, timers, tally, ranking,
-    players, effects, fighters, opponent, bonus, swap, service,
+    players, effects, fighters, opponent, bonus, swap, service, lineup,
 });
 
 impl GameState {
@@ -83,6 +86,7 @@ impl GameState {
             bonus: Bonus::load(ram),
             swap,
             service,
+            lineup: None,
         }
     }
 

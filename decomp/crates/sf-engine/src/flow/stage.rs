@@ -2,7 +2,7 @@
 //! opponent, and the round's set-up up to the fighters walking in.
 
 use super::layout::{
-    players, sound, text, BACKGROUND, ENEMY, FIGHTS_PER_STAGE, FOREGROUND, FULL_CELLS,
+    in_fight, players, sound, text, BACKGROUND, ENEMY, FIGHTS_PER_STAGE, FOREGROUND, FULL_CELLS,
     FULL_QUARTERS, PLAYER_1, PLAYER_2, SPRITES, STAGES, STAGE_MUSIC, TEXT,
 };
 use super::state::{Event, GameMode, Scene};
@@ -19,6 +19,8 @@ use crate::fighter::Bus;
 use crate::fighters::player::PlayerId;
 use crate::fighters::state::FighterSlot;
 use crate::fighters::values::{Action, Facing, Move};
+use crate::direct::Side;
+use crate::lineup::Lineup;
 use crate::scheduler::state::Mode;
 use crate::tasks::Io;
 
@@ -36,6 +38,11 @@ const FIGHT_FRAMES: u16 = 29;
 /// Where the CPU's fighter walks in from, on the left and on the right.
 const CPU_LEFT_ENTRANCE: u16 = 0x40;
 const CPU_RIGHT_ENTRANCE: u16 = 0x1c0;
+/// Where a line-up's leads stand as a round begins, and how far behind the
+/// next on a side stands.
+const LEFT_PLACE: u16 = 0xc0;
+const RIGHT_PLACE: u16 = 0x120;
+const BEHIND: u16 = 0x3c;
 
 /// A country: its screen first (slot 2's). The demo has none, only the
 /// country's colours.
@@ -77,6 +84,9 @@ pub(super) fn enter(bus: &mut Bus, io: &Io) -> Next {
 ///
 /// ROM: maincpu 0x3e5d6..0x3e6ca (pass 2)
 pub(super) fn place_players(bus: &mut Bus) {
+    if let Some(lineup) = bus.game.lineup {
+        return place_lineup(bus, lineup);
+    }
     let sides = players(bus.game.play.mode);
     for (side, &p) in sides.iter().enumerate() {
         let opponent = sides[1 - side];
@@ -98,6 +108,27 @@ pub(super) fn place_players(bus: &mut Bus) {
         }
         let fighter = bus.fighter_mut(own);
         (fighter.player, fighter.opponent) = (Some(p), Some(opponent));
+    }
+}
+
+/// A line-up's places: P1's fighter in the first, P2's in the second, the
+/// CPU's in the third. Each lead has his side's bar and markers, and each
+/// person his score; a fighter's first opponent is the other side's lead
+/// (ADR-0043).
+fn place_lineup(bus: &mut Bus, lineup: Lineup) {
+    for (n, lead) in lineup.leads().into_iter().enumerate() {
+        bus.player_mut(lead).health_bar = HEALTH_BARS[n];
+        bus.player_mut(lead).markers = [P1_MARKERS, P2_MARKERS][n];
+    }
+    bus.player_mut(PlayerId::P1).score_cell = P1_SCORE;
+    bus.player_mut(PlayerId::P2).score_cell = P2_SCORE;
+    for (id, own) in PlayerId::ALL.into_iter().zip(FighterSlot::ALL) {
+        let opponent = lineup.lead(lineup.side(id).other());
+        let other = FighterSlot::ALL[opponent.index()];
+        bus.player_mut(id).fighter = Some(own);
+        bus.player_mut(id).other_fighter = Some(other);
+        let fighter = bus.fighter_mut(own);
+        (fighter.player, fighter.opponent) = (Some(id), Some(opponent));
     }
 }
 
@@ -132,8 +163,11 @@ pub(super) fn enter_ring(bus: &mut Bus, io: &Io, new_opponent: bool) -> Next {
     if new_opponent {
         if bus.game.play.mode.one_player() {
             bus.setup_cpu_opponent();
+        } else if bus.game.lineup.is_some() {
+            // The CPU's fighter is seated: only its tables are the country's.
+            bus.read_opponent_tables();
         }
-        for p in players(bus.game.play.mode) {
+        for &p in in_fight(bus.game) {
             bus.player_mut(p).wins = 0;
         }
     }
@@ -150,11 +184,15 @@ pub(super) fn enter_ring(bus: &mut Bus, io: &Io, new_opponent: bool) -> Next {
 /// ROM: maincpu 0x3e714..0x3e9bc (pass 2)
 fn set_up_round(bus: &mut Bus) {
     let mode = bus.game.play.mode;
-    let sides = players(mode);
+    let sides = bus.sides();
+    let people = match bus.game.lineup {
+        Some(_) => [PlayerId::P1, PlayerId::P2],
+        None => sides,
+    };
     for block in [text::LEFT_MARKERS, text::RIGHT_MARKERS, text::TOP_LABEL] {
         text_block(bus, block);
     }
-    for p in sides {
+    for p in people {
         match p {
             PlayerId::P1 => text_block(bus, text::P1_LABEL),
             PlayerId::P2 => text_block(bus, text::P2_LABEL),
@@ -171,7 +209,7 @@ fn set_up_round(bus: &mut Bus) {
         };
         draw_name(bus, name, cell);
     }
-    for p in sides {
+    for &p in in_fight(bus.game) {
         bus.player_mut(p).health.quarters = FULL_QUARTERS;
         bus.player_mut(p).health.cells = FULL_CELLS;
         place_fighter(bus, p, mode);
@@ -188,6 +226,18 @@ fn set_up_round(bus: &mut Bus) {
 /// ROM: maincpu 0x44114..0x44174 (pass 2)
 pub(crate) fn place_fighter(bus: &mut Bus, p: PlayerId, mode: GameMode) {
     let fighter = bus.fighter_of(p);
+    if let Some(lineup) = bus.game.lineup {
+        // A table's walk in goes to its own side's place, so in a line-up
+        // each stands at his side's, one behind the other (ADR-0043).
+        let side = lineup.side(p);
+        let behind = BEHIND * lineup.on(side).position(|id| id == p).unwrap_or(0) as u16;
+        let (x, facing) = match side {
+            Side::Left => (LEFT_PLACE - behind, Facing::RIGHT),
+            Side::Right => (RIGHT_PLACE + behind, Facing::LEFT),
+        };
+        bus.fighter_mut(fighter).facing = facing;
+        return bus.start_move_at(fighter, p, Move::STANCE, x);
+    }
     let x = if p != PlayerId::Cpu {
         0
     } else {
@@ -221,9 +271,9 @@ pub(super) fn walk_in(bus: &mut Bus, io: &Io) -> Next {
     bus.game.system.frame_done = true;
     drift_stage(bus);
     bus.dispatch_fighters();
-    if FighterSlot::BOTH
-        .iter()
-        .any(|&f| bus.fighter(f).action == Action::BUSY)
+    if bus
+        .slots_in_fight()
+        .any(|f| bus.fighter(f).action == Action::BUSY)
     {
         return pause(bus, io, Flow::Intro);
     }

@@ -102,7 +102,8 @@ fn same_fight((coin, random): (PowerOnMachine, RandomState), start: DirectStart,
     let read = direct.read();
     assert_eq!(read.place, Place::Fight);
     let fighters = read.players.map(|p| p.and_then(|p| p.fighter));
-    assert_eq!(fighters, start.fighters().map(Some), "{start:?}: the fighters it names");
+    let [one, other] = start.fighters().map(Some);
+    assert_eq!(fighters, [one, other, None], "{start:?}: the fighters it names");
     assert_eq!(coin.read(), read, "{start:?}: the read model at the first fight frame");
     let first = [direct.save_snapshot(), coin.save_snapshot()];
     let compare = |coin: &PowerOnMachine, direct: &PowerOnMachine, when: &str| {

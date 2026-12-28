@@ -51,7 +51,7 @@ impl Bus<'_> {
     }
 
     pub(super) fn clear_recovery_buffer(&mut self, id: PlayerId) {
-        self.rules.recovery_buffer[id.slot()] = None;
+        self.rules.recovery_buffer[self.place_of(id)] = None;
     }
 
     /// Which of the player's commands are done.
@@ -70,7 +70,7 @@ impl Bus<'_> {
         if !self.is_in_recovery_or_stun(me) {
             return;
         }
-        let kept = self.rules.recovery_buffer[id.slot()].take();
+        let kept = self.rules.recovery_buffer[self.place_of(id)].take();
         let kept = kept.and_then(|mut kept| {
             kept.age = kept.age.saturating_add(1);
             if kept.age > window {
@@ -88,10 +88,10 @@ impl Bus<'_> {
             }
             Some(kept)
         });
-        self.rules.recovery_buffer[id.slot()] = kept;
+        self.rules.recovery_buffer[self.place_of(id)] = kept;
         let [punch, kick] = Button::BOTH.map(|button| self.player(id).strength(button));
         if punch > HELD_ABOVE || kick > HELD_ABOVE {
-            self.rules.recovery_buffer[id.slot()] = Some(KeptButton {
+            self.rules.recovery_buffer[self.place_of(id)] = Some(KeptButton {
                 punch,
                 kick,
                 held,
@@ -107,7 +107,7 @@ impl Bus<'_> {
     /// act on: as it is held, or as it was when that fires the special, or
     /// when it is let go or up now.
     pub(super) fn take_kept_button(&mut self, id: PlayerId, me: FighterSlot, held: u8) -> u8 {
-        let Some(kept) = self.rules.recovery_buffer[id.slot()].take() else {
+        let Some(kept) = self.rules.recovery_buffer[self.place_of(id)].take() else {
             return held;
         };
         let pressed = |button| self.player(id).strength(button) > HELD_ABOVE;

@@ -105,7 +105,9 @@ impl Bus<'_> {
             quarters
         };
         self.player_mut(target).health.take(quarters);
-        self.draw_health(target);
+        if self.on_the_hud(target) {
+            self.draw_health(target);
+        }
     }
 
     /// Draw the cell of the health bar that is partly left, and the empty

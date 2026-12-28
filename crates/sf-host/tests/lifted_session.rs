@@ -157,7 +157,9 @@ fn a_one_player_game_plays_into_a_fight_and_through_a_round_seen_through_the_rea
     assert_eq!(fight.round, 1);
     assert_eq!(fight.timer, 100, "a round's TIME begins at 100");
     assert_eq!((fight.round_winner, fight.match_winner), (None, None));
-    let [p1, cpu] = fight.players.map(|p| p.expect("both fighters set up"));
+    let [Some(p1), Some(cpu), None] = fight.players else {
+        panic!("both fighters set up, and no third: {:?}", fight.players);
+    };
     assert_eq!((p1.who, cpu.who), (PlayerId::P1, PlayerId::Cpu), "P1 plays the CPU");
     for p in [p1, cpu] {
         assert_eq!((p.health, p.wins, p.knocked_out), (FULL_HEALTH, 0, false), "{:?} begins whole", p.who);
@@ -175,7 +177,8 @@ fn a_one_player_game_plays_into_a_fight_and_through_a_round_seen_through_the_rea
 
     assert_eq!((next.place, next.round), (Place::Fight, 2), "the second round began by frame {SECOND_ROUND_BY}");
     assert_eq!(next.timer, 100, "and its TIME begins again");
-    for p in next.players.map(|p| p.expect("set up")) {
+    assert_eq!(next.players.iter().flatten().count(), 2, "both fighters set up");
+    for p in next.players.iter().flatten() {
         assert_eq!(p.health, FULL_HEALTH, "{:?} begins round 2 whole", p.who);
     }
     let seen: Vec<_> = places.iter().copied().filter(|p| *p != Place::BetweenRounds).collect();
@@ -228,7 +231,8 @@ fn a_fight_started_directly_through_the_host_begins_at_the_fight_and_plays_on_it
         let read = game.read();
         assert_eq!((read.place, read.round, read.timer), (Place::Fight, 1, 100), "{start:?}: the first reading is the fight");
         let fighters = read.players.map(|p| p.and_then(|p| p.fighter));
-        assert_eq!(fighters, start.fighters().map(Some), "{start:?}: the fighters it names");
+        let [one, other] = start.fighters().map(Some);
+        assert_eq!(fighters, [one, other, None], "{start:?}: the fighters it names");
         assert!(game.frame() < TITLE, "{start:?}: fighting at frame {}, before the title would show", game.frame());
         let n = colours(&game.picture().argb);
         assert!(n > 8, "{start:?}: the fight's picture has {n} colours");

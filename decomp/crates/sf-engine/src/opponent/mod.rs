@@ -73,7 +73,14 @@ impl Bus<'_> {
     ///
     /// ROM: maincpu 0x40bd4..0x40d30 (pass 2)
     pub(crate) fn cpu_decide(&mut self) {
-        let (me, other) = self.player_entities(PlayerId::Cpu);
+        self.decide_for(PlayerId::Cpu);
+    }
+
+    /// A frame of the CPU's for the player `id`'s fighter: its own, or in a
+    /// line-up a person's it drives, with that player's range roll
+    /// ([`Bus::drive_as_cpu`]).
+    pub(crate) fn decide_for(&mut self, id: PlayerId) {
+        let (me, other) = self.player_entities(id);
         if self.fighter(me).is_busy() {
             return;
         }
@@ -90,7 +97,7 @@ impl Bus<'_> {
         if self.fighter(me).action.has(Action::HIT) {
             let choice = self.game.opponent.moves_when_hit[self.roll(roll::MOVE_WHEN_HIT)];
             self.game.players.range.wait = choice.wait;
-            self.start_move(me, PlayerId::Cpu, choice.mv);
+            self.start_cpu_move(me, id, choice.mv);
             return;
         }
         if !self.game.players.range.keep {
@@ -98,7 +105,15 @@ impl Bus<'_> {
         }
         self.game.players.range.keep = false;
         let mv = self.move_by_distance(self.distance(me, other));
-        self.start_move(me, PlayerId::Cpu, mv);
+        self.start_cpu_move(me, id, mv);
+    }
+
+    /// The CPU begins a move of the country's tables. A person's fighter it
+    /// drives in a line-up does not begin one his table lacks.
+    fn start_cpu_move(&mut self, me: FighterSlot, id: PlayerId, mv: Move) {
+        if id == PlayerId::Cpu || self.has_move(id, mv) {
+            self.start_move(me, id, mv);
+        }
     }
 
     /// The move for how far off the range's far end the player is. The

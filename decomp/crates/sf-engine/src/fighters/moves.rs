@@ -117,6 +117,10 @@ impl Bus<'_> {
     }
 
     pub(crate) fn dispatch_fighters(&mut self) {
+        if self.game.lineup.is_some() {
+            // A line-up's fighters run in the players' order (ADR-0043).
+            return PlayerId::ALL.into_iter().for_each(|id| self.run_player(id));
+        }
         for id in self.dispatch_order() {
             self.run_player(id);
         }
@@ -126,7 +130,7 @@ impl Bus<'_> {
     ///
     /// ROM: maincpu 0x42ad0..0x42b34 (pass 2)
     pub fn run_fighter(&mut self, me: FighterSlot, other: FighterSlot) {
-        let slot = self.player_of(me).slot();
+        let slot = self.place_of(self.player_of(me));
         let attacks = self.fighter(me).action.has(Action::ATTACKING);
         let frames = &mut self.fix_state.human_attack_frames[slot];
         *frames = if attacks { frames.saturating_add(1) } else { 0 };
@@ -142,7 +146,7 @@ impl Bus<'_> {
             }
             self.keep_in_place(me, other);
             let (me, other) = self.swap_if_asked(me, other);
-            self.strike(me, other);
+            self.strike_others(me, other);
             return;
         }
         if self.fighter(me).action == Action::JUMP {
@@ -153,7 +157,7 @@ impl Bus<'_> {
 
     /// Out of the other's body, and on the screen.
     pub(super) fn keep_in_place(&mut self, me: FighterSlot, other: FighterSlot) {
-        self.push_apart(me, other);
+        self.push_out(me, other);
         self.clamp_y(me);
         self.clamp_x(me);
     }
@@ -192,7 +196,7 @@ impl Bus<'_> {
         if hold != 0 {
             self.fighter_mut(me).hold_left = hold - 1;
             self.correct_air_attack(me);
-            self.strike(me, other);
+            self.strike_others(me, other);
             return;
         }
         self.fighter_mut(me).hold_left = self.fighter(me).hold;
@@ -204,7 +208,7 @@ impl Bus<'_> {
             fighter.shift_x(fighter.x_step as u16);
             self.correct_air_attack(me);
             self.keep_in_place(me, other);
-            self.strike(me, other);
+            self.strike_others(me, other);
             return;
         }
         let mut entry = self.fighter(me).stream;
@@ -237,7 +241,7 @@ impl Bus<'_> {
         self.correct_air_attack(me);
         let (me, other) = self.swap_if_asked(me, other);
         self.keep_in_place(me, other);
-        self.strike(me, other);
+        self.strike_others(me, other);
     }
 
     /// The fighter takes the frame at `from`, its middle staying where it

@@ -38,9 +38,13 @@ pub(super) fn begin(bus: &mut Bus, io: &Io) -> Next {
 ///
 /// ROM: maincpu 0x3eafa..0x3eb44 (pass 2)
 pub(super) fn after_frame(bus: &mut Bus, io: &Io) -> Next {
-    let knocked_out = FighterSlot::BOTH
-        .iter()
-        .any(|&f| bus.fighter(f).is_knocked_out());
+    let knocked_out = match bus.game.lineup {
+        // A line-up's round ends once a side is out (ADR-0043).
+        Some(lineup) => bus.a_side_is_out(lineup),
+        None => FighterSlot::BOTH
+            .iter()
+            .any(|&f| bus.fighter(f).is_knocked_out()),
+    };
     let time_over_first = !(knocked_out && bus.fixes.knockout_before_time_over);
     if bus.game.timers.time_is_up() && time_over_first {
         return pause(bus, io, Flow::TimeOverStart);

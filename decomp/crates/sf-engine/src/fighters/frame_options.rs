@@ -97,7 +97,7 @@ impl Bus<'_> {
         // The fixes key on the 1987 tables; a fighter given from outside
         // the ROM has none of them.
         let moves = moves.rom().unwrap_or(0);
-        let slot = id.slot();
+        let slot = self.place_of(id);
         self.fix_state.dp_connected[slot] = false;
         self.fix_state.human_attack_frames[slot] = 0;
         self.end_air_corrections(id);
@@ -158,7 +158,7 @@ impl Bus<'_> {
     /// be hit on its way down, the table's own boxes and holds; and a
     /// Shoryuken or a Tatsumaki that has connected hits no more.
     fn balance_frame(&mut self, e: FighterSlot, frame: u32) {
-        let slot = self.player_of(e).slot();
+        let slot = self.place_of(self.player_of(e));
         let connected = self.fix_state.dp_connected[slot];
         let fighter = self.fighter_mut(e);
         if let Some(hold) = even_hold(frame) {

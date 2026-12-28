@@ -51,6 +51,7 @@ mod flow;
 mod hits;
 mod inputs;
 pub mod known;
+mod lineup;
 pub mod machine;
 mod opponent;
 pub mod power_on;

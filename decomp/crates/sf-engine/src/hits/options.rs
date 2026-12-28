@@ -158,7 +158,7 @@ impl Bus<'_> {
     /// The balanced roster lets a Shoryuken and a Tatsumaki hit once.
     pub(super) fn special_connected(&mut self, me: FighterSlot) {
         if self.fixes.balanced_roster {
-            let slot = self.player_of(me).slot();
+            let slot = self.place_of(self.player_of(me));
             self.fix_state.dp_connected[slot] = true;
         }
     }

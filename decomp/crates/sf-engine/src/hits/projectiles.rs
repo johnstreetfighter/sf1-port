@@ -120,13 +120,33 @@ impl Bus<'_> {
         if !self.collides_with(s, HITS_TARGET) {
             return;
         }
-        let target = self.effect_target(s);
-        if !self.fighter(target).flags.has(FrameFlags::SAFE)
+        if self.game.lineup.is_some() {
+            return self.effect_against_any(s);
+        }
+        if self.touches(s, self.effect_target(s)) {
+            self.effect_hits(s, self.effect(s).on_target);
+        }
+    }
+
+    /// Whether an effect touches the body of `target`, and he can be hit.
+    fn touches(&self, s: usize, target: FighterSlot) -> bool {
+        !self.fighter(target).flags.has(FrameFlags::SAFE)
             && self
                 .effect_box(self.effect(s))
                 .overlaps(&self.fighter(target).body())
-        {
-            self.effect_hits(s, self.effect(s).on_target);
+    }
+
+    /// In a line-up an effect hits the first fighter on the other side it
+    /// touches, the nearest to its owner first: he becomes its target, and
+    /// its owner's opponent (ADR-0043).
+    fn effect_against_any(&mut self, s: usize) {
+        let owner = self.fighter_of(self.effect_owner(s));
+        for target in self.opponents(owner) {
+            if self.touches(s, target) {
+                self.effect_mut(s).target = Some(self.player_of(target));
+                self.aim(owner, target);
+                return self.effect_hits(s, self.effect(s).on_target);
+            }
         }
     }
 
