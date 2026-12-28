@@ -4,7 +4,7 @@
 //! nothing the fighter has is refused, naming the record, so the fight never
 //! meets one.
 
-use super::{EffectEntry, EffectPlace, Entry, FighterData, Place};
+use super::{EffectEntry, EffectPlace, Entry, FighterData, Place, MOST_COMMANDS};
 use crate::display::effects::{HITS_TARGET, MEETS_ATTACKS, MEETS_PROJECTILES};
 use crate::routines::AnimationRoutine;
 use serde::{Deserialize, Serialize};
@@ -161,7 +161,38 @@ impl FighterData {
                 place(reaction.stream, &|| format!("{kind} {n}"))?;
             }
         }
-        self.check_effects()
+        self.check_effects()?;
+        self.check_controls()
+    }
+
+    /// His controls (ADR-0048): no more commands than a player has
+    /// trackers for, and each strength table's last step above any button,
+    /// as a strength past the third has no move. A command or a table may
+    /// name a move he does not have: as in 1987, it starts nothing.
+    fn check_controls(&self) -> Result<(), FileError> {
+        let controls = &self.controls;
+        if controls.commands.len() > MOST_COMMANDS {
+            return Err(FileError::Unplayable(format!(
+                "{} commands: a player follows {MOST_COMMANDS}",
+                controls.commands.len()
+            )));
+        }
+
+        let s = &controls.strengths;
+        let tables = [
+            ("the standing punches", &s.standing.punch),
+            ("the standing kicks", &s.standing.kick),
+            ("the low punches", &s.low.punch),
+            ("the low kicks", &s.low.kick),
+            ("the low punches forward", &s.low_punches_forward),
+            ("the low punches back", &s.low_punches_back),
+        ];
+        for (name, table) in tables {
+            if table.from[2] <= 0xfe {
+                return Err(FileError::Unplayable(format!("{name}: a strength past the third")));
+            }
+        }
+        Ok(())
     }
 
     /// His effects (ADR-0047): each template's animation is there, and a

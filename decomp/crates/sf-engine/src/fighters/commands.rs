@@ -1,45 +1,16 @@
-//! The commands of the three specials, and what a button's strength picks.
-//! Each command is followed by a tracker in the player's structure: three
-//! directions in turn, within a set number of frames.
+//! The commands of a fighter's specials, and what a button's strength
+//! picks: his controls (ADR-0048). Each command is followed by a tracker in
+//! the player's structure: three directions in turn, within a set number
+//! of frames.
+
+use std::borrow::Cow;
 
 use crate::fighter::Bus;
+use crate::fighter_data::controls::STRENGTH_BITS;
+use crate::fighter_data::{Command, Controls, Fires, StrengthTable};
 use crate::fighters::player::{Button, PlayerId, Tracker};
 use crate::fighters::state::FighterSlot;
 use crate::fighters::values::Move;
-
-/// A special's command: which tracker it has, the ROM's three
-/// directions, and the button and the move it is for.
-pub(crate) struct Command {
-    /// Its tracker's place among the player's.
-    pub(super) index: usize,
-    pub(super) directions: u32,
-    pub(super) button: Button,
-    pub(super) special: Move,
-}
-
-/// Down, down-back, back.
-pub(super) const TATSUMAKI_COMMAND: Command = Command {
-    index: 0,
-    directions: 0x4038e,
-    button: Button::Kick,
-    special: Move::TATSUMAKI,
-};
-/// Forward, down, down-forward: kept deliberately, no other way makes it
-/// (the fix `lenient_command_trackers` has two shortcuts).
-pub(super) const SHORYUKEN_COMMAND: Command = Command {
-    index: 1,
-    directions: 0x403a2,
-    button: Button::Punch,
-    special: Move::SHORYUKEN,
-};
-/// Down, down-forward, forward.
-pub(super) const HADOKEN_COMMAND: Command = Command {
-    index: 2,
-    directions: 0x403ba,
-    button: Button::Punch,
-    special: Move::HADOKEN,
-};
-pub(crate) const COMMANDS: [Command; 3] = [TATSUMAKI_COMMAND, SHORYUKEN_COMMAND, HADOKEN_COMMAND];
 
 /// The stage of a command whose last direction is held.
 pub(super) const HELD: u8 = 3;
@@ -55,19 +26,42 @@ const FACING_LEFT_DIRECTIONS: u32 = 0x403c9;
 /// A strength table's entries: the least strength, and the move.
 const PICK_SIZE: u32 = 2;
 const PICK_MOVE: u32 = 1;
-/// The lowest bit of a strength does not count.
-pub(super) const STRENGTH_BITS: u8 = 0xfe;
 
-impl Bus<'_> {
-    pub(super) fn tracker(&self, id: PlayerId, command: &Command) -> &Tracker {
-        &self.player(id).commands[command.index]
+
+impl<'a> Bus<'a> {
+    /// The controls of the player's fighter: his data's. A player with no
+    /// fighter of the book's, as before a fighter is chosen, has the 1987
+    /// handler's, as the book loaded them, or from the ROM if it loaded
+    /// none.
+    pub(crate) fn controls(&self, id: PlayerId) -> Cow<'a, Controls> {
+        let loaded = self.loaded_moves(self.player(id).moves).or_else(|| self.book.first_loaded());
+        match loaded {
+            Some(loaded) => Cow::Borrowed(&loaded.data.controls),
+            None => Cow::Owned(Controls::of_rom(self.rom).map(|(controls, _)| controls).unwrap_or_default()),
+        }
     }
 
-    pub(crate) fn tracker_mut(&mut self, id: PlayerId, command: &Command) -> &mut Tracker {
-        &mut self.player_mut(id).commands[command.index]
+    /// The player's commands, each with its tracker's place.
+    pub(crate) fn commands(&self, id: PlayerId) -> Vec<(usize, Command)> {
+        self.controls(id).commands.iter().copied().enumerate().collect()
     }
 
-    /// Follow the player's three commands for a frame.
+    /// Those of his commands that fire with the stick where `fires` says
+    /// and are done, in their order.
+    pub(super) fn done_firing(&self, id: PlayerId, fires: Fires) -> Vec<(usize, Command)> {
+        let commands = self.commands(id).into_iter();
+        commands.filter(|&(k, c)| c.fires == fires && self.command_done(id, k)).collect()
+    }
+
+    pub(super) fn tracker(&self, id: PlayerId, k: usize) -> &Tracker {
+        &self.player(id).commands[k]
+    }
+
+    pub(crate) fn tracker_mut(&mut self, id: PlayerId, k: usize) -> &mut Tracker {
+        &mut self.player_mut(id).commands[k]
+    }
+
+    /// Follow the player's commands for a frame.
     ///
     /// Kept deliberately: the tables have 11 entries, and an impossible
     /// direction (left and right at once, say) reads on into what follows.
@@ -80,37 +74,37 @@ impl Bus<'_> {
             FACING_RIGHT_DIRECTIONS
         };
         let direction = self.rb(directions + u32::from(held));
-        for command in &COMMANDS {
+        for (k, command) in self.commands(id) {
             if self.fixes.lenient_command_trackers {
-                self.track_leniently(id, command, direction);
+                self.track_leniently(id, k, &command, direction);
             } else {
-                self.track(id, command, direction);
+                self.track(id, k, &command, direction);
             }
         }
     }
 
     /// ROM: maincpu 0x40ae4..0x40b72 (pass 2)
-    fn track(&mut self, id: PlayerId, command: &Command, direction: u8) {
-        let stage = self.tracker(id, command).stage;
-        let makes = |n: u8| direction == self.rb(command.directions + u32::from(n));
+    fn track(&mut self, id: PlayerId, k: usize, command: &Command, direction: u8) {
+        let stage = self.tracker(id, k).stage;
+        let makes = |n: u8| direction == command.directions[usize::from(n)].code();
         match stage {
             1 | 2 => {
                 if makes(stage) {
-                    let tracker = self.tracker_mut(id, command);
+                    let tracker = self.tracker_mut(id, k);
                     tracker.stage = stage + 1;
                     if tracker.stage == HELD {
                         tracker.done = true;
                     }
                 }
-                self.count_or_give_up(id, command, TIME_LIMIT);
+                self.count_or_give_up(id, k, TIME_LIMIT);
             }
-            HELD if makes(HELD - 1) => self.count_or_give_up(id, command, TIME_LIMIT),
+            HELD if makes(HELD - 1) => self.count_or_give_up(id, k, TIME_LIMIT),
             // Kept deliberately (the same fix): a finished command is gone in
             // the first frame its last direction is let go.
-            HELD => self.clear_command(id, command),
+            HELD => self.clear_command(id, k),
             _ => {
                 if makes(0) {
-                    let tracker = self.tracker_mut(id, command);
+                    let tracker = self.tracker_mut(id, k);
                     tracker.stage = stage.wrapping_add(1);
                     tracker.frames = 0;
                 }
@@ -119,23 +113,32 @@ impl Bus<'_> {
     }
 
     /// Kept deliberately: only a count of exactly the limit gives up.
-    fn count_or_give_up(&mut self, id: PlayerId, command: &Command, limit: u8) {
-        let count = self.tracker(id, command).frames;
+    fn count_or_give_up(&mut self, id: PlayerId, k: usize, limit: u8) {
+        let count = self.tracker(id, k).frames;
         if count == limit {
-            self.clear_command(id, command);
+            self.clear_command(id, k);
         } else {
-            self.tracker_mut(id, command).frames = count.wrapping_add(1);
+            self.tracker_mut(id, k).frames = count.wrapping_add(1);
         }
     }
 
-    pub(super) fn clear_command(&mut self, id: PlayerId, command: &Command) {
-        *self.tracker_mut(id, command) = Tracker::default();
+    pub(super) fn clear_command(&mut self, id: PlayerId, k: usize) {
+        *self.tracker_mut(id, k) = Tracker::default();
         let slot = self.place_of(id);
-        self.fix_state.tracker_release_age[slot][command.index] = 0;
+        self.fix_state.tracker_release_age[slot][k] = 0;
     }
 
-    pub(crate) fn command_done(&self, id: PlayerId, command: &Command) -> bool {
-        self.tracker(id, command).done
+    /// End his commands that fire with the stick where one of `fires` says.
+    pub(super) fn clear_firing(&mut self, id: PlayerId, fires: &[Fires]) {
+        for (k, command) in self.commands(id) {
+            if fires.contains(&command.fires) {
+                self.clear_command(id, k);
+            }
+        }
+    }
+
+    pub(crate) fn command_done(&self, id: PlayerId, k: usize) -> bool {
+        self.tracker(id, k).done
     }
 
     /// The move a button of this strength picks from the table, if it is
@@ -154,6 +157,13 @@ impl Bus<'_> {
         }
         self.fighter_mut(me).strength = next as u8;
         Some(Move(self.rb(table + PICK_SIZE * (next - 1) + PICK_MOVE)))
+    }
+
+    /// The same from a fighter's typed table.
+    fn attack_from(&mut self, strength: u8, table: &StrengthTable, me: FighterSlot) -> Option<Move> {
+        let (strength, mv) = table.pick(strength)?;
+        self.fighter_mut(me).strength = strength;
+        Some(mv)
     }
 
     /// The same for a button's latch, which is cleared if it picks a move.
@@ -188,11 +198,12 @@ impl Bus<'_> {
         &mut self,
         id: PlayerId,
         button: Button,
-        table: u32,
+        table: &StrengthTable,
         me: FighterSlot,
     ) -> Option<Move> {
         let strength = self.fighter(me).strength;
-        let mv = self.pick_by_strength(id, button, table, me)?;
+        let mv = self.attack_from(self.player(id).strength(button), table, me)?;
+        *self.player_mut(id).strength_mut(button) = 0;
         if self.has_move(id, mv) {
             return Some(mv);
         }

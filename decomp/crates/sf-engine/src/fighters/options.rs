@@ -6,6 +6,7 @@
 use crate::fighter_data::TournamentFighter;
 use super::data::Step;
 use super::commands::*;
+use crate::fighter_data::{Command, Fires, MOST_COMMANDS};
 use super::input::pad;
 use super::layout::*;
 use super::Resume;
@@ -51,9 +52,11 @@ impl Bus<'_> {
         self.clear_neg_edge_latches_for_player(id);
     }
 
+    /// End every tracker of the player's: past his fighter's commands too,
+    /// so a fighter he changes to finds none done.
     pub(super) fn clear_commands(&mut self, id: PlayerId) {
-        for command in &COMMANDS {
-            self.clear_command(id, command);
+        for k in 0..MOST_COMMANDS {
+            self.clear_command(id, k);
         }
     }
 
@@ -68,10 +71,14 @@ impl Bus<'_> {
         button: Button,
     ) -> bool {
         let [forward, back, down_forward, _] = STICK[usize::from(self.fighter(me).faces_left())];
-        COMMANDS.iter().any(|command| {
-            let last = [back, down_forward, forward][command.index];
+        self.commands(id).into_iter().any(|(k, command)| {
+            let last = match command.fires {
+                Fires::Back => back,
+                Fires::DownForward => down_forward,
+                Fires::Forward => forward,
+            };
             command.button == button
-                && self.command_done(id, command)
+                && self.command_done(id, k)
                 && if self.fixes.lenient_command_trackers {
                     toward <= pad::DOWN_LEFT
                 } else {
@@ -81,8 +88,9 @@ impl Bus<'_> {
     }
 
     /// With easier commands, the special a button fires from any
-    /// direction: of two done, the one let go of last; if neither is, the
-    /// Shoryuken with the stick held down-forward, else the Hadoken.
+    /// direction: of two done, the one let go of last; if neither is, one
+    /// fired crouched forward (the Shoryuken) with the stick held
+    /// down-forward, else one fired walking forward (the Hadoken).
     pub(super) fn lenient_special(
         &self,
         id: PlayerId,
@@ -96,38 +104,39 @@ impl Bus<'_> {
         let ages = self.fix_state.tracker_release_age[slot];
         let [_, _, down_forward, _] = STICK[usize::from(self.fighter(me).faces_left())];
         let held = self.pad_directions(id);
-        COMMANDS
-            .iter()
-            .filter(|c| c.button == button && self.command_done(id, c))
-            .min_by_key(|c| {
-                let first = if held == down_forward {
-                    Move::SHORYUKEN
-                } else {
-                    Move::HADOKEN
-                };
-                (ages[c.index], c.special != first)
-            })
-            .map(|c| c.special)
+        let first = if held == down_forward {
+            Fires::DownForward
+        } else {
+            Fires::Forward
+        };
+        self.commands(id)
+            .into_iter()
+            .filter(|&(k, c)| c.button == button && self.command_done(id, k))
+            .min_by_key(|&(k, c)| (ages[k], c.fires != first))
+            .map(|(_, c)| c.special)
     }
 
-    /// Whether `direction` is the command's one for `stage`. The Shoryuken
-    /// has more than one for each: down-forward for forward, down-back for
-    /// down, and forward for down-forward, unless that ends a Hadoken.
+    /// Whether `direction` is the command's one for `stage`. The
+    /// Shoryuken's motion has more than one for each: down-forward for
+    /// forward, down-back for down, and forward for down-forward, unless
+    /// that ends a Hadoken's.
     fn makes_leniently(&self, id: PlayerId, command: &Command, stage: u8, direction: u8) -> bool {
-        if command.index != SHORYUKEN_COMMAND.index {
-            return direction == self.rb(command.directions + u32::from(stage));
+        if command.directions != Command::SHORYUKEN_MOTION {
+            return direction == command.directions[usize::from(stage)].code();
         }
         match (stage, direction) {
             (0, toward::FORWARD | toward::DOWN_FORWARD) => true,
             (1, toward::DOWN | toward::DOWN_BACK) => true,
             (2, toward::DOWN_FORWARD) => true,
-            (2, toward::FORWARD) => self.tracker(id, &HADOKEN_COMMAND).stage < 2,
+            (2, toward::FORWARD) => (self.commands(id).into_iter())
+                .filter(|(_, c)| c.directions == Command::HADOKEN_MOTION)
+                .all(|(k, _)| self.tracker(id, k).stage < 2),
             _ => false,
         }
     }
 
-    pub(super) fn track_leniently(&mut self, id: PlayerId, command: &Command, direction: u8) {
-        let tracker = *self.tracker(id, command);
+    pub(super) fn track_leniently(&mut self, id: PlayerId, k: usize, command: &Command, direction: u8) {
+        let tracker = *self.tracker(id, k);
         let stage = tracker.stage;
         let slot = self.place_of(id);
         let window = self.fixes.command_tracker_window;
@@ -135,29 +144,29 @@ impl Bus<'_> {
         match stage {
             1 | 2 => {
                 if self.makes_leniently(id, command, stage, direction) {
-                    self.tracker_mut(id, command).stage = stage + 1;
+                    self.tracker_mut(id, k).stage = stage + 1;
                     if stage + 1 == HELD {
-                        self.tracker_mut(id, command).done = true;
-                        self.fix_state.tracker_release_age[slot][command.index] = 0;
+                        self.tracker_mut(id, k).done = true;
+                        self.fix_state.tracker_release_age[slot][k] = 0;
                     }
                 }
             }
             HELD if count >= window => {}
             HELD => {
-                let age = self.fix_state.tracker_release_age[slot][command.index];
+                let age = self.fix_state.tracker_release_age[slot][k];
                 let next = age.saturating_add(1);
                 if self.makes_leniently(id, command, HELD - 1, direction) {
-                    self.fix_state.tracker_release_age[slot][command.index] = 0;
+                    self.fix_state.tracker_release_age[slot][k] = 0;
                 } else if next > self.fixes.command_release_grace {
-                    self.clear_command(id, command);
+                    self.clear_command(id, k);
                     return;
                 } else {
-                    self.fix_state.tracker_release_age[slot][command.index] = next;
+                    self.fix_state.tracker_release_age[slot][k] = next;
                 }
             }
             _ => {
                 if self.makes_leniently(id, command, 0, direction) {
-                    let tracker = self.tracker_mut(id, command);
+                    let tracker = self.tracker_mut(id, k);
                     tracker.stage = stage.wrapping_add(1);
                     tracker.frames = 0;
                 }
@@ -165,9 +174,9 @@ impl Bus<'_> {
             }
         }
         if count >= window {
-            self.clear_command(id, command);
+            self.clear_command(id, k);
         } else {
-            self.tracker_mut(id, command).frames = count.wrapping_add(1);
+            self.tracker_mut(id, k).frames = count.wrapping_add(1);
         }
     }
 

@@ -69,8 +69,9 @@ impl PlayerId {
 
 /// The two attacks a player has buttons for, in the order they are looked
 /// at.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Button {
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Button {
     Punch,
     Kick,
 }
@@ -153,14 +154,15 @@ pub(crate) struct Player {
     /// Which fighter's moves the player runs: where the ROM has them, for
     /// the twelve.
     pub(crate) moves: crate::fighter_data::MoveTable,
-    /// The trackers of the Tatsumaki, the Shoryuken and the Hadoken.
-    pub(crate) commands: [Tracker; 3],
+    /// The trackers of his fighter's commands, in their order: in 1987 the
+    /// Tatsumaki's, the Shoryuken's and the Hadoken's (ADR-0048).
+    pub(crate) commands: [Tracker; crate::fighter_data::MOST_COMMANDS],
     /// The CPU's stays 0: no code adds to it. The top score's check reads
     /// it all the same, kept deliberately.
     pub(crate) score: Score,
 }
 
-canonical_struct!(Player, "Player.v2", {
+canonical_struct!(Player, "Player.v3", {
     punch, kick, stick, health, wins, health_bar, markers, score_cell,
     fighter, other_fighter, moves, commands, score,
 });
@@ -222,6 +224,9 @@ mod field {
 }
 /// A tracker's bytes: the stage, the frames, and 0xff once it is done.
 const TRACKER_SIZE: u32 = 3;
+/// The trackers a player's structure has room for: the 1987 handler's
+/// three.
+const TRACKERS: usize = 3;
 
 impl Player {
     /// The player in the original's structure.
@@ -248,14 +253,14 @@ impl Player {
             ..Player::default()
         };
         if id.is_person() {
-            player.commands = std::array::from_fn(|k| {
+            for (k, kept) in player.commands.iter_mut().enumerate().take(TRACKERS) {
                 let tracker = field::COMMANDS + TRACKER_SIZE * k as u32;
-                Tracker {
+                *kept = Tracker {
                     stage: byte(tracker),
                     frames: byte(tracker + 1),
                     done: byte(tracker + 2) != 0,
-                }
-            });
+                };
+            }
         }
         player
     }
@@ -284,7 +289,7 @@ impl Player {
         if id.is_person() {
             for (at, t) in (field::COMMANDS..)
                 .step_by(TRACKER_SIZE as usize)
-                .zip(&self.commands)
+                .zip(&self.commands[..TRACKERS])
             {
                 set(at, &[t.stage, t.frames, if t.done { 0xff } else { 0 }]);
             }

@@ -134,7 +134,7 @@ impl crate::canonical::Canonical for FixState {
             neg_edge_latch, tracker_release_age, dp_connected,
             human_attack_frames, air_corrections,
         } = self;
-        out.tag("FixState.v2");
+        out.tag("FixState.v3");
         neg_edge_latch.encode(out);
         tracker_release_age.encode(out);
         dp_connected.encode(out);
@@ -642,7 +642,7 @@ pub struct FixState {
     /// The frames since the last direction of a finished command was let
     /// go, in the order of the trackers
     /// ([`OptionalFixes::lenient_command_trackers`]).
-    pub tracker_release_age: [[u8; 3]; 3],
+    pub tracker_release_age: [[u8; crate::fighter_data::MOST_COMMANDS]; 3],
     /// Whether the Shoryuken or the Tatsumaki the fighter is in has
     /// connected, guarded or not ([`OptionalFixes::balanced_roster`]).
     pub dp_connected: [bool; 3],

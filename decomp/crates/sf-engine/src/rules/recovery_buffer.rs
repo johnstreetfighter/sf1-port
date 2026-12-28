@@ -7,7 +7,7 @@
 //! [`OptionalFixes::recovery_input_buffer`]: crate::config::OptionalFixes::recovery_input_buffer
 
 use crate::fighter::Bus;
-use crate::fighters::commands::COMMANDS;
+use crate::fighter_data::MOST_COMMANDS;
 use crate::fighters::input::pad;
 use crate::fighters::player::{Button, PlayerId};
 use crate::fighters::state::FighterSlot;
@@ -26,12 +26,12 @@ pub struct KeptButton {
     pub held: u8,
     /// The commands done by then, in the order of the player's trackers:
     /// the Tatsumaki's, the Shoryuken's, the Hadoken's.
-    pub commands_done: [bool; 3],
+    pub commands_done: [bool; MOST_COMMANDS],
     /// The frames it has been kept, from 1.
     pub age: u8,
 }
 
-crate::canonical::canonical_struct!(KeptButton, "KeptButton.v1", {
+crate::canonical::canonical_struct!(KeptButton, "KeptButton.v2", {
     punch, kick, held, commands_done, age,
 });
 
@@ -55,8 +55,8 @@ impl Bus<'_> {
     }
 
     /// Which of the player's commands are done.
-    fn commands_done(&self, id: PlayerId) -> [bool; 3] {
-        COMMANDS.map(|command| self.command_done(id, &command))
+    fn commands_done(&self, id: PlayerId) -> [bool; MOST_COMMANDS] {
+        std::array::from_fn(|k| self.command_done(id, k))
     }
 
     /// A frame in which the fighter cannot act: keep the button pressed in
@@ -122,9 +122,9 @@ impl Bus<'_> {
                 *self.player_mut(id).strength_mut(button) = kept.strength(button);
             }
         }
-        for (command, done) in COMMANDS.iter().zip(kept.commands_done) {
+        for (k, done) in kept.commands_done.into_iter().enumerate() {
             if done {
-                self.tracker_mut(id, command).done = true;
+                self.tracker_mut(id, k).done = true;
             }
         }
         for button in Button::BOTH {

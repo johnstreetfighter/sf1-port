@@ -1,6 +1,6 @@
 //! What a player's stick and buttons make the fighter do.
 
-use super::commands::*;
+use crate::fighter_data::{Buttons, Fires};
 use crate::fighter::Bus;
 use crate::fighters::player::{Button, PlayerId};
 use crate::fighters::state::FighterSlot;
@@ -31,15 +31,6 @@ const RECORDED_END: u32 = 0x3cebc;
 /// The bonus stages, where a fighter turns by the stick and has no
 /// specials.
 const TURNING_SCENES: [Scene; 2] = [Scene::BONUS, Scene::BONUS_FIGHT];
-
-/// The strength tables. The original has a copy for each direction of the
-/// stick.
-const STANDING_PUNCHES: u32 = 0x405b6;
-const STANDING_KICKS: u32 = 0x405be;
-const LOW_PUNCHES: u32 = 0x40884;
-const LOW_KICKS: u32 = 0x4088c;
-const LOW_PUNCHES_FORWARD: u32 = 0x40976;
-const LOW_PUNCHES_BACK: u32 = 0x4097e;
 
 /// What a fighter that cannot begin a move does: it attacks,
 /// is hit, or rises in a jump.
@@ -222,7 +213,7 @@ impl Bus<'_> {
     ///
     /// ROM: maincpu 0x4052c..0x405b6 (pass 2)
     fn stand(&mut self, id: PlayerId, me: FighterSlot) {
-        if self.attack_in_place(id, me, [STANDING_PUNCHES, STANDING_KICKS]) {
+        if self.attack_in_place(id, me, self.controls(id).strengths.standing) {
             return;
         }
         let mv = self.fighter(me).mv;
@@ -240,7 +231,7 @@ impl Bus<'_> {
     ///
     /// ROM: maincpu 0x40812..0x40884 (pass 2)
     fn crouch(&mut self, id: PlayerId, me: FighterSlot) {
-        if self.attack_in_place(id, me, [LOW_PUNCHES, LOW_KICKS]) {
+        if self.attack_in_place(id, me, self.controls(id).strengths.low) {
             return;
         }
         if self.fighter(me).mv == Move::CROUCH {
@@ -251,10 +242,11 @@ impl Bus<'_> {
     }
 
     /// The attack of a pressed button, the punch before the kick, with the
-    /// stick straight down or let go. It ends the Hadoken's command.
-    fn attack_in_place(&mut self, id: PlayerId, me: FighterSlot, tables: [u32; 2]) -> bool {
-        for (button, table) in Button::BOTH.into_iter().zip(tables) {
-            let Some(mv) = self.pick_attack(id, button, table, me) else {
+    /// stick straight down or let go. It ends the commands fired walking
+    /// forward, the Hadoken's.
+    fn attack_in_place(&mut self, id: PlayerId, me: FighterSlot, tables: Buttons) -> bool {
+        for button in Button::BOTH {
+            let Some(mv) = self.pick_attack(id, button, tables.of(button), me) else {
                 continue;
             };
             let special = self.lenient_special(id, me, button);
@@ -262,7 +254,7 @@ impl Bus<'_> {
                 self.clear_commands(id);
                 *self.player_mut(id).strength_mut(button.other()) = 0;
             } else {
-                self.clear_command(id, &HADOKEN_COMMAND);
+                self.clear_firing(id, &[Fires::Forward]);
             }
             self.start_own(me, id, special.unwrap_or(mv));
             return true;
@@ -279,9 +271,9 @@ impl Bus<'_> {
     ///
     /// ROM: maincpu 0x405c6..0x406ac (pass 2); maincpu 0x406ee..0x407d0 (pass 2)
     fn walk(&mut self, id: PlayerId, me: FighterSlot, other: FighterSlot, toward: u8) {
-        let tables = [STANDING_PUNCHES, STANDING_KICKS];
-        for (button, table) in Button::BOTH.into_iter().zip(tables) {
-            if let Some(mv) = self.pick_attack(id, button, table, me) {
+        let tables = self.controls(id).strengths.standing;
+        for button in Button::BOTH {
+            if let Some(mv) = self.pick_attack(id, button, tables.of(button), me) {
                 let special = self
                     .lenient_special(id, me, button)
                     .or_else(|| self.walking_special(id, me, button, toward));
@@ -303,12 +295,14 @@ impl Bus<'_> {
         }
     }
 
-    /// The special of a button with the stick to the right or the left:
-    /// forward the Hadoken, back the Tatsumaki.
+    /// The special of a button with the stick to the right or the left: the
+    /// first done of those fired forward (the Hadoken) or back (the
+    /// Tatsumaki).
     ///
     /// Kept deliberately (the fix is `balanced_roster`): with the stick to
     /// the left, a Hadoken becomes the
-    /// Tatsumaki if the command for that is done too.
+    /// Tatsumaki if the command for that is done too: the first done of
+    /// those fired back, whatever its button.
     fn walking_special(
         &self,
         id: PlayerId,
@@ -316,47 +310,45 @@ impl Bus<'_> {
         button: Button,
         toward: u8,
     ) -> Option<Move> {
-        let command = match (button, self.is_forward(me, toward)) {
-            (Button::Punch, true) => HADOKEN_COMMAND,
-            (Button::Kick, false) => TATSUMAKI_COMMAND,
-            _ => return None,
-        };
-        if !self.command_done(id, &command) {
-            return None;
-        }
-        let becomes_tatsumaki = toward == pad::LEFT
-            && !self.fixes.balanced_roster
-            && self.command_done(id, &TATSUMAKI_COMMAND);
-        Some(if becomes_tatsumaki {
-            Move::TATSUMAKI
+        let fires = if self.is_forward(me, toward) {
+            Fires::Forward
         } else {
-            command.special
-        })
+            Fires::Back
+        };
+        let done = self.done_firing(id, fires);
+        let (_, command) = done.into_iter().find(|(_, c)| c.button == button)?;
+        if toward == pad::LEFT && !self.fixes.balanced_roster {
+            if let Some((_, back)) = self.done_firing(id, Fires::Back).first() {
+                return Some(back.special);
+            }
+        }
+        Some(command.special)
     }
 
-    /// Down and to a side. Forward: a low attack, the Shoryuken, or the
-    /// crouched step on; back: a low attack, the guard, or the step back.
-    /// Here the kick is looked at first.
+    /// Down and to a side. Forward: a low attack, a special fired crouched
+    /// forward (the Shoryuken), or the crouched step on; back: a low
+    /// attack, the guard, or the step back. Here the kick is looked at
+    /// first.
     ///
     /// ROM: maincpu 0x40894..0x40940 (pass 2); maincpu 0x4098e..0x40a38 (pass 2)
     fn crouch_toward(&mut self, id: PlayerId, me: FighterSlot, other: FighterSlot, toward: u8) {
         let forward = self.is_forward(me, toward);
-        if let Some(mv) = self.pick_attack(id, Button::Kick, LOW_KICKS, me) {
-            self.start_low_attack(id, me, Button::Kick, mv);
-            return;
-        }
+        let strengths = self.controls(id).strengths;
         let punches = if forward {
-            LOW_PUNCHES_FORWARD
+            strengths.low_punches_forward
         } else {
-            LOW_PUNCHES_BACK
+            strengths.low_punches_back
         };
-        if let Some(mut mv) = self.pick_attack(id, Button::Punch, punches, me) {
-            if forward && self.command_done(id, &SHORYUKEN_COMMAND) {
-                mv = Move::SHORYUKEN;
-                self.end_shoryuken_command(id);
+        for (button, table) in [(Button::Kick, strengths.low.kick), (Button::Punch, punches)] {
+            if let Some(mut mv) = self.pick_attack(id, button, &table, me) {
+                let fired = self.done_firing(id, Fires::DownForward);
+                if let Some(&(k, special)) = fired.iter().find(|(_, c)| c.button == button).filter(|_| forward) {
+                    mv = special.special;
+                    self.end_crouched_command(id, k);
+                }
+                self.start_low_attack(id, me, button, mv);
+                return;
             }
-            self.start_low_attack(id, me, Button::Punch, mv);
-            return;
         }
         let mv = if forward {
             Move::CROUCH_FORWARD
@@ -372,11 +364,11 @@ impl Bus<'_> {
     /// begun again once the stick has left down-forward. That is a frame
     /// later than it could be, as it begins with forward. (The fix
     /// `lenient_command_trackers` clears it.)
-    fn end_shoryuken_command(&mut self, id: PlayerId) {
+    fn end_crouched_command(&mut self, id: PlayerId, k: usize) {
         if self.fixes.lenient_command_trackers {
-            self.clear_command(id, &SHORYUKEN_COMMAND);
+            self.clear_command(id, k);
         } else {
-            let tracker = self.tracker_mut(id, &SHORYUKEN_COMMAND);
+            let tracker = self.tracker_mut(id, k);
             tracker.frames = 0;
             tracker.done = false;
         }
@@ -402,15 +394,14 @@ impl Bus<'_> {
 
     // ---- the moves they begin ------------------------------------------------
 
-    /// A move that ends the Hadoken's and the Tatsumaki's commands and the
-    /// pressed buttons.
+    /// A move that ends the commands fired walking, the Hadoken's and the
+    /// Tatsumaki's, and the pressed buttons.
     ///
     /// ROM: maincpu 0x406ac..0x406de (pass 2); maincpu 0x407d0..0x40802 (pass 2)
     fn start_from_walk(&mut self, id: PlayerId, me: FighterSlot, mv: Move) {
-        self.clear_command(id, &HADOKEN_COMMAND);
-        self.clear_command(id, &TATSUMAKI_COMMAND);
+        self.clear_firing(id, &[Fires::Forward, Fires::Back]);
         if self.fixes.lenient_command_trackers {
-            self.clear_command(id, &SHORYUKEN_COMMAND);
+            self.clear_firing(id, &[Fires::DownForward]);
         }
         for button in Button::BOTH {
             *self.player_mut(id).strength_mut(button) = 0;
@@ -424,7 +415,7 @@ impl Bus<'_> {
         if special.is_some() {
             self.clear_commands(id);
         } else {
-            self.clear_command(id, &HADOKEN_COMMAND);
+            self.clear_firing(id, &[Fires::Forward]);
         }
         *self.player_mut(id).strength_mut(button.other()) = 0;
         self.start_own(me, id, special.unwrap_or(mv));

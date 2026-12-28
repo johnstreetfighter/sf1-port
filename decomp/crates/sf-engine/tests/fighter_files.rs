@@ -10,7 +10,7 @@ use std::path::Path;
 use lifted_engine::config::MatchConfig;
 use lifted_engine::direct::{Country, DirectStart, Players, Seat};
 use lifted_engine::fighter_data::{
-    AnimationRoutine, Book, EffectEntry, EffectName, EffectPlace, Entry, FighterData, Picks, Place, SharedBook,
+    MOST_COMMANDS, AnimationRoutine, Book, EffectEntry, EffectName, EffectPlace, Entry, FighterData, Picks, Place, SharedBook,
     TournamentFighter,
 };
 use lifted_engine::power_on::PowerOnMachine;
@@ -162,6 +162,16 @@ fn a_bad_file_is_refused_naming_the_record() {
     unlooped.animations[0].entries.insert(1, EffectEntry::End);
     let message = refused(&unlooped.to_file());
     assert!(message.contains("animation 0, entry 0") && message.contains("loop"), "{message}");
+    // His controls (ADR-0048): more commands than a player follows, and a
+    // strength table a button can read past, are refused.
+    let mut crowded = tester::tester();
+    crowded.controls.commands = vec![tester::OWN_COMMAND; MOST_COMMANDS + 1];
+    let message = refused(&crowded.to_file());
+    assert!(message.contains(&format!("{} commands", MOST_COMMANDS + 1)), "{message}");
+    let mut short = tester::tester();
+    short.controls.strengths.low.kick.from[2] = 0xf8;
+    let message = refused(&short.to_file());
+    assert!(message.contains("the low kicks") && message.contains("past the third"), "{message}");
     let mut astray = tester::thrower();
     astray.templates.get_mut(&EffectName::Explosion).expect("his explosion").animation = EffectPlace { animation: 9, entry: 0 };
     let message = refused(&astray.to_file());

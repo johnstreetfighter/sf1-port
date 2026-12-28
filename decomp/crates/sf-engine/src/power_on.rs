@@ -117,7 +117,7 @@ mod canonical_gameplay_tests {
             ("state in types", |s| s.game.inputs.credits.digits[3] ^= 1),
             ("numeric rules", |s| s.match_config.fixes.recovery_buffer_window += 1),
             ("fix state", |s| s.fix_state.dp_connected[0] = true),
-            ("rules state", |s| s.rules.recovery_buffer[0] = Some(crate::rules::KeptButton { punch: 0x20, kick: 0, held: 0, commands_done: [false; 3], age: 1 })),
+            ("rules state", |s| s.rules.recovery_buffer[0] = Some(crate::rules::KeptButton { punch: 0x20, kick: 0, held: 0, commands_done: [false; crate::fighter_data::MOST_COMMANDS], age: 1 })),
             ("typed fighters", |s| {
                 let mut book = crate::fighter_data::Book::default();
                 book.unloaded.push(0x1234);

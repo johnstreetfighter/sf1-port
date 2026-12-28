@@ -17,6 +17,7 @@
 //! `routines.rs` gives a routine's name. A fighter given from outside the
 //! ROM ([`Book::give`]) has his place, and the ROM has nothing of his.
 
+pub(crate) mod controls;
 mod digest;
 mod effects;
 mod rom_effects;
@@ -24,6 +25,8 @@ pub(crate) use rom_effects::{of_names as load_effects, LoadedEffects};
 mod file;
 pub(crate) mod rom;
 
+pub use controls::{Buttons, Command, Controls, Direction, Fires, StrengthTable, Strengths, MOST_COMMANDS};
+pub use crate::fighters::player::Button;
 pub use digest::SharedBook;
 pub(crate) use effects::EffectAt;
 pub use effects::{Animation, EffectEntry, EffectFrame, EffectName, EffectPlace, EffectTemplate};
@@ -43,8 +46,8 @@ pub struct FighterData {
     /// His name, and which of the twelve of 1987 he is, if he is one.
     pub name: String,
     pub fighter: Option<TournamentFighter>,
-    /// The moves' headers, by the move's number: a player's fighter's 31,
-    /// a CPU fighter's 13.
+    /// The moves' headers, by the move's number: a 1987 player's
+    /// fighter's 31, a CPU fighter's 13; any number up to 256.
     pub moves: Vec<Header>,
     pub streams: Vec<Stream>,
     /// The attacks at a jump's top: for each way to jump (up, forward,
@@ -69,6 +72,8 @@ pub struct FighterData {
     /// those become, by name, and the animations they run.
     pub templates: BTreeMap<EffectName, EffectTemplate>,
     pub animations: Vec<Animation>,
+    /// His commands and strength tables (ADR-0048).
+    pub controls: Controls,
 }
 
 /// What a behaviour picks, in the order the behaviour names them: its
@@ -290,10 +295,8 @@ pub enum Entry {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct JumpAttack {
-    pub above: u8,
-    pub from: [u8; 3],
-    /// The move and its stream, by strength.
-    pub moves: [Move; 3],
+    pub picks: StrengthTable,
+    /// Each move's stream, by strength.
     pub streams: [Place; 3],
 }
 

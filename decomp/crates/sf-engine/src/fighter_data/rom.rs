@@ -194,6 +194,11 @@ impl Book {
         }
     }
 
+    /// The first fighter the ROM loaded, if it loaded one.
+    pub(crate) fn first_loaded(&self) -> Option<&Loaded> {
+        self.fighters.first()
+    }
+
     /// The fighter the ROM loaded whose effects have a template at
     /// `address`, if one does.
     pub(crate) fn of_template(&self, address: u32) -> Option<&Loaded> {
@@ -213,6 +218,8 @@ impl Book {
     /// nothing of his.
     pub fn give(&mut self, data: FighterData) -> MoveTable {
         let index = u8::try_from(self.given.len()).expect("fewer than 256 given");
+        let commands = data.controls.commands.len();
+        assert!(commands <= super::MOST_COMMANDS, "{commands} commands: a player follows {}", super::MOST_COMMANDS);
         self.given.push(Loaded {
             data,
             layout: Layout::default(),
@@ -325,16 +332,8 @@ fn fighter_of(rom: Rom<'_>, fighter: TournamentFighter, entries: &[u32]) -> Opti
                 };
                 places[strength] = loader.stream(name, stream)?;
             }
-            let pick = |n: u32| rom.byte(picks + n);
-            let from = [2, 4, 6].map(pick);
-            // A strength past the third would read past the table.
-            if from[2] <= 0xfe {
-                return None;
-            }
             jump_attacks.as_mut()?[jump][button] = JumpAttack {
-                above: pick(0),
-                from,
-                moves: [1, 3, 5].map(|n| Move(pick(n))),
+                picks: super::StrengthTable::of_rom(rom, picks)?,
                 streams: places,
             };
         }
@@ -394,6 +393,10 @@ fn fighter_of(rom: Rom<'_>, fighter: TournamentFighter, entries: &[u32]) -> Opti
     let loaded_effects = super::rom_effects::of_names(rom, names.collect::<Vec<_>>())?;
     loader.layout.sources.extend(loaded_effects.layout.sources.iter().cloned());
     loader.layout.effects = loaded_effects.layout;
+    // His controls: the 1987 player handler's, which every fighter of the
+    // ROM's has (ADR-0048).
+    let (controls, control_sources) = super::Controls::of_rom(rom)?;
+    loader.layout.sources.extend(control_sources);
     Some(Loaded {
         data: FighterData {
             name: format!("{fighter:?}"),
@@ -408,6 +411,7 @@ fn fighter_of(rom: Rom<'_>, fighter: TournamentFighter, entries: &[u32]) -> Opti
             effects,
             templates: loaded_effects.templates,
             animations: loaded_effects.animations,
+            controls,
         },
         layout: loader.layout,
         given: false,

@@ -315,14 +315,9 @@ impl Bus<'_> {
     /// The move a button of this strength picks at a jump's top, as
     /// [`Bus::attack_for`] picks from the ROM's table.
     fn pick_jump_attack(&mut self, button: u8, attack: &JumpAttack, me: FighterSlot) -> Option<Move> {
-        let button = button & super::commands::STRENGTH_BITS;
-        if button <= attack.above {
-            return None;
-        }
-        // The last of `from` is above any strength.
-        let strength = 1 + attack.from.iter().take_while(|&&from| button >= from).count();
-        self.fighter_mut(me).strength = strength as u8;
-        Some(attack.moves[strength - 1])
+        let (strength, mv) = attack.picks.pick(button)?;
+        self.fighter_mut(me).strength = strength;
+        Some(mv)
     }
 
     fn take_jump_attack(&mut self, me: FighterSlot, button: Button, mv: Move) {

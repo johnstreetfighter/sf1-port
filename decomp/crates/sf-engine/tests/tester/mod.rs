@@ -8,7 +8,8 @@ use std::collections::BTreeMap;
 use lifted_engine::fighter_data::{
     Animation, AttackRoutine, Body, Damage, EffectEntry, EffectFrame, EffectName, EffectPlace,
     EffectRoutine, Entry, FighterData, Frame, Header, Move, Picks, Place, Reaction, Sprite, Stream,
-    StreamName, StreamRoutine, EffectTemplate,
+    StreamName, StreamRoutine, EffectTemplate, Button, Buttons, Command, Controls, Direction,
+    Fires, StrengthTable, Strengths,
 };
 
 /// His poses are drawn from tiles the graphics ROMs have; which tiles a
@@ -131,11 +132,49 @@ pub fn header(mv: u8, action: u8, code: u16, body: Body, stream: Option<u16>) ->
     }
 }
 
+/// His own special, which no 1987 fighter has: back, down, forward and a
+/// kick, walking forward. It is his 32nd move.
+pub const OWN_SPECIAL: Move = Move(31);
+pub const OWN_COMMAND: Command = Command {
+    directions: [Direction::Back, Direction::Down, Direction::Forward],
+    button: Button::Kick,
+    fires: Fires::Forward,
+    special: OWN_SPECIAL,
+};
+
+/// The 1987 player handler's controls, as the ROM has them (ADR-0048):
+/// the Tatsumaki's, the Shoryuken's and the Hadoken's commands, and what
+/// each button's strength picks.
+pub fn controls_1987() -> Controls {
+    use Direction::*;
+    let command = |directions, button, fires, special| Command { directions, button, fires, special: Move(special) };
+    let table = |moves: [u8; 3]| StrengthTable { above: 0x10, from: [0xd0, 0xf0, 0xff], moves: moves.map(Move) };
+    Controls {
+        commands: vec![
+            command([Down, DownBack, Back], Button::Kick, Fires::Back, 0x1b),
+            command([Forward, Down, DownForward], Button::Punch, Fires::DownForward, 0x19),
+            command([Down, DownForward, Forward], Button::Punch, Fires::Forward, 0x1a),
+        ],
+        strengths: Strengths {
+            standing: Buttons { punch: table([0x0d, 0x0f, 0x10]), kick: table([0x14, 0x15, 0x16]) },
+            low: Buttons { punch: table([0x11, 0x1c, 0x1c]), kick: table([0x17, 0x17, 0x18]) },
+            low_punches_forward: table([0x12, 0x1d, 0x1d]),
+            low_punches_back: table([0x13, 0x1e, 0x1e]),
+        },
+    }
+}
+
 /// The test fighter: he walks, punches with every button, guards and
 /// crouches, reels and falls. His jumps leave him standing, so he has no
-/// attacks at their tops.
+/// attacks at their tops. He has the 1987 handler's controls, and a
+/// command of his own for a 32nd move.
 pub fn tester() -> FighterData {
-    let moves = (0..31u8)
+    with_moves(32)
+}
+
+/// The test fighter with `count` moves: those past his 13th all punch.
+pub fn with_moves(count: u8) -> FighterData {
+    let moves = (0..count)
         .map(|mv| match mv {
             0 => header(mv, ENTERS, STANDING_TILE, STANDING, Some(ENTRANCE)),
             2 => header(mv, WALKS, STEPPING_TILES[0], STANDING, Some(WALK_FORWARD)),
@@ -244,6 +283,10 @@ pub fn tester() -> FighterData {
         effects: BTreeMap::new(),
         templates: BTreeMap::new(),
         animations: Vec::new(),
+        controls: Controls {
+            commands: [controls_1987().commands, vec![OWN_COMMAND]].concat(),
+            ..controls_1987()
+        },
     }
 }
 

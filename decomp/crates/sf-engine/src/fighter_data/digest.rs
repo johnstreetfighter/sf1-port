@@ -6,10 +6,21 @@
 use super::*;
 use crate::canonical::{canonical_enum, canonical_struct, Canonical, CanonicalHasher};
 
-canonical_struct!(FighterData, "FighterData.v3", {
+canonical_struct!(FighterData, "FighterData.v4", {
     name, fighter, moves, streams, jump_attacks, damage, reactions, knock_outs, attacks, effects,
-    templates, animations,
+    templates, animations, controls,
 });
+canonical_struct!(Controls, "Controls.v1", { commands, strengths });
+canonical_struct!(Command, "Command.v1", { directions, button, fires, special });
+canonical_enum!(Direction, "Direction.v1";
+    Neutral => 1, Forward => 2, Back => 3, Down => 5, DownForward => 6, DownBack => 7, Up => 9,
+    UpForward => 10, UpBack => 11,
+);
+canonical_enum!(Fires, "Fires.v1"; Forward => 0, Back => 1, DownForward => 2);
+canonical_enum!(Button, "Button.v1"; Punch => 0, Kick => 1);
+canonical_struct!(Strengths, "Strengths.v1", { standing, low, low_punches_forward, low_punches_back });
+canonical_struct!(Buttons, "Buttons.v1", { punch, kick });
+canonical_struct!(StrengthTable, "StrengthTable.v1", { above, from, moves });
 canonical_enum!(EffectName, "EffectName.v1";
     Hadoken => 0, TigerShot => 1, SilentEffect => 2, Smoke => 3, SteepShuriken => 4,
     MiddleShuriken => 5, FlatShuriken => 6, Explosion => 7, SpentShuriken => 8,
@@ -51,7 +62,7 @@ canonical_enum!(Entry, "Entry.v1";
     GoTo(place) => 2,
     End => 3,
 );
-canonical_struct!(JumpAttack, "JumpAttack.v1", { above, from, moves, streams });
+canonical_struct!(JumpAttack, "JumpAttack.v2", { picks, streams });
 canonical_struct!(Damage, "Damage.v1", { points, damage, reactions, knock_outs });
 canonical_struct!(Reaction, "Reaction.v1", { stream, action, sound });
 canonical_enum!(TournamentFighter, "TournamentFighter.v1";

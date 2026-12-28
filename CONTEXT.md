@@ -84,6 +84,10 @@ _Avoid_: choice, lookup table
 A way a fighter on the lifted engine is meant to differ from the translation's export of him, written in the one list beside the export with its reason. The check of data against data fails on any difference the list does not cover (ADR-0046).
 _Avoid_: allowlist, exception, known failure
 
+**Controls**:
+A fighter's commands (three directions in turn, then a button with the stick where it fires the special) and his strength tables (what each button picks by how hard it is pressed, by where the stick is). The 1987 game has one player handler's for every fighter; each fighter now has his own (ADR-0048).
+_Avoid_: input table, move list
+
 **Effect template**:
 What an effect a fighter makes starts as, by its name (a Hadoken, a shuriken, the explosion one becomes): its sprite, its box and steps, what it collides with and what it does there, and the animation it goes through. A fighter's are his typed data; the game's own (sparks, the map's plane, the ranking's cursor) stay the ROM's (ADR-0047).
 _Avoid_: projectile record, effect address
