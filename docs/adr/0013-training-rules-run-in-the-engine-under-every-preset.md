@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: superseded by ADR-0042: on the lifted engine Training's rules belong in the rules layer, not gates in the damage and timer routines. The old engine keeps this until cut-over.
 ---
 
 # Training's rules run in the engine under every preset, Faithful 1987 included

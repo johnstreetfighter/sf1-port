@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: superseded by ADR-0043: on the lifted engine a fight holds more than two fighters through a line-up. The old engine keeps this until cut-over.
 ---
 
 # Three-fighter Dramatic Battle, ROM-composite endings, and World Tour run on the 1987 engine

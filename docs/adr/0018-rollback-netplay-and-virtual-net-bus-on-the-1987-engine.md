@@ -1,6 +1,6 @@
 # 0018. Rollback Netplay and Virtual Net Bus on the 1987 Engine
 
-- **Status:** Accepted
+- **Status:** Superseded by ADR-0044: on the lifted engine snapshots and the hash cover the typed state, and the sound follows a restore; netplay itself comes in phase 4. The old engine keeps this until cut-over.
 - **Date:** 2026-11-09
 - **Context:** [`CONTEXT.md`](../../CONTEXT.md), [`docs/design/2026-11-09-rollback-netplay-design.md`](../design/2026-11-09-rollback-netplay-design.md), [`ADR-0004`](0004-reach-fights-by-driving-the-faithful-flow.md), [`ADR-0005`](0005-game-binary-pure-screens-shared-host.md), [`ADR-0015`](0015-era-styles-and-sub-hp-on-the-1987-engine.md), [`ADR-0016`](0016-dramatic-battle-and-composite-endings-on-the-1987-engine.md), [`ADR-0017`](0017-forty-fighter-roster-and-satsui-awakening-on-the-1987-engine.md)
 

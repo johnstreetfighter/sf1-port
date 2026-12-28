@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: superseded by ADR-0039 and ADR-0042: on the lifted engine a run starts its fights directly and its rules are the rules layer; the mode itself comes in phase 4. The old engine keeps this until cut-over.
 ---
 
 # World Tour is a roguelite run on the 1987 engine, within the three-fighter limit

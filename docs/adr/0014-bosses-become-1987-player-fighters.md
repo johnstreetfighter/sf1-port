@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: superseded by ADR-0041: on the lifted engine every fighter is typed data, and any side plays any fighter, with no extended data bank. The old engine keeps this until cut-over.
 ---
 
 # The bosses become 1987 player fighters, and the modern rules are gates in the 1987 player code

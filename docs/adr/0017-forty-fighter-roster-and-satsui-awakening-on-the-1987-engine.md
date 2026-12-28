@@ -1,6 +1,6 @@
 # ADR-0017: Forty-Fighter Roster Bank, Center-Grid Select, and Mid-Match Satsui Awakening on the 1987 Engine
 
-- **Status:** Accepted
+- **Status:** Superseded by ADR-0041: on the lifted engine fighters are typed data, so the roster needs no bank. The old engine keeps this until cut-over.
 - **Date:** 2026-11-09
 - **Context:** [`CONTEXT.md`](../../CONTEXT.md), [`docs/design/2026-11-03-bonus-roster-by-lore-design.md`](../design/2026-11-03-bonus-roster-by-lore-design.md), [`docs/design/2026-11-08-bonus-challengers-wave-1-design.md`](../design/2026-11-08-bonus-challengers-wave-1-design.md), [`ADR-0004`](0004-reach-fights-by-driving-the-faithful-flow.md), [`ADR-0007`](0007-extended-sprite-bank.md), [`ADR-0008`](0008-bonus-roster-chosen-by-lore.md), [`ADR-0009`](0009-stages-and-themes-in-extended-banks.md), [`ADR-0014`](0014-bosses-become-1987-player-fighters.md), [`ADR-0015`](0015-era-styles-and-sub-hp-on-the-1987-engine.md), [`ADR-0016`](0016-dramatic-battle-and-composite-endings-on-the-1987-engine.md)
 

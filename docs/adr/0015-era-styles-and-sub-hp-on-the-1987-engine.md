@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: superseded by ADR-0041 and ADR-0042: on the lifted engine era styles are typed fighter data and rules, with no widened data bank. The old engine keeps this until cut-over.
 ---
 
 # Era styles and gauges run on the 1987 player engine with a 960 sub-HP scale

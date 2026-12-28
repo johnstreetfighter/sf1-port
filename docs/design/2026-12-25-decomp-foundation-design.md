@@ -136,6 +136,18 @@ The seams are designed in this order, each with its own ADR and each shown not t
 
 Seams 2 and 3 share nothing, so they may be designed in parallel once the read model is in place. The others go in order, because each one needs what the seams before it settle.
 
+Each seam's ADR, as built (SM1 to SM13):
+
+1. The read model: ADR-0038.
+2. A start in a fight: ADR-0039.
+3. Named behaviours: ADR-0040.
+4. Fighters as typed data, on any side: ADR-0041.
+5. The rules layer at named points: ADR-0042.
+6. More than two fighters: ADR-0043.
+7. Snapshots and a hash fit for rollback: ADR-0044.
+
+They supersede ADRs 0002, 0004, 0013 to 0019 and 0028 for the lifted engine; each of those says by which. The old engine keeps them until cut-over.
+
 ## Left to the builder
 
 - The exact shape of each seam, designed one at a time in phase 2 with its own ADR.

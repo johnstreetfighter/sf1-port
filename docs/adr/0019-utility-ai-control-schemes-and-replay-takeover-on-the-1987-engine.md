@@ -1,6 +1,6 @@
 # 0019. Utility AI, Control Schemes, and Replay Takeover on the 1987 Engine
 
-- **Status:** Accepted
+- **Status:** Superseded by ADR-0038 and ADR-0044: on the lifted engine the CPU and the tools read the fight through the read model, and replays restore snapshots; the modes themselves come in phase 4. The old engine keeps this until cut-over.
 - **Date:** 2026-11-09
 - **Context:** [`CONTEXT.md`](../../CONTEXT.md), [`docs/design/2026-11-09-training-drills-replay-takeover-and-control-schemes-design.md`](../design/2026-11-09-training-drills-replay-takeover-and-control-schemes-design.md), [`ADR-0004`](0004-reach-fights-by-driving-the-faithful-flow.md), [`ADR-0005`](0005-game-binary-pure-screens-shared-host.md), [`ADR-0012`](0012-the-coach-reads-the-engines-command-state.md), [`ADR-0013`](0013-training-rules-run-in-the-engine-under-every-preset.md), [`ADR-0015`](0015-era-styles-and-sub-hp-on-the-1987-engine.md), [`ADR-0018`](0018-rollback-netplay-and-virtual-net-bus-on-the-1987-engine.md)
 
