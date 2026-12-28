@@ -36,7 +36,7 @@ The sound therefore hears each frame once, in order. When a restore goes back no
 ## Not done
 
 - `FightMachine`, the machine started from a recorded fixture, saves and restores the book too but has no gameplay hash, as before.
-- Rollback itself (a session that predicts, restores and replays) is phase 3's.
+- Rollback itself (a session that predicts, restores and replays) is phase 4's, with netplay.
 
 ## Shown
 
