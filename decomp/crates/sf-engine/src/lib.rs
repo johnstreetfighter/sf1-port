@@ -59,6 +59,7 @@ pub mod projection;
 pub mod read;
 pub mod rom;
 pub mod routines;
+pub mod rules;
 mod scheduler;
 #[cfg(feature = "seam")]
 pub mod seam;

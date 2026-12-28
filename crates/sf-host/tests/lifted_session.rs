@@ -9,6 +9,7 @@
 
 use std::path::Path;
 
+use lifted_engine::config::MatchConfig;
 use lifted_engine::fighter::PlayerId;
 use lifted_engine::power_on::PowerOnMachine;
 use lifted_engine::read::{Facing, Place, ReadModel, FULL_HEALTH};
@@ -239,5 +240,24 @@ fn a_fight_started_directly_through_the_host_begins_at_the_fight_and_plays_on_it
             game.step(&inputs);
         }
         assert!(x(&game) > before, "{start:?}: P1 walked forward on the host's stick: {before} to {}", x(&game));
+    }
+}
+
+/// The game's lifted runs, from reset and started directly, have every
+/// optional fix and rule off (SM11): the three only sf1-decomp has are not
+/// shown to players, and nothing the host gives them switches one on.
+#[test]
+fn the_host_runs_the_lifted_game_with_every_fix_off() {
+    if !Path::new(ROMS).is_dir() {
+        eprintln!("skipping: local ROM set not present");
+        return;
+    }
+    let start = DirectStart { players: Players::Versus, country: Country::Japan, random: None };
+    let games = [load().expect("the ROM set").0, lifted::load_fight(Path::new(ROMS), &start).expect("the fight starts").0];
+    for game in games {
+        let fixes = game.machine().match_config().fixes;
+        assert_eq!(fixes, MatchConfig::faithful().fixes, "the faithful configuration");
+        assert!(!fixes.knockout_before_time_over && !fixes.aimed_shurikens && !fixes.bonus_blocks_pay_in_full);
+        assert!(!fixes.recovery_input_buffer, "the recovery buffer's rule is off");
     }
 }

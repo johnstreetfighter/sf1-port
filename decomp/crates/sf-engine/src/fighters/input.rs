@@ -9,17 +9,17 @@ use crate::flow::state::{GameMode, Scene};
 use crate::scheduler::state::Mode;
 
 /// The stick's bits, once turned to 1 for held.
-pub(super) mod pad {
-    pub(in crate::fighters) const RIGHT: u8 = 1;
-    pub(in crate::fighters) const LEFT: u8 = 2;
-    pub(in crate::fighters) const DOWN: u8 = 4;
-    pub(in crate::fighters) const UP: u8 = 8;
-    pub(in crate::fighters) const ALL: u8 = 0xf;
+pub(crate) mod pad {
+    pub(crate) const RIGHT: u8 = 1;
+    pub(crate) const LEFT: u8 = 2;
+    pub(crate) const DOWN: u8 = 4;
+    pub(crate) const UP: u8 = 8;
+    pub(crate) const ALL: u8 = 0xf;
 
-    pub(in crate::fighters) const DOWN_RIGHT: u8 = DOWN | RIGHT;
-    pub(in crate::fighters) const DOWN_LEFT: u8 = DOWN | LEFT;
-    pub(in crate::fighters) const UP_RIGHT: u8 = UP | RIGHT;
-    pub(in crate::fighters) const UP_LEFT: u8 = UP | LEFT;
+    pub(crate) const DOWN_RIGHT: u8 = DOWN | RIGHT;
+    pub(crate) const DOWN_LEFT: u8 = DOWN | LEFT;
+    pub(crate) const UP_RIGHT: u8 = UP | RIGHT;
+    pub(crate) const UP_LEFT: u8 = UP | LEFT;
 }
 
 /// The attract mode's fight is recorded: the stick's byte and both of P1's
@@ -83,7 +83,7 @@ impl Bus<'_> {
             self.play_recorded_input(id);
         }
         if self.fighter(me).is_knocked_out() {
-            self.clear_recovery_buffer(id);
+            self.rules_knocked_out(id);
         } else {
             let held = self.pad_directions(id);
             self.act_on_input(id, me, other, held);
@@ -138,11 +138,11 @@ impl Bus<'_> {
         }
         let can_act = action != Action::BUSY && (free || !action.has(CANNOT_ACT));
         if !can_act && !self.may_leave_walk(me, other, held) {
-            self.keep_button(id, me, held);
+            self.rules_cannot_act(id, me, held);
             return;
         }
         self.filter_neg_edge_latches(id, me, held);
-        match self.take_kept_button(id, me, held) {
+        match self.rules_can_act(id, me, held) {
             0 => self.stand(id, me),
             toward @ (pad::RIGHT | pad::LEFT) => self.walk(id, me, other, toward),
             pad::DOWN => self.crouch(id, me),

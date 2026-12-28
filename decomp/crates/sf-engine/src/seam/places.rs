@@ -618,6 +618,7 @@ fn written(bus: &Bus, block: u32, delay: u8) -> Vec<TextWriter> {
         effect_stream_calls: &mut Default::default(),
         fixes: bus.fixes,
         fix_state: &mut Default::default(),
+        rules: &mut Default::default(),
     };
     while writer.run(&mut scratch).is_some() {
         places.push(writer);

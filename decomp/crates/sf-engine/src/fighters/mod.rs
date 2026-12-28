@@ -10,7 +10,7 @@
 //! [`Bus::player_entities`]: crate::fighter::Bus::player_entities
 
 pub(crate) mod calls;
-mod commands;
+pub(crate) mod commands;
 pub(crate) mod data;
 mod frame_options;
 pub(crate) mod input;

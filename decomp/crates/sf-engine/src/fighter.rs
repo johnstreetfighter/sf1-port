@@ -53,6 +53,8 @@ pub struct Program {
     pub match_config: crate::config::MatchConfig,
     /// Per-session runtime state for the optional fixes.
     pub fix_state: crate::config::FixState,
+    /// What our rules keep ([`crate::rules`]).
+    pub rules: crate::rules::RulesState,
 }
 
 impl Program {
@@ -67,6 +69,7 @@ impl Program {
             effect_stream_calls: BTreeSet::new(),
             match_config: crate::config::MatchConfig::faithful(),
             fix_state: crate::config::FixState::default(),
+            rules: crate::rules::RulesState::default(),
         }
     }
 
@@ -84,6 +87,7 @@ impl Program {
             effect_stream_calls: BTreeSet::new(),
             match_config: crate::config::MatchConfig::faithful(),
             fix_state: crate::config::FixState::default(),
+            rules: crate::rules::RulesState::default(),
         })
     }
 
@@ -112,6 +116,7 @@ impl Program {
             effect_stream_calls: &mut self.effect_stream_calls,
             fixes: self.match_config.fixes,
             fix_state: &mut self.fix_state,
+            rules: &mut self.rules,
         }
     }
 }
@@ -162,6 +167,8 @@ pub struct Bus<'a> {
     pub fixes: crate::config::OptionalFixes,
     /// Per-session runtime state for the optional fixes.
     pub fix_state: &'a mut crate::config::FixState,
+    /// What our rules keep ([`crate::rules`]).
+    pub rules: &'a mut crate::rules::RulesState,
 }
 
 impl Bus<'_> {
@@ -300,6 +307,7 @@ mod tests {
         calls: BTreeSet<u32>,
         fixes: crate::config::OptionalFixes,
         fix_state: crate::config::FixState,
+        rules: crate::rules::RulesState,
     }
 
     impl Ram {
@@ -319,6 +327,7 @@ mod tests {
                 calls: BTreeSet::new(),
                 fixes: crate::config::OptionalFixes::faithful(),
                 fix_state: crate::config::FixState::default(),
+                rules: crate::rules::RulesState::default(),
             }
         }
         fn bus(&mut self) -> Bus<'_> {
@@ -338,6 +347,7 @@ mod tests {
                 effect_stream_calls: &mut self.calls,
                 fixes: self.fixes,
                 fix_state: &mut self.fix_state,
+                rules: &mut self.rules,
             }
         }
     }

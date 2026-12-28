@@ -28,6 +28,7 @@ pub struct PowerOnSnapshot {
     pub effect_stream_calls: std::collections::BTreeSet<u32>,
     pub match_config: crate::config::MatchConfig,
     pub fix_state: crate::config::FixState,
+    pub rules: crate::rules::RulesState,
     pub scheduler: crate::tasks::Scheduler,
     pub io: crate::tasks::Io,
     pub held_vblank: Option<crate::tasks::HeldVblank>,
@@ -41,6 +42,7 @@ struct PowerOnGameplay<'a> {
     game: &'a crate::state::GameState,
     match_config: &'a crate::config::MatchConfig,
     fix_state: &'a crate::config::FixState,
+    rules: &'a crate::rules::RulesState,
     scheduler: &'a crate::tasks::Scheduler,
     io: &'a crate::tasks::Io,
     held_vblank: &'a Option<crate::tasks::HeldVblank>,
@@ -49,13 +51,14 @@ struct PowerOnGameplay<'a> {
 impl crate::canonical::Canonical for PowerOnGameplay<'_> {
     fn encode(&self, out: &mut crate::canonical::CanonicalHasher) {
         let Self {
-            state, game, match_config, fix_state, scheduler, io, held_vblank,
+            state, game, match_config, fix_state, rules, scheduler, io, held_vblank,
         } = self;
-        out.tag("PowerOnGameplay.v7");
+        out.tag("PowerOnGameplay.v8");
         state.encode(out);
         game.encode(out);
         match_config.encode(out);
         fix_state.encode(out);
+        rules.encode(out);
         scheduler.encode(out);
         io.encode(out);
         held_vblank.encode(out);
@@ -67,11 +70,11 @@ impl PowerOnSnapshot {
     pub(crate) fn encode_gameplay(&self, out: &mut crate::canonical::CanonicalHasher) {
         use crate::canonical::Canonical;
         let Self {
-            state, game, match_config, fix_state, scheduler, io, held_vblank,
+            state, game, match_config, fix_state, rules, scheduler, io, held_vblank,
             unrecovered: _, effect_stream_calls: _, latch_writes: _,
         } = self;
         PowerOnGameplay {
-            state, game, match_config, fix_state, scheduler, io, held_vblank,
+            state, game, match_config, fix_state, rules, scheduler, io, held_vblank,
         }.encode(out);
         // Untranslated-address sets are diagnostics.
         // latch_writes is emitted audio history; MachineState's actual latch
@@ -106,10 +109,11 @@ mod canonical_gameplay_tests {
         let mut machine = PowerOnMachine::new(Vec::new());
         let original = machine.save_snapshot();
         let expected = checksum(&machine);
-        let changes: [(&str, fn(&mut PowerOnSnapshot)); 6] = [
+        let changes: [(&str, fn(&mut PowerOnSnapshot)); 7] = [
             ("state in types", |s| s.game.inputs.credits.digits[3] ^= 1),
             ("numeric rules", |s| s.match_config.fixes.recovery_buffer_window += 1),
             ("fix state", |s| s.fix_state.dp_connected[0] = true),
+            ("rules state", |s| s.rules.recovery_buffer[0] = Some(crate::rules::KeptButton { punch: 0x20, kick: 0, held: 0, commands_done: [false; 3], age: 1 })),
             ("input I/O", |s| s.io.in1 ^= 1),
             ("held vblank", |s| s.held_vblank = Some(crate::tasks::HeldVblank { cycles: 1, at: crate::tasks::VblankRead::Freeze })),
             ("scheduler continuation", |s| {
@@ -171,11 +175,11 @@ impl PowerOnMachine {
             latch_writes: _,
         } = self;
         let crate::fighter::Program {
-            game, match_config, fix_state,
+            game, match_config, fix_state, rules,
             rom: _, book: _, unrecovered: _, effect_stream_calls: _,
         } = program;
         PowerOnGameplay {
-            state, game, match_config, fix_state, scheduler, io, held_vblank,
+            state, game, match_config, fix_state, rules, scheduler, io, held_vblank,
         }.encode(out);
         // The ROM, and the typed fighters it gives, are not rehashed here on every frame. Local diagnostics and
         // audio history are excluded.
@@ -420,10 +424,16 @@ impl PowerOnMachine {
         &self.program.match_config
     }
 
-    /// The runtime state of the optional fixes (read only): the recovery
-    /// buffer and the lenient trackers.
+    /// The runtime state of the optional fixes (read only), such as the
+    /// lenient trackers.
     pub fn fix_state(&self) -> &crate::config::FixState {
         &self.program.fix_state
+    }
+
+    /// What our rules keep (read only), such as the recovery buffer's kept
+    /// press.
+    pub fn rules(&self) -> &crate::rules::RulesState {
+        &self.program.rules
     }
 
     /// Mutable access to the active match configuration.
@@ -435,6 +445,7 @@ impl PowerOnMachine {
     pub fn set_match_config(&mut self, config: crate::config::MatchConfig) {
         self.program.match_config = config;
         self.program.fix_state.drop_unused(&config.fixes);
+        self.program.rules.drop_unused(&config.fixes);
     }
 
     /// Builder: set the active [`crate::config::MatchConfig`].
@@ -579,6 +590,7 @@ impl PowerOnMachine {
             effect_stream_calls: self.program.effect_stream_calls.clone(),
             match_config: self.program.match_config,
             fix_state: self.program.fix_state,
+            rules: self.program.rules,
             scheduler: self.scheduler,
             io: self.io,
             held_vblank: self.held_vblank,
@@ -597,6 +609,7 @@ impl PowerOnMachine {
             .clone_from(&snapshot.effect_stream_calls);
         self.program.match_config = snapshot.match_config;
         self.program.fix_state = snapshot.fix_state;
+        self.program.rules = snapshot.rules;
         self.scheduler = snapshot.scheduler;
         self.io = snapshot.io;
         self.held_vblank = snapshot.held_vblank;

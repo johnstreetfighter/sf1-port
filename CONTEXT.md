@@ -64,6 +64,10 @@ _Avoid_: decomp (the other repository), new engine (say which)
 A named place where the lifted engine is opened on purpose so our content can attach: fighters as data, named behaviours, the rules layer, the read model, the number of fighters. Everything we add goes through one. With every seam at its 1987 setting the engine is the 1987 game. The lifted engine's own `seam` module and feature are something else: the differential harness's entry, test-only, keeping sf1-decomp's name (ADR-0038). Call that one "the harness's seam" or "the 68000 seam".
 _Avoid_: hook, overhaul-only gate (the translation's way), extension point
 
+**Rules layer**:
+Our rules, run where the lifted engine calls them at named points (a round begins, a fighter cannot act, he can, he is knocked out) and not as checks inside the 1987 routines (ADR-0042). It keeps its own state (`RulesState`). Its first rule is the recovery input buffer.
+_Avoid_: toggle checks, patches
+
 **Read model**:
 What the lifted engine tells the rest of the game about a fight (health, positions, moves, boxes, round, where the game is), by name: `PowerOnMachine::read()` (ADR-0038). Nothing outside the engine reads the fight any other way.
 _Avoid_: RAM view, percept (the Fair CPU builds its percept from the read model)

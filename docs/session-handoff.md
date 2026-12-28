@@ -1,5 +1,8 @@
 # Project handoff
 
+- **SM11 (#465), 2026-12-28, on the desktop: the rules layer and its first rule.** Our rules run as a layer the engine calls at named points (`rules`, ADR-0042), with its own state (`RulesState`), saved and hashed. The recovery input buffer, sf1-decomp's fix, is now the layer's rule under the same switch, and it forgets a kept press when a round begins (DF9's finding); a test showed the press firing in the next round before. The host's lifted runs have every fix off.
+  - **Not done:** our other rules come in with phase 3; the Tatsumaki's count shared in a Ryu or Ken mirror (ADR-0041) is not taken up.
+
 - **SM10 (#464), 2026-12-27, on the desktop: any side plays any fighter.** A fight started directly seats either people's side with any of the twelve, the same one on both included, or a given fighter (`direct::Seat`, `start_fight_with`). Reactions follow the fighter, not the side; a CPU fighter on a person's side has his 13 moves, and a button for an attack he lacks starts nothing. ADR-0041 gains a section.
   - **Not done:** the CPU's ten's attacks for a person (phase 3, story 33); mirror palettes and side-drawn names (story 36); in a Ryu or Ken mirror, two Tatsumakis at once share the original's one count (SM11).
 

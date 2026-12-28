@@ -9,7 +9,7 @@ use crate::fighters::values::Move;
 
 /// A special's command: which tracker it has, the ROM's three
 /// directions, and the button and the move it is for.
-pub(super) struct Command {
+pub(crate) struct Command {
     /// Its tracker's place among the player's.
     pub(super) index: usize,
     pub(super) directions: u32,
@@ -39,7 +39,7 @@ pub(super) const HADOKEN_COMMAND: Command = Command {
     button: Button::Punch,
     special: Move::HADOKEN,
 };
-pub(super) const COMMANDS: [Command; 3] = [TATSUMAKI_COMMAND, SHORYUKEN_COMMAND, HADOKEN_COMMAND];
+pub(crate) const COMMANDS: [Command; 3] = [TATSUMAKI_COMMAND, SHORYUKEN_COMMAND, HADOKEN_COMMAND];
 
 /// The stage of a command whose last direction is held.
 pub(super) const HELD: u8 = 3;
@@ -63,7 +63,7 @@ impl Bus<'_> {
         &self.player(id).commands[command.index]
     }
 
-    pub(super) fn tracker_mut(&mut self, id: PlayerId, command: &Command) -> &mut Tracker {
+    pub(crate) fn tracker_mut(&mut self, id: PlayerId, command: &Command) -> &mut Tracker {
         &mut self.player_mut(id).commands[command.index]
     }
 
@@ -134,7 +134,7 @@ impl Bus<'_> {
         self.fix_state.tracker_release_age[slot][command.index] = 0;
     }
 
-    pub(super) fn command_done(&self, id: PlayerId, command: &Command) -> bool {
+    pub(crate) fn command_done(&self, id: PlayerId, command: &Command) -> bool {
         self.tracker(id, command).done
     }
 

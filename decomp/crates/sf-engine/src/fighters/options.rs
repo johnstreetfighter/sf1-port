@@ -9,7 +9,7 @@ use super::commands::*;
 use super::input::pad;
 use super::layout::*;
 use super::Resume;
-use crate::config::{AirCorrection, KeptButton};
+use crate::config::AirCorrection;
 use crate::fighter::Bus;
 use crate::fighter_data::{At, MoveTable};
 use crate::routines::Handler;
@@ -17,9 +17,6 @@ use crate::fighters::player::{Button, PlayerId};
 use crate::fighters::state::FighterSlot;
 use crate::fighters::values::{Action, Move, State};
 use crate::routines::StreamRoutine;
-
-/// The least strength of a button that is kept.
-const HELD_ABOVE: u8 = 0x10;
 
 /// A jump's attack begins no later than this many frames before the
 /// landing.
@@ -47,7 +44,7 @@ const STICK: [[u8; 4]; 2] = [
 ];
 
 impl Bus<'_> {
-    pub(super) fn clear_latches(&mut self, id: PlayerId) {
+    pub(crate) fn clear_latches(&mut self, id: PlayerId) {
         for button in Button::BOTH {
             *self.player_mut(id).strength_mut(button) = 0;
         }
@@ -63,7 +60,7 @@ impl Bus<'_> {
     /// Whether the button fires a special with the stick held `toward`: with
     /// easier commands any it has done, with the stick anywhere but up;
     /// otherwise one whose last direction is held.
-    fn special_ready_toward(
+    pub(crate) fn special_ready_toward(
         &self,
         id: PlayerId,
         me: FighterSlot,
@@ -225,106 +222,11 @@ impl Bus<'_> {
 
     /// Whether the fighter is in an attack, hit, or held by what it guarded
     /// from: in a move that is neither a walk, a jump nor a pose.
-    pub(super) fn is_in_recovery_or_stun(&self, me: FighterSlot) -> bool {
+    pub(crate) fn is_in_recovery_or_stun(&self, me: FighterSlot) -> bool {
         let fighter = self.fighter(me);
         let poses = [Move::ENTER, Move::STANCE, Move::VICTORY];
         let mv = fighter.mv;
         fighter.is_busy() && !(poses.contains(&mv) || mv.is_walk() || mv.is_jump())
-    }
-
-    pub(super) fn clear_recovery_buffer(&mut self, id: PlayerId) {
-        self.fix_state.recovery_buffer[id.slot()] = None;
-    }
-
-    /// Which of the player's commands are done.
-    fn commands_done(&self, id: PlayerId) -> [bool; 3] {
-        COMMANDS.map(|command| self.command_done(id, &command))
-    }
-
-    /// A frame in which the fighter cannot act: keep the button pressed in
-    /// it, and count how old a kept one is.
-    pub(super) fn keep_button(&mut self, id: PlayerId, me: FighterSlot, held: u8) {
-        let window = self.fixes.recovery_buffer_window;
-        if !self.fixes.recovery_input_buffer || window == 0 {
-            self.clear_recovery_buffer(id);
-            return;
-        }
-        if !self.is_in_recovery_or_stun(me) {
-            return;
-        }
-        let kept = self.fix_state.recovery_buffer[id.slot()].take();
-        let kept = kept.and_then(|mut kept| {
-            kept.age = kept.age.saturating_add(1);
-            if kept.age > window {
-                return None;
-            }
-            for (done, now) in kept.commands_done.iter_mut().zip(self.commands_done(id)) {
-                *done |= now;
-            }
-            let fires = |button| {
-                kept.strength(button) > HELD_ABOVE
-                    && self.special_ready_toward(id, me, held, button)
-            };
-            if Button::BOTH.into_iter().any(fires) {
-                kept.held = held;
-            }
-            Some(kept)
-        });
-        self.fix_state.recovery_buffer[id.slot()] = kept;
-        let [punch, kick] = Button::BOTH.map(|button| self.player(id).strength(button));
-        if punch > HELD_ABOVE || kick > HELD_ABOVE {
-            self.fix_state.recovery_buffer[id.slot()] = Some(KeptButton {
-                punch,
-                kick,
-                held,
-                commands_done: self.commands_done(id),
-                age: 1,
-            });
-            self.clear_latches(id);
-        }
-    }
-
-    /// The first frame in which the fighter can act: give a kept button back
-    /// with its commands, unless another is pressed. Returns the stick to
-    /// act on: as it is held, or as it was when that fires the special, or
-    /// when it is let go or up now.
-    pub(super) fn take_kept_button(&mut self, id: PlayerId, me: FighterSlot, held: u8) -> u8 {
-        let Some(kept) = self.fix_state.recovery_buffer[id.slot()].take() else {
-            return held;
-        };
-        let pressed = |button| self.player(id).strength(button) > HELD_ABOVE;
-        if !self.fixes.recovery_input_buffer
-            || kept.age > self.fixes.recovery_buffer_window
-            || Button::BOTH.into_iter().any(pressed)
-        {
-            return held;
-        }
-        for button in Button::BOTH {
-            if kept.strength(button) > HELD_ABOVE {
-                *self.player_mut(id).strength_mut(button) = kept.strength(button);
-            }
-        }
-        for (command, done) in COMMANDS.iter().zip(kept.commands_done) {
-            if done {
-                self.tracker_mut(id, command).done = true;
-            }
-        }
-        for button in Button::BOTH {
-            if kept.strength(button) > HELD_ABOVE {
-                for toward in [held, kept.held] {
-                    if self.special_ready_toward(id, me, toward, button) {
-                        return toward;
-                    }
-                }
-            }
-        }
-        if (pad::RIGHT..=pad::DOWN_LEFT).contains(&held) {
-            held
-        } else if kept.held <= pad::DOWN_LEFT {
-            kept.held
-        } else {
-            0
-        }
     }
 
     /// Whether the fighter has left the ground: its jump has gone on from

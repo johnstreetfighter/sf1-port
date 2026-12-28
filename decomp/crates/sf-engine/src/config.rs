@@ -8,8 +8,6 @@
 
 use std::collections::BTreeMap;
 
-use crate::fighters::player::Button;
-
 /// A switch's value in the file or on the command line: `true`, `1`,
 /// `on` or `yes` and their opposites.
 fn parse_switch(key: &str, value: &str) -> Result<bool, String> {
@@ -120,9 +118,6 @@ crate::canonical::canonical_struct!(OptionalFixes, "OptionalFixes.v4", {
     positive_edge_attacks, negative_edge_specials, recovery_input_buffer, recovery_buffer_window, lenient_command_trackers, command_tracker_window, command_release_grace, interruptible_walk_cycle, anytime_jump_attacks, fast_prejump_crouch, standard_high_low_block, balanced_roster, chip_death, disable_fireball_slowdown, real_second_timer_and_draws, fair_cpu_and_sagat_scaling, cpu_reaction_delay, knockout_before_time_over, aimed_shurikens, bonus_blocks_pay_in_full,
 });
 
-crate::canonical::canonical_struct!(KeptButton, "KeptButton.v1", {
-    punch, kick, held, commands_done, age,
-});
 crate::canonical::canonical_struct!(AirCorrection, "AirCorrection.v1", { frames, pixels });
 
 impl crate::canonical::Canonical for MatchConfig {
@@ -136,12 +131,11 @@ impl crate::canonical::Canonical for MatchConfig {
 impl crate::canonical::Canonical for FixState {
     fn encode(&self, out: &mut crate::canonical::CanonicalHasher) {
         let Self {
-            neg_edge_latch, recovery_buffer, tracker_release_age, dp_connected,
+            neg_edge_latch, tracker_release_age, dp_connected,
             human_attack_frames, air_corrections,
         } = self;
-        out.tag("FixState.v1");
+        out.tag("FixState.v2");
         neg_edge_latch.encode(out);
-        recovery_buffer.encode(out);
         tracker_release_age.encode(out);
         dp_connected.encode(out);
         human_attack_frames.encode(out);
@@ -620,31 +614,6 @@ impl MatchConfig {
     }
 }
 
-/// A player's button pressed while the fighter could not act, kept until it
-/// can ([`OptionalFixes::recovery_input_buffer`]).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct KeptButton {
-    /// The strengths of the punch and the kick, 0 for none.
-    pub punch: u8,
-    pub kick: u8,
-    /// The directions held with it.
-    pub held: u8,
-    /// The commands done by then, in the order of the player's trackers:
-    /// the Tatsumaki's, the Shoryuken's, the Hadoken's.
-    pub commands_done: [bool; 3],
-    /// The frames it has been kept, from 1.
-    pub age: u8,
-}
-
-impl KeptButton {
-    pub(crate) fn strength(&self, button: Button) -> u8 {
-        match button {
-            Button::Punch => self.punch,
-            Button::Kick => self.kick,
-        }
-    }
-}
-
 /// Pixels a jump attack is still to be moved down (or up, below 0), spread
 /// over the frames left for them ([`OptionalFixes::anytime_jump_attacks`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -670,7 +639,6 @@ pub struct FixState {
     /// Whether the strength pressed, a punch's and a kick's for each, came
     /// from a button's release ([`OptionalFixes::negative_edge_specials`]).
     pub neg_edge_latch: [bool; 6],
-    pub recovery_buffer: [Option<KeptButton>; 3],
     /// The frames since the last direction of a finished command was let
     /// go, in the order of the trackers
     /// ([`OptionalFixes::lenient_command_trackers`]).
@@ -691,9 +659,6 @@ impl FixState {
         let new = Self::default();
         if !fixes.positive_edge_attacks {
             self.neg_edge_latch = new.neg_edge_latch;
-        }
-        if !fixes.recovery_input_buffer {
-            self.recovery_buffer = new.recovery_buffer;
         }
         if !fixes.lenient_command_trackers {
             self.tracker_release_age = new.tracker_release_age;

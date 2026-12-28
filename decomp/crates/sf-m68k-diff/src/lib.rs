@@ -856,6 +856,7 @@ where
             effect_stream_calls: &mut effect_stream_calls,
             fixes: MatchConfig::faithful().fixes,
             fix_state: &mut fix_state,
+            rules: &mut Default::default(),
         };
         f(&mut Translation {
             regs: &mut regs,

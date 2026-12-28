@@ -25,6 +25,7 @@ pub(super) fn begin(bus: &mut Bus, io: &Io) -> Next {
     for p in [PlayerId::P1, PlayerId::P2] {
         bus.player_mut(p).clear_strengths();
     }
+    bus.rules_round_begins();
     text_block(bus, text::TIME);
     fight(bus, io)
 }
