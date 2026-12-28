@@ -1,7 +1,6 @@
 //! The two fighters' state: what each does, the frame of its move it is in,
 //! its boxes, and the cells its pose is drawn with.
 
-use super::layout::MOVE_SIZE;
 use super::player::{Button, PlayerId};
 use super::values::{Action, Facing, FrameFlags, Move, State};
 use crate::canonical::{canonical_enum, canonical_struct};
@@ -9,6 +8,7 @@ use crate::display::state::Sprite;
 #[cfg(any(test, feature = "projection"))]
 use crate::display::state::OBJECT_SIZE;
 use crate::fighter::Bus;
+use crate::fighter_data::{Body, Frame, Header};
 use crate::routines::{AttackRoutine, Handler};
 #[cfg(any(test, feature = "projection"))]
 use crate::fighter::OBJ_BASE;
@@ -185,7 +185,9 @@ impl Fighter {
             opponent: PlayerId::of_structure(long(0x3c)),
             ..Fighter::default()
         };
-        fighter.take_header(bytes.first_chunk().expect("a header's bytes"));
+        let (header, filler) = crate::fighter_data::rom::read_header(crate::rom::Rom(bytes), 0, None);
+        let hit_function = header.attack.map_or(Handler::NeverCalled(filler), Handler::Named);
+        fighter.take_header(&header, hit_function, long(0x2c));
         fighter
     }
 
@@ -231,61 +233,51 @@ impl Fighter {
     }
 
     /// Take a move's header, which gives all but the counts, the buttons
-    /// held, the facing and the players.
-    pub(super) fn take_header(&mut self, header: &[u8; MOVE_SIZE as usize]) {
-        let long = |at: usize| u32::from_be_bytes([0, 1, 2, 3].map(|i| header[at + i]));
-        self.cells[0] = Sprite::from_bytes(header);
-        self.state = State(header[8]);
-        self.action = Action(header[9]);
-        self.mv = Move(header[0xa]);
+    /// held, the facing and the players; with what it names in its
+    /// routine's place, and where its stream is.
+    pub(super) fn take_header(&mut self, header: &Header, hit_function: Handler<AttackRoutine>, stream: u32) {
+        self.cells[0] = header.pose;
+        self.state = State(header.state);
+        self.action = Action(header.action);
+        self.mv = header.mv;
         [self.repeats, self.rows, self.columns, self.hold] =
-            [0xb, 0xc, 0xd, 0xe].map(|i| header[i]);
-        self.flags = FrameFlags(header[0xf]);
-        [self.start_sound, self.miss_sound, self.landing_sound] =
-            [0x10, 0x11, 0x12].map(|i| header[i]);
-        [self.y_step, self.x_step] = [0x14, 0x15].map(|i| header[i] as i8);
-        self.take_body(header[0x16..].first_chunk().expect("a body's bytes"));
-        self.pose_x = header[0x26] as i8;
-        self.hit_function = Handler::of(long(0x28));
-        self.stream = long(0x2c);
+            [header.repeats, header.rows, header.columns, header.hold];
+        self.flags = FrameFlags(header.flags);
+        [self.start_sound, self.miss_sound, self.landing_sound] = header.sounds;
+        [self.y_step, self.x_step] = header.step;
+        self.take_body(&header.body);
+        self.pose_x = header.pose_x;
+        self.hit_function = hit_function;
+        self.stream = stream;
     }
 
-    /// The body's reach and the three boxes, which a frame has in the same
-    /// order as a header.
-    fn take_body(&mut self, body: &[u8; 16]) {
-        let [up, down, front, back] = [0, 1, 2, 3].map(|i| body[i]);
+    /// The body's reach and the three boxes, which a frame has as a header
+    /// does.
+    fn take_body(&mut self, body: &Body) {
+        let [up, down, front, back] = body.reach;
         self.reach = Reach {
             up,
             down,
             front,
             back,
         };
-        [self.inner, self.outer, self.attack] =
-            [4, 8, 12].map(|at| HitBox::of([0, 1, 2, 3].map(|i| body[at + i] as i8)));
+        [self.inner, self.outer, self.attack] = [body.inner, body.outer, body.attack].map(HitBox::of);
     }
 
     /// Take a frame of a stream. Its tile and where the stream goes on are
     /// left to the caller.
-    pub(super) fn take_frame(&mut self, frame: &[u8; super::layout::frame::SIZE as usize]) {
-        use super::layout::frame as at;
-        let byte = |at: u32| frame[at as usize];
-        let long = |at: u32| u32::from_be_bytes([0, 1, 2, 3].map(|i| byte(at + i)));
-        self.cells[0].attribute = (long(at::ATTRIBUTE) >> 16) as u16;
-        self.repeats = byte(at::REPEATS);
-        self.hold = byte(at::HOLD);
-        self.hold_left = byte(at::HOLD);
-        self.y_step = byte(at::STEP_Y) as i8;
-        self.x_step = byte(at::STEP_X) as i8;
-        self.rows = byte(at::ROWS);
-        self.columns = byte(at::COLUMNS);
-        self.take_body(
-            frame[at::BODY as usize..]
-                .first_chunk()
-                .expect("a body's bytes"),
-        );
-        self.flags = FrameFlags(byte(at::FLAGS));
-        self.pose_x = byte(at::POSE_X) as i8;
-        self.hit_function = Handler::of(long(at::HIT_FUNCTION));
+    pub(super) fn take_frame(&mut self, frame: &Frame, hit_function: Handler<AttackRoutine>) {
+        self.cells[0].attribute = frame.attribute;
+        self.repeats = frame.repeats;
+        self.hold = frame.hold;
+        self.hold_left = frame.hold;
+        [self.y_step, self.x_step] = frame.step;
+        self.rows = frame.rows;
+        self.columns = frame.columns;
+        self.take_body(&frame.body);
+        self.flags = FrameFlags(frame.flags);
+        self.pose_x = frame.pose_x;
+        self.hit_function = hit_function;
     }
 
     pub(crate) fn is_busy(&self) -> bool {

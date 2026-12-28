@@ -9,7 +9,7 @@ use crate::display::state::Sprite;
 use crate::fighter::Bus;
 use crate::fighters::player::{Button, PlayerId};
 use crate::flow::state::GameMode;
-use crate::routines::Handler;
+use super::data::Step;
 
 /// Which fighter runs first: a table by a random nibble, then for each
 /// game mode the two orders of its players.
@@ -66,9 +66,8 @@ impl Bus<'_> {
     /// ROM: maincpu 0x441c4..0x442e2 (pass 2)
     pub fn start_move_at(&mut self, e: FighterSlot, id: PlayerId, mv: Move, middle: u16) {
         let moves = self.player(id).moves;
-        let header = moves.wrapping_add(u32::from(mv.0) * MOVE_SIZE);
-        let header = self.digits(header);
-        self.fighter_mut(e).take_header(&header);
+        let (header, hit_function, stream) = self.header_of(id, mv);
+        self.fighter_mut(e).take_header(&header, hit_function, stream);
         self.move_started(e, id, moves, mv);
         let fighter = self.fighter_mut(e);
         let step = fighter.cells[0].x;
@@ -209,12 +208,12 @@ impl Bus<'_> {
         }
         let mut entry = self.fighter(me).stream;
         let frame = loop {
-            match self.rb(entry) {
-                CALL => {
-                    let Some(routine) = self.routine(Handler::of(self.rl(entry + TARGET))) else {
+            match self.step(me, entry) {
+                Step::Call { routine, parameter } => {
+                    let Some(routine) = self.routine(routine) else {
                         return;
                     };
-                    let resume = self.stream_call(me, other, routine, entry);
+                    let resume = self.stream_call(me, other, routine, parameter, entry);
                     let next = entry + CALL_SIZE;
                     match resume {
                         Resume::Load => break next,
@@ -228,9 +227,9 @@ impl Bus<'_> {
                         }
                     }
                 }
-                GO_TO => entry = self.rl(entry + TARGET),
-                END => return self.end_move(me),
-                _ => break entry,
+                Step::GoTo(target) => entry = target,
+                Step::End => return self.end_move(me),
+                Step::Frame => break entry,
             }
         };
         self.load_frame(me, frame);
@@ -245,12 +244,12 @@ impl Bus<'_> {
     ///
     /// ROM: maincpu 0x442e2..0x443c6 (pass 2)
     pub(super) fn load_frame(&mut self, e: FighterSlot, from: u32) {
-        let frame = self.digits(from);
+        let (frame, hit_function) = self.frame_at(e, from);
         let fighter = self.fighter_mut(e);
         (fighter.cells[0].x, fighter.cells[0].y) = (fighter.middle(), fighter.centre_y());
-        fighter.take_frame(&frame);
+        fighter.take_frame(&frame, hit_function);
         self.frame_loaded(e, from);
-        let code = self.rw(from + frame::CODE);
+        let code = frame.code;
         let fighter = self.fighter_mut(e);
         fighter.stream = from + frame::SIZE;
         let left = fighter.faces_left();

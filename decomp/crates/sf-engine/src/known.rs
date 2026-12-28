@@ -83,6 +83,13 @@ impl Known {
     }
 }
 
+/// Every damage entry a hit the walk reached can take, whoever's.
+pub(crate) fn damage_entries(rom: &[u8]) -> BTreeSet<u32> {
+    let mut walk = Walk::new(Rom(rom));
+    walk.run();
+    walk.damage_entries_seen
+}
+
 /// Check that every routine the ROM's records can call has a name: the
 /// walk's reach, or each record that calls bytes no name maps.
 pub fn check(rom: &[u8]) -> Result<Known, Vec<UnknownCall>> {

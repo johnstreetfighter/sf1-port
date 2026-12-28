@@ -40,6 +40,9 @@ pub const KEN: u16 = 0xa00;
 pub struct Program {
     /// 0x000000-0x05ffff, read as data.
     pub rom: Vec<u8>,
+    /// The fighters the ROM gives as typed data, which the fight reads in
+    /// place of their records (ADR-0041).
+    pub book: std::sync::Arc<crate::fighter_data::Book>,
     /// The game's state.
     pub game: GameState,
     /// Original addresses of untranslated branches reached so far.
@@ -55,10 +58,12 @@ pub struct Program {
 impl Program {
     /// Power-on state: the program region and cleared state.
     pub fn power_on(rom: Vec<u8>) -> Self {
+        let book = crate::fighter_data::Book::from_rom(&rom);
         Program {
+            unrecovered: book.unloaded.iter().copied().collect(),
+            book: std::sync::Arc::new(book),
             rom,
             game: GameState::default(),
-            unrecovered: BTreeSet::new(),
             effect_stream_calls: BTreeSet::new(),
             match_config: crate::config::MatchConfig::faithful(),
             fix_state: crate::config::FixState::default(),
@@ -70,10 +75,12 @@ impl Program {
     #[cfg(any(test, feature = "projection"))]
     pub fn from_fixture(rom: Vec<u8>, work_dump: &[u8]) -> Option<Self> {
         let ram = work_dump.get(0..0x8000)?;
+        let book = crate::fighter_data::Book::from_rom(&rom);
         Some(Program {
+            unrecovered: book.unloaded.iter().copied().collect(),
+            book: std::sync::Arc::new(book),
             rom,
             game: GameState::load(ram),
-            unrecovered: BTreeSet::new(),
             effect_stream_calls: BTreeSet::new(),
             match_config: crate::config::MatchConfig::faithful(),
             fix_state: crate::config::FixState::default(),
@@ -91,6 +98,7 @@ impl Program {
     pub fn bus_with_dsw1<'a>(&'a mut self, state: &'a mut MachineState, dsw1: u16) -> Bus<'a> {
         Bus {
             rom: Rom(&self.rom),
+            book: &self.book,
             game: &mut self.game,
             video: &mut state.videoram,
             fg_scroll: &mut state.fg_scroll,
@@ -122,6 +130,8 @@ fn refuse_ram(a: u32) {
 pub struct Bus<'a> {
     /// 0x000000-0x05ffff (read-only data).
     pub rom: Rom<'a>,
+    /// The fighters as typed data.
+    pub book: &'a crate::fighter_data::Book,
     /// The game's state.
     pub game: &'a mut GameState,
     /// 0x800000-0x800fff.
@@ -277,6 +287,7 @@ mod tests {
 
     struct Ram {
         rom: Vec<u8>,
+        book: crate::fighter_data::Book,
         game: GameState,
         video: Vec<u8>,
         fg: u16,
@@ -295,6 +306,7 @@ mod tests {
         fn new() -> Self {
             Ram {
                 rom: vec![0; 0x60000],
+                book: Default::default(),
                 game: GameState::default(),
                 video: vec![0; 0x1000],
                 fg: 0,
@@ -312,6 +324,7 @@ mod tests {
         fn bus(&mut self) -> Bus<'_> {
             Bus {
                 rom: Rom(&self.rom),
+                book: &self.book,
                 game: &mut self.game,
                 video: &mut self.video,
                 fg_scroll: &mut self.fg,

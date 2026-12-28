@@ -8,6 +8,7 @@ use crate::fighters::state::{FighterSlot, Spin};
 use crate::fighters::values::{Action, Facing, FrameFlags, Move};
 use crate::flow::numbers;
 use crate::rom::Rom;
+use crate::fighter_data::{JumpAttack, TournamentFighter};
 use crate::routines::StreamRoutine;
 use std::cmp::Ordering;
 
@@ -54,6 +55,37 @@ impl JumpAttacks {
                 crate::read::rom_word(rom, Self::stream(streams, index)).map(u32::from)
             })
             .collect()
+    }
+
+    /// For each way to jump, the punch's and the kick's strength table and
+    /// streams by strength, as [`Bus::jump_top`] reads them: for the loader
+    /// of typed fighters ([`crate::fighter_data::rom`]).
+    pub(crate) fn tables(&self, rom: Rom<'_>) -> [[(u32, [u32; 3]); 2]; 3] {
+        std::array::from_fn(|jump| {
+            [self.punches, self.kicks].map(|table| {
+                let attack = Self::entry(table, jump as u32);
+                let streams = rom.long(attack + JUMP_STREAMS);
+                let stream = |index: u32| u32::from(rom.word(Self::stream(streams, index)));
+                (rom.long(attack), [0, 1, 2].map(stream))
+            })
+        })
+    }
+
+    /// The bytes [`Self::tables`] reads.
+    pub(crate) fn sources(&self, rom: Rom<'_>) -> Vec<std::ops::Range<u32>> {
+        let mut sources = Vec::new();
+        for table in [self.punches, self.kicks] {
+            for jump in 0..3 {
+                let attack = Self::entry(table, jump);
+                sources.push(attack..attack + JUMP_ENTRY_SIZE);
+                // A strength table's three strengths and the one above any.
+                let picks = rom.long(attack);
+                sources.push(picks..picks + 7);
+                let streams = rom.long(attack + JUMP_STREAMS);
+                sources.push(streams..Self::stream(streams, u32::from(STRENGTHS)));
+            }
+        }
+        sources
     }
 
     /// A strength table's entry for a way to jump: 0 up, 1 forward, 2 back.
@@ -161,6 +193,7 @@ impl Bus<'_> {
         me: FighterSlot,
         other: FighterSlot,
         routine: StreamRoutine,
+        parameter: u8,
         entry: u32,
     ) -> Resume {
         use StreamRoutine::*;
@@ -178,9 +211,9 @@ impl Bus<'_> {
                     self.sound_unless_0(self.fighter(me).miss_sound);
                 }
             }
-            Sound => self.queue_sound(u16::from(self.rb(entry + PARAMETER))),
-            RyuJumpTop => return self.jump_top(me, RYU_JUMP),
-            KenJumpTop => return self.jump_top(me, KEN_JUMP),
+            Sound => self.queue_sound(u16::from(parameter)),
+            RyuJumpTop => return self.jump_top(me, TournamentFighter::Ryu),
+            KenJumpTop => return self.jump_top(me, TournamentFighter::Ken),
             Hadoken => {
                 self.queue_sound(PROJECTILE_SOUND);
                 self.spawn_effect(me, HADOKEN_EFFECT);
@@ -195,8 +228,8 @@ impl Bus<'_> {
                 self.spawn_effect(me, SMOKE_EFFECT);
                 self.queue_sound(GEKI_SOUND);
             }
-            RyuSpin => self.begin_spin(RYU_SPIN, entry),
-            KenSpin => self.begin_spin(KEN_SPIN, entry),
+            RyuSpin => self.begin_spin(RYU_SPIN, parameter, entry),
+            KenSpin => self.begin_spin(KEN_SPIN, parameter, entry),
             RyuSpinAgain => return self.spin_again(RYU_SPIN),
             KenSpinAgain => return self.spin_again(KEN_SPIN),
             Turn => {
@@ -230,12 +263,30 @@ impl Bus<'_> {
     /// attacking, so its player's latches are cleared in every frame.
     ///
     /// ROM: maincpu 0x452e0..0x45386 (pass 2); maincpu 0x453b6..0x4545c (pass 2)
-    pub(super) fn jump_top(&mut self, me: FighterSlot, attacks: JumpAttacks) -> Resume {
+    pub(super) fn jump_top(&mut self, me: FighterSlot, fighter: TournamentFighter) -> Resume {
         if self.fighter(me).action != Action::JUMP_ATTACK {
             return Resume::Load;
         }
         // A jump's move, from the first of the three.
         let jump = u32::from(self.fighter(me).mv.0).wrapping_sub(u32::from(Move::JUMP_UP.0));
+        if let Some(loaded) = self.loaded_fighter(fighter) {
+            if let Some(attacks) = loaded.data.jump_attacks.get(jump as usize) {
+                for (button, attack) in Button::BOTH.into_iter().zip(attacks) {
+                    let strength = self.fighter(me).held(button);
+                    let Some(mv) = self.pick_jump_attack(strength, attack, me) else {
+                        continue;
+                    };
+                    self.take_jump_attack(me, button, mv);
+                    let strength = usize::from(self.fighter(me).strength) - 1;
+                    return Resume::LoadAt(loaded.address(attack.streams[strength]));
+                }
+                return Resume::Load;
+            }
+        }
+        let attacks = match fighter {
+            TournamentFighter::Ken => KEN_JUMP,
+            _ => RYU_JUMP,
+        };
         for (button, table) in Button::BOTH
             .into_iter()
             .zip([attacks.punches, attacks.kicks])
@@ -245,17 +296,34 @@ impl Bus<'_> {
             let Some(mv) = self.attack_for(strength, self.rl(attack), me) else {
                 continue;
             };
-            let id = self.player_of(me);
-            self.player_mut(id).punch = 0;
-            self.fighter_mut(me).mv = mv;
-            if button == Button::Kick {
-                self.fighter_mut(me).held_kick = 0;
-            }
+            self.take_jump_attack(me, button, mv);
             let strength = u32::from(self.fighter(me).strength) - 1;
             let streams = self.rl(attack + JUMP_STREAMS);
             return Resume::LoadAt(u32::from(self.rw(JumpAttacks::stream(streams, strength))));
         }
         Resume::Load
+    }
+
+    /// The move a button of this strength picks at a jump's top, as
+    /// [`Bus::attack_for`] picks from the ROM's table.
+    fn pick_jump_attack(&mut self, button: u8, attack: &JumpAttack, me: FighterSlot) -> Option<Move> {
+        let button = button & super::commands::STRENGTH_BITS;
+        if button <= attack.above {
+            return None;
+        }
+        // The last of `from` is above any strength.
+        let strength = 1 + attack.from.iter().take_while(|&&from| button >= from).count();
+        self.fighter_mut(me).strength = strength as u8;
+        Some(attack.moves[strength - 1])
+    }
+
+    fn take_jump_attack(&mut self, me: FighterSlot, button: Button, mv: Move) {
+        let id = self.player_of(me);
+        self.player_mut(id).punch = 0;
+        self.fighter_mut(me).mv = mv;
+        if button == Button::Kick {
+            self.fighter_mut(me).held_kick = 0;
+        }
     }
 
     /// Geki throws one of his shurikens, by how far the other fighter is,
@@ -300,9 +368,9 @@ impl Bus<'_> {
 
     /// The entry's parameter is how many more turns the spin has; the frame
     /// after the entry is where each begins.
-    fn begin_spin(&mut self, spin: usize, entry: u32) {
+    fn begin_spin(&mut self, spin: usize, turns: u8, entry: u32) {
         self.game.fighters.spins[spin] = Spin {
-            turns: self.rb(entry + PARAMETER),
+            turns,
             frame: entry + CALL_SIZE,
         };
     }

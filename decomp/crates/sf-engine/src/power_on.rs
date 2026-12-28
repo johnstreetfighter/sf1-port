@@ -171,12 +171,12 @@ impl PowerOnMachine {
         } = self;
         let crate::fighter::Program {
             game, match_config, fix_state,
-            rom: _, unrecovered: _, effect_stream_calls: _,
+            rom: _, book: _, unrecovered: _, effect_stream_calls: _,
         } = program;
         PowerOnGameplay {
             state, game, match_config, fix_state, scheduler, io, held_vblank,
         }.encode(out);
-        // The ROM is not rehashed here on every frame. Local diagnostics and
+        // The ROM, and the typed fighters it gives, are not rehashed here on every frame. Local diagnostics and
         // audio history are excluded.
     }
     /// Construct the power-on machine at frame 0 with default idle cabinet
@@ -485,6 +485,22 @@ impl PowerOnMachine {
             machine.step();
         }
         Some(machine)
+    }
+
+    /// The program ROM with these bytes cleared, the typed fighters as they
+    /// were loaded: for the proof that a fight reads Ryu and Ken from
+    /// their typed data (ADR-0041).
+    #[cfg(feature = "projection")]
+    pub fn clear_rom(&mut self, ranges: &[std::ops::Range<u32>]) {
+        for range in ranges {
+            self.program.rom[range.start as usize..range.end as usize].fill(0);
+        }
+    }
+
+    /// The typed fighters the fight reads, in place of those its ROM gave.
+    #[cfg(feature = "projection")]
+    pub fn set_book(&mut self, book: crate::fighter_data::Book) {
+        self.program.book = std::sync::Arc::new(book);
     }
 
     /// The random state as it stands, which a direct start can begin its

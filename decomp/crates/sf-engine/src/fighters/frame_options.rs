@@ -185,11 +185,11 @@ impl Bus<'_> {
     }
 
     /// The hold a frame in the air will have.
-    pub(super) fn hold_in_air(&self, frame: u32) -> u8 {
+    pub(super) fn hold_in_air(&self, me: FighterSlot, frame: u32) -> u8 {
         if self.fixes.balanced_roster && frame == KEN_JUMP_KICK {
             even_hold(frame).expect("one of the even holds")
         } else {
-            self.rb(frame + frame::HOLD)
+            self.frame_ahead(me, frame).0.hold
         }
     }
 }

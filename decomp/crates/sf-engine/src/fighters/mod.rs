@@ -11,6 +11,7 @@
 
 pub(crate) mod calls;
 mod commands;
+pub(crate) mod data;
 mod frame_options;
 pub(crate) mod input;
 pub(crate) mod layout;

@@ -604,6 +604,7 @@ fn written(bus: &Bus, block: u32, delay: u8) -> Vec<TextWriter> {
     // The cells are written to a copy: only the cursor is wanted.
     let mut scratch = Bus {
         rom: bus.rom,
+        book: bus.book,
         game: &mut bus.game.clone(),
         video: &mut video,
         fg_scroll: &mut 0,

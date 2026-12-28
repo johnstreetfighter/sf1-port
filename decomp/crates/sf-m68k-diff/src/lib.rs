@@ -834,11 +834,15 @@ where
     let mut unrecovered = BTreeSet::new();
     let mut effect_stream_calls = BTreeSet::new();
     let mut fix_state = FixState::default();
+    let no_fighters = sf_engine::fighter_data::Book::default();
     let mut regs = start.regs;
     let mut outputs = start.outputs;
     let reported = {
         let mut bus = fighter::Bus {
             rom: Rom(rom),
+            // From a state no load made, a routine reads the ROM, as the
+            // original does: no typed fighters (ADR-0041).
+            book: &no_fighters,
             game: &mut game,
             video: &mut state.video,
             fg_scroll: &mut fg_scroll,

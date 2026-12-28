@@ -45,6 +45,7 @@ mod display;
 #[cfg(any(test, feature = "projection"))]
 pub mod fight;
 pub mod fighter;
+pub mod fighter_data;
 mod fighters;
 mod flow;
 mod hits;
@@ -57,7 +58,7 @@ pub mod power_on;
 pub mod projection;
 pub mod read;
 pub mod rom;
-mod routines;
+pub mod routines;
 mod scheduler;
 #[cfg(feature = "seam")]
 pub mod seam;

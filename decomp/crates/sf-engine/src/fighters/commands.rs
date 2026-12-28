@@ -56,7 +56,7 @@ const FACING_LEFT_DIRECTIONS: u32 = 0x403c9;
 const PICK_SIZE: u32 = 2;
 const PICK_MOVE: u32 = 1;
 /// The lowest bit of a strength does not count.
-const STRENGTH_BITS: u8 = 0xfe;
+pub(super) const STRENGTH_BITS: u8 = 0xfe;
 
 impl Bus<'_> {
     pub(super) fn tracker(&self, id: PlayerId, command: &Command) -> &Tracker {

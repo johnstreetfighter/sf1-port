@@ -104,8 +104,8 @@ impl Bus<'_> {
     /// The health a player's hit takes, or Sagat's Tiger Shot. The ROM's
     /// numbers, 20 for each special and 30 for the Tiger Shot out of 48, are
     /// kept deliberately (the fix is `balanced_roster`).
-    pub(super) fn entry_damage(&self, entry: u32, guarded: bool) -> u8 {
-        let original = self.rb(entry + entry::DAMAGE);
+    pub(super) fn entry_damage(&mut self, me: FighterSlot, entry: u32, guarded: bool) -> u8 {
+        let original = self.damage_entry(me, entry).damage;
         if !self.fixes.balanced_roster {
             return original;
         }

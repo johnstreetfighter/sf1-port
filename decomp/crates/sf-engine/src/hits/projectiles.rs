@@ -260,7 +260,8 @@ impl Bus<'_> {
         self.end_hold(me);
         self.score_hit(me, entry);
         numbers::check_top_score(self, self.player_of(me));
-        self.damage(me, self.entry_damage(entry, guarded), guarded);
+        let quarters = self.entry_damage(me, entry, guarded);
+        self.damage(me, quarters, guarded);
         if !guarded {
             self.slow_down(me);
         }
@@ -304,7 +305,8 @@ impl Bus<'_> {
         } else {
             TIGER_SHOT_HIT
         };
-        self.damage(me, self.entry_damage(entry, guarded), guarded);
+        let quarters = self.entry_damage(me, entry, guarded);
+        self.damage(me, quarters, guarded);
         if !guarded {
             self.slow_down(me);
         }

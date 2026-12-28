@@ -2,6 +2,7 @@
 //! is hit goes into, all by the hit's damage entry.
 
 use crate::display::{decimal, hud};
+use crate::fighter_data::TournamentFighter;
 use crate::fighter::Bus;
 use crate::fighters::player::{Player, PlayerId};
 use crate::fighters::state::{FighterSlot, LastHit};
@@ -21,7 +22,7 @@ pub(super) mod entry {
     pub(in crate::hits) const REACTIONS: u32 = 2;
     pub(in crate::hits) const KNOCK_OUTS: u32 = 5;
 }
-pub(super) const ENTRY_SIZE: u32 = 8;
+pub(crate) const ENTRY_SIZE: u32 = 8;
 /// How much further on the entry of a hit in the inner box is, and those
 /// of the next strength.
 pub(super) const INNER_HIT: u32 = ENTRY_SIZE;
@@ -66,14 +67,16 @@ impl Bus<'_> {
         guarded: bool,
     ) {
         self.score_hit(me, entry);
-        self.damage(me, self.entry_damage(entry, guarded), guarded);
+        let quarters = self.entry_damage(me, entry, guarded);
+        self.damage(me, quarters, guarded);
         self.react(me, other, entry);
         numbers::check_top_score(self, self.player_of(me));
         self.spawn_effect(me, spark);
     }
 
     pub(super) fn score_hit(&mut self, me: FighterSlot, entry: u32) {
-        self.add_score(me, self.rb(entry + entry::POINTS));
+        let points = self.damage_entry(me, entry).points;
+        self.add_score(me, points);
         hud::draw_player_score(self, self.player_of(me));
     }
 
@@ -142,16 +145,13 @@ impl Bus<'_> {
         let player = self.player_of(other);
         self.end_air_corrections(player);
         let falls = !self.has_health(player);
-        let (moves, first) = if falls {
-            (entry::KNOCK_OUTS, FIRST_KNOCK_OUT)
-        } else {
-            (entry::REACTIONS, FIRST_REACTION)
-        };
-        let number = self.rb(entry + moves + self.posture(other));
-        let record = record_of(self.records(player, falls), number, first);
-        let action = Action(self.rb(record + RECORD_ACTION));
+        let damage = self.damage_entry(me, entry);
+        let numbers = if falls { damage.knock_outs } else { damage.reactions };
+        let number = numbers[self.posture(other)];
+        let (stream, action, sound) = self.reaction(player, falls, number);
+        let action = Action(action);
         self.fighter_mut(other).mv = Move(number);
-        self.fighter_mut(other).stream = record_stream(self.rw(record), player.is_person());
+        self.fighter_mut(other).stream = stream;
         self.fighter_mut(other).action = action;
         if falls {
             self.fighter_mut(other).state = State::KNOCKED_OUT;
@@ -162,12 +162,35 @@ impl Bus<'_> {
                 self.fighter_mut(other).landing_sound = THROWN_SOUND;
             }
         }
-        self.queue_sound(self.rb(record + RECORD_SOUND) as u16);
+        self.queue_sound(u16::from(sound));
         self.cut_short(other);
     }
 
+    /// The stream, the action and the sound of the player's move `number`
+    /// that a hit starts: from Ryu's or Ken's typed data, or the CPU's
+    /// records.
+    fn reaction(&mut self, player: PlayerId, falls: bool, number: u8) -> (u32, u8, u8) {
+        let fighter = if self.kens_side(player) { TournamentFighter::Ken } else { TournamentFighter::Ryu };
+        if let Some(loaded) = self.loaded_fighter(fighter).filter(|_| player.is_person()) {
+            let reactions = if falls { &loaded.data.knock_outs } else { &loaded.data.reactions };
+            if let Some(reaction) = reactions.get(&number) {
+                return (loaded.address(reaction.stream), reaction.action, reaction.sound);
+            }
+        }
+        let first = if falls { FIRST_KNOCK_OUT } else { FIRST_REACTION };
+        let record = record_of(self.records(player, falls), number, first);
+        if player.is_person() && self.loaded_fighter(fighter).is_some() {
+            self.note(record);
+        }
+        (
+            record_stream(self.rw(record), player.is_person()),
+            self.rb(record + RECORD_ACTION),
+            self.rb(record + RECORD_SOUND),
+        )
+    }
+
     /// Which of an entry's three moves the fighter goes into.
-    fn posture(&self, fighter: FighterSlot) -> u32 {
+    fn posture(&self, fighter: FighterSlot) -> usize {
         match self.fighter(fighter).action.posture() {
             Action::LOW => 1,
             Action::RISING => 2,
@@ -227,20 +250,56 @@ fn record_stream(word: u16, person: bool) -> u32 {
     }
 }
 
-/// The streams the reactions and knock-outs of these damage entries go on
-/// with, for every fighter, for the check at load ([`crate::known`]). It
-/// goes with [`Bus::react`].
-pub(crate) fn reaction_streams(rom: Rom<'_>, entries: &[u32]) -> Vec<u32> {
+/// The moves these damage entries start, with health left and with none.
+pub(crate) fn reaction_numbers(rom: Rom<'_>, entries: &[u32]) -> [BTreeSet<u8>; 2] {
     let numbers = |moves: u32| -> BTreeSet<u8> {
         entries
             .iter()
             .flat_map(|&entry| (0..POSTURES).map(move |posture| rom.byte(entry + moves + posture)))
             .collect()
     };
-    let kinds = [
-        (numbers(entry::REACTIONS), FIRST_REACTION),
-        (numbers(entry::KNOCK_OUTS), FIRST_KNOCK_OUT),
-    ];
+    [numbers(entry::REACTIONS), numbers(entry::KNOCK_OUTS)]
+}
+
+/// The damage entry at `entry`, for the loader of typed fighters.
+pub(crate) fn read_damage(rom: Rom<'_>, entry: u32) -> crate::fighter_data::Damage {
+    let three = |at: u32| [0, 1, 2].map(|posture| rom.byte(entry + at + posture));
+    crate::fighter_data::Damage {
+        points: rom.byte(entry + entry::POINTS),
+        damage: rom.byte(entry + entry::DAMAGE),
+        reactions: three(entry::REACTIONS),
+        knock_outs: three(entry::KNOCK_OUTS),
+    }
+}
+
+/// Ryu's or Ken's record of the move `number`, a reaction's or a
+/// knock-out's: its stream, its action and its sound, as [`Bus::react`]
+/// reads them.
+pub(crate) fn person_record(rom: Rom<'_>, ken: bool, falls: bool, number: u8) -> (u32, u8, u8) {
+    let records = if ken { KEN_RECORDS } else { RYU_RECORDS }[falls as usize];
+    let first = if falls { FIRST_KNOCK_OUT } else { FIRST_REACTION };
+    let record = record_of(records, number, first);
+    (
+        record_stream(rom.word(record), true),
+        rom.byte(record + RECORD_ACTION),
+        rom.byte(record + RECORD_SOUND),
+    )
+}
+
+/// The bytes of the record [`person_record`] reads.
+pub(crate) fn person_record_bytes(ken: bool, falls: bool, number: u8) -> std::ops::Range<u32> {
+    let records = if ken { KEN_RECORDS } else { RYU_RECORDS }[falls as usize];
+    let first = if falls { FIRST_KNOCK_OUT } else { FIRST_REACTION };
+    let record = record_of(records, number, first);
+    record..record + RECORD_SIZE as u32
+}
+
+/// The streams the reactions and knock-outs of these damage entries go on
+/// with, for every fighter, for the check at load ([`crate::known`]). It
+/// goes with [`Bus::react`].
+pub(crate) fn reaction_streams(rom: Rom<'_>, entries: &[u32]) -> Vec<u32> {
+    let [reactions, knock_outs] = reaction_numbers(rom, entries);
+    let kinds = [(reactions, FIRST_REACTION), (knock_outs, FIRST_KNOCK_OUT)];
     let mut streams = Vec::new();
     for (falls, (numbers, first)) in kinds.iter().enumerate() {
         let players = [RYU_RECORDS[falls], KEN_RECORDS[falls]].map(|records| (records, true));

@@ -261,6 +261,14 @@ _Avoid_: fight launcher, entry point, warp
 A fight begun on the lifted engine from who plays, the country, the settings and the random state, with no coin, Start or select pressed for it: `PowerOnMachine::start_fight` (ADR-0039). Its first fight frame is the coin-and-Start path's in the read model and in the state the fight plays from.
 _Avoid_: warp, skip to fight, cabinet driver (that one presses the coins and Start)
 
+**Typed fighter**:
+A fighter as names and numbers, in the lifted engine's `fighter_data`: its moves' headers, the streams they run, the attacks at its jumps' tops, its attacks' damage, and the reactions a hit starts in it, with no address of the original's. The ROM is one loader of it; the fight reads a fighter that has one from it alone (ADR-0041). Ryu and Ken have one from SM7.
+_Avoid_: move table (for the typed data), fighter record
+
+**Frame name**:
+A frame's name in a typed fighter: the fighter, the stream it is in (most are a move's, by the move's number), and its place among that stream's frames, from 1 (ADR-0041).
+_Avoid_: frame address
+
 **Named behaviour**:
 A routine of the original that the ROM's records call by its code address, known to the lifted engine by a name: a frame's attack routine (`AttackRoutine`), what an effect does where it touches (`EffectRoutine`, `MeetingRoutine`), what a move's stream and an effect's animation call (`StreamRoutine`, `AnimationRoutine`), what the service mode's output test switches on with (`OutputRoutine`). The address becomes the name where the record is read, in the one mapping that has the addresses, and the engine dispatches on the name. A ROM with a record that calls bytes no name maps is refused when it loads (ADR-0040).
 _Avoid_: hit function address, handler address

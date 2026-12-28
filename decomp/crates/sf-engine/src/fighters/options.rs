@@ -3,17 +3,19 @@
 //! easier commands, a walk left at once, and an attack at any point of a
 //! jump. None of it is the original's.
 
-use super::calls::{KEN_JUMP, RYU_JUMP};
+use crate::fighter_data::TournamentFighter;
+use super::data::Step;
 use super::commands::*;
 use super::input::pad;
 use super::layout::*;
 use super::Resume;
 use crate::config::{AirCorrection, KeptButton};
 use crate::fighter::Bus;
+use crate::routines::Handler;
 use crate::fighters::player::{Button, PlayerId};
 use crate::fighters::state::FighterSlot;
 use crate::fighters::values::{Action, Move, State};
-use crate::routines::{Routine, StreamRoutine};
+use crate::routines::StreamRoutine;
 
 /// The least strength of a button that is kept.
 const HELD_ABOVE: u8 = 0x10;
@@ -332,25 +334,22 @@ impl Bus<'_> {
             return false;
         }
         let id = self.player_of(me);
-        let header = self.player(id).moves + u32::from(mv.0) * MOVE_SIZE;
-        self.fighter(me).stream != self.rl(header + HEADER_STREAM)
+        self.fighter(me).stream != self.header_stream(id, mv)
     }
 
     /// The frames of a stream from `entry` to the call its landing makes,
     /// and whether it makes one: not if it ends or jumps before.
-    fn frames_to_landing(&self, mut entry: u32) -> (Vec<u32>, bool) {
+    fn frames_to_landing(&self, me: FighterSlot, mut entry: u32) -> (Vec<u32>, bool) {
         const MOST_ENTRIES: usize = 64;
         let mut frames = Vec::new();
         for _ in 0..MOST_ENTRIES {
-            match self.rb(entry) {
-                CALL if StreamRoutine::of_address(self.rl(entry + TARGET))
-                    == Some(StreamRoutine::LandingSound) =>
-                {
+            match self.step_ahead(me, entry) {
+                Step::Call { routine: Handler::Named(StreamRoutine::LandingSound), .. } => {
                     return (frames, true)
                 }
-                CALL => entry += CALL_SIZE,
-                END | GO_TO => break,
-                _ => {
+                Step::Call { .. } => entry += CALL_SIZE,
+                Step::End | Step::GoTo(_) => break,
+                Step::Frame => {
                     frames.push(entry);
                     entry += frame::SIZE;
                 }
@@ -367,21 +366,21 @@ impl Bus<'_> {
             return 0;
         }
         let fighter = self.fighter(me);
-        let (frames, lands) = self.frames_to_landing(fighter.stream);
+        let (frames, lands) = self.frames_to_landing(me, fighter.stream);
         if !lands {
             return 0;
         }
         let now = u16::from(fighter.hold_left)
             + u16::from(fighter.repeats) * (u16::from(fighter.hold) + 1);
         frames.into_iter().fold(now, |total, frame| {
-            let hold = self.rb(frame + frame::HOLD);
-            total.saturating_add(self.repeats(frame).saturating_mul(u16::from(hold) + 1))
+            let hold = self.frame_ahead(me, frame).0.hold;
+            total.saturating_add(self.repeats(me, frame).saturating_mul(u16::from(hold) + 1))
         })
     }
 
     /// How many times a frame's step is made.
-    fn repeats(&self, frame: u32) -> u16 {
-        u16::from(self.rb(frame + frame::REPEATS)) + 1
+    fn repeats(&self, me: FighterSlot, frame: u32) -> u16 {
+        u16::from(self.frame_ahead(me, frame).0.repeats) + 1
     }
 
     pub(crate) fn end_air_corrections(&mut self, id: PlayerId) {
@@ -390,13 +389,13 @@ impl Bus<'_> {
 
     /// How long a jump attack's stream is in the air, and how far down it
     /// goes in that time.
-    fn air_time_and_fall(&self, stream: u32) -> (u8, i16) {
-        let (frames, _) = self.frames_to_landing(stream);
+    fn air_time_and_fall(&self, me: FighterSlot, stream: u32) -> (u8, i16) {
+        let (frames, _) = self.frames_to_landing(me, stream);
         let (mut time, mut fall) = (0u16, 0i16);
         for frame in frames {
-            let repeats = self.repeats(frame);
-            let step = i16::from(self.rb(frame + frame::STEP_Y) as i8);
-            let hold = u16::from(self.hold_in_air(frame));
+            let repeats = self.repeats(me, frame);
+            let step = i16::from(self.frame_ahead(me, frame).0.step[0]);
+            let hold = u16::from(self.hold_in_air(me, frame));
             time = time.saturating_add(repeats.saturating_mul(hold + 1));
             fall = fall.saturating_add((repeats as i16).saturating_mul(step));
         }
@@ -439,12 +438,12 @@ impl Bus<'_> {
         let from = self.fighter(me).centre_y() as i16;
         let early = self.fighter(me).y_step < 0 && from > STILL_LOW;
         let attack = if self.kens_side(id) {
-            self.jump_top(me, KEN_JUMP)
+            self.jump_top(me, TournamentFighter::Ken)
         } else {
-            self.jump_top(me, RYU_JUMP)
+            self.jump_top(me, TournamentFighter::Ryu)
         };
         if let Resume::LoadAt(stream) = attack {
-            let (time, fall) = self.air_time_and_fall(stream);
+            let (time, fall) = self.air_time_and_fall(me, stream);
             if time > 0 {
                 // What is missing to the landing, over the two halves of the
                 // time: the rest of the rise comes in the first.
