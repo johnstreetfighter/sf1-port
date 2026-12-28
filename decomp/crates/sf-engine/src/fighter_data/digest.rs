@@ -1,0 +1,97 @@
+//! The book's digest, for the gameplay hash (ADR-0044): every fighter's
+//! typed data, the ROM's and those given it, in their order. The ROM's
+//! layout of a fighter is not taken: it is the ROM's, which the hash takes
+//! to be the same.
+
+use super::*;
+use crate::canonical::{canonical_enum, canonical_struct, Canonical, CanonicalHasher};
+
+canonical_struct!(FighterData, "FighterData.v1", {
+    name, fighter, moves, streams, jump_attacks, damage, reactions, knock_outs,
+});
+canonical_struct!(Header, "Header.v1", {
+    pose, state, action, mv, repeats, rows, columns, hold, flags, sounds, step, body, pose_x,
+    attack, damage, stream,
+});
+canonical_struct!(Frame, "Frame.v1", {
+    repeats, hold, code, attribute, step, rows, columns, body, flags, pose_x, attack, damage,
+});
+canonical_struct!(Body, "Body.v1", { reach, inner, outer, attack });
+canonical_struct!(Stream, "Stream.v1", { name, entries });
+canonical_enum!(StreamName, "StreamName.v1";
+    Move(mv) => 0,
+    JumpAttack { jump, button, strength } => 1,
+    Reaction(mv) => 2,
+    KnockOut(mv) => 3,
+    GoesOn(order) => 4,
+);
+canonical_enum!(Entry, "Entry.v1";
+    Frame(frame) => 0,
+    Call { routine, parameter } => 1,
+    GoTo(place) => 2,
+    End => 3,
+);
+canonical_struct!(JumpAttack, "JumpAttack.v1", { above, from, moves, streams });
+canonical_struct!(Damage, "Damage.v1", { points, damage, reactions, knock_outs });
+canonical_struct!(Reaction, "Reaction.v1", { stream, action, sound });
+canonical_enum!(TournamentFighter, "TournamentFighter.v1";
+    Ryu => 0, Ken => 1, Retsu => 2, Geki => 3, Joe => 4, Mike => 5,
+    Lee => 6, Gen => 7, Birdie => 8, Eagle => 9, Adon => 10, Sagat => 11,
+);
+
+impl Book {
+    /// What the fight reads of the book, as one number: two books whose
+    /// fighters differ in anything digest apart.
+    pub(crate) fn digest(&self) -> u64 {
+        let mut out = CanonicalHasher::new();
+        out.tag("Book.v1");
+        self.encode_fighters(&mut out);
+        out.finish()
+    }
+}
+
+/// The book a fight reads, shared between a machine and its snapshots, and
+/// its digest, taken once where the book is made.
+#[derive(Clone, Debug, Eq)]
+pub struct SharedBook {
+    book: std::sync::Arc<Book>,
+    digest: u64,
+}
+
+impl SharedBook {
+    pub fn new(book: Book) -> Self {
+        SharedBook {
+            digest: book.digest(),
+            book: std::sync::Arc::new(book),
+        }
+    }
+}
+
+impl Default for SharedBook {
+    fn default() -> Self {
+        SharedBook::new(Book::default())
+    }
+}
+
+impl std::ops::Deref for SharedBook {
+    type Target = Book;
+    fn deref(&self) -> &Book {
+        &self.book
+    }
+}
+
+/// The same book, or two whose fighters, and the ROM's layout of them, are
+/// the same.
+impl PartialEq for SharedBook {
+    fn eq(&self, other: &Self) -> bool {
+        std::sync::Arc::ptr_eq(&self.book, &other.book)
+            || (self.digest == other.digest && self.book == other.book)
+    }
+}
+
+impl Canonical for SharedBook {
+    fn encode(&self, out: &mut CanonicalHasher) {
+        out.tag("SharedBook.v1");
+        self.digest.encode(out);
+    }
+}

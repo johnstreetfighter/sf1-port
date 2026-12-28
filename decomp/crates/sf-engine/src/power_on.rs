@@ -29,6 +29,8 @@ pub struct PowerOnSnapshot {
     pub match_config: crate::config::MatchConfig,
     pub fix_state: crate::config::FixState,
     pub rules: crate::rules::RulesState,
+    /// The fighters the fight reads, shared with the machine saved.
+    pub book: crate::fighter_data::SharedBook,
     pub scheduler: crate::tasks::Scheduler,
     pub io: crate::tasks::Io,
     pub held_vblank: Option<crate::tasks::HeldVblank>,
@@ -43,6 +45,7 @@ struct PowerOnGameplay<'a> {
     match_config: &'a crate::config::MatchConfig,
     fix_state: &'a crate::config::FixState,
     rules: &'a crate::rules::RulesState,
+    book: &'a crate::fighter_data::SharedBook,
     scheduler: &'a crate::tasks::Scheduler,
     io: &'a crate::tasks::Io,
     held_vblank: &'a Option<crate::tasks::HeldVblank>,
@@ -51,14 +54,15 @@ struct PowerOnGameplay<'a> {
 impl crate::canonical::Canonical for PowerOnGameplay<'_> {
     fn encode(&self, out: &mut crate::canonical::CanonicalHasher) {
         let Self {
-            state, game, match_config, fix_state, rules, scheduler, io, held_vblank,
+            state, game, match_config, fix_state, rules, book, scheduler, io, held_vblank,
         } = self;
-        out.tag("PowerOnGameplay.v8");
+        out.tag("PowerOnGameplay.v9");
         state.encode(out);
         game.encode(out);
         match_config.encode(out);
         fix_state.encode(out);
         rules.encode(out);
+        book.encode(out);
         scheduler.encode(out);
         io.encode(out);
         held_vblank.encode(out);
@@ -70,11 +74,11 @@ impl PowerOnSnapshot {
     pub(crate) fn encode_gameplay(&self, out: &mut crate::canonical::CanonicalHasher) {
         use crate::canonical::Canonical;
         let Self {
-            state, game, match_config, fix_state, rules, scheduler, io, held_vblank,
+            state, game, match_config, fix_state, rules, book, scheduler, io, held_vblank,
             unrecovered: _, effect_stream_calls: _, latch_writes: _,
         } = self;
         PowerOnGameplay {
-            state, game, match_config, fix_state, rules, scheduler, io, held_vblank,
+            state, game, match_config, fix_state, rules, book, scheduler, io, held_vblank,
         }.encode(out);
         // Untranslated-address sets are diagnostics.
         // latch_writes is emitted audio history; MachineState's actual latch
@@ -109,11 +113,17 @@ mod canonical_gameplay_tests {
         let mut machine = PowerOnMachine::new(Vec::new());
         let original = machine.save_snapshot();
         let expected = checksum(&machine);
-        let changes: [(&str, fn(&mut PowerOnSnapshot)); 7] = [
+        let changes: [(&str, fn(&mut PowerOnSnapshot)); 9] = [
             ("state in types", |s| s.game.inputs.credits.digits[3] ^= 1),
             ("numeric rules", |s| s.match_config.fixes.recovery_buffer_window += 1),
             ("fix state", |s| s.fix_state.dp_connected[0] = true),
             ("rules state", |s| s.rules.recovery_buffer[0] = Some(crate::rules::KeptButton { punch: 0x20, kick: 0, held: 0, commands_done: [false; 3], age: 1 })),
+            ("typed fighters", |s| {
+                let mut book = crate::fighter_data::Book::default();
+                book.unloaded.push(0x1234);
+                s.book = crate::fighter_data::SharedBook::new(book);
+            }),
+            ("a third fighter", |s| s.game.fighters.third = Some(Default::default())),
             ("input I/O", |s| s.io.in1 ^= 1),
             ("held vblank", |s| s.held_vblank = Some(crate::tasks::HeldVblank { cycles: 1, at: crate::tasks::VblankRead::Freeze })),
             ("scheduler continuation", |s| {
@@ -175,14 +185,15 @@ impl PowerOnMachine {
             latch_writes: _,
         } = self;
         let crate::fighter::Program {
-            game, match_config, fix_state, rules,
-            rom: _, book: _, unrecovered: _, effect_stream_calls: _,
+            game, match_config, fix_state, rules, book,
+            rom: _, unrecovered: _, effect_stream_calls: _,
         } = program;
         PowerOnGameplay {
-            state, game, match_config, fix_state, rules, scheduler, io, held_vblank,
+            state, game, match_config, fix_state, rules, book, scheduler, io, held_vblank,
         }.encode(out);
-        // The ROM, and the typed fighters it gives, are not rehashed here on every frame. Local diagnostics and
-        // audio history are excluded.
+        // The ROM is not rehashed here on every frame, and the typed fighters
+        // are hashed by their digest, taken once. Local diagnostics and audio
+        // history are excluded.
     }
     /// Construct the power-on machine at frame 0 with default idle cabinet
     /// inputs and DIP switches (`dsw1 = 0xdfff`, `dsw2 = 0xffff`).
@@ -577,13 +588,13 @@ impl PowerOnMachine {
                 None => continue,
                 Some(Seat::Fighter(fighter)) => MoveTable::Rom(fighter.moves()),
                 Some(Seat::Given(data)) => book
-                    .get_or_insert_with(|| (*self.program.book).clone())
+                    .get_or_insert_with(|| crate::fighter_data::Book::clone(&self.program.book))
                     .give(*data),
             };
             self.program.game.players[id].moves = moves;
         }
         if let Some(book) = book {
-            self.program.book = std::sync::Arc::new(book);
+            self.program.book = crate::fighter_data::SharedBook::new(book);
         }
     }
 
@@ -600,7 +611,7 @@ impl PowerOnMachine {
     /// The typed fighters the fight reads, in place of those its ROM gave.
     #[cfg(feature = "projection")]
     pub fn set_book(&mut self, book: crate::fighter_data::Book) {
-        self.program.book = std::sync::Arc::new(book);
+        self.program.book = crate::fighter_data::SharedBook::new(book);
     }
 
     /// The random state as it stands, which a direct start can begin its
@@ -627,6 +638,7 @@ impl PowerOnMachine {
             match_config: self.program.match_config,
             fix_state: self.program.fix_state,
             rules: self.program.rules,
+            book: self.program.book.clone(),
             scheduler: self.scheduler,
             io: self.io,
             held_vblank: self.held_vblank,
@@ -646,6 +658,7 @@ impl PowerOnMachine {
         self.program.match_config = snapshot.match_config;
         self.program.fix_state = snapshot.fix_state;
         self.program.rules = snapshot.rules;
+        self.program.book.clone_from(&snapshot.book);
         self.scheduler = snapshot.scheduler;
         self.io = snapshot.io;
         self.held_vblank = snapshot.held_vblank;

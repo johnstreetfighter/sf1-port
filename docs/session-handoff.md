@@ -1,5 +1,8 @@
 # Project handoff
 
+- **SM13 (#467), 2026-12-28, on the desktop: snapshots and the hash cover the typed state, and the sound follows a restore.** The program shares its book of typed fighters with its snapshots (`SharedBook`), with a digest taken once, which the gameplay hash takes (`PowerOnGameplay.v9`). A snapshot restored into another machine plays the fighters it was saved with. The host gives the game's latch frames to the sound through a `LatchHold`, so that after a restore the sound hears the replay's unheard frames and none twice. `LiftedGame` saves, restores and hashes. ADR-0044; the maintainer's two rulings are in it.
+  - **Not done:** `FightMachine` has no hash; rollback itself, and the `--lifted` run's sound through a hold, are phase 3's.
+
 - **SM12 (#466), 2026-12-28, on the desktop: a fight holds more than two fighters.** A line-up (`PowerOnMachine::start_lineup`, `direct::Entrant`) seats P1, P2 and the CPU, each with a fighter, a side and a driver. The CPU can drive more than one, and any player can be on any side. Each fighter's opponent is the nearest one standing on the other side, chosen each frame. A frame that can hit tries every fighter on the other side and never its own, and a side is out once all its fighters are down. The third fighter lives in an object the original never uses, and nothing projects it. ADR-0043; the maintainer's four rulings are in it.
   - **Not done:** the third fighter's health bar, name and walk in; the screens after a line-up's match; each fighter's own CPU tables (phase 3). No 1987 move throws or holds its target, so the one-target exception has nothing to apply to yet.
 

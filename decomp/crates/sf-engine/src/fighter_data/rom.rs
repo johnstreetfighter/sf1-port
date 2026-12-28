@@ -104,6 +104,16 @@ pub struct Book {
 }
 
 impl Book {
+    /// The fighters' typed data, the ROM's and then those given, for the
+    /// digest; and the tables that did not load.
+    pub(super) fn encode_fighters(&self, out: &mut crate::canonical::CanonicalHasher) {
+        use crate::canonical::Canonical;
+        for loaded in self.fighters.iter().chain(&self.given) {
+            (&loaded.data, loaded.given).encode(out);
+        }
+        self.unloaded.encode(out);
+    }
+
     pub fn from_rom(rom: &[u8]) -> Book {
         // Short of the program region, as some unit tests give, it reads
         // 0xff past its end, which leads nowhere.

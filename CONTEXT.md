@@ -68,6 +68,10 @@ _Avoid_: hook, overhaul-only gate (the translation's way), extension point
 Our rules, run where the lifted engine calls them at named points (a round begins, a fighter cannot act, he can, he is knocked out) and not as checks inside the 1987 routines (ADR-0042). It keeps its own state (`RulesState`). Its first rule is the recovery input buffer.
 _Avoid_: toggle checks, patches
 
+**Latch hold**:
+The frames of the lifted game's sound latch on their way to the sound, held a few frames behind the game so that the sound follows a restore: the frames it has not heard are the replay's, and none is heard twice (ADR-0044).
+_Avoid_: audio buffer
+
 **Line-up**:
 A fight of more than two fighters in the lifted engine: each of the three players has a fighter, a side and a driver (a person or the CPU), and fights the nearest one standing on the other side. A side is out of the round when all its fighters are down (ADR-0043). It is where Dramatic Battle goes.
 _Avoid_: trio, team

@@ -17,8 +17,10 @@
 //! `routines.rs` gives a routine's name. A fighter given from outside the
 //! ROM ([`Book::give`]) has his place, and the ROM has nothing of his.
 
+mod digest;
 pub(crate) mod rom;
 
+pub use digest::SharedBook;
 pub use rom::Book;
 
 pub use crate::fighters::values::Move;

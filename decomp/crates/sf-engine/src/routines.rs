@@ -109,6 +109,20 @@ impl<R: Routine> Canonical for Handler<R> {
     }
 }
 
+/// A typed frame's behaviours, by the address the original has them at,
+/// as the state's records are hashed.
+impl Canonical for AttackRoutine {
+    fn encode(&self, out: &mut CanonicalHasher) {
+        self.address().encode(out);
+    }
+}
+
+impl Canonical for StreamRoutine {
+    fn encode(&self, out: &mut CanonicalHasher) {
+        self.address().encode(out);
+    }
+}
+
 routines! {
     /// A frame's attack routine: what its attack does where it touches.
     /// Ryu's and Ken's are named by their moves; the CPU's fighters' by

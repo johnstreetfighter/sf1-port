@@ -4,7 +4,7 @@
 //! options carry a one-byte presence tag. Named records and enums have
 //! explicit schema tags. This is a checksum encoding, not a save format.
 
-use std::collections::VecDeque;
+use std::collections::{BTreeMap, VecDeque};
 
 pub(crate) struct CanonicalHasher(u64);
 
@@ -67,6 +67,12 @@ impl<T: Canonical> Canonical for VecDeque<T> {
     fn encode(&self, out: &mut CanonicalHasher) {
         self.len().encode(out);
         for value in self { value.encode(out); }
+    }
+}
+impl<K: Canonical, V: Canonical> Canonical for BTreeMap<K, V> {
+    fn encode(&self, out: &mut CanonicalHasher) {
+        self.len().encode(out);
+        for (key, value) in self { key.encode(out); value.encode(out); }
     }
 }
 impl Canonical for str {

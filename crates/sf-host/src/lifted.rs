@@ -125,6 +125,25 @@ impl LiftedGame {
         Frame { argb: lifted.argb }
     }
 
+    /// The whole state of the game, the typed fighters with it, to come
+    /// back to with [`Self::restore_snapshot`] (ADR-0044). The sound
+    /// follows through a [`crate::lifted_sound::LatchHold`].
+    pub fn save_snapshot(&self) -> lifted_engine::power_on::PowerOnSnapshot {
+        self.machine.save_snapshot()
+    }
+
+    /// Come back to a snapshot. The sound's hold is told of it with
+    /// [`crate::lifted_sound::LatchHold::restore`] and [`Self::frame`].
+    pub fn restore_snapshot(&mut self, snapshot: &lifted_engine::power_on::PowerOnSnapshot) {
+        self.machine.restore_snapshot(snapshot);
+    }
+
+    /// A hash of what the game plays on: two games with the same hash play
+    /// on the same.
+    pub fn gameplay_hash(&self) -> u64 {
+        self.machine.gameplay_hash()
+    }
+
     /// The frames stepped since power-on.
     pub fn frame(&self) -> u32 {
         self.machine.state.frame

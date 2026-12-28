@@ -41,8 +41,8 @@ pub struct Program {
     /// 0x000000-0x05ffff, read as data.
     pub rom: Vec<u8>,
     /// The fighters the ROM gives as typed data, which the fight reads in
-    /// place of their records (ADR-0041).
-    pub book: std::sync::Arc<crate::fighter_data::Book>,
+    /// place of their records (ADR-0041), and those given it.
+    pub book: crate::fighter_data::SharedBook,
     /// The game's state.
     pub game: GameState,
     /// Original addresses of untranslated branches reached so far.
@@ -63,7 +63,7 @@ impl Program {
         let book = crate::fighter_data::Book::from_rom(&rom);
         Program {
             unrecovered: book.unloaded.iter().copied().collect(),
-            book: std::sync::Arc::new(book),
+            book: crate::fighter_data::SharedBook::new(book),
             rom,
             game: GameState::default(),
             effect_stream_calls: BTreeSet::new(),
@@ -81,7 +81,7 @@ impl Program {
         let book = crate::fighter_data::Book::from_rom(&rom);
         Some(Program {
             unrecovered: book.unloaded.iter().copied().collect(),
-            book: std::sync::Arc::new(book),
+            book: crate::fighter_data::SharedBook::new(book),
             rom,
             game: GameState::load(ram),
             effect_stream_calls: BTreeSet::new(),

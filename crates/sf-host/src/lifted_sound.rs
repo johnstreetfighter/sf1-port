@@ -452,9 +452,68 @@ fn fill(playing: &Arc<Mutex<Playing>>, data: &mut [f32], channels: usize, rate: 
     }
 }
 
+/// The frames the game steps, on their way to the sound, so that the
+/// sound follows a restore (ADR-0044). A frame waits `hold` frames behind
+/// the newest before the sound hears it. A restore drops the frames after
+/// it that the sound has not heard, for the replay makes them again; a
+/// replayed frame the sound has already heard is not heard twice, as what
+/// came out of the speakers stays. The sound hears each frame once, in
+/// order. The newest `hold` frames wait until the game steps on.
+#[derive(Debug)]
+pub struct LatchHold {
+    hold: u32,
+    waiting: VecDeque<LatchFrame>,
+    /// The last frame the sound heard, once it has heard one.
+    heard: Option<u32>,
+}
+
+impl LatchHold {
+    pub fn new(hold: u32) -> Self {
+        LatchHold { hold, waiting: VecDeque::new(), heard: None }
+    }
+
+    /// A frame the game stepped; the frames the sound hears now, in order.
+    pub fn push(&mut self, frame: LatchFrame) -> Vec<LatchFrame> {
+        if self.heard.is_some_and(|heard| frame.frame <= heard) {
+            return Vec::new();
+        }
+        let newest = frame.frame;
+        self.waiting.push_back(frame);
+        let mut heard = Vec::new();
+        while self.waiting.front().is_some_and(|f| f.frame + self.hold <= newest) {
+            let f = self.waiting.pop_front().expect("a waiting frame");
+            self.heard = Some(f.frame);
+            heard.push(f);
+        }
+        heard
+    }
+
+    /// The game went back to `frame`, the frame it stands at.
+    pub fn restore(&mut self, frame: u32) {
+        self.waiting.retain(|f| f.frame <= frame);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn frame(n: u32, value: u8) -> LatchFrame {
+        LatchFrame { frame: n, writes: vec![(value, 0)], latency: 0 }
+    }
+
+    #[test]
+    fn a_hold_gives_frames_behind_the_newest_and_a_restore_takes_back_only_those_unheard() {
+        let mut hold = LatchHold::new(2);
+        let heard: Vec<u32> = (1..=5).flat_map(|n| hold.push(frame(n, 1))).map(|f| f.frame).collect();
+        assert_eq!(heard, [1, 2, 3], "each frame two behind the newest");
+        // Back to frame 2, and a replay that differs: 3 was heard and stays;
+        // 4 and 5 were not, and are the replay's.
+        hold.restore(2);
+        let replay: Vec<LatchFrame> = (3..=7).flat_map(|n| hold.push(frame(n, 2))).collect();
+        let seen: Vec<(u32, u8)> = replay.iter().map(|f| (f.frame, f.writes[0].0)).collect();
+        assert_eq!(seen, [(4, 2), (5, 2)], "the unheard frames are the replay's, and none is heard twice");
+    }
 
     #[test]
     fn the_output_clock_drifts_toward_the_target_lag_by_at_most_half_a_percent() {

@@ -35,6 +35,8 @@ pub struct FightSnapshot {
     pub match_config: crate::config::MatchConfig,
     pub fix_state: crate::config::FixState,
     pub rules: crate::rules::RulesState,
+    /// The fighters the fight reads, shared with the machine saved.
+    pub book: crate::fighter_data::SharedBook,
     pub scheduler: Scheduler,
     pub p1_directions: [bool; 4],
     pub p1_buttons: [bool; 6],
@@ -349,6 +351,7 @@ impl FightMachine {
             match_config: self.program.match_config,
             fix_state: self.program.fix_state,
             rules: self.program.rules,
+            book: self.program.book.clone(),
             scheduler: self.scheduler,
             p1_directions: self.p1_directions,
             p1_buttons: self.p1_buttons,
@@ -376,6 +379,7 @@ impl FightMachine {
         self.program.match_config = snapshot.match_config;
         self.program.fix_state = snapshot.fix_state;
         self.program.rules = snapshot.rules;
+        self.program.book.clone_from(&snapshot.book);
         self.scheduler = snapshot.scheduler;
         self.p1_directions = snapshot.p1_directions;
         self.p1_buttons = snapshot.p1_buttons;
