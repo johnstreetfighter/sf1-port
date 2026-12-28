@@ -14,7 +14,7 @@ mod projectiles;
 
 pub(crate) use attacks::reach as attack_reach;
 pub(crate) use damage::{
-    person_record, person_record_bytes, reaction_numbers, reaction_streams, read_damage,
+    read_damage, reaction_numbers, reaction_streams, record, records_of,
     ENTRY_SIZE as DAMAGE_ENTRY_SIZE,
 };
 pub(crate) use projectiles::{reach as effect_reach, EFFECTS_MADE as PROJECTILE_EFFECTS};

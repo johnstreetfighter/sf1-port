@@ -1,5 +1,5 @@
-//! The ROM as a loader of typed fighters: Ryu and Ken, from their move
-//! tables and what those reach. The loader keeps a layout beside the data,
+//! The ROM as a loader of typed fighters: the twelve of 1987, from their
+//! move tables and what those reach. The loader keeps a layout beside the data,
 //! which says where in the ROM each entry and damage entry is, and what
 //! bytes a record has in a routine's place where they name none: the
 //! state keeps the original's bytes ([`super`]).
@@ -9,8 +9,8 @@ use crate::display::effects::{HITS_TARGET, MEETS_ATTACKS};
 use crate::display::state::template;
 use crate::fighters::calls::{self, JumpAttacks};
 use crate::fighters::layout::{
-    frame, CALL, CALL_SIZE, END, GO_TO, HEADER_STREAM, KEN_MOVES, MOVE_SIZE, PLAYER_MOVE_COUNT,
-    RYU_MOVES, TARGET,
+    frame, CALL, CALL_SIZE, CPU_MOVE_COUNT, END, GO_TO, HEADER_STREAM, JOE_MOVES, MOVE_SIZE,
+    PLAYER_MOVE_COUNT, TARGET,
 };
 use crate::fighters::values::FrameFlags;
 use crate::rom::Rom;
@@ -36,6 +36,11 @@ struct Layout {
     /// header, by its move, where they name no routine.
     fillers: HashMap<u32, u32>,
     header_fillers: Vec<u32>,
+    /// A move nothing starts, whose header is kept but not its stream.
+    unstarted: Option<Move>,
+    /// A call whose bytes name no routine, by its address: the bytes and
+    /// the call's byte. The typed stream ends there.
+    unnamed_calls: HashMap<u32, (u32, u8)>,
     /// The ROM's bytes the data was read from.
     sources: Vec<Range<u32>>,
 }
@@ -62,6 +67,17 @@ impl Loaded {
         self.layout.fillers.get(&address).copied().unwrap_or(0)
     }
 
+    /// The bytes and the byte of the call at `address`, where they name no
+    /// routine.
+    pub(crate) fn unnamed_call(&self, address: u32) -> Option<(u32, u8)> {
+        self.layout.unnamed_calls.get(&address).copied()
+    }
+
+    /// Whether nothing starts the move, so the data has no stream for it.
+    pub(crate) fn unstarted(&self, mv: Move) -> bool {
+        self.layout.unstarted == Some(mv)
+    }
+
     pub(crate) fn header_filler(&self, mv: Move) -> u32 {
         self.layout
             .header_fillers
@@ -71,12 +87,12 @@ impl Loaded {
     }
 }
 
-/// Ryu and Ken, where the ROM has them as the 1987 game's: a ROM whose
-/// records the loader cannot type has none, and its fight reads the ROM.
+/// The twelve fighters, where the ROM has them as the 1987 game's: a
+/// fighter whose records the loader cannot type is not in it, and his fight
+/// reads the ROM.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Book {
-    pub(crate) ryu: Option<Loaded>,
-    pub(crate) ken: Option<Loaded>,
+    fighters: Vec<Loaded>,
     /// The move tables of a whole program region that did not load: the
     /// fight notes them as untranslated, so that a fighter read from the
     /// ROM in place of his typed data is never unseen.
@@ -91,22 +107,21 @@ impl Book {
             return Book::default();
         }
         let entries: Vec<u32> = crate::known::damage_entries(rom).into_iter().collect();
-        let load = |fighter| fighter_of(Rom(rom), fighter, &entries);
-        let (ryu, ken) = (load(TournamentFighter::Ryu), load(TournamentFighter::Ken));
-        let unloaded = [(&ryu, RYU_MOVES), (&ken, KEN_MOVES)]
-            .into_iter()
-            .filter(|(loaded, _)| loaded.is_none())
-            .map(|(_, table)| table)
-            .collect();
-        Book { ryu, ken, unloaded }
+        let mut book = Book::default();
+        for fighter in TournamentFighter::ALL {
+            match fighter_of(Rom(rom), fighter, &entries) {
+                Some(loaded) => book.fighters.push(loaded),
+                None => book.unloaded.push(fighter.moves()),
+            }
+        }
+        book
     }
 
     /// The ROM's bytes the typed fighters were read from: with them
     /// changed after the load, a fight plays as before.
     pub fn sources(&self) -> Vec<Range<u32>> {
-        [&self.ryu, &self.ken]
-            .into_iter()
-            .flatten()
+        self.fighters
+            .iter()
             .flat_map(|l| l.layout.sources.clone())
             .collect()
     }
@@ -117,20 +132,12 @@ impl Book {
     }
 
     pub(crate) fn loaded(&self, fighter: TournamentFighter) -> Option<&Loaded> {
-        match fighter {
-            TournamentFighter::Ryu => self.ryu.as_ref(),
-            TournamentFighter::Ken => self.ken.as_ref(),
-            _ => None,
-        }
+        self.fighters.iter().find(|l| l.data.fighter == fighter)
     }
 
     /// The fighter whose move table this is, if it is loaded.
     pub(crate) fn of_moves(&self, moves: u32) -> Option<&Loaded> {
-        match moves {
-            RYU_MOVES => self.ryu.as_ref(),
-            KEN_MOVES => self.ken.as_ref(),
-            _ => None,
-        }
+        self.loaded(TournamentFighter::of_moves(moves)?)
     }
 }
 
@@ -140,68 +147,88 @@ const PROGRAM_SIZE: usize = 0x60000;
 /// The most entries a stream may have: no 1987 stream comes near it.
 const MOST_ENTRIES: usize = 512;
 
-/// Ryu or Ken from the ROM. `entries` are every fighter's damage entries,
+/// A fighter's record of a reaction or a knock-out, as the loader takes
+/// it.
+struct Record {
+    falls: bool,
+    number: u8,
+    stream: u32,
+    action: u8,
+    sound: u8,
+}
+
+/// A fighter from the ROM. `entries` are every fighter's damage entries,
 /// whose reaction numbers say which of this fighter's reactions a hit can
 /// start.
 fn fighter_of(rom: Rom<'_>, fighter: TournamentFighter, entries: &[u32]) -> Option<Loaded> {
-    let (table, jumps, ken) = match fighter {
-        TournamentFighter::Ryu => (RYU_MOVES, JumpAttacks::of_moves(RYU_MOVES)?, false),
-        TournamentFighter::Ken => (KEN_MOVES, JumpAttacks::of_moves(KEN_MOVES)?, true),
-        _ => return None,
-    };
+    let table = fighter.moves();
+    let person = fighter.is_players();
     let mut loader = Loader::new(rom);
-    let headers: Vec<u32> = (0..PLAYER_MOVE_COUNT)
-        .map(|mv| table + mv * MOVE_SIZE)
-        .collect();
-    let jump_tables = jumps.tables(rom);
-    loader.layout.sources.extend(jumps.sources(rom));
+    let count = if person { PLAYER_MOVE_COUNT } else { CPU_MOVE_COUNT };
+    let headers: Vec<u32> = (0..count).map(|mv| table + mv * MOVE_SIZE).collect();
+    // The CPU's fighters' records are in its tables, and its deeds start
+    // their streams.
+    let (deeds, records_at) = if person {
+        (Vec::new(), crate::hits::records_of(fighter))
+    } else {
+        crate::opponent::cpu_fighter(rom, table, crate::hits::records_of(fighter))?
+    };
+    // Joe's crouch, which nothing starts (the check at load leaves it out
+    // too, [`crate::known`]).
+    if table == JOE_MOVES && crate::known::joes_crouch_unstarted(rom) {
+        loader.layout.unstarted = Some(Move::CROUCH);
+    }
+    let jumps = JumpAttacks::of_moves(table);
+    let jump_tables = jumps.as_ref().map(|jumps| jumps.tables(rom));
+    if let Some(jumps) = &jumps {
+        loader.layout.sources.extend(jumps.sources(rom));
+    }
     let [reactions, knock_outs] = crate::hits::reaction_numbers(rom, entries);
-    let records: Vec<(bool, u8, (u32, u8, u8))> = [(false, reactions), (true, knock_outs)]
-        .into_iter()
-        .flat_map(|(falls, numbers)| {
-            numbers.into_iter().map(move |number| {
-                (
-                    falls,
-                    number,
-                    crate::hits::person_record(rom, ken, falls, number),
-                )
-            })
-        })
-        .collect();
+    let mut records = Vec::new();
+    for (falls, numbers) in [(false, reactions), (true, knock_outs)] {
+        for number in numbers {
+            let ((stream, action, sound), bytes) =
+                crate::hits::record(rom, records_at[falls as usize], person, falls, number);
+            loader.layout.sources.push(bytes);
+            records.push(Record { falls, number, stream, action, sound });
+        }
+    }
 
     // A stream ends where another begins: the starts of the moves, the
     // jumps' attacks and the reactions.
-    loader.starts.extend(
-        headers
-            .iter()
-            .map(|&header| rom.long(header + HEADER_STREAM)),
-    );
-    loader.starts.extend(
-        jump_tables
-            .iter()
-            .flatten()
-            .flat_map(|(_, streams)| *streams),
-    );
+    let started = |mv: usize| loader.layout.unstarted != Some(Move(mv as u8));
+    let streams: Vec<u32> = headers
+        .iter()
+        .enumerate()
+        .filter(|&(mv, _)| started(mv))
+        .map(|(_, &header)| rom.long(header + HEADER_STREAM))
+        .collect();
+    loader.starts.extend(streams);
     loader
         .starts
-        .extend(records.iter().map(|(_, _, (stream, _, _))| *stream));
+        .extend(jump_tables.iter().flatten().flatten().flat_map(|(_, streams)| *streams));
+    loader.starts.extend(records.iter().map(|record| record.stream));
     loader.starts.remove(&0);
+    loader.pending.extend(deeds);
 
     let mut moves = Vec::new();
     for (mv, &header) in headers.iter().enumerate() {
         let stream = rom.long(header + HEADER_STREAM);
         let place = match stream {
+            _ if loader.layout.unstarted == Some(Move(mv as u8)) => None,
             0 => None,
             _ => Some(loader.stream(StreamName::Move(Move(mv as u8)), stream)?),
         };
         loader.layout.sources.push(header..header + MOVE_SIZE);
         let (header, filler) = read_header(rom, header, place);
-        loader.attack(headers[mv], header.flags, header.attack);
+        if place.is_some() {
+            loader.attack(headers[mv], header.flags, header.attack);
+        }
         loader.layout.header_fillers.push(filler);
         moves.push(header);
     }
-    let mut jump_attacks = [[JumpAttack::default(); 2]; 3];
-    for (jump, tables) in jump_tables.iter().enumerate() {
+    let mut jump_attacks = jump_tables.map(|_| [[JumpAttack::default(); 2]; 3]);
+    for (jump, tables) in jump_tables.iter().flatten().enumerate() {
         for (button, &(picks, streams)) in tables.iter().enumerate() {
             let mut places = [Place {
                 stream: 0,
@@ -221,7 +248,7 @@ fn fighter_of(rom: Rom<'_>, fighter: TournamentFighter, entries: &[u32]) -> Opti
             if from[2] <= 0xfe {
                 return None;
             }
-            jump_attacks[jump][button] = JumpAttack {
+            jump_attacks.as_mut()?[jump][button] = JumpAttack {
                 above: pick(0),
                 from,
                 moves: [1, 3, 5].map(|n| Move(pick(n))),
@@ -231,27 +258,15 @@ fn fighter_of(rom: Rom<'_>, fighter: TournamentFighter, entries: &[u32]) -> Opti
     }
     let mut reactions = BTreeMap::new();
     let mut knock_outs = BTreeMap::new();
-    for &(falls, number, _) in &records {
-        loader
-            .layout
-            .sources
-            .push(crate::hits::person_record_bytes(ken, falls, number));
-    }
-    for (falls, number, (stream, action, sound)) in records {
-        let (name, records) = if falls {
-            (StreamName::KnockOut(Move(number)), &mut knock_outs)
+    for record in records {
+        let (name, kept) = if record.falls {
+            (StreamName::KnockOut(Move(record.number)), &mut knock_outs)
         } else {
-            (StreamName::Reaction(Move(number)), &mut reactions)
+            (StreamName::Reaction(Move(record.number)), &mut reactions)
         };
-        let stream = loader.stream(name, stream)?;
-        records.insert(
-            number,
-            Reaction {
-                stream,
-                action,
-                sound,
-            },
-        );
+        let stream = loader.stream(name, record.stream)?;
+        let reaction = Reaction { stream, action: record.action, sound: record.sound };
+        kept.insert(record.number, reaction);
     }
     loader.go_on()?;
 
@@ -367,13 +382,17 @@ impl<'a> Loader<'a> {
         let rom = self.rom;
         Some(match rom.byte(at) {
             CALL => {
-                let routine = StreamRoutine::of_address(rom.long(at + TARGET))?;
+                let parameter = rom.byte(at + crate::fighters::layout::PARAMETER);
+                let Some(routine) = StreamRoutine::of_address(rom.long(at + TARGET)) else {
+                    // The fight notes the bytes where it comes to them.
+                    self.layout.unnamed_calls.insert(at, (rom.long(at + TARGET), parameter));
+                    return Some((Entry::End, None));
+                };
                 let reach = calls::reach(rom, routine, at);
                 self.pending.extend(reach.streams);
                 for template in reach.templates {
                     self.template(template);
                 }
-                let parameter = rom.byte(at + crate::fighters::layout::PARAMETER);
                 let next = reach.goes_on.then_some(at + CALL_SIZE);
                 (Entry::Call { routine, parameter }, next)
             }

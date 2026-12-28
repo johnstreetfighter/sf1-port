@@ -12,7 +12,7 @@ pub(crate) mod range;
 pub(crate) mod state;
 mod tables;
 
-pub(crate) use tables::{deed_streams, move_tables, moves_started, tables_numbered};
+pub(crate) use tables::{cpu_fighter, deed_streams, move_tables, moves_started, tables_numbered};
 
 use crate::fighters::player::PlayerId;
 

@@ -43,6 +43,11 @@ use std::collections::BTreeSet;
 /// chooses one; the walk checks that before it leaves the header out.
 const UNUSED_HEADER: u32 = JOE_MOVES + Move::CROUCH.0 as u32 * MOVE_SIZE;
 
+/// Whether no table of Joe's chooses his crouch, so nothing starts it.
+pub(crate) fn joes_crouch_unstarted(rom: Rom<'_>) -> bool {
+    !crate::opponent::moves_started(rom, JOE_MOVES).contains(&Move::CROUCH.0)
+}
+
 /// A record of the ROM that calls bytes no routine has.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub struct UnknownCall {
@@ -142,8 +147,7 @@ impl<'a> Walk<'a> {
             animation_seen: BTreeSet::new(),
             damage_entries_seen: BTreeSet::new(),
             made_to_hit: balanced_roster::frames_made_to_hit().collect(),
-            unused_header: (!crate::opponent::moves_started(rom, JOE_MOVES).contains(&Move::CROUCH.0))
-                .then_some(UNUSED_HEADER),
+            unused_header: joes_crouch_unstarted(rom).then_some(UNUSED_HEADER),
             reached: BTreeSet::new(),
             unknown: BTreeSet::new(),
         }

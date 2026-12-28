@@ -167,19 +167,27 @@ impl Bus<'_> {
     }
 
     /// The stream, the action and the sound of the player's move `number`
-    /// that a hit starts: from Ryu's or Ken's typed data, or the CPU's
-    /// records.
+    /// that a hit starts, from the typed data of the fighter whose records
+    /// the player reads: a person's Ryu's or Ken's by the side, the CPU's
+    /// the fighter it plays. Where that fighter has none, the ROM's records.
+    /// The CPU's wait ends either way ([`Self::records`]).
     fn reaction(&mut self, player: PlayerId, falls: bool, number: u8) -> (u32, u8, u8) {
-        let fighter = if self.kens_side(player) { TournamentFighter::Ken } else { TournamentFighter::Ryu };
-        if let Some(loaded) = self.loaded_fighter(fighter).filter(|_| player.is_person()) {
+        let loaded = if player.is_person() {
+            let fighter = if self.kens_side(player) { TournamentFighter::Ken } else { TournamentFighter::Ryu };
+            self.loaded_fighter(fighter)
+        } else {
+            self.loaded_moves(self.player(player).moves)
+        };
+        let records = self.records(player, falls);
+        if let Some(loaded) = loaded {
             let reactions = if falls { &loaded.data.knock_outs } else { &loaded.data.reactions };
             if let Some(reaction) = reactions.get(&number) {
                 return (loaded.address(reaction.stream), reaction.action, reaction.sound);
             }
         }
         let first = if falls { FIRST_KNOCK_OUT } else { FIRST_REACTION };
-        let record = record_of(self.records(player, falls), number, first);
-        if player.is_person() && self.loaded_fighter(fighter).is_some() {
+        let record = record_of(records, number, first);
+        if loaded.is_some() {
             self.note(record);
         }
         (
@@ -272,26 +280,35 @@ pub(crate) fn read_damage(rom: Rom<'_>, entry: u32) -> crate::fighter_data::Dama
     }
 }
 
-/// Ryu's or Ken's record of the move `number`, a reaction's or a
-/// knock-out's: its stream, its action and its sound, as [`Bus::react`]
-/// reads them.
-pub(crate) fn person_record(rom: Rom<'_>, ken: bool, falls: bool, number: u8) -> (u32, u8, u8) {
-    let records = if ken { KEN_RECORDS } else { RYU_RECORDS }[falls as usize];
-    let first = if falls { FIRST_KNOCK_OUT } else { FIRST_REACTION };
-    let record = record_of(records, number, first);
-    (
-        record_stream(rom.word(record), true),
-        rom.byte(record + RECORD_ACTION),
-        rom.byte(record + RECORD_SOUND),
-    )
+/// Where a fighter's records of reactions and of knock-outs are: Ryu's
+/// and Ken's own, or the numbers of the CPU's tables of them.
+pub(crate) fn records_of(fighter: TournamentFighter) -> [u32; 2] {
+    match fighter {
+        TournamentFighter::Ryu => RYU_RECORDS,
+        TournamentFighter::Ken => KEN_RECORDS,
+        _ => CPU_RECORDS,
+    }
 }
 
-/// The bytes of the record [`person_record`] reads.
-pub(crate) fn person_record_bytes(ken: bool, falls: bool, number: u8) -> std::ops::Range<u32> {
-    let records = if ken { KEN_RECORDS } else { RYU_RECORDS }[falls as usize];
+/// A fighter's record of the move `number`, a reaction's or a
+/// knock-out's, from its table of them at `records`: its stream, its
+/// action and its sound, as [`Bus::react`] reads them, and the record's
+/// bytes.
+pub(crate) fn record(
+    rom: Rom<'_>,
+    records: u32,
+    person: bool,
+    falls: bool,
+    number: u8,
+) -> ((u32, u8, u8), std::ops::Range<u32>) {
     let first = if falls { FIRST_KNOCK_OUT } else { FIRST_REACTION };
     let record = record_of(records, number, first);
-    record..record + RECORD_SIZE as u32
+    let read = (
+        record_stream(rom.word(record), person),
+        rom.byte(record + RECORD_ACTION),
+        rom.byte(record + RECORD_SOUND),
+    );
+    (read, record..record + RECORD_SIZE as u32)
 }
 
 /// The streams the reactions and knock-outs of these damage entries go on

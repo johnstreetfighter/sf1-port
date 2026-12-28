@@ -2,7 +2,6 @@
 //! projectile. Its template names a collision's handler for each.
 
 use super::boxes::Area;
-use super::damage::entry;
 use super::{guarded_entries, HitReach};
 use crate::display::decimal;
 use crate::display::effects::{HITS_TARGET, MEETS_ATTACKS, MEETS_PROJECTILES};
@@ -227,7 +226,8 @@ impl Bus<'_> {
             self.queue_sound(super::GUARD_SOUND);
             return;
         }
-        self.damage(me, self.rb(SHURIKEN_HIT + entry::DAMAGE), false);
+        let damage = self.damage_entry(me, SHURIKEN_HIT).damage;
+        self.damage(me, damage, false);
         self.react(me, other, SHURIKEN_HIT);
     }
 

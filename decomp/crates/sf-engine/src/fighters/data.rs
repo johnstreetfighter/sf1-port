@@ -1,5 +1,5 @@
 //! What the fight reads of a fighter: from its typed data where it has
-//! some (ADR-0041), and from the ROM for the others. The state keeps the
+//! some (ADR-0041), and from the ROM where it has none. The state keeps the
 //! ROM's address of a stream entry or a damage entry, which the loader's
 //! layout turns into the typed entry. A fighter with typed data whose
 //! state names an address the layout lacks is a gap in the loader: the
@@ -43,7 +43,7 @@ impl<'a> Bus<'a> {
         self.loaded_moves(self.player(id).moves)
     }
 
-    /// Ryu's or Ken's typed data.
+    /// A fighter's typed data.
     pub(crate) fn loaded_fighter(&self, fighter: TournamentFighter) -> Option<&'a Loaded> {
         self.book.loaded(fighter)
     }
@@ -58,7 +58,8 @@ impl<'a> Bus<'a> {
         let moves = self.player(id).moves;
         let at = moves.wrapping_add(u32::from(mv.0) * MOVE_SIZE);
         if let Some(loaded) = self.loaded_moves(moves) {
-            if let Some(header) = loaded.data.moves.get(usize::from(mv.0)) {
+            let header = loaded.data.moves.get(usize::from(mv.0));
+            if let Some(header) = header.filter(|_| !loaded.unstarted(mv)) {
                 let stream = header.stream.map_or(0, |place| loaded.address(place));
                 return (
                     *header,
@@ -77,7 +78,8 @@ impl<'a> Bus<'a> {
     pub(crate) fn header_stream(&self, id: PlayerId, mv: Move) -> u32 {
         let moves = self.player(id).moves;
         if let Some(loaded) = self.loaded_moves(moves) {
-            if let Some(header) = loaded.data.moves.get(usize::from(mv.0)) {
+            let header = loaded.data.moves.get(usize::from(mv.0));
+            if let Some(header) = header.filter(|_| !loaded.unstarted(mv)) {
                 return header.stream.map_or(0, |place| loaded.address(place));
             }
         }
@@ -100,6 +102,12 @@ impl<'a> Bus<'a> {
     /// fighter's frames come to, and is noted there.
     pub(crate) fn step_ahead(&self, me: FighterSlot, at: u32) -> Step {
         if let Some((loaded, place)) = self.loaded(me).and_then(|l| Some((l, l.place(at)?))) {
+            if let Some((bytes, parameter)) = loaded.unnamed_call(at) {
+                return Step::Call {
+                    routine: Handler::NeverCalled(bytes),
+                    parameter,
+                };
+            }
             return match *loaded.data.entry(place) {
                 Entry::Frame(_) => Step::Frame,
                 Entry::Call { routine, parameter } => Step::Call {

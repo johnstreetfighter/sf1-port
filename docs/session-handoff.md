@@ -1,5 +1,8 @@
 # Project handoff
 
+- **SM8 (#462), 2026-12-27, on the desktop: all twelve 1987 fighters are typed data.** The CPU's ten load as Ryu and Ken do, with their reaction records and deed streams from the CPU's tables; the fight reads them from their typed data. ADR-0041 gains a section. Proof: the recorded one-player game through Sagat plays the same with every ROM byte the twelve came from cleared. The DF8 export's 1987 tables for the ten are the old port's data-bank tables, so the agreement test lists the bank's differences (slots 4-8, Sagat 4-11, the follow-up ends of 9-11, Geki's teleport in 12).
+  - **Not done:** the CPU's own tables (ranges, move choices, deeds) are left as the CPU's, for SM10/SM11; effects and projectiles still read the ROM.
+
 - **SM7 (#461), 2026-12-27, on the desktop: Ryu and Ken are typed data.** The maintainer ruled the two open questions ("Your rec"): a frame is named by fighter, stream and its place among the stream's frames from 1; fighter data is plain Rust types, which a loader fills from the ROM, with a file format left to phase 3. `fighter_data` holds the types and the ROM loader; the fight reads Ryu's and Ken's headers, streams, frames, jumps' attacks, damage and reactions from it. The state keeps the original's addresses as keys, which the loader's layout turns into typed entries (SM13 settles typed state). ADR-0041. Proof: a versus fight with every ROM byte their data came from cleared plays the same frame by frame; their data agrees with the DF8 export for every table move.
   - **Not done:** the CPU's ten fighters (SM8); the commands and normals' strength tables, which belong to the player handler, not a fighter; the fixes still key on frame addresses (SM11).
 

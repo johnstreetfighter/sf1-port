@@ -164,8 +164,29 @@ const MOVE_TABLES: [(TournamentFighter, u32); 12] = [
 ];
 
 impl TournamentFighter {
+    /// The twelve, in the order the ROM keeps their move tables' pointers.
+    pub const ALL: [TournamentFighter; 12] = {
+        let mut all = [TournamentFighter::Ryu; 12];
+        let mut i = 0;
+        while i < 12 {
+            all[i] = MOVE_TABLES[i].0;
+            i += 1;
+        }
+        all
+    };
+
     pub(crate) fn of_moves(table: u32) -> Option<TournamentFighter> {
         MOVE_TABLES.into_iter().find(|&(_, at)| at == table).map(|(fighter, _)| fighter)
+    }
+
+    /// Where the ROM has the fighter's move table.
+    pub(crate) fn moves(self) -> u32 {
+        MOVE_TABLES[self as usize].1
+    }
+
+    /// Ryu or Ken, whom a player plays.
+    pub(crate) fn is_players(self) -> bool {
+        matches!(self, TournamentFighter::Ryu | TournamentFighter::Ken)
     }
 }
 

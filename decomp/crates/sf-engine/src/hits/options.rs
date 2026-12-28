@@ -3,7 +3,6 @@
 //! the original's rule.
 
 use super::attacks::{Height, SHORYUKEN_HIT, TATSUMAKI_HIT};
-use super::damage::entry;
 use super::projectiles::{HADOKEN_HIT, TIGER_SHOT_HIT};
 use crate::balanced_roster;
 use crate::routines::AttackRoutine;
@@ -123,8 +122,8 @@ impl Bus<'_> {
     }
 
     /// The health an attack of the CPU's takes.
-    pub(super) fn cpu_damage(&self, routine: AttackRoutine, entry: u32, inner: bool) -> u8 {
-        let original = self.rb(entry + entry::DAMAGE);
+    pub(super) fn cpu_damage(&mut self, me: FighterSlot, routine: AttackRoutine, entry: u32, inner: bool) -> u8 {
+        let original = self.damage_entry(me, entry).damage;
         if !self.fixes.balanced_roster {
             return original;
         }

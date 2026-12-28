@@ -1,6 +1,6 @@
-//! Ryu and Ken as typed data (SM7, ADR-0041): the ROM loads them, and
-//! their data holds no address of the original's. They need the ROM set,
-//! and skip without it.
+//! The twelve fighters of 1987 as typed data (SM7 and SM8, ADR-0041): the
+//! ROM loads them, their data holds no address of the original's, and the
+//! fight reads them from it. They need the ROM set, and skip without it.
 
 use std::path::Path;
 
@@ -13,6 +13,7 @@ use lifted_engine::fighter_data::{
 };
 use lifted_engine::power_on::PowerOnMachine;
 use lifted_engine::tasks::Io;
+use sf_scenario::run::FromScenario;
 use serde_json::{json, Value};
 
 const ROMS: &str = "../../tools/reference/local/roms/sf";
@@ -30,29 +31,39 @@ fn rom() -> Option<Vec<u8>> {
     )
 }
 
+/// Every fighter of 1987 loads, each move of his table with him: a
+/// player's fighter his 31 and the attacks at his jumps' tops, a CPU
+/// fighter the 13 of the CPU's tables.
 #[test]
-fn ryu_and_ken_load_with_every_move() {
+fn the_twelve_load_with_every_move() {
     let Some(rom) = rom() else { return };
     let book = Book::from_rom(&rom);
-    for fighter in [TournamentFighter::Ryu, TournamentFighter::Ken] {
+    for fighter in TournamentFighter::ALL {
         let data = book.fighter(fighter).expect("the 1987 ROM gives him");
-        assert_eq!(data.moves.len(), 31, "{fighter:?}");
+        let players = matches!(fighter, TournamentFighter::Ryu | TournamentFighter::Ken);
+        assert_eq!(data.moves.len(), if players { 31 } else { 13 }, "{fighter:?}");
         let named = |name| data.streams.iter().any(|stream| stream.name == name);
         for header in &data.moves {
             if let Some(place) = header.stream {
                 assert_eq!(place.entry, 0, "{fighter:?}: a move begins its stream");
             }
         }
-        // A jump's attack that no move begins has a stream of its own.
-        assert!(
-            named(StreamName::JumpAttack {
-                jump: 0,
-                button: 0,
-                strength: 1
-            }),
-            "{fighter:?}"
-        );
-        for attack in data.jump_attacks.iter().flatten() {
+        if fighter == TournamentFighter::Joe {
+            // His crouch, which nothing starts, has its header but not the
+            // bytes its stream would read out of line.
+            assert_eq!(data.moves[5].stream, None);
+        }
+        assert_eq!(data.jump_attacks.is_some(), players, "{fighter:?}");
+        let tops = data.streams.iter().flat_map(|s| &s.entries).any(|entry| {
+            matches!(entry, Entry::Call { routine: StreamRoutine::RyuJumpTop | StreamRoutine::KenJumpTop, .. })
+        });
+        assert_eq!(tops, players, "{fighter:?}: only a player's fighter calls a jump's top");
+        if players {
+            // A jump's attack that no move begins has a stream of its own.
+            let first = StreamName::JumpAttack { jump: 0, button: 0, strength: 1 };
+            assert!(named(first), "{fighter:?}");
+        }
+        for attack in data.jump_attacks.iter().flatten().flatten() {
             for place in attack.streams {
                 assert!(
                     matches!(data.entry(place), Entry::Frame(_)),
@@ -70,7 +81,7 @@ fn ryu_and_ken_load_with_every_move() {
             .iter()
             .flat_map(|s| &s.entries)
             .filter(|e| matches!(e, Entry::Frame(_)));
-        assert!(frames.count() > 100, "{fighter:?}");
+        assert!(frames.count() > if players { 100 } else { 50 }, "{fighter:?}");
     }
 }
 
@@ -80,7 +91,7 @@ fn ryu_and_ken_load_with_every_move() {
 fn no_number_in_the_data_is_an_address() {
     let Some(rom) = rom() else { return };
     let book = Book::from_rom(&rom);
-    for fighter in [TournamentFighter::Ryu, TournamentFighter::Ken] {
+    for fighter in TournamentFighter::ALL {
         let text = format!("{:?}", book.fighter(fighter).expect("loaded"));
         let largest = text
             .split(|c: char| !c.is_ascii_digit())
@@ -275,6 +286,8 @@ fn primary_path(data: &FighterData, header: &Header) -> (Vec<Value>, &'static st
                     spin.0 -= 1;
                     at = spin.1;
                 }
+                // A call the stream does not go on past chooses in code.
+                Entry::Call { .. } if usize::from(next.entry) >= data.streams[usize::from(at.stream)].entries.len() => break "routine",
                 Entry::Call { .. } => at = next,
                 Entry::Frame(frame) => {
                     visited.insert(at);
@@ -377,5 +390,103 @@ fn ryu_and_ken_agree_with_the_fighter_export() {
             }
             assert_eq!(exported["ends"], end, "{file}: slot {slot}'s end");
         }
+    }
+}
+
+/// The fight reads every fighter from his typed data alone: the recorded
+/// one-player game (`sf-full-1p-01`), in which Ryu beats all ten of the
+/// CPU's, plays from power-on through Sagat's fall the same, frame by
+/// frame, with every byte of the ROM's the twelve were loaded from
+/// cleared. Cleared with no typed data to read in their place, it does
+/// not.
+#[test]
+fn a_one_player_game_reads_the_twelve_from_their_typed_data() {
+    const SCENARIO: &str = "../../tools/reference/scenarios/sf_full_1p_01.json";
+    // Sagat falls by then.
+    const LAST: u32 = 39_775;
+    let Some(rom) = rom() else { return };
+    let scenario = Path::new(SCENARIO);
+    let sources = Book::from_rom(&rom).sources();
+    let machine = || PowerOnMachine::from_scenario(rom.clone(), scenario).expect("the scenario");
+    let play = |m: PowerOnMachine, met: &mut BTreeSet<String>| {
+        let mut hashes = Vec::new();
+        let (frame, unrecovered) =
+            sf_scenario::run::observe_power_on_scenario_with(m, scenario, LAST, |m| {
+                hashes.push(m.gameplay_hash());
+                if let Some(cpu) = m.read().players[1] {
+                    met.extend(cpu.fighter.map(|f| format!("{f:?}")));
+                }
+            })
+            .expect("the scenario's inputs");
+        (frame, unrecovered, hashes)
+    };
+    let mut met = BTreeSet::new();
+    let (frame, unrecovered, plain) = play(machine(), &mut met);
+    assert_eq!((frame, unrecovered), (LAST, vec![]), "the game plays through");
+    let fighters: Vec<String> = TournamentFighter::ALL.iter().map(|f| format!("{f:?}")).collect();
+    let cpu: BTreeSet<String> = fighters[2..].iter().cloned().collect();
+    assert!(cpu.is_subset(&met), "the CPU's ten: {met:?}");
+
+    let mut cleared = machine();
+    cleared.clear_rom(&sources);
+    let (frame, unrecovered, hashes) = play(cleared, &mut BTreeSet::new());
+    assert_eq!((frame, unrecovered), (LAST, vec![]), "cleared, the game plays through");
+    if let Some(f) = plain.iter().zip(&hashes).position(|(a, b)| a != b) {
+        panic!("cleared, the game parts {f} frames on");
+    }
+
+    let mut unread = machine();
+    unread.clear_rom(&sources);
+    unread.set_book(Book::default());
+    let (_, _, hashes) = play(unread, &mut BTreeSet::new());
+    assert_ne!(plain, hashes, "the cleared bytes are what the ROM's game reads");
+}
+
+
+/// The CPU's ten agree with the fighter export (DF8) where it shows their
+/// 1987 data. Its 1987 style for them is the old port's table of each as a
+/// player's fighter, in its data bank, whose first 13 slots are the CPU's
+/// with these differences, intended there:
+///
+/// - Slots 4 to 8 are the bank's own moves for a player (its crouch and
+///   guards), not the CPU's; for Sagat 4 to 11, his own set.
+/// - The bank copies a ROM stream up to the CPU's follow-up, which it
+///   makes the stream's end: slots 9 to 11 show the same frames and end
+///   there.
+/// - Geki's slot 12 goes on past his teleport in the export's walk, where
+///   the typed stream ends at the call that picks the place he comes out.
+///
+/// Slots from 13 on are the bank's alone.
+#[test]
+fn the_cpu_s_ten_agree_with_the_fighter_export() {
+    let Some(rom) = rom() else { return };
+    let book = Book::from_rom(&rom);
+    for &fighter in &TournamentFighter::ALL[2..] {
+        let file = format!("{fighter:?}").to_lowercase();
+        let path = format!("../../../docs/reference/fighter-export/{file}.json");
+        let export: Value = serde_json::from_str(&std::fs::read_to_string(&path).expect("the export")).unwrap();
+        let style = &export["styles"][0];
+        assert_eq!(style["revision"], "Arcade1987", "{file}: the 1987 style comes first");
+        let data = book.fighter(fighter).expect("loaded");
+        let (mut frames_differ, mut ends_differ) = (Vec::new(), Vec::new());
+        for (slot, header) in data.moves.iter().enumerate() {
+            let exported = style["table"].as_array().unwrap().iter().find(|e| e["slot"] == slot).expect("the slot");
+            assert_eq!(exported["from"], "player table");
+            let (ours, end) = primary_path(data, header);
+            let theirs = &export["frames"][exported["frames"].as_str().expect("a run")]["frames"];
+            if json!(ours) != *theirs {
+                frames_differ.push(slot);
+            } else if exported["ends"] != end {
+                ends_differ.push((slot, end));
+            }
+        }
+        let (bank, follow_ups): (Vec<usize>, Vec<usize>) = match fighter {
+            TournamentFighter::Sagat => ((4..=11).collect(), vec![]),
+            TournamentFighter::Geki => ((4..=8).chain([12]).collect(), (9..=11).collect()),
+            _ => ((4..=8).collect(), (9..=11).collect()),
+        };
+        assert_eq!(frames_differ, bank, "{file}: the slots whose frames differ");
+        let follow_ups: Vec<_> = follow_ups.into_iter().map(|slot| (slot, "CPU follow-up")).collect();
+        assert_eq!(ends_differ, follow_ups, "{file}: the slots whose frames agree and whose ends differ");
     }
 }

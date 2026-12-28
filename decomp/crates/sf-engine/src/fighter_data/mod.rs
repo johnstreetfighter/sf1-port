@@ -29,12 +29,14 @@ use std::collections::BTreeMap;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FighterData {
     pub fighter: TournamentFighter,
-    /// The moves' headers, by the move's number.
+    /// The moves' headers, by the move's number: a player's fighter's 31,
+    /// a CPU fighter's 13.
     pub moves: Vec<Header>,
     pub streams: Vec<Stream>,
     /// The attacks at a jump's top: for each way to jump (up, forward,
-    /// back), the punch's and then the kick's.
-    pub jump_attacks: [[JumpAttack; 2]; 3],
+    /// back), the punch's and then the kick's. No stream of a CPU fighter's
+    /// calls a jump's top, so he has none.
+    pub jump_attacks: Option<[[JumpAttack; 2]; 3]>,
     /// What its attacks and its projectiles do where they land.
     pub damage: Vec<Damage>,
     /// The moves a hit starts while the fighter has health left, and those

@@ -8,6 +8,7 @@ use crate::flow::layout::{
     FIGHTS_PER_STAGE, ROUTES, ROUTE_CODE, ROUTE_STORE_BYTES, ROUTE_STORE_POINTER, STAGES,
 };
 use crate::rom::Rom;
+use std::collections::BTreeSet;
 
 /// The difficulties, a row of a table each. A game started in the USA or
 /// in the country after it has the rows after these.
@@ -177,6 +178,13 @@ pub(crate) fn move_tables(rom: Rom<'_>) -> Vec<u32> {
 /// of every row of every opponent's tables, for every country a game can
 /// start in.
 pub(crate) fn deed_streams(rom: Rom<'_>) -> Vec<u32> {
+    opponents()
+        .flat_map(|(route, opponent)| deed_streams_of(rom, route, opponent))
+        .collect()
+}
+
+/// The streams the deeds of an opponent of a route go on with.
+fn deed_streams_of(rom: Rom<'_>, route: u32, opponent: u32) -> Vec<u32> {
     [HIGH_ANSWERS, LOW_ANSWERS]
         .into_iter()
         .chain(ATTACKS)
@@ -186,11 +194,27 @@ pub(crate) fn deed_streams(rom: Rom<'_>) -> Vec<u32> {
                 ByDifficulty | ByDifficultyLowestShared => 2 * DIFFICULTIES,
             };
             let deeds = rows * (table.bytes / Deed::SIZE) as u32;
-            every_table(rom, table.number).flat_map(move |at| {
-                (0..deeds).map(move |deed| rom.long(at + deed * Deed::SIZE as u32))
-            })
+            let at = table_of(rom, route, opponent, table.number);
+            (0..deeds).map(move |deed| rom.long(at + deed * Deed::SIZE as u32))
         })
         .collect()
+}
+
+/// What the CPU's tables give the fighter whose move table is `moves`,
+/// for every opponent of every route that has it: the streams its deeds go
+/// on with, and its tables of the records of reactions and of knock-outs,
+/// one each. A fighter two opponents give different records has none.
+pub(crate) fn cpu_fighter(rom: Rom<'_>, moves: u32, records: [u32; 2]) -> Option<(Vec<u32>, [u32; 2])> {
+    let mut deeds = Vec::new();
+    let mut tables: [BTreeSet<u32>; 2] = Default::default();
+    for (route, opponent) in opponents().filter(|&(route, opponent)| table_of(rom, route, opponent, 0) == moves) {
+        deeds.extend(deed_streams_of(rom, route, opponent));
+        for (table, number) in tables.iter_mut().zip(records) {
+            table.insert(table_of(rom, route, opponent, number));
+        }
+    }
+    let one = |table: &BTreeSet<u32>| (table.len() == 1).then(|| *table.first().unwrap());
+    Some((deeds, [one(&tables[0])?, one(&tables[1])?]))
 }
 
 /// Every move the CPU can start with this move table, by its tables of

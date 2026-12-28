@@ -322,7 +322,7 @@ impl Bus<'_> {
                     self.queue_sound(GUARD_SOUND);
                 } else {
                     let entry = entries + depth;
-                    let damage = self.cpu_damage(routine, entry, depth == INNER_HIT);
+                    let damage = self.cpu_damage(me, routine, entry, depth == INNER_HIT);
                     self.land_cpu(me, other, spark, entry, damage);
                 }
             }
