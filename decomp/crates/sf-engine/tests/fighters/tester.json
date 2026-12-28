@@ -1,0 +1,2587 @@
+{
+  "format": "fighter.v1",
+  "fighter": {
+    "name": "Tester",
+    "fighter": null,
+    "moves": [
+      {
+        "pose": {
+          "code": 99,
+          "attribute": 1024,
+          "y": 136,
+          "x": 0
+        },
+        "state": 1,
+        "action": 128,
+        "mv": 0,
+        "repeats": 0,
+        "rows": 2,
+        "columns": 1,
+        "hold": 2,
+        "flags": 0,
+        "sounds": [
+          0,
+          0,
+          0
+        ],
+        "step": [
+          0,
+          0
+        ],
+        "body": {
+          "reach": [
+            46,
+            48,
+            16,
+            26
+          ],
+          "inner": [
+            32,
+            8,
+            -8,
+            6
+          ],
+          "outer": [
+            0,
+            46,
+            -8,
+            10
+          ],
+          "attack": [
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "pose_x": 0,
+        "attack": null,
+        "damage": null,
+        "stream": {
+          "stream": 0,
+          "entry": 0
+        }
+      },
+      {
+        "pose": {
+          "code": 99,
+          "attribute": 1024,
+          "y": 136,
+          "x": 0
+        },
+        "state": 1,
+        "action": 18,
+        "mv": 1,
+        "repeats": 0,
+        "rows": 2,
+        "columns": 1,
+        "hold": 0,
+        "flags": 0,
+        "sounds": [
+          0,
+          0,
+          0
+        ],
+        "step": [
+          0,
+          0
+        ],
+        "body": {
+          "reach": [
+            46,
+            48,
+            16,
+            26
+          ],
+          "inner": [
+            32,
+            8,
+            -8,
+            6
+          ],
+          "outer": [
+            0,
+            46,
+            -8,
+            10
+          ],
+          "attack": [
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "pose_x": 0,
+        "attack": null,
+        "damage": null,
+        "stream": null
+      },
+      {
+        "pose": {
+          "code": 1540,
+          "attribute": 1024,
+          "y": 136,
+          "x": 0
+        },
+        "state": 1,
+        "action": 146,
+        "mv": 2,
+        "repeats": 0,
+        "rows": 2,
+        "columns": 1,
+        "hold": 2,
+        "flags": 0,
+        "sounds": [
+          0,
+          0,
+          0
+        ],
+        "step": [
+          0,
+          0
+        ],
+        "body": {
+          "reach": [
+            46,
+            48,
+            16,
+            26
+          ],
+          "inner": [
+            32,
+            8,
+            -8,
+            6
+          ],
+          "outer": [
+            0,
+            46,
+            -8,
+            10
+          ],
+          "attack": [
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "pose_x": 0,
+        "attack": null,
+        "damage": null,
+        "stream": {
+          "stream": 1,
+          "entry": 0
+        }
+      },
+      {
+        "pose": {
+          "code": 1544,
+          "attribute": 1024,
+          "y": 136,
+          "x": 0
+        },
+        "state": 1,
+        "action": 146,
+        "mv": 3,
+        "repeats": 0,
+        "rows": 2,
+        "columns": 1,
+        "hold": 2,
+        "flags": 0,
+        "sounds": [
+          0,
+          0,
+          0
+        ],
+        "step": [
+          0,
+          0
+        ],
+        "body": {
+          "reach": [
+            46,
+            48,
+            16,
+            26
+          ],
+          "inner": [
+            32,
+            8,
+            -8,
+            6
+          ],
+          "outer": [
+            0,
+            46,
+            -8,
+            10
+          ],
+          "attack": [
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "pose_x": 0,
+        "attack": null,
+        "damage": null,
+        "stream": {
+          "stream": 2,
+          "entry": 0
+        }
+      },
+      {
+        "pose": {
+          "code": 648,
+          "attribute": 1024,
+          "y": 136,
+          "x": 0
+        },
+        "state": 1,
+        "action": 34,
+        "mv": 4,
+        "repeats": 0,
+        "rows": 2,
+        "columns": 1,
+        "hold": 0,
+        "flags": 0,
+        "sounds": [
+          134,
+          0,
+          0
+        ],
+        "step": [
+          0,
+          0
+        ],
+        "body": {
+          "reach": [
+            46,
+            48,
+            16,
+            26
+          ],
+          "inner": [
+            32,
+            8,
+            -8,
+            6
+          ],
+          "outer": [
+            0,
+            46,
+            -8,
+            10
+          ],
+          "attack": [
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "pose_x": 0,
+        "attack": null,
+        "damage": null,
+        "stream": null
+      },
+      {
+        "pose": {
+          "code": 288,
+          "attribute": 1024,
+          "y": 168,
+          "x": 0
+        },
+        "state": 1,
+        "action": 20,
+        "mv": 5,
+        "repeats": 0,
+        "rows": 2,
+        "columns": 1,
+        "hold": 0,
+        "flags": 0,
+        "sounds": [
+          0,
+          0,
+          0
+        ],
+        "step": [
+          0,
+          0
+        ],
+        "body": {
+          "reach": [
+            32,
+            32,
+            16,
+            26
+          ],
+          "inner": [
+            24,
+            8,
+            0,
+            8
+          ],
+          "outer": [
+            0,
+            32,
+            0,
+            16
+          ],
+          "attack": [
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "pose_x": 0,
+        "attack": null,
+        "damage": null,
+        "stream": null
+      },
+      {
+        "pose": {
+          "code": 288,
+          "attribute": 1024,
+          "y": 168,
+          "x": 0
+        },
+        "state": 1,
+        "action": 20,
+        "mv": 6,
+        "repeats": 0,
+        "rows": 2,
+        "columns": 1,
+        "hold": 0,
+        "flags": 0,
+        "sounds": [
+          0,
+          0,
+          0
+        ],
+        "step": [
+          0,
+          0
+        ],
+        "body": {
+          "reach": [
+            32,
+            32,
+            16,
+            26
+          ],
+          "inner": [
+            24,
+            8,
+            0,
+            8
+          ],
+          "outer": [
+            0,
+            32,
+            0,
+            16
+          ],
+          "attack": [
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "pose_x": 0,
+        "attack": null,
+        "damage": null,
+        "stream": null
+      },
+      {
+        "pose": {
+          "code": 288,
+          "attribute": 1024,
+          "y": 168,
+          "x": 0
+        },
+        "state": 1,
+        "action": 20,
+        "mv": 7,
+        "repeats": 0,
+        "rows": 2,
+        "columns": 1,
+        "hold": 0,
+        "flags": 0,
+        "sounds": [
+          0,
+          0,
+          0
+        ],
+        "step": [
+          0,
+          0
+        ],
+        "body": {
+          "reach": [
+            32,
+            32,
+            16,
+            26
+          ],
+          "inner": [
+            24,
+            8,
+            0,
+            8
+          ],
+          "outer": [
+            0,
+            32,
+            0,
+            16
+          ],
+          "attack": [
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "pose_x": 0,
+        "attack": null,
+        "damage": null,
+        "stream": null
+      },
+      {
+        "pose": {
+          "code": 288,
+          "attribute": 1024,
+          "y": 168,
+          "x": 0
+        },
+        "state": 1,
+        "action": 36,
+        "mv": 8,
+        "repeats": 0,
+        "rows": 2,
+        "columns": 1,
+        "hold": 0,
+        "flags": 0,
+        "sounds": [
+          134,
+          0,
+          0
+        ],
+        "step": [
+          0,
+          0
+        ],
+        "body": {
+          "reach": [
+            32,
+            32,
+            16,
+            26
+          ],
+          "inner": [
+            24,
+            8,
+            0,
+            8
+          ],
+          "outer": [
+            0,
+            32,
+            0,
+            16
+          ],
+          "attack": [
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "pose_x": 0,
+        "attack": null,
+        "damage": null,
+        "stream": null
+      },
+      {
+        "pose": {
+          "code": 99,
+          "attribute": 1024,
+          "y": 136,
+          "x": 0
+        },
+        "state": 1,
+        "action": 18,
+        "mv": 9,
+        "repeats": 0,
+        "rows": 2,
+        "columns": 1,
+        "hold": 0,
+        "flags": 0,
+        "sounds": [
+          0,
+          0,
+          0
+        ],
+        "step": [
+          0,
+          0
+        ],
+        "body": {
+          "reach": [
+            46,
+            48,
+            16,
+            26
+          ],
+          "inner": [
+            32,
+            8,
+            -8,
+            6
+          ],
+          "outer": [
+            0,
+            46,
+            -8,
+            10
+          ],
+          "attack": [
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "pose_x": 0,
+        "attack": null,
+        "damage": null,
+        "stream": null
+      },
+      {
+        "pose": {
+          "code": 99,
+          "attribute": 1024,
+          "y": 136,
+          "x": 0
+        },
+        "state": 1,
+        "action": 18,
+        "mv": 10,
+        "repeats": 0,
+        "rows": 2,
+        "columns": 1,
+        "hold": 0,
+        "flags": 0,
+        "sounds": [
+          0,
+          0,
+          0
+        ],
+        "step": [
+          0,
+          0
+        ],
+        "body": {
+          "reach": [
+            46,
+            48,
+            16,
+            26
+          ],
+          "inner": [
+            32,
+            8,
+            -8,
+            6
+          ],
+          "outer": [
+            0,
+            46,
+            -8,
+            10
+          ],
+          "attack": [
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "pose_x": 0,
+        "attack": null,
+        "damage": null,
+        "stream": null
+      },
+      {
+        "pose": {
+          "code": 99,
+          "attribute": 1024,
+          "y": 136,
+          "x": 0
+        },
+        "state": 1,
+        "action": 18,
+        "mv": 11,
+        "repeats": 0,
+        "rows": 2,
+        "columns": 1,
+        "hold": 0,
+        "flags": 0,
+        "sounds": [
+          0,
+          0,
+          0
+        ],
+        "step": [
+          0,
+          0
+        ],
+        "body": {
+          "reach": [
+            46,
+            48,
+            16,
+            26
+          ],
+          "inner": [
+            32,
+            8,
+            -8,
+            6
+          ],
+          "outer": [
+            0,
+            46,
+            -8,
+            10
+          ],
+          "attack": [
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "pose_x": 0,
+        "attack": null,
+        "damage": null,
+        "stream": null
+      },
+      {
+        "pose": {
+          "code": 99,
+          "attribute": 1024,
+          "y": 136,
+          "x": 0
+        },
+        "state": 1,
+        "action": 128,
+        "mv": 12,
+        "repeats": 0,
+        "rows": 2,
+        "columns": 1,
+        "hold": 2,
+        "flags": 0,
+        "sounds": [
+          0,
+          0,
+          0
+        ],
+        "step": [
+          0,
+          0
+        ],
+        "body": {
+          "reach": [
+            46,
+            48,
+            16,
+            26
+          ],
+          "inner": [
+            32,
+            8,
+            -8,
+            6
+          ],
+          "outer": [
+            0,
+            46,
+            -8,
+            10
+          ],
+          "attack": [
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "pose_x": 0,
+        "attack": null,
+        "damage": null,
+        "stream": {
+          "stream": 3,
+          "entry": 0
+        }
+      },
+      {
+        "pose": {
+          "code": 99,
+          "attribute": 1024,
+          "y": 136,
+          "x": 0
+        },
+        "state": 1,
+        "action": 194,
+        "mv": 13,
+        "repeats": 0,
+        "rows": 2,
+        "columns": 1,
+        "hold": 2,
+        "flags": 0,
+        "sounds": [
+          129,
+          0,
+          0
+        ],
+        "step": [
+          0,
+          0
+        ],
+        "body": {
+          "reach": [
+            46,
+            48,
+            16,
+            26
+          ],
+          "inner": [
+            32,
+            8,
+            -8,
+            6
+          ],
+          "outer": [
+            0,
+            46,
+            -8,
+            10
+          ],
+          "attack": [
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "pose_x": 0,
+        "attack": null,
+        "damage": null,
+        "stream": {
+          "stream": 4,
+          "entry": 0
+        }
+      },
+      {
+        "pose": {
+          "code": 99,
+          "attribute": 1024,
+          "y": 136,
+          "x": 0
+        },
+        "state": 1,
+        "action": 194,
+        "mv": 14,
+        "repeats": 0,
+        "rows": 2,
+        "columns": 1,
+        "hold": 2,
+        "flags": 0,
+        "sounds": [
+          129,
+          0,
+          0
+        ],
+        "step": [
+          0,
+          0
+        ],
+        "body": {
+          "reach": [
+            46,
+            48,
+            16,
+            26
+          ],
+          "inner": [
+            32,
+            8,
+            -8,
+            6
+          ],
+          "outer": [
+            0,
+            46,
+            -8,
+            10
+          ],
+          "attack": [
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "pose_x": 0,
+        "attack": null,
+        "damage": null,
+        "stream": {
+          "stream": 4,
+          "entry": 0
+        }
+      },
+      {
+        "pose": {
+          "code": 99,
+          "attribute": 1024,
+          "y": 136,
+          "x": 0
+        },
+        "state": 1,
+        "action": 194,
+        "mv": 15,
+        "repeats": 0,
+        "rows": 2,
+        "columns": 1,
+        "hold": 2,
+        "flags": 0,
+        "sounds": [
+          129,
+          0,
+          0
+        ],
+        "step": [
+          0,
+          0
+        ],
+        "body": {
+          "reach": [
+            46,
+            48,
+            16,
+            26
+          ],
+          "inner": [
+            32,
+            8,
+            -8,
+            6
+          ],
+          "outer": [
+            0,
+            46,
+            -8,
+            10
+          ],
+          "attack": [
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "pose_x": 0,
+        "attack": null,
+        "damage": null,
+        "stream": {
+          "stream": 4,
+          "entry": 0
+        }
+      },
+      {
+        "pose": {
+          "code": 99,
+          "attribute": 1024,
+          "y": 136,
+          "x": 0
+        },
+        "state": 1,
+        "action": 194,
+        "mv": 16,
+        "repeats": 0,
+        "rows": 2,
+        "columns": 1,
+        "hold": 2,
+        "flags": 0,
+        "sounds": [
+          129,
+          0,
+          0
+        ],
+        "step": [
+          0,
+          0
+        ],
+        "body": {
+          "reach": [
+            46,
+            48,
+            16,
+            26
+          ],
+          "inner": [
+            32,
+            8,
+            -8,
+            6
+          ],
+          "outer": [
+            0,
+            46,
+            -8,
+            10
+          ],
+          "attack": [
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "pose_x": 0,
+        "attack": null,
+        "damage": null,
+        "stream": {
+          "stream": 4,
+          "entry": 0
+        }
+      },
+      {
+        "pose": {
+          "code": 99,
+          "attribute": 1024,
+          "y": 136,
+          "x": 0
+        },
+        "state": 1,
+        "action": 194,
+        "mv": 17,
+        "repeats": 0,
+        "rows": 2,
+        "columns": 1,
+        "hold": 2,
+        "flags": 0,
+        "sounds": [
+          129,
+          0,
+          0
+        ],
+        "step": [
+          0,
+          0
+        ],
+        "body": {
+          "reach": [
+            46,
+            48,
+            16,
+            26
+          ],
+          "inner": [
+            32,
+            8,
+            -8,
+            6
+          ],
+          "outer": [
+            0,
+            46,
+            -8,
+            10
+          ],
+          "attack": [
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "pose_x": 0,
+        "attack": null,
+        "damage": null,
+        "stream": {
+          "stream": 4,
+          "entry": 0
+        }
+      },
+      {
+        "pose": {
+          "code": 99,
+          "attribute": 1024,
+          "y": 136,
+          "x": 0
+        },
+        "state": 1,
+        "action": 194,
+        "mv": 18,
+        "repeats": 0,
+        "rows": 2,
+        "columns": 1,
+        "hold": 2,
+        "flags": 0,
+        "sounds": [
+          129,
+          0,
+          0
+        ],
+        "step": [
+          0,
+          0
+        ],
+        "body": {
+          "reach": [
+            46,
+            48,
+            16,
+            26
+          ],
+          "inner": [
+            32,
+            8,
+            -8,
+            6
+          ],
+          "outer": [
+            0,
+            46,
+            -8,
+            10
+          ],
+          "attack": [
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "pose_x": 0,
+        "attack": null,
+        "damage": null,
+        "stream": {
+          "stream": 4,
+          "entry": 0
+        }
+      },
+      {
+        "pose": {
+          "code": 99,
+          "attribute": 1024,
+          "y": 136,
+          "x": 0
+        },
+        "state": 1,
+        "action": 194,
+        "mv": 19,
+        "repeats": 0,
+        "rows": 2,
+        "columns": 1,
+        "hold": 2,
+        "flags": 0,
+        "sounds": [
+          129,
+          0,
+          0
+        ],
+        "step": [
+          0,
+          0
+        ],
+        "body": {
+          "reach": [
+            46,
+            48,
+            16,
+            26
+          ],
+          "inner": [
+            32,
+            8,
+            -8,
+            6
+          ],
+          "outer": [
+            0,
+            46,
+            -8,
+            10
+          ],
+          "attack": [
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "pose_x": 0,
+        "attack": null,
+        "damage": null,
+        "stream": {
+          "stream": 4,
+          "entry": 0
+        }
+      },
+      {
+        "pose": {
+          "code": 99,
+          "attribute": 1024,
+          "y": 136,
+          "x": 0
+        },
+        "state": 1,
+        "action": 194,
+        "mv": 20,
+        "repeats": 0,
+        "rows": 2,
+        "columns": 1,
+        "hold": 2,
+        "flags": 0,
+        "sounds": [
+          129,
+          0,
+          0
+        ],
+        "step": [
+          0,
+          0
+        ],
+        "body": {
+          "reach": [
+            46,
+            48,
+            16,
+            26
+          ],
+          "inner": [
+            32,
+            8,
+            -8,
+            6
+          ],
+          "outer": [
+            0,
+            46,
+            -8,
+            10
+          ],
+          "attack": [
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "pose_x": 0,
+        "attack": null,
+        "damage": null,
+        "stream": {
+          "stream": 4,
+          "entry": 0
+        }
+      },
+      {
+        "pose": {
+          "code": 99,
+          "attribute": 1024,
+          "y": 136,
+          "x": 0
+        },
+        "state": 1,
+        "action": 194,
+        "mv": 21,
+        "repeats": 0,
+        "rows": 2,
+        "columns": 1,
+        "hold": 2,
+        "flags": 0,
+        "sounds": [
+          129,
+          0,
+          0
+        ],
+        "step": [
+          0,
+          0
+        ],
+        "body": {
+          "reach": [
+            46,
+            48,
+            16,
+            26
+          ],
+          "inner": [
+            32,
+            8,
+            -8,
+            6
+          ],
+          "outer": [
+            0,
+            46,
+            -8,
+            10
+          ],
+          "attack": [
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "pose_x": 0,
+        "attack": null,
+        "damage": null,
+        "stream": {
+          "stream": 4,
+          "entry": 0
+        }
+      },
+      {
+        "pose": {
+          "code": 99,
+          "attribute": 1024,
+          "y": 136,
+          "x": 0
+        },
+        "state": 1,
+        "action": 194,
+        "mv": 22,
+        "repeats": 0,
+        "rows": 2,
+        "columns": 1,
+        "hold": 2,
+        "flags": 0,
+        "sounds": [
+          129,
+          0,
+          0
+        ],
+        "step": [
+          0,
+          0
+        ],
+        "body": {
+          "reach": [
+            46,
+            48,
+            16,
+            26
+          ],
+          "inner": [
+            32,
+            8,
+            -8,
+            6
+          ],
+          "outer": [
+            0,
+            46,
+            -8,
+            10
+          ],
+          "attack": [
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "pose_x": 0,
+        "attack": null,
+        "damage": null,
+        "stream": {
+          "stream": 4,
+          "entry": 0
+        }
+      },
+      {
+        "pose": {
+          "code": 99,
+          "attribute": 1024,
+          "y": 136,
+          "x": 0
+        },
+        "state": 1,
+        "action": 194,
+        "mv": 23,
+        "repeats": 0,
+        "rows": 2,
+        "columns": 1,
+        "hold": 2,
+        "flags": 0,
+        "sounds": [
+          129,
+          0,
+          0
+        ],
+        "step": [
+          0,
+          0
+        ],
+        "body": {
+          "reach": [
+            46,
+            48,
+            16,
+            26
+          ],
+          "inner": [
+            32,
+            8,
+            -8,
+            6
+          ],
+          "outer": [
+            0,
+            46,
+            -8,
+            10
+          ],
+          "attack": [
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "pose_x": 0,
+        "attack": null,
+        "damage": null,
+        "stream": {
+          "stream": 4,
+          "entry": 0
+        }
+      },
+      {
+        "pose": {
+          "code": 99,
+          "attribute": 1024,
+          "y": 136,
+          "x": 0
+        },
+        "state": 1,
+        "action": 194,
+        "mv": 24,
+        "repeats": 0,
+        "rows": 2,
+        "columns": 1,
+        "hold": 2,
+        "flags": 0,
+        "sounds": [
+          129,
+          0,
+          0
+        ],
+        "step": [
+          0,
+          0
+        ],
+        "body": {
+          "reach": [
+            46,
+            48,
+            16,
+            26
+          ],
+          "inner": [
+            32,
+            8,
+            -8,
+            6
+          ],
+          "outer": [
+            0,
+            46,
+            -8,
+            10
+          ],
+          "attack": [
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "pose_x": 0,
+        "attack": null,
+        "damage": null,
+        "stream": {
+          "stream": 4,
+          "entry": 0
+        }
+      },
+      {
+        "pose": {
+          "code": 99,
+          "attribute": 1024,
+          "y": 136,
+          "x": 0
+        },
+        "state": 1,
+        "action": 194,
+        "mv": 25,
+        "repeats": 0,
+        "rows": 2,
+        "columns": 1,
+        "hold": 2,
+        "flags": 0,
+        "sounds": [
+          129,
+          0,
+          0
+        ],
+        "step": [
+          0,
+          0
+        ],
+        "body": {
+          "reach": [
+            46,
+            48,
+            16,
+            26
+          ],
+          "inner": [
+            32,
+            8,
+            -8,
+            6
+          ],
+          "outer": [
+            0,
+            46,
+            -8,
+            10
+          ],
+          "attack": [
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "pose_x": 0,
+        "attack": null,
+        "damage": null,
+        "stream": {
+          "stream": 4,
+          "entry": 0
+        }
+      },
+      {
+        "pose": {
+          "code": 99,
+          "attribute": 1024,
+          "y": 136,
+          "x": 0
+        },
+        "state": 1,
+        "action": 194,
+        "mv": 26,
+        "repeats": 0,
+        "rows": 2,
+        "columns": 1,
+        "hold": 2,
+        "flags": 0,
+        "sounds": [
+          129,
+          0,
+          0
+        ],
+        "step": [
+          0,
+          0
+        ],
+        "body": {
+          "reach": [
+            46,
+            48,
+            16,
+            26
+          ],
+          "inner": [
+            32,
+            8,
+            -8,
+            6
+          ],
+          "outer": [
+            0,
+            46,
+            -8,
+            10
+          ],
+          "attack": [
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "pose_x": 0,
+        "attack": null,
+        "damage": null,
+        "stream": {
+          "stream": 4,
+          "entry": 0
+        }
+      },
+      {
+        "pose": {
+          "code": 99,
+          "attribute": 1024,
+          "y": 136,
+          "x": 0
+        },
+        "state": 1,
+        "action": 194,
+        "mv": 27,
+        "repeats": 0,
+        "rows": 2,
+        "columns": 1,
+        "hold": 2,
+        "flags": 0,
+        "sounds": [
+          129,
+          0,
+          0
+        ],
+        "step": [
+          0,
+          0
+        ],
+        "body": {
+          "reach": [
+            46,
+            48,
+            16,
+            26
+          ],
+          "inner": [
+            32,
+            8,
+            -8,
+            6
+          ],
+          "outer": [
+            0,
+            46,
+            -8,
+            10
+          ],
+          "attack": [
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "pose_x": 0,
+        "attack": null,
+        "damage": null,
+        "stream": {
+          "stream": 4,
+          "entry": 0
+        }
+      },
+      {
+        "pose": {
+          "code": 99,
+          "attribute": 1024,
+          "y": 136,
+          "x": 0
+        },
+        "state": 1,
+        "action": 194,
+        "mv": 28,
+        "repeats": 0,
+        "rows": 2,
+        "columns": 1,
+        "hold": 2,
+        "flags": 0,
+        "sounds": [
+          129,
+          0,
+          0
+        ],
+        "step": [
+          0,
+          0
+        ],
+        "body": {
+          "reach": [
+            46,
+            48,
+            16,
+            26
+          ],
+          "inner": [
+            32,
+            8,
+            -8,
+            6
+          ],
+          "outer": [
+            0,
+            46,
+            -8,
+            10
+          ],
+          "attack": [
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "pose_x": 0,
+        "attack": null,
+        "damage": null,
+        "stream": {
+          "stream": 4,
+          "entry": 0
+        }
+      },
+      {
+        "pose": {
+          "code": 99,
+          "attribute": 1024,
+          "y": 136,
+          "x": 0
+        },
+        "state": 1,
+        "action": 194,
+        "mv": 29,
+        "repeats": 0,
+        "rows": 2,
+        "columns": 1,
+        "hold": 2,
+        "flags": 0,
+        "sounds": [
+          129,
+          0,
+          0
+        ],
+        "step": [
+          0,
+          0
+        ],
+        "body": {
+          "reach": [
+            46,
+            48,
+            16,
+            26
+          ],
+          "inner": [
+            32,
+            8,
+            -8,
+            6
+          ],
+          "outer": [
+            0,
+            46,
+            -8,
+            10
+          ],
+          "attack": [
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "pose_x": 0,
+        "attack": null,
+        "damage": null,
+        "stream": {
+          "stream": 4,
+          "entry": 0
+        }
+      },
+      {
+        "pose": {
+          "code": 99,
+          "attribute": 1024,
+          "y": 136,
+          "x": 0
+        },
+        "state": 1,
+        "action": 194,
+        "mv": 30,
+        "repeats": 0,
+        "rows": 2,
+        "columns": 1,
+        "hold": 2,
+        "flags": 0,
+        "sounds": [
+          129,
+          0,
+          0
+        ],
+        "step": [
+          0,
+          0
+        ],
+        "body": {
+          "reach": [
+            46,
+            48,
+            16,
+            26
+          ],
+          "inner": [
+            32,
+            8,
+            -8,
+            6
+          ],
+          "outer": [
+            0,
+            46,
+            -8,
+            10
+          ],
+          "attack": [
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "pose_x": 0,
+        "attack": null,
+        "damage": null,
+        "stream": {
+          "stream": 4,
+          "entry": 0
+        }
+      }
+    ],
+    "streams": [
+      {
+        "name": {
+          "Move": 0
+        },
+        "entries": [
+          {
+            "Frame": {
+              "repeats": 0,
+              "hold": 8,
+              "code": 99,
+              "attribute": 1024,
+              "step": [
+                0,
+                0
+              ],
+              "rows": 2,
+              "columns": 1,
+              "body": {
+                "reach": [
+                  46,
+                  48,
+                  16,
+                  26
+                ],
+                "inner": [
+                  32,
+                  8,
+                  -8,
+                  6
+                ],
+                "outer": [
+                  0,
+                  46,
+                  -8,
+                  10
+                ],
+                "attack": [
+                  0,
+                  0,
+                  0,
+                  0
+                ]
+              },
+              "flags": 0,
+              "pose_x": 0,
+              "attack": null,
+              "damage": null
+            }
+          },
+          "End"
+        ]
+      },
+      {
+        "name": {
+          "Move": 2
+        },
+        "entries": [
+          {
+            "Frame": {
+              "repeats": 3,
+              "hold": 0,
+              "code": 1540,
+              "attribute": 1024,
+              "step": [
+                0,
+                2
+              ],
+              "rows": 2,
+              "columns": 1,
+              "body": {
+                "reach": [
+                  46,
+                  48,
+                  16,
+                  26
+                ],
+                "inner": [
+                  32,
+                  8,
+                  -8,
+                  6
+                ],
+                "outer": [
+                  0,
+                  46,
+                  -8,
+                  10
+                ],
+                "attack": [
+                  0,
+                  0,
+                  0,
+                  0
+                ]
+              },
+              "flags": 0,
+              "pose_x": 0,
+              "attack": null,
+              "damage": null
+            }
+          },
+          {
+            "Frame": {
+              "repeats": 3,
+              "hold": 0,
+              "code": 1544,
+              "attribute": 1024,
+              "step": [
+                0,
+                2
+              ],
+              "rows": 2,
+              "columns": 1,
+              "body": {
+                "reach": [
+                  46,
+                  48,
+                  16,
+                  26
+                ],
+                "inner": [
+                  32,
+                  8,
+                  -8,
+                  6
+                ],
+                "outer": [
+                  0,
+                  46,
+                  -8,
+                  10
+                ],
+                "attack": [
+                  0,
+                  0,
+                  0,
+                  0
+                ]
+              },
+              "flags": 0,
+              "pose_x": 0,
+              "attack": null,
+              "damage": null
+            }
+          },
+          "End"
+        ]
+      },
+      {
+        "name": {
+          "Move": 3
+        },
+        "entries": [
+          {
+            "Frame": {
+              "repeats": 3,
+              "hold": 0,
+              "code": 1540,
+              "attribute": 1024,
+              "step": [
+                0,
+                -2
+              ],
+              "rows": 2,
+              "columns": 1,
+              "body": {
+                "reach": [
+                  46,
+                  48,
+                  16,
+                  26
+                ],
+                "inner": [
+                  32,
+                  8,
+                  -8,
+                  6
+                ],
+                "outer": [
+                  0,
+                  46,
+                  -8,
+                  10
+                ],
+                "attack": [
+                  0,
+                  0,
+                  0,
+                  0
+                ]
+              },
+              "flags": 0,
+              "pose_x": 0,
+              "attack": null,
+              "damage": null
+            }
+          },
+          {
+            "Frame": {
+              "repeats": 3,
+              "hold": 0,
+              "code": 1544,
+              "attribute": 1024,
+              "step": [
+                0,
+                -2
+              ],
+              "rows": 2,
+              "columns": 1,
+              "body": {
+                "reach": [
+                  46,
+                  48,
+                  16,
+                  26
+                ],
+                "inner": [
+                  32,
+                  8,
+                  -8,
+                  6
+                ],
+                "outer": [
+                  0,
+                  46,
+                  -8,
+                  10
+                ],
+                "attack": [
+                  0,
+                  0,
+                  0,
+                  0
+                ]
+              },
+              "flags": 0,
+              "pose_x": 0,
+              "attack": null,
+              "damage": null
+            }
+          },
+          "End"
+        ]
+      },
+      {
+        "name": {
+          "Move": 12
+        },
+        "entries": [
+          {
+            "Frame": {
+              "repeats": 0,
+              "hold": 1,
+              "code": 99,
+              "attribute": 1024,
+              "step": [
+                0,
+                0
+              ],
+              "rows": 2,
+              "columns": 1,
+              "body": {
+                "reach": [
+                  46,
+                  48,
+                  16,
+                  26
+                ],
+                "inner": [
+                  32,
+                  8,
+                  -8,
+                  6
+                ],
+                "outer": [
+                  0,
+                  46,
+                  -8,
+                  10
+                ],
+                "attack": [
+                  0,
+                  0,
+                  0,
+                  0
+                ]
+              },
+              "flags": 0,
+              "pose_x": 0,
+              "attack": null,
+              "damage": null
+            }
+          },
+          "End"
+        ]
+      },
+      {
+        "name": {
+          "Move": 13
+        },
+        "entries": [
+          {
+            "Frame": {
+              "repeats": 0,
+              "hold": 1,
+              "code": 548,
+              "attribute": 1024,
+              "step": [
+                0,
+                0
+              ],
+              "rows": 2,
+              "columns": 2,
+              "body": {
+                "reach": [
+                  44,
+                  48,
+                  2,
+                  34
+                ],
+                "inner": [
+                  36,
+                  8,
+                  -8,
+                  8
+                ],
+                "outer": [
+                  0,
+                  44,
+                  -16,
+                  16
+                ],
+                "attack": [
+                  28,
+                  4,
+                  28,
+                  8
+                ]
+              },
+              "flags": 128,
+              "pose_x": 0,
+              "attack": "RyuLightPunch",
+              "damage": 0
+            }
+          },
+          {
+            "Frame": {
+              "repeats": 0,
+              "hold": 2,
+              "code": 99,
+              "attribute": 1024,
+              "step": [
+                0,
+                0
+              ],
+              "rows": 2,
+              "columns": 1,
+              "body": {
+                "reach": [
+                  46,
+                  48,
+                  16,
+                  26
+                ],
+                "inner": [
+                  32,
+                  8,
+                  -8,
+                  6
+                ],
+                "outer": [
+                  0,
+                  46,
+                  -8,
+                  10
+                ],
+                "attack": [
+                  0,
+                  0,
+                  0,
+                  0
+                ]
+              },
+              "flags": 0,
+              "pose_x": 0,
+              "attack": null,
+              "damage": null
+            }
+          },
+          "End"
+        ]
+      },
+      {
+        "name": {
+          "Reaction": 48
+        },
+        "entries": [
+          {
+            "Frame": {
+              "repeats": 0,
+              "hold": 8,
+              "code": 2240,
+              "attribute": 1024,
+              "step": [
+                0,
+                -8
+              ],
+              "rows": 2,
+              "columns": 1,
+              "body": {
+                "reach": [
+                  46,
+                  48,
+                  16,
+                  26
+                ],
+                "inner": [
+                  32,
+                  8,
+                  -8,
+                  6
+                ],
+                "outer": [
+                  0,
+                  46,
+                  -8,
+                  10
+                ],
+                "attack": [
+                  0,
+                  0,
+                  0,
+                  0
+                ]
+              },
+              "flags": 8,
+              "pose_x": 0,
+              "attack": null,
+              "damage": null
+            }
+          },
+          {
+            "Frame": {
+              "repeats": 0,
+              "hold": 8,
+              "code": 99,
+              "attribute": 1024,
+              "step": [
+                0,
+                -4
+              ],
+              "rows": 2,
+              "columns": 1,
+              "body": {
+                "reach": [
+                  46,
+                  48,
+                  16,
+                  26
+                ],
+                "inner": [
+                  32,
+                  8,
+                  -8,
+                  6
+                ],
+                "outer": [
+                  0,
+                  46,
+                  -8,
+                  10
+                ],
+                "attack": [
+                  0,
+                  0,
+                  0,
+                  0
+                ]
+              },
+              "flags": 8,
+              "pose_x": 0,
+              "attack": null,
+              "damage": null
+            }
+          },
+          "End"
+        ]
+      },
+      {
+        "name": {
+          "KnockOut": 64
+        },
+        "entries": [
+          {
+            "Frame": {
+              "repeats": 0,
+              "hold": 8,
+              "code": 2240,
+              "attribute": 1024,
+              "step": [
+                0,
+                -8
+              ],
+              "rows": 2,
+              "columns": 1,
+              "body": {
+                "reach": [
+                  46,
+                  48,
+                  16,
+                  26
+                ],
+                "inner": [
+                  32,
+                  8,
+                  -8,
+                  6
+                ],
+                "outer": [
+                  0,
+                  46,
+                  -8,
+                  10
+                ],
+                "attack": [
+                  0,
+                  0,
+                  0,
+                  0
+                ]
+              },
+              "flags": 8,
+              "pose_x": 0,
+              "attack": null,
+              "damage": null
+            }
+          },
+          {
+            "Call": {
+              "routine": "LandingSound",
+              "parameter": 0
+            }
+          },
+          {
+            "Frame": {
+              "repeats": 0,
+              "hold": 0,
+              "code": 3204,
+              "attribute": 1024,
+              "step": [
+                0,
+                -8
+              ],
+              "rows": 0,
+              "columns": 3,
+              "body": {
+                "reach": [
+                  46,
+                  48,
+                  16,
+                  26
+                ],
+                "inner": [
+                  32,
+                  8,
+                  -8,
+                  6
+                ],
+                "outer": [
+                  0,
+                  46,
+                  -8,
+                  10
+                ],
+                "attack": [
+                  0,
+                  0,
+                  0,
+                  0
+                ]
+              },
+              "flags": 8,
+              "pose_x": -48,
+              "attack": null,
+              "damage": null
+            }
+          },
+          "End"
+        ]
+      }
+    ],
+    "jump_attacks": null,
+    "damage": [
+      {
+        "points": 8,
+        "damage": 16,
+        "reactions": [
+          48,
+          58,
+          54
+        ],
+        "knock_outs": [
+          64,
+          72,
+          68
+        ]
+      }
+    ],
+    "reactions": {
+      "48": {
+        "stream": {
+          "stream": 5,
+          "entry": 0
+        },
+        "action": 138,
+        "sound": 132
+      },
+      "49": {
+        "stream": {
+          "stream": 5,
+          "entry": 0
+        },
+        "action": 138,
+        "sound": 132
+      },
+      "50": {
+        "stream": {
+          "stream": 5,
+          "entry": 0
+        },
+        "action": 138,
+        "sound": 132
+      },
+      "51": {
+        "stream": {
+          "stream": 5,
+          "entry": 0
+        },
+        "action": 138,
+        "sound": 132
+      },
+      "52": {
+        "stream": {
+          "stream": 5,
+          "entry": 0
+        },
+        "action": 138,
+        "sound": 132
+      },
+      "53": {
+        "stream": {
+          "stream": 5,
+          "entry": 0
+        },
+        "action": 138,
+        "sound": 132
+      },
+      "54": {
+        "stream": {
+          "stream": 5,
+          "entry": 0
+        },
+        "action": 138,
+        "sound": 132
+      },
+      "55": {
+        "stream": {
+          "stream": 5,
+          "entry": 0
+        },
+        "action": 138,
+        "sound": 132
+      },
+      "56": {
+        "stream": {
+          "stream": 5,
+          "entry": 0
+        },
+        "action": 138,
+        "sound": 132
+      },
+      "57": {
+        "stream": {
+          "stream": 5,
+          "entry": 0
+        },
+        "action": 138,
+        "sound": 132
+      },
+      "58": {
+        "stream": {
+          "stream": 5,
+          "entry": 0
+        },
+        "action": 138,
+        "sound": 132
+      },
+      "59": {
+        "stream": {
+          "stream": 5,
+          "entry": 0
+        },
+        "action": 138,
+        "sound": 132
+      },
+      "60": {
+        "stream": {
+          "stream": 5,
+          "entry": 0
+        },
+        "action": 138,
+        "sound": 132
+      }
+    },
+    "knock_outs": {
+      "64": {
+        "stream": {
+          "stream": 6,
+          "entry": 0
+        },
+        "action": 140,
+        "sound": 135
+      },
+      "65": {
+        "stream": {
+          "stream": 6,
+          "entry": 0
+        },
+        "action": 140,
+        "sound": 135
+      },
+      "66": {
+        "stream": {
+          "stream": 6,
+          "entry": 0
+        },
+        "action": 140,
+        "sound": 135
+      },
+      "67": {
+        "stream": {
+          "stream": 6,
+          "entry": 0
+        },
+        "action": 140,
+        "sound": 135
+      },
+      "68": {
+        "stream": {
+          "stream": 6,
+          "entry": 0
+        },
+        "action": 140,
+        "sound": 135
+      },
+      "69": {
+        "stream": {
+          "stream": 6,
+          "entry": 0
+        },
+        "action": 140,
+        "sound": 135
+      },
+      "70": {
+        "stream": {
+          "stream": 6,
+          "entry": 0
+        },
+        "action": 140,
+        "sound": 135
+      },
+      "71": {
+        "stream": {
+          "stream": 6,
+          "entry": 0
+        },
+        "action": 140,
+        "sound": 135
+      },
+      "72": {
+        "stream": {
+          "stream": 6,
+          "entry": 0
+        },
+        "action": 140,
+        "sound": 135
+      },
+      "73": {
+        "stream": {
+          "stream": 6,
+          "entry": 0
+        },
+        "action": 140,
+        "sound": 135
+      },
+      "74": {
+        "stream": {
+          "stream": 6,
+          "entry": 0
+        },
+        "action": 140,
+        "sound": 135
+      }
+    },
+    "attacks": {},
+    "effects": {}
+  }
+}

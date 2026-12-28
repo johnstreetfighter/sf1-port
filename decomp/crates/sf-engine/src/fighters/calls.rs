@@ -274,7 +274,9 @@ impl Bus<'_> {
         }
         // A jump's move, from the first of the three.
         let jump = u32::from(self.fighter(me).mv.0).wrapping_sub(u32::from(Move::JUMP_UP.0));
-        if let Some(loaded) = self.loaded_fighter(fighter) {
+        // The attacks are the fighter's own at this seat: a given fighter's
+        // are his data's, whoever the routine was written for.
+        if let Some(loaded) = self.loaded(me) {
             if let Some(attacks) = loaded.data.jump_attacks.as_ref().and_then(|attacks| attacks.get(jump as usize)) {
                 for (button, attack) in Button::BOTH.into_iter().zip(attacks) {
                     let strength = self.fighter(me).held(button);

@@ -34,7 +34,7 @@ pub(crate) trait Routine: Copy + Eq + std::fmt::Debug + 'static {
 macro_rules! routines {
     ($(#[$meta:meta])* enum $name:ident { $($(#[$doc:meta])* $variant:ident = $address:literal,)* }) => {
         $(#[$meta])*
-        #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+        #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
         pub enum $name { $($(#[$doc])* $variant,)* }
 
         impl Routine for $name {
@@ -81,7 +81,8 @@ impl<R: Routine> Handler<R> {
         }
     }
 
-    fn named(self) -> Option<R> {
+    /// The routine, if the bytes name one.
+    pub(crate) fn named(self) -> Option<R> {
         match self {
             Handler::Named(routine) => Some(routine),
             Handler::NeverCalled(_) => None,
@@ -118,6 +119,12 @@ impl Canonical for AttackRoutine {
 }
 
 impl Canonical for StreamRoutine {
+    fn encode(&self, out: &mut CanonicalHasher) {
+        self.address().encode(out);
+    }
+}
+
+impl Canonical for EffectRoutine {
     fn encode(&self, out: &mut CanonicalHasher) {
         self.address().encode(out);
     }

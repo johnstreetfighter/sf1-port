@@ -13,7 +13,10 @@ use super::state::FighterSlot;
 use super::values::Move;
 use crate::fighter::Bus;
 use crate::fighter_data::rom::{read_frame, read_header, Loaded};
-use crate::fighter_data::{At, Damage, Entry, Frame, Header, MoveTable, Place, TournamentFighter};
+use crate::fighter_data::{At, Damage, Entry, Frame, Header, MoveTable, Place};
+use crate::fighter_data::Picks;
+use crate::hits::{attack_reach, effect_reach, HitReach};
+use crate::rom::Rom;
 use crate::routines::{AttackRoutine, Handler, StreamRoutine};
 
 /// A stream's entry, as the fight takes it.
@@ -64,12 +67,56 @@ impl Loaded {
     fn fight_damage(&self, damage: Option<u16>) -> Option<u16> {
         damage.filter(|_| self.given)
     }
+
+    /// The pick a behaviour of his makes at the ROM's `address`, which it
+    /// names among its damage entries (`damage`) or its streams: the place
+    /// in his data his picks give it, for a fighter given from outside the
+    /// ROM, who has no addresses.
+    /// The behaviour running (`running`, the attack's, if one is) is asked
+    /// first, so that two behaviours naming one address each keep their own
+    /// pick; a projectile's hit, which lands after its attack is over, asks
+    /// his projectiles' behaviours.
+    fn picked<T: Copy>(
+        &self,
+        rom: Rom<'_>,
+        address: u32,
+        running: Option<AttackRoutine>,
+        addresses: impl Fn(&HitReach) -> &Vec<u32>,
+        places: impl Fn(&Picks) -> &Vec<T>,
+    ) -> Option<T> {
+        let find = |reach: HitReach, made: &Picks| {
+            let at = addresses(&reach).iter().position(|&a| a == address)?;
+            places(made).get(at).copied()
+        };
+        let data = &self.data;
+        let attack = |r: &AttackRoutine| Some(find(attack_reach(rom, *r), data.attacks.get(r)?));
+        running
+            .and_then(|r| attack(&r).flatten())
+            .or_else(|| data.attacks.keys().find_map(|r| attack(r).flatten()))
+            .or_else(|| {
+                (data.effects.iter()).find_map(|(&r, made)| find(effect_reach(rom, r), made))
+            })
+    }
 }
 
 impl<'a> Bus<'a> {
     /// The typed data of the fighter whose move table this is.
     pub(crate) fn loaded_moves(&self, moves: MoveTable) -> Option<&'a Loaded> {
         self.book.of_moves(moves)
+    }
+
+    /// Where the fight keeps the stream at the ROM's `address` that a
+    /// behaviour of the fighter at `me` goes to: a fighter given from
+    /// outside the ROM has the place his picks give it.
+    pub(crate) fn picked_stream(&self, me: FighterSlot, address: u32) -> At {
+        match self.loaded(me) {
+            Some(loaded) if loaded.given => {
+                let running = self.fighter(me).hit_function.named();
+                (loaded.picked(self.rom, address, running, |r| &r.streams, |p| &p.streams))
+                    .map_or(At::Rom(address), At::Place)
+            }
+            _ => At::Rom(address),
+        }
     }
 
     /// The typed data of the fighter at `me`.
@@ -89,10 +136,6 @@ impl<'a> Bus<'a> {
     }
 
     /// A fighter's typed data.
-    pub(crate) fn loaded_fighter(&self, fighter: TournamentFighter) -> Option<&'a Loaded> {
-        self.book.loaded(fighter)
-    }
-
     /// The address of the header of the move `mv` in a table of the ROM's.
     fn header_address(moves: MoveTable, mv: Move) -> u32 {
         moves
@@ -216,12 +259,15 @@ impl<'a> Bus<'a> {
     }
 
     /// The damage entry at `entry` of the attacker at `me`'s, noting a gap.
-    /// A fighter given from outside the ROM has the damage his frame
-    /// names, whatever entry the routine picks.
+    /// A fighter given from outside the ROM has the one his picks give the
+    /// entry the behaviour picks, or, with none, the one his frame names.
     pub(crate) fn damage_entry(&mut self, me: FighterSlot, entry: u32) -> Damage {
         if let Some(loaded) = self.loaded(me) {
             let damage = if loaded.given {
-                let named = self.fighter(me).damage;
+                let running = self.fighter(me).hit_function.named();
+                let picked =
+                    loaded.picked(self.rom, entry, running, |r| &r.entries, |p| &p.damage);
+                let named = picked.or(self.fighter(me).damage);
                 named.and_then(|index| loaded.data.damage.get(usize::from(index)))
             } else {
                 loaded.damage(entry)

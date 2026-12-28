@@ -237,5 +237,9 @@ pub fn tester() -> FighterData {
         knock_outs: KNOCK_OUTS
             .map(|n| (n, reaction(FALL, FALLS, KNOCK_OUT_SOUND)))
             .collect::<BTreeMap<_, _>>(),
+        // He has no behaviour of the twelve's to pick for: each frame
+        // names its damage.
+        attacks: BTreeMap::new(),
+        effects: BTreeMap::new(),
     }
 }

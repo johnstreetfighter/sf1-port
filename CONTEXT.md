@@ -72,6 +72,14 @@ _Avoid_: toggle checks, patches
 The frames of the lifted game's sound latch on their way to the sound, held a few frames behind the game so that the sound follows a restore: the frames it has not heard are the replay's, and none is heard twice (ADR-0044).
 _Avoid_: audio buffer
 
+**Fighter file**:
+A fighter's typed data written as JSON under a format tag (`fighter.v1`), which the engine reads back as the same data and checks place by place. The 1987 fighters' files are written from the player's ROM and never kept; our own fighters' are (ADR-0045).
+_Avoid_: character sheet, save file
+
+**Pick**:
+What a behaviour chooses where it lands, as the fighter's data: a damage entry by the box it touches and the strength, or a stream to go back to. A fighter's picks are kept by behaviour, in the order the behaviour names them, so a fighter with no ROM addresses picks as one the ROM loaded (ADR-0045).
+_Avoid_: choice, lookup table
+
 **Line-up**:
 A fight of more than two fighters in the lifted engine: each of the three players has a fighter, a side and a driver (a person or the CPU), and fights the nearest one standing on the other side. A side is out of the round when all its fighters are down (ADR-0043). It is where Dramatic Battle goes.
 _Avoid_: trio, team

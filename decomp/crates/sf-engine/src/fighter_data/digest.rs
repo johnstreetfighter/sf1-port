@@ -6,9 +6,10 @@
 use super::*;
 use crate::canonical::{canonical_enum, canonical_struct, Canonical, CanonicalHasher};
 
-canonical_struct!(FighterData, "FighterData.v1", {
-    name, fighter, moves, streams, jump_attacks, damage, reactions, knock_outs,
+canonical_struct!(FighterData, "FighterData.v2", {
+    name, fighter, moves, streams, jump_attacks, damage, reactions, knock_outs, attacks, effects,
 });
+canonical_struct!(Picks, "Picks.v1", { damage, streams });
 canonical_struct!(Header, "Header.v1", {
     pose, state, action, mv, repeats, rows, columns, hold, flags, sounds, step, body, pose_x,
     attack, damage, stream,
@@ -64,6 +65,12 @@ impl SharedBook {
             digest: book.digest(),
             book: std::sync::Arc::new(book),
         }
+    }
+
+    /// What the fight reads of the book, as one number, which the gameplay
+    /// hash takes.
+    pub fn digest(&self) -> u64 {
+        self.digest
     }
 }
 

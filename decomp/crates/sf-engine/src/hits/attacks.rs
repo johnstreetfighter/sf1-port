@@ -335,7 +335,7 @@ impl Bus<'_> {
     fn land_normal(&mut self, me: FighterSlot, other: FighterSlot, attack: Normal, depth: u32) {
         if self.guards(other, attack.height) {
             if let Some(stream) = attack.recoil {
-                self.fighter_mut(me).stream = crate::fighter_data::At::Rom(stream);
+                self.fighter_mut(me).stream = self.picked_stream(me, stream);
             }
             self.queue_sound(GUARD_SOUND);
             return;

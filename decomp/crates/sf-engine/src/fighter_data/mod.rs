@@ -18,19 +18,22 @@
 //! ROM ([`Book::give`]) has his place, and the ROM has nothing of his.
 
 mod digest;
+mod file;
 pub(crate) mod rom;
 
 pub use digest::SharedBook;
+pub use file::{FileError, FORMAT};
 pub use rom::Book;
 
 pub use crate::fighters::values::Move;
 pub use crate::read::TournamentFighter;
-pub use crate::routines::{AttackRoutine, StreamRoutine};
+pub use crate::routines::{AttackRoutine, EffectRoutine, StreamRoutine};
 pub use sf_video::scene::Sprite;
 use std::collections::BTreeMap;
 
 /// A fighter.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct FighterData {
     /// His name, and which of the twelve of 1987 he is, if he is one.
     pub name: String,
@@ -49,12 +52,76 @@ pub struct FighterData {
     /// it starts when none is left, by the number a damage entry gives.
     pub reactions: BTreeMap<u8, Reaction>,
     pub knock_outs: BTreeMap<u8, Reaction>,
+    /// What each of his attacks' behaviours picks where it lands, and each
+    /// of his projectiles' (ADR-0045): a behaviour picks a damage entry by
+    /// the box it touches and the strength, and a stream to go back to when
+    /// guarded. A fighter the ROM loaded has them at the ROM's addresses as
+    /// well; a fighter given from outside the ROM has only these. A
+    /// behaviour he has none for picks the damage his frame names.
+    pub attacks: BTreeMap<AttackRoutine, Picks>,
+    pub effects: BTreeMap<EffectRoutine, Picks>,
+}
+
+/// What a behaviour picks, in the order the behaviour names them: its
+/// damage entries, by their place in the fighter's damage, and its
+/// streams.
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Picks {
+    pub damage: Vec<u16>,
+    pub streams: Vec<Place>,
 }
 
 impl FighterData {
     /// The entry at a place.
     pub fn entry(&self, place: Place) -> &Entry {
         &self.streams[usize::from(place.stream)].entries[usize::from(place.entry)]
+    }
+
+    /// Which of a move's frames shows, from 1, when his stream is at `now`,
+    /// which points past the frame shown: the read model's count, as the
+    /// ROM's walk makes it for a fighter the ROM loaded. The header's own
+    /// frame is the first; a jump's attack counts from the frame its jump's
+    /// top loaded. Calls are stepped over and goes-to followed. A move of
+    /// one frame has no stream, and shows its first while `now` is none.
+    pub(crate) fn frame_shown(&self, slot: u8, strength: u8, now: Option<Place>) -> Option<u8> {
+        // A jump's attack has no header among the moves: its frames are
+        // the streams its jump's top loads.
+        let stream = self.moves.get(usize::from(slot)).map(|header| header.stream);
+        let Some(now) = now else {
+            return (stream == Some(None)).then_some(1);
+        };
+        let walk = |start: Place| {
+            let mut at = start;
+            let mut frame: u8 = 1;
+            // No move has this many frames: a walk this long is a loop.
+            for _ in 0..64 {
+                if at == now {
+                    return Some(frame);
+                }
+                match self.streams.get(usize::from(at.stream))?.entries.get(usize::from(at.entry))? {
+                    Entry::End => return None,
+                    Entry::Call { .. } => at.entry += 1,
+                    Entry::GoTo(to) => at = *to,
+                    Entry::Frame(_) => {
+                        at.entry += 1;
+                        frame += 1;
+                    }
+                }
+            }
+            None
+        };
+        let jumps: Vec<Place> = match (self.jump_attacks, strength.checked_sub(1)) {
+            (Some(attacks), Some(index)) if Move(slot).is_jump_attack() => {
+                let index = usize::from(index).min(2);
+                (0..2)
+                    .flat_map(|button| (0..3).map(move |jump| attacks[jump][button].streams[index]))
+                    .collect()
+            }
+            _ => Vec::new(),
+        };
+        let loaded = |start| walk(start)?.checked_sub(1).filter(|&f| f > 0);
+        stream.flatten().and_then(walk).or_else(|| jumps.into_iter().find_map(loaded))
     }
 
     /// The name of the frame at a place, if a frame is there.
@@ -76,7 +143,8 @@ impl FighterData {
 }
 
 /// A move's header: its first frame, and what the move is.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Header {
     /// The pose's first cell, and where the move puts the fighter.
     pub pose: Sprite,
@@ -103,7 +171,8 @@ pub struct Header {
 }
 
 /// A frame of a stream.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Frame {
     /// The steps it is repeated for, and how long each is held, less one.
     pub repeats: u8,
@@ -136,7 +205,8 @@ impl Frame {
 /// How far a body reaches from its centre (up, down, front, back), and its
 /// three boxes, each as the ROM has it: up, half the height, across, half
 /// the width.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Body {
     pub reach: [u8; 4],
     pub inner: [i8; 4],
@@ -145,14 +215,15 @@ pub struct Body {
 }
 
 /// A stream: the frames of a move, and what it calls between them.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Stream {
     pub name: StreamName,
     pub entries: Vec<Entry>,
 }
 
 /// What a stream is for.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
 pub enum StreamName {
     /// A move's, from its header.
     Move(Move),
@@ -172,7 +243,8 @@ pub enum StreamName {
 }
 
 /// Where an entry is.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Place {
     pub stream: u16,
     pub entry: u16,
@@ -180,7 +252,8 @@ pub struct Place {
 
 /// A frame's name: its fighter, its stream, and its place among the
 /// stream's frames, from 1.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct FrameName {
     pub fighter: String,
     pub stream: StreamName,
@@ -188,7 +261,7 @@ pub struct FrameName {
 }
 
 /// An entry of a stream.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Entry {
     Frame(Frame),
     /// A behaviour, with the byte it is given.
@@ -205,7 +278,8 @@ pub enum Entry {
 /// The attack a jump's top starts with a button: by the button's
 /// strength, none at `above` or less; strength 2 from the first of
 /// `from`, 3 from the second. The last of `from` is above any button.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct JumpAttack {
     pub above: u8,
     pub from: [u8; 3],
@@ -284,7 +358,8 @@ crate::canonical::canonical_enum!(MoveTable, "MoveTable.v1"; Rom(address) => 0, 
 /// game's table of scores), the quarters of health it takes, and the move
 /// the fighter it hits goes into, standing, crouching or in a jump, with
 /// health left and with none.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Damage {
     pub points: u8,
     pub damage: u8,
@@ -293,7 +368,8 @@ pub struct Damage {
 }
 
 /// A move a hit starts: its stream, the fighter's action, its sound.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Reaction {
     pub stream: Place,
     pub action: u8,

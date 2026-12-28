@@ -1,5 +1,5 @@
 ---
-status: accepted; seam 4 of the ruled order of phase 2, in docs/design/2026-12-25-decomp-foundation-design.md (SM7, #461; SM8, #462; SM9, #463; SM10, #464)
+status: accepted; seam 4 of the ruled order of phase 2, in docs/design/2026-12-25-decomp-foundation-design.md (SM7, #461; SM8, #462; SM9, #463; SM10, #464); amended by ADR-0045 (CT1, #469): a given fighter's hit and guard take his behaviours' picks, and the read model names him and his frames from his data
 ---
 
 # Fighters are typed data, and the ROM is one loader of them

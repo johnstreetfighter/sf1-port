@@ -7,6 +7,9 @@ license = "MIT"
 
 [dependencies]
 sf-video = { package = "lifted-video", path = "../sf-video" }
+# A fighter's file (ADR-0045): his typed data as JSON.
+serde = { workspace = true }
+serde_json = { workspace = true }
 
 [features]
 # What only tests use: the state written in the original's RAM layout, and
@@ -23,4 +26,3 @@ seam = ["projection"]
 sf-scenario = { path = "../sf-scenario" }
 sf-compare = { package = "lifted-compare", path = "../sf-compare" }
 crc32fast = { workspace = true }
-serde_json = { workspace = true }

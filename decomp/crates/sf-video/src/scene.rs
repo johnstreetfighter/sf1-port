@@ -25,7 +25,7 @@ pub struct SceneState {
 
 /// A sprite of the list: its tile code, its attribute (the colour in the low
 /// four bits, the flips, the size), and its place.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Sprite {
     pub code: u16,
     pub attribute: u16,

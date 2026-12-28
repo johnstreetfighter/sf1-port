@@ -324,6 +324,20 @@ fn fighter_of(rom: Rom<'_>, fighter: TournamentFighter, entries: &[u32]) -> Opti
             frame.damage = damage;
         }
     }
+    // What each behaviour picks, by the places its addresses loaded at.
+    let picks = |reach: crate::hits::HitReach| -> Option<Picks> {
+        let place = |stream: &u32| loader.layout.places.get(stream).copied();
+        Some(Picks {
+            damage: reach.entries.iter().map(first).collect::<Option<_>>()?,
+            streams: reach.streams.iter().map(place).collect::<Option<_>>()?,
+        })
+    };
+    let attacks = (loader.attack_routines.iter())
+        .map(|&r| Some((r, picks(crate::hits::attack_reach(rom, r))?)))
+        .collect::<Option<_>>()?;
+    let effects = (loader.effect_routines.iter())
+        .map(|&r| Some((r, picks(crate::hits::effect_reach(rom, r))?)))
+        .collect::<Option<_>>()?;
     Some(Loaded {
         data: FighterData {
             name: format!("{fighter:?}"),
@@ -334,6 +348,8 @@ fn fighter_of(rom: Rom<'_>, fighter: TournamentFighter, entries: &[u32]) -> Opti
             damage,
             reactions,
             knock_outs,
+            attacks,
+            effects,
         },
         layout: loader.layout,
         given: false,
@@ -358,6 +374,9 @@ struct Loader<'a> {
     templates: BTreeSet<u32>,
     made_to_hit: BTreeSet<u32>,
     goes_on: u16,
+    /// The behaviours his attacks and projectiles have, for their picks.
+    attack_routines: BTreeSet<AttackRoutine>,
+    effect_routines: BTreeSet<EffectRoutine>,
 }
 
 impl<'a> Loader<'a> {
@@ -375,6 +394,8 @@ impl<'a> Loader<'a> {
             templates: BTreeSet::new(),
             made_to_hit: crate::balanced_roster::frames_made_to_hit().collect(),
             goes_on: 0,
+            attack_routines: BTreeSet::new(),
+            effect_routines: BTreeSet::new(),
         }
     }
 
@@ -477,6 +498,7 @@ impl<'a> Loader<'a> {
         let (true, Some(routine)) = (hits, attack) else {
             return None;
         };
+        self.attack_routines.insert(routine);
         let reach = crate::hits::attack_reach(self.rom, routine);
         let first = reach.entries.iter().min().copied();
         self.damage_entries.extend(reach.entries);
@@ -496,6 +518,7 @@ impl<'a> Loader<'a> {
         ] {
             let routine = EffectRoutine::of_address(self.rom.long(template + offset));
             if let (true, Some(routine)) = (collides & bit != 0, routine) {
+                self.effect_routines.insert(routine);
                 let reach = crate::hits::effect_reach(self.rom, routine);
                 self.damage_entries.extend(reach.entries);
                 self.pending.extend(reach.streams);

@@ -12,7 +12,7 @@
 //! differential harness's `seam`) still read the original's RAM.
 
 use crate::fighter::PlayerId;
-use crate::fighter_data::{At, MoveTable};
+use crate::fighter_data::{At, Book, MoveTable};
 use crate::fighters::layout::{
     self, ADON_MOVES, BIRDIE_MOVES, CALL, CALL_SIZE, EAGLE_MOVES, END, GEKI_MOVES, GEN_MOVES,
     GO_TO, HEADER_STREAM, JOE_MOVES, KEN_MOVES, LEE_MOVES, MIKE_MOVES, MOVE_SIZE, RETSU_MOVES,
@@ -132,7 +132,7 @@ impl PlayerReading {
 
 /// The twelve fighters of the 1987 tournament, told apart by the move table
 /// their player runs.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum TournamentFighter {
     Ryu,
     Ken,
@@ -298,15 +298,15 @@ impl ReadModel {
         self.players.iter().flatten().find(|p| p.who == who)
     }
 
-    pub(crate) fn of(game: &GameState, flow_task: Option<Task>, rom: &[u8]) -> Self {
+    pub(crate) fn of(game: &GameState, flow_task: Option<Task>, rom: &[u8], book: &Book) -> Self {
         let play = &game.play;
         let digits = game.timers.time;
         ReadModel {
             place: place(game.system.mode, flow_task),
             players: match game.lineup {
-                Some(_) => PlayerId::ALL.map(|who| reading(game, rom, who)),
+                Some(_) => PlayerId::ALL.map(|who| reading(game, rom, book, who)),
                 None => {
-                    let [one, other] = sides_of(play.mode).map(|who| reading(game, rom, who));
+                    let [one, other] = sides_of(play.mode).map(|who| reading(game, rom, book, who));
                     [one, other, None]
                 }
             },
@@ -319,7 +319,7 @@ impl ReadModel {
     }
 }
 
-fn reading(game: &GameState, rom: &[u8], who: PlayerId) -> Option<PlayerReading> {
+fn reading(game: &GameState, rom: &[u8], book: &Book, who: PlayerId) -> Option<PlayerReading> {
     let player = match who {
         PlayerId::P1 => &game.players.p1,
         PlayerId::P2 => &game.players.p2,
@@ -327,8 +327,15 @@ fn reading(game: &GameState, rom: &[u8], who: PlayerId) -> Option<PlayerReading>
     };
     let fighter = &game.fighters[player.fighter?];
     let on_screen = |at: u16, origin: u16| at.wrapping_sub(origin) as i16;
-    // A fighter given from outside the ROM is none of the twelve.
-    let named = player.moves.rom().and_then(TournamentFighter::of_moves);
+    // A fighter given from outside the ROM is one of the twelve only if his
+    // data says so, as a file written from the ROM's does.
+    let (given, named) = match player.moves {
+        MoveTable::Rom(table) => (None, TournamentFighter::of_moves(table)),
+        MoveTable::Given(_) => {
+            let data = book.of_moves(player.moves).map(|loaded| &loaded.data);
+            (data, data.and_then(|data| data.fighter))
+        }
+    };
     let left = fighter.faces_left();
     // The boxes across are kept the way the fighter faces; the read model
     // gives them ahead of it.
@@ -357,7 +364,14 @@ fn reading(game: &GameState, rom: &[u8], who: PlayerId) -> Option<PlayerReading>
                 (MoveTable::Rom(moves), At::Rom(now)) => {
                     frame_of(rom, moves, slot, fighter.strength, now)
                 }
-                // His frames are not the ROM's to walk.
+                // A given fighter's frames are his data's to walk. A move
+                // of one frame has no stream, which the state keeps as 0.
+                (MoveTable::Given(_), At::Place(now)) => {
+                    given.and_then(|data| data.frame_shown(slot, fighter.strength, Some(now)))
+                }
+                (MoveTable::Given(_), At::Rom(0)) => {
+                    given.and_then(|data| data.frame_shown(slot, fighter.strength, None))
+                }
                 _ => None,
             },
         },

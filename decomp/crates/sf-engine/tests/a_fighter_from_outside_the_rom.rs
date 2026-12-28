@@ -111,7 +111,8 @@ fn a_fighter_from_outside_the_rom_plays_a_fight() {
     let (p1, p2) = (read.player(PlayerId::P1).unwrap(), read.player(PlayerId::P2).unwrap());
     assert_eq!(p1.fighter, None, "he is none of the twelve of 1987");
     assert_eq!(p2.fighter, Some(TournamentFighter::Ken));
-    assert_eq!(p1.current_move.frame, None, "his frames are not the ROM's to name");
+    // His frames are counted in his own streams (ADR-0045): his stance's first.
+    assert_eq!(p1.current_move.frame, Some(1), "his frames are his data's to count");
 
     // He walks: holding the stick toward Ken moves him.
     let from = fight.x(PlayerId::P1);

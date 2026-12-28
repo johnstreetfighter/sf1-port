@@ -7,7 +7,8 @@ use crate::canonical::{Canonical, CanonicalHasher};
 macro_rules! byte {
     ($(#[$doc:meta])* $visible:vis $name:ident) => {
         $(#[$doc])*
-        #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+        #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
+        #[serde(transparent)]
         $visible struct $name($visible u8);
 
         impl Canonical for $name {

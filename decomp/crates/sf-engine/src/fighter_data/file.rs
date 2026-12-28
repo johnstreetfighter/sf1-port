@@ -1,0 +1,161 @@
+//! A fighter's file (ADR-0045): his typed data as JSON, under a format tag,
+//! read back as the same data. The engine reads and writes the text; where
+//! the file lives is the host's. A file whose places or damage entries name
+//! nothing the fighter has is refused, naming the record, so the fight never
+//! meets one.
+
+use super::{Entry, FighterData, Place};
+use serde::{Deserialize, Serialize};
+
+/// The format a fighter's file is written in. A file under any other tag
+/// is refused.
+pub const FORMAT: &str = "fighter.v1";
+
+#[derive(Serialize, Deserialize)]
+struct File<T> {
+    format: String,
+    fighter: T,
+}
+
+/// Why a file was refused.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum FileError {
+    /// It is not JSON in a fighter file's shape.
+    NotAFighter(String),
+    /// It is a fighter file under another format.
+    Format(String),
+    /// A record names a place or a damage entry the fighter does not have.
+    Missing(String),
+}
+
+impl std::fmt::Display for FileError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            FileError::NotAFighter(why) => write!(f, "not a fighter file: {why}"),
+            FileError::Format(format) => {
+                write!(f, "a fighter file in format {format}, not {FORMAT}")
+            }
+            FileError::Missing(what) => write!(f, "{what}, which is not there"),
+        }
+    }
+}
+
+impl std::error::Error for FileError {}
+
+impl FighterData {
+    /// The fighter as his file's text.
+    pub fn to_file(&self) -> String {
+        let file = File {
+            format: FORMAT.to_string(),
+            fighter: self,
+        };
+        serde_json::to_string_pretty(&file).expect("a fighter's data is always JSON")
+    }
+
+    /// The fighter a file's text holds, checked: every place and damage
+    /// entry it names is his.
+    pub fn from_file(text: &str) -> Result<FighterData, FileError> {
+        let tag: File<serde::de::IgnoredAny> =
+            serde_json::from_str(text).map_err(|e| FileError::NotAFighter(e.to_string()))?;
+        if tag.format != FORMAT {
+            return Err(FileError::Format(tag.format));
+        }
+        let file: File<FighterData> =
+            serde_json::from_str(text).map_err(|e| FileError::NotAFighter(e.to_string()))?;
+        file.fighter.check()?;
+        Ok(file.fighter)
+    }
+
+    /// Every place and damage entry the data names is in it.
+    fn check(&self) -> Result<(), FileError> {
+        let place = |place: Place, record: &dyn Fn() -> String| {
+            let there = self
+                .streams
+                .get(usize::from(place.stream))
+                .is_some_and(|s| usize::from(place.entry) < s.entries.len());
+            if there {
+                Ok(())
+            } else {
+                Err(FileError::Missing(format!(
+                    "{}: stream {}, entry {}",
+                    record(),
+                    place.stream,
+                    place.entry
+                )))
+            }
+        };
+        let damage = |entry: u16, record: &dyn Fn() -> String| {
+            if usize::from(entry) < self.damage.len() {
+                Ok(())
+            } else {
+                Err(FileError::Missing(format!("{}: damage {entry}", record())))
+            }
+        };
+        for (n, header) in self.moves.iter().enumerate() {
+            let record = || format!("move {n}");
+            if let Some(stream) = header.stream {
+                place(stream, &record)?;
+            }
+            if let Some(entry) = header.damage {
+                damage(entry, &record)?;
+            }
+        }
+        for (s, stream) in self.streams.iter().enumerate() {
+            for (e, entry) in stream.entries.iter().enumerate() {
+                let record = || format!("stream {s} ({:?}), entry {e}", stream.name);
+                match entry {
+                    Entry::GoTo(to) => place(*to, &record)?,
+                    Entry::Frame(frame) => {
+                        if let Some(entry) = frame.damage {
+                            damage(entry, &record)?;
+                        }
+                    }
+                    Entry::Call { .. } | Entry::End => {}
+                }
+            }
+        }
+        for (jump, buttons) in self.jump_attacks.iter().flatten().enumerate() {
+            for (button, attack) in buttons.iter().enumerate() {
+                for (strength, stream) in attack.streams.iter().enumerate() {
+                    place(*stream, &|| {
+                        format!(
+                            "jump {jump}'s attack, button {button}, strength {}",
+                            strength + 1
+                        )
+                    })?;
+                }
+            }
+        }
+        let picks = self
+            .attacks
+            .iter()
+            .map(|(r, p)| (format!("{r:?}"), p))
+            .chain(self.effects.iter().map(|(r, p)| (format!("{r:?}"), p)));
+        for (routine, made) in picks {
+            for (n, &entry) in made.damage.iter().enumerate() {
+                damage(entry, &|| format!("{routine}'s pick {n}"))?;
+            }
+            for (n, &stream) in made.streams.iter().enumerate() {
+                place(stream, &|| format!("{routine}'s stream {n}"))?;
+            }
+        }
+        for (n, entry) in self.damage.iter().enumerate() {
+            let reacts = entry.reactions.iter().map(|m| ("reaction", &self.reactions, m));
+            let falls = entry.knock_outs.iter().map(|m| ("knock-out", &self.knock_outs, m));
+            for (kind, known, number) in reacts.chain(falls) {
+                if !known.contains_key(number) {
+                    return Err(FileError::Missing(format!("damage {n}: {kind} {number}")));
+                }
+            }
+        }
+        for (kind, reactions) in [
+            ("reaction", &self.reactions),
+            ("knock-out", &self.knock_outs),
+        ] {
+            for (n, reaction) in reactions {
+                place(reaction.stream, &|| format!("{kind} {n}"))?;
+            }
+        }
+        Ok(())
+    }
+}
