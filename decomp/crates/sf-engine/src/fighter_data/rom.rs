@@ -23,6 +23,8 @@ use std::ops::Range;
 pub(crate) struct Loaded {
     pub(crate) data: FighterData,
     layout: Layout,
+    /// From outside the ROM: the state names his places, not addresses.
+    pub(crate) given: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -93,6 +95,8 @@ impl Loaded {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Book {
     fighters: Vec<Loaded>,
+    /// The fighters given it from outside the ROM.
+    given: Vec<Loaded>,
     /// The move tables of a whole program region that did not load: the
     /// fight notes them as untranslated, so that a fighter read from the
     /// ROM in place of his typed data is never unseen.
@@ -132,12 +136,28 @@ impl Book {
     }
 
     pub(crate) fn loaded(&self, fighter: TournamentFighter) -> Option<&Loaded> {
-        self.fighters.iter().find(|l| l.data.fighter == fighter)
+        self.fighters.iter().find(|l| l.data.fighter == Some(fighter))
     }
 
     /// The fighter whose move table this is, if it is loaded.
-    pub(crate) fn of_moves(&self, moves: u32) -> Option<&Loaded> {
-        self.loaded(TournamentFighter::of_moves(moves)?)
+    pub(crate) fn of_moves(&self, moves: MoveTable) -> Option<&Loaded> {
+        match moves {
+            MoveTable::Rom(table) => self.loaded(TournamentFighter::of_moves(table)?),
+            MoveTable::Given(index) => self.given.get(usize::from(index)),
+        }
+    }
+
+    /// Give the book a fighter from outside the ROM, and what a player's
+    /// moves are to play him. His streams are his places, and the ROM has
+    /// nothing of his.
+    pub fn give(&mut self, data: FighterData) -> MoveTable {
+        let index = u8::try_from(self.given.len()).expect("fewer than 256 given");
+        self.given.push(Loaded {
+            data,
+            layout: Layout::default(),
+            given: true,
+        });
+        MoveTable::Given(index)
     }
 }
 
@@ -222,7 +242,9 @@ fn fighter_of(rom: Rom<'_>, fighter: TournamentFighter, entries: &[u32]) -> Opti
         loader.layout.sources.push(header..header + MOVE_SIZE);
         let (header, filler) = read_header(rom, header, place);
         if place.is_some() {
-            loader.attack(headers[mv], header.flags, header.attack);
+            if let Some(first) = loader.attack(headers[mv], header.flags, header.attack) {
+                loader.header_firsts.push((mv, first));
+            }
         }
         loader.layout.header_fillers.push(filler);
         moves.push(header);
@@ -279,9 +301,23 @@ fn fighter_of(rom: Rom<'_>, fighter: TournamentFighter, entries: &[u32]) -> Opti
             .push(entry..entry + crate::hits::DAMAGE_ENTRY_SIZE);
         damage.push(crate::hits::read_damage(rom, entry));
     }
+    // Each attack's first damage entry, in the data.
+    let first = |entry: &u32| loader.layout.damage.get(entry).copied();
+    for (mv, entry) in &loader.header_firsts {
+        moves[*mv].damage = first(entry);
+    }
+    for (place, entry) in &loader.frame_firsts {
+        let damage = first(entry);
+        if let Entry::Frame(frame) =
+            &mut loader.streams[usize::from(place.stream)].entries[usize::from(place.entry)]
+        {
+            frame.damage = damage;
+        }
+    }
     Some(Loaded {
         data: FighterData {
-            fighter,
+            name: format!("{fighter:?}"),
+            fighter: Some(fighter),
             moves,
             streams: loader.streams,
             jump_attacks,
@@ -290,6 +326,7 @@ fn fighter_of(rom: Rom<'_>, fighter: TournamentFighter, entries: &[u32]) -> Opti
             knock_outs,
         },
         layout: loader.layout,
+        given: false,
     })
 }
 
@@ -304,6 +341,10 @@ struct Loader<'a> {
     /// loaded.
     jumps: Vec<(Place, u32)>,
     damage_entries: BTreeSet<u32>,
+    /// The first damage entry of each attack that can hit, by its header's
+    /// move or its frame's place.
+    header_firsts: Vec<(usize, u32)>,
+    frame_firsts: Vec<(Place, u32)>,
     templates: BTreeSet<u32>,
     made_to_hit: BTreeSet<u32>,
     goes_on: u16,
@@ -319,6 +360,8 @@ impl<'a> Loader<'a> {
             pending: VecDeque::new(),
             jumps: Vec::new(),
             damage_entries: BTreeSet::new(),
+            header_firsts: Vec::new(),
+            frame_firsts: Vec::new(),
             templates: BTreeSet::new(),
             made_to_hit: crate::balanced_roster::frames_made_to_hit().collect(),
             goes_on: 0,
@@ -408,22 +451,27 @@ impl<'a> Loader<'a> {
                 if frame.attack.is_none() {
                     self.layout.fillers.insert(at, filler);
                 }
-                self.attack(at, frame.flags, frame.attack);
+                if let Some(first) = self.attack(at, frame.flags, frame.attack) {
+                    self.frame_firsts.push((place, first));
+                }
                 (Entry::Frame(frame), Some(at + frame::SIZE))
             }
         })
     }
 
     /// What an attack that can hit reaches: its damage entries, and where
-    /// it goes back to when guarded.
-    fn attack(&mut self, record: u32, flags: u8, attack: Option<AttackRoutine>) {
+    /// it goes back to when guarded. Its first damage entry, which the
+    /// routine picks for the outer box at the lightest strength.
+    fn attack(&mut self, record: u32, flags: u8, attack: Option<AttackRoutine>) -> Option<u32> {
         let hits = FrameFlags(flags).has(FrameFlags::CAN_HIT) || self.made_to_hit.contains(&record);
         let (true, Some(routine)) = (hits, attack) else {
-            return;
+            return None;
         };
         let reach = crate::hits::attack_reach(self.rom, routine);
+        let first = reach.entries.iter().min().copied();
         self.damage_entries.extend(reach.entries);
         self.pending.extend(reach.streams);
+        first
     }
 
     /// A projectile's damage entries, from its template.
@@ -499,6 +547,7 @@ pub(crate) fn read_frame(rom: Rom<'_>, at: u32) -> (Frame, u32) {
         flags: byte(frame::FLAGS),
         pose_x: byte(frame::POSE_X) as i8,
         attack,
+        damage: None,
     };
     (frame, filler)
 }
@@ -528,6 +577,7 @@ pub(crate) fn read_header(rom: Rom<'_>, at: u32, stream: Option<Place>) -> (Head
         body: read_body(rom, at + 0x16),
         pose_x: byte(0x26) as i8,
         attack,
+        damage: None,
         stream,
     };
     (header, filler)

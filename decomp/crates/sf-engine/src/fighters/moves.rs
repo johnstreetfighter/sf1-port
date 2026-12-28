@@ -10,6 +10,7 @@ use crate::fighter::Bus;
 use crate::fighters::player::{Button, PlayerId};
 use crate::flow::state::GameMode;
 use super::data::Step;
+use crate::fighter_data::{At, MoveTable};
 
 /// Which fighter runs first: a table by a random nibble, then for each
 /// game mode the two orders of its players.
@@ -33,12 +34,12 @@ const BONUS_X: u16 = 0x100;
 pub(crate) enum Resume {
     /// The next entry is a frame, whatever its first byte.
     Load,
-    /// The frame at this address.
-    LoadAt(u32),
+    /// The frame there.
+    LoadAt(At),
     /// The next entry.
     Control,
-    /// The entry at this address.
-    ControlAt(u32),
+    /// The entry there.
+    ControlAt(At),
     /// The step over again, from the next entry.
     Restart,
 }
@@ -214,7 +215,7 @@ impl Bus<'_> {
                         return;
                     };
                     let resume = self.stream_call(me, other, routine, parameter, entry);
-                    let next = entry + CALL_SIZE;
+                    let next = entry.after(CALL_SIZE);
                     match resume {
                         Resume::Load => break next,
                         Resume::LoadAt(frame) => break frame,
@@ -243,7 +244,7 @@ impl Bus<'_> {
     /// is but for the frame's step.
     ///
     /// ROM: maincpu 0x442e2..0x443c6 (pass 2)
-    pub(super) fn load_frame(&mut self, e: FighterSlot, from: u32) {
+    pub(super) fn load_frame(&mut self, e: FighterSlot, from: At) {
         let (frame, hit_function) = self.frame_at(e, from);
         let fighter = self.fighter_mut(e);
         (fighter.cells[0].x, fighter.cells[0].y) = (fighter.middle(), fighter.centre_y());
@@ -251,7 +252,7 @@ impl Bus<'_> {
         self.frame_loaded(e, from);
         let code = frame.code;
         let fighter = self.fighter_mut(e);
-        fighter.stream = from + frame::SIZE;
+        fighter.stream = from.after(frame::SIZE);
         let left = fighter.faces_left();
         if left {
             fighter.mirror_measures();
@@ -282,7 +283,7 @@ impl Bus<'_> {
         self.end_air_corrections(id);
         if self.fixes.standard_high_low_block
             && id == PlayerId::Cpu
-            && self.player(id).moves == ADON_MOVES
+            && self.player(id).moves == MoveTable::Rom(ADON_MOVES)
             && self.fighter(me).mv == Move::GUARD
         {
             // The CPU counts its waits in the box's height that the option has

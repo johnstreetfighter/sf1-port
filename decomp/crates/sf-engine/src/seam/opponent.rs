@@ -19,10 +19,11 @@ pub fn decide(bus: &mut Bus, r: &mut Regs) -> Exit {
 /// other's is above it.
 pub fn follow_up(bus: &mut Bus, r: &mut Regs) -> Exit {
     let (me, other) = fighters_at(r);
-    let Resume::ControlAt(next) = bus.cpu_follow_up(me, other, r.a[1]) else {
+    let entry = crate::fighter_data::At::Rom(r.a[1]);
+    let Resume::ControlAt(next) = bus.cpu_follow_up(me, other, entry) else {
         panic!("the follow-up goes on at an entry");
     };
-    r.a[1] = next;
+    r.a[1] = next.address();
     Exit::Pc(NEXT_ENTRY)
 }
 

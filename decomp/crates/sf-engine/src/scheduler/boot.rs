@@ -354,6 +354,6 @@ pub(crate) fn boot_copy_tables(bus: &mut Bus) {
     // The spins' counts and starts come after them.
     bus.game.fighters.spins = [0, 1].map(|k| Spin {
         turns: bus.rb(SPIN_DEFAULTS + SPIN_SIZE * k),
-        frame: bus.rl(SPIN_DEFAULTS + SPIN_SIZE * k + 2),
+        frame: crate::fighter_data::At::Rom(bus.rl(SPIN_DEFAULTS + SPIN_SIZE * k + 2)),
     });
 }

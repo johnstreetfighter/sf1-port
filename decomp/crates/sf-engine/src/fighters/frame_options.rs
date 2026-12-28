@@ -8,6 +8,7 @@ use super::state::{FighterSlot, HitBox};
 use super::values::{FrameFlags, Move};
 use crate::balanced_roster::{self, JOE_STANDING_LOOSE, JOE_STANDING_TIGHT};
 use crate::fighter::Bus;
+use crate::fighter_data::{At, MoveTable};
 use crate::fighters::player::PlayerId;
 
 /// The boxes of a fighter that stands: the inner and the outer.
@@ -92,7 +93,10 @@ fn guard_frame_boxes(frame: u32) -> Option<Standing> {
 
 impl Bus<'_> {
     /// What the fixes change of a move just begun.
-    pub(super) fn move_started(&mut self, e: FighterSlot, id: PlayerId, moves: u32, mv: Move) {
+    pub(super) fn move_started(&mut self, e: FighterSlot, id: PlayerId, moves: MoveTable, mv: Move) {
+        // The fixes key on the 1987 tables; a fighter given from outside
+        // the ROM has none of them.
+        let moves = moves.rom().unwrap_or(0);
         let slot = id.slot();
         self.fix_state.dp_connected[slot] = false;
         self.fix_state.human_attack_frames[slot] = 0;
@@ -132,7 +136,9 @@ impl Bus<'_> {
 
     /// What the fixes change of a frame just loaded, before the fighter is
     /// turned to where it faces.
-    pub(super) fn frame_loaded(&mut self, e: FighterSlot, frame: u32) {
+    pub(super) fn frame_loaded(&mut self, e: FighterSlot, frame: At) {
+        // The fixes key on the 1987 frames; a place is none of them.
+        let frame = frame.address();
         if self.fixes.standard_high_low_block {
             self.set_boxes(e, guard_frame_boxes(frame));
         }
@@ -185,9 +191,9 @@ impl Bus<'_> {
     }
 
     /// The hold a frame in the air will have.
-    pub(super) fn hold_in_air(&self, me: FighterSlot, frame: u32) -> u8 {
-        if self.fixes.balanced_roster && frame == KEN_JUMP_KICK {
-            even_hold(frame).expect("one of the even holds")
+    pub(super) fn hold_in_air(&self, me: FighterSlot, frame: At) -> u8 {
+        if self.fixes.balanced_roster && frame == At::Rom(KEN_JUMP_KICK) {
+            even_hold(KEN_JUMP_KICK).expect("one of the even holds")
         } else {
             self.frame_ahead(me, frame).0.hold
         }

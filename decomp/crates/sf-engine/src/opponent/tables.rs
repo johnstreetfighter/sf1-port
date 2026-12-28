@@ -110,7 +110,7 @@ impl Bus<'_> {
 
     /// ROM: maincpu 0x44860..0x44880 (pass 2)
     pub(crate) fn set_cpu_moves(&mut self) {
-        self.player_mut(PlayerId::Cpu).moves = self.opponent_table(0);
+        self.player_mut(PlayerId::Cpu).moves = crate::fighter_data::MoveTable::Rom(self.opponent_table(0));
     }
 
     /// Read the tables this fight's CPU decides by.

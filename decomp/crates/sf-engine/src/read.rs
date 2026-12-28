@@ -12,6 +12,7 @@
 //! differential harness's `seam`) still read the original's RAM.
 
 use crate::fighter::PlayerId;
+use crate::fighter_data::{At, MoveTable};
 use crate::fighters::layout::{
     self, ADON_MOVES, BIRDIE_MOVES, CALL, CALL_SIZE, EAGLE_MOVES, END, GEKI_MOVES, GEN_MOVES,
     GO_TO, HEADER_STREAM, JOE_MOVES, KEN_MOVES, LEE_MOVES, MIKE_MOVES, MOVE_SIZE, RETSU_MOVES,
@@ -319,7 +320,8 @@ fn reading(game: &GameState, rom: &[u8], who: PlayerId) -> Option<PlayerReading>
     };
     let fighter = &game.fighters[player.fighter?];
     let on_screen = |at: u16, origin: u16| at.wrapping_sub(origin) as i16;
-    let named = TournamentFighter::of_moves(player.moves);
+    // A fighter given from outside the ROM is none of the twelve.
+    let named = player.moves.rom().and_then(TournamentFighter::of_moves);
     let left = fighter.faces_left();
     // The boxes across are kept the way the fighter faces; the read model
     // gives them ahead of it.
@@ -344,7 +346,13 @@ fn reading(game: &GameState, rom: &[u8], who: PlayerId) -> Option<PlayerReading>
             slot,
             name: move_name(named, slot, fighter.strength),
             strength: fighter.strength,
-            frame: frame_of(rom, player.moves, slot, fighter.strength, fighter.stream),
+            frame: match (player.moves, fighter.stream) {
+                (MoveTable::Rom(moves), At::Rom(now)) => {
+                    frame_of(rom, moves, slot, fighter.strength, now)
+                }
+                // His frames are not the ROM's to walk.
+                _ => None,
+            },
         },
         boxes: Boxes {
             centre: (

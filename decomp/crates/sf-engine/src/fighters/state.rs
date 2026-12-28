@@ -8,7 +8,7 @@ use crate::display::state::Sprite;
 #[cfg(any(test, feature = "projection"))]
 use crate::display::state::OBJECT_SIZE;
 use crate::fighter::Bus;
-use crate::fighter_data::{Body, Frame, Header};
+use crate::fighter_data::{At, Body, Frame, Header};
 use crate::routines::{AttackRoutine, Handler};
 #[cfg(any(test, feature = "projection"))]
 use crate::fighter::OBJ_BASE;
@@ -145,7 +145,11 @@ pub(crate) struct Fighter {
     /// What the attack does where it touches.
     pub(crate) hit_function: Handler<AttackRoutine>,
     /// Where the move's stream goes on.
-    pub(crate) stream: u32,
+    pub(crate) stream: At,
+    /// What the attack of a fighter given from outside the ROM does where
+    /// it lands, in his damage: a 1987 fighter's attack takes it from its
+    /// routine. The original has no such field.
+    pub(crate) damage: Option<u16>,
     /// The frames the move has run for.
     pub(crate) age: u8,
     /// How strong the attack is, from 1; in a jump, the punch and the kick
@@ -161,10 +165,10 @@ pub(crate) struct Fighter {
     pub(crate) opponent: Option<PlayerId>,
 }
 
-canonical_struct!(Fighter, "Fighter.v1", {
+canonical_struct!(Fighter, "Fighter.v2", {
     cells, state, action, mv, repeats, rows, columns, hold, hold_left, flags,
     start_sound, miss_sound, landing_sound, y_step, x_step, reach, inner,
-    outer, attack, pose_x, hit_function, stream, age, strength, held_kick,
+    outer, attack, pose_x, hit_function, stream, damage, age, strength, held_kick,
     scroll_request, facing, player, opponent,
 });
 
@@ -187,7 +191,7 @@ impl Fighter {
         };
         let (header, filler) = crate::fighter_data::rom::read_header(crate::rom::Rom(bytes), 0, None);
         let hit_function = header.attack.map_or(Handler::NeverCalled(filler), Handler::Named);
-        fighter.take_header(&header, hit_function, long(0x2c));
+        fighter.take_header(&header, hit_function, At::Rom(long(0x2c)));
         fighter
     }
 
@@ -223,7 +227,7 @@ impl Fighter {
         set(0x36, &[self.scroll_request as u8, self.facing.0]);
         for (at, long) in [
             (0x28, self.hit_function.address()),
-            (0x2c, self.stream),
+            (0x2c, self.stream.address()),
             (0x38, structure(self.player)),
             (0x3c, structure(self.opponent)),
         ] {
@@ -235,7 +239,7 @@ impl Fighter {
     /// Take a move's header, which gives all but the counts, the buttons
     /// held, the facing and the players; with what it names in its
     /// routine's place, and where its stream is.
-    pub(super) fn take_header(&mut self, header: &Header, hit_function: Handler<AttackRoutine>, stream: u32) {
+    pub(super) fn take_header(&mut self, header: &Header, hit_function: Handler<AttackRoutine>, stream: At) {
         self.cells[0] = header.pose;
         self.state = State(header.state);
         self.action = Action(header.action);
@@ -248,6 +252,7 @@ impl Fighter {
         self.take_body(&header.body);
         self.pose_x = header.pose_x;
         self.hit_function = hit_function;
+        self.damage = header.damage;
         self.stream = stream;
     }
 
@@ -278,6 +283,7 @@ impl Fighter {
         self.flags = FrameFlags(frame.flags);
         self.pose_x = frame.pose_x;
         self.hit_function = hit_function;
+        self.damage = frame.damage;
     }
 
     pub(crate) fn is_busy(&self) -> bool {
@@ -330,10 +336,10 @@ impl Fighter {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Spin {
     pub(crate) turns: u8,
-    pub(crate) frame: u32,
+    pub(crate) frame: At,
 }
 
-canonical_struct!(Spin, "Spin.v1", { turns, frame });
+canonical_struct!(Spin, "Spin.v2", { turns, frame });
 
 /// What a fighter was doing when it was hit. Nothing reads it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -373,7 +379,7 @@ impl Fighters {
             second: fighter(FighterSlot::Second),
             spins: [0, 1].map(|k| Spin {
                 turns: image::byte(ram, SPINS + SPIN_SIZE * k),
-                frame: image::long(ram, SPINS + SPIN_SIZE * k + 2),
+                frame: At::Rom(image::long(ram, SPINS + SPIN_SIZE * k + 2)),
             }),
             last_hit: LastHit {
                 code: image::word(ram, LAST_HIT),
@@ -390,7 +396,7 @@ impl Fighters {
         }
         for (at, spin) in (SPINS..).step_by(SPIN_SIZE as usize).zip(self.spins) {
             image::set(ram, at, &[spin.turns, 0]);
-            image::set(ram, at + 2, &spin.frame.to_be_bytes());
+            image::set(ram, at + 2, &spin.frame.address().to_be_bytes());
         }
         let LastHit { code, mv, action } = self.last_hit;
         image::set(ram, LAST_HIT, &code.to_be_bytes());

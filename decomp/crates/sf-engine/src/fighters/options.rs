@@ -11,6 +11,7 @@ use super::layout::*;
 use super::Resume;
 use crate::config::{AirCorrection, KeptButton};
 use crate::fighter::Bus;
+use crate::fighter_data::At;
 use crate::routines::Handler;
 use crate::fighters::player::{Button, PlayerId};
 use crate::fighters::state::FighterSlot;
@@ -339,7 +340,7 @@ impl Bus<'_> {
 
     /// The frames of a stream from `entry` to the call its landing makes,
     /// and whether it makes one: not if it ends or jumps before.
-    fn frames_to_landing(&self, me: FighterSlot, mut entry: u32) -> (Vec<u32>, bool) {
+    fn frames_to_landing(&self, me: FighterSlot, mut entry: At) -> (Vec<At>, bool) {
         const MOST_ENTRIES: usize = 64;
         let mut frames = Vec::new();
         for _ in 0..MOST_ENTRIES {
@@ -347,11 +348,11 @@ impl Bus<'_> {
                 Step::Call { routine: Handler::Named(StreamRoutine::LandingSound), .. } => {
                     return (frames, true)
                 }
-                Step::Call { .. } => entry += CALL_SIZE,
+                Step::Call { .. } => entry = entry.after(CALL_SIZE),
                 Step::End | Step::GoTo(_) => break,
                 Step::Frame => {
                     frames.push(entry);
-                    entry += frame::SIZE;
+                    entry = entry.after(frame::SIZE);
                 }
             }
         }
@@ -379,7 +380,7 @@ impl Bus<'_> {
     }
 
     /// How many times a frame's step is made.
-    fn repeats(&self, me: FighterSlot, frame: u32) -> u16 {
+    fn repeats(&self, me: FighterSlot, frame: At) -> u16 {
         u16::from(self.frame_ahead(me, frame).0.repeats) + 1
     }
 
@@ -389,7 +390,7 @@ impl Bus<'_> {
 
     /// How long a jump attack's stream is in the air, and how far down it
     /// goes in that time.
-    fn air_time_and_fall(&self, me: FighterSlot, stream: u32) -> (u8, i16) {
+    fn air_time_and_fall(&self, me: FighterSlot, stream: At) -> (u8, i16) {
         let (frames, _) = self.frames_to_landing(me, stream);
         let (mut time, mut fall) = (0u16, 0i16);
         for frame in frames {
@@ -422,7 +423,7 @@ impl Bus<'_> {
         let id = self.player_of(me);
         let table = self.player(id).moves;
         if !id.is_person()
-            || !matches!(table, RYU_MOVES | KEN_MOVES)
+            || !matches!(table.rom(), Some(RYU_MOVES | KEN_MOVES))
             || self.fighter(me).action != Action::JUMP_ATTACK
             || !self.is_jump_airborne(me)
         {

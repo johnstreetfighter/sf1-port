@@ -151,8 +151,9 @@ pub(crate) struct Player {
     /// the first round is set up.
     pub(crate) fighter: Option<FighterSlot>,
     pub(crate) other_fighter: Option<FighterSlot>,
-    /// Where the ROM has the fighter's moves.
-    pub(crate) moves: u32,
+    /// Which fighter's moves the player runs: where the ROM has them, for
+    /// the twelve.
+    pub(crate) moves: crate::fighter_data::MoveTable,
     /// The trackers of the Tatsumaki, the Shoryuken and the Hadoken.
     pub(crate) commands: [Tracker; 3],
     /// The CPU's stays 0: no code adds to it. The top score's check reads
@@ -160,7 +161,7 @@ pub(crate) struct Player {
     pub(crate) score: Score,
 }
 
-canonical_struct!(Player, "Player.v1", {
+canonical_struct!(Player, "Player.v2", {
     punch, kick, stick, health, wins, health_bar, markers, score_cell,
     fighter, other_fighter, moves, commands, score,
 });
@@ -242,7 +243,7 @@ impl Player {
             markers: word(field::MARKERS),
             fighter: FighterSlot::of_offset(word(field::FIGHTER)),
             other_fighter: FighterSlot::of_offset(word(field::OTHER_FIGHTER)),
-            moves: long(field::MOVES),
+            moves: crate::fighter_data::MoveTable::Rom(long(field::MOVES)),
             score_cell: word(field::SCORE_CELL),
             score: std::array::from_fn(|i| byte(field::SCORE + i as u32)),
             ..Player::default()
@@ -280,7 +281,7 @@ impl Player {
         ] {
             set(field, &word.to_be_bytes());
         }
-        set(field::MOVES, &self.moves.to_be_bytes());
+        set(field::MOVES, &self.moves.rom().unwrap_or(0).to_be_bytes());
         if id.is_person() {
             for (at, t) in (field::COMMANDS..)
                 .step_by(TRACKER_SIZE as usize)

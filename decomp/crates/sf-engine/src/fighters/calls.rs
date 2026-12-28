@@ -8,7 +8,7 @@ use crate::fighters::state::{FighterSlot, Spin};
 use crate::fighters::values::{Action, Facing, FrameFlags, Move};
 use crate::flow::numbers;
 use crate::rom::Rom;
-use crate::fighter_data::{JumpAttack, TournamentFighter};
+use crate::fighter_data::{At, JumpAttack, TournamentFighter};
 use crate::routines::StreamRoutine;
 use std::cmp::Ordering;
 
@@ -162,12 +162,12 @@ pub(crate) fn reach(rom: Rom<'_>, routine: StreamRoutine, entry: u32) -> Reach {
         Shurikens => reach.templates.extend(SHURIKEN_EFFECTS),
         Teleport => {
             reach.streams = (0..TELEPORT_ROLLS)
-                .map(|roll| teleport_place(entry, rom.byte(TELEPORT_PLACES + roll)))
+                .map(|roll| teleport_place(At::Rom(entry), rom.byte(TELEPORT_PLACES + roll)).address())
                 .collect();
             reach.goes_on = false;
         }
         // While the CPU waits it goes on past the move's end.
-        CpuFollowUp => reach.streams.push(crate::opponent::past_the_end(entry)),
+        CpuFollowUp => reach.streams.push(crate::opponent::past_the_end(At::Rom(entry)).address()),
         Rising | Falling | Low | LandingSound | MissSound | Sound | RyuSpin | RyuSpinAgain
         | KenSpin | KenSpinAgain | Turn | LowPunch => {}
     }
@@ -176,8 +176,8 @@ pub(crate) fn reach(rom: Rom<'_>, routine: StreamRoutine, entry: u32) -> Reach {
 
 /// Where Geki comes out of the smoke: the entry has three frames after it,
 /// each after a call entry's worth of bytes.
-fn teleport_place(entry: u32, place: u8) -> u32 {
-    entry + CALL_SIZE + u32::from(place) * (frame::SIZE + CALL_SIZE)
+fn teleport_place(entry: At, place: u8) -> At {
+    (0..place).fold(entry.after(CALL_SIZE), |at, _| at.after(frame::SIZE).after(CALL_SIZE))
 }
 
 /// The two spins of the state.
@@ -194,7 +194,7 @@ impl Bus<'_> {
         other: FighterSlot,
         routine: StreamRoutine,
         parameter: u8,
-        entry: u32,
+        entry: At,
     ) -> Resume {
         use StreamRoutine::*;
         match routine {
@@ -278,7 +278,7 @@ impl Bus<'_> {
                     };
                     self.take_jump_attack(me, button, mv);
                     let strength = usize::from(self.fighter(me).strength) - 1;
-                    return Resume::LoadAt(loaded.address(attack.streams[strength]));
+                    return Resume::LoadAt(loaded.at(attack.streams[strength]));
                 }
                 return Resume::Load;
             }
@@ -299,7 +299,8 @@ impl Bus<'_> {
             self.take_jump_attack(me, button, mv);
             let strength = u32::from(self.fighter(me).strength) - 1;
             let streams = self.rl(attack + JUMP_STREAMS);
-            return Resume::LoadAt(u32::from(self.rw(JumpAttacks::stream(streams, strength))));
+            let stream = u32::from(self.rw(JumpAttacks::stream(streams, strength)));
+            return Resume::LoadAt(At::Rom(stream));
         }
         Resume::Load
     }
@@ -361,17 +362,17 @@ impl Bus<'_> {
     }
 
     /// Geki comes out of the smoke at one of three places.
-    fn teleport(&self, entry: u32) -> Resume {
+    fn teleport(&self, entry: At) -> Resume {
         let roll = u32::from(self.game.inputs.random.nibble(TELEPORT_ROLL));
         Resume::LoadAt(teleport_place(entry, self.rb(TELEPORT_PLACES + roll)))
     }
 
     /// The entry's parameter is how many more turns the spin has; the frame
     /// after the entry is where each begins.
-    fn begin_spin(&mut self, spin: usize, turns: u8, entry: u32) {
+    fn begin_spin(&mut self, spin: usize, turns: u8, entry: At) {
         self.game.fighters.spins[spin] = Spin {
             turns,
-            frame: entry + CALL_SIZE,
+            frame: entry.after(CALL_SIZE),
         };
     }
 

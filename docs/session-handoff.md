@@ -1,5 +1,8 @@
 # Project handoff
 
+- **SM9 (#463), 2026-12-27, on the desktop: a fighter from outside the ROM plays a fight.** A test fighter written as typed data plays P1's side of a versus fight started directly against Ken (`PowerOnMachine::start_fight_with`, `Book::give`): he walks, lands a hit, takes one and is knocked out, read through the read model, with nothing noted. The state's stream entries and the players' moves are typed keys (`At`, `MoveTable`): ROM addresses for the twelve, so the projection and the recordings are unchanged, and places for a given fighter. A typed frame names its damage. ADR-0041 gains a section.
+  - **Not done:** only P1 in versus takes a given fighter (SM10); a given fighter has no jumps or projectiles; snapshots and the typed state's hash are SM13's.
+
 - **SM8 (#462), 2026-12-27, on the desktop: all twelve 1987 fighters are typed data.** The CPU's ten load as Ryu and Ken do, with their reaction records and deed streams from the CPU's tables; the fight reads them from their typed data. ADR-0041 gains a section. Proof: the recorded one-player game through Sagat plays the same with every ROM byte the twelve came from cleared. The DF8 export's 1987 tables for the ten are the old port's data-bank tables, so the agreement test lists the bank's differences (slots 4-8, Sagat 4-11, the follow-up ends of 9-11, Geki's teleport in 12).
   - **Not done:** the CPU's own tables (ranges, move choices, deeds) are left as the CPU's, for SM10/SM11; effects and projectiles still read the ROM.
 

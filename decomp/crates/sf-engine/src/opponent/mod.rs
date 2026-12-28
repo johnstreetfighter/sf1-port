@@ -21,6 +21,7 @@ use crate::fighters::layout::{CALL_SIZE, END_SIZE};
 use crate::fighters::state::FighterSlot;
 use crate::fighters::values::{Action, Facing, Move};
 use crate::fighters::Resume;
+use crate::fighter_data::At;
 use range::RANGE_COUNT;
 use state::{Band, Deed, CHANGE, READ, ROLLS};
 
@@ -43,8 +44,8 @@ const JUMP_ATTACK_ROW: u8 = 0xe;
 
 /// Where a stream goes on while the CPU waits at the follow-up's call at
 /// `entry`: past the move's end after it, where the stream has a jump back.
-pub(crate) fn past_the_end(entry: u32) -> u32 {
-    entry + CALL_SIZE + END_SIZE
+pub(crate) fn past_the_end(entry: At) -> At {
+    entry.after(CALL_SIZE).after(END_SIZE)
 }
 
 impl Bus<'_> {
@@ -148,7 +149,7 @@ impl Bus<'_> {
         &mut self,
         me: FighterSlot,
         other: FighterSlot,
-        entry: u32,
+        entry: At,
     ) -> Resume {
         let wait = self.game.players.range.wait;
         if wait != 0 {
@@ -157,7 +158,7 @@ impl Bus<'_> {
         }
         let time_is_up = self.game.timers.time_is_up();
         if self.fighter(other).is_knocked_out() || time_is_up {
-            return Resume::ControlAt(entry + CALL_SIZE);
+            return Resume::ControlAt(entry.after(CALL_SIZE));
         }
         let distance = self.distance(me, other);
         let stream = if self.reads_attack(other) {
@@ -173,7 +174,7 @@ impl Bus<'_> {
                 }
                 None => {
                     self.game.players.range.keep = true;
-                    return Resume::ControlAt(entry + CALL_SIZE);
+                    return Resume::ControlAt(entry.after(CALL_SIZE));
                 }
             }
         } else {
@@ -182,7 +183,8 @@ impl Bus<'_> {
         if stream.is_none() {
             self.keep_range_unless_in_it(distance);
         }
-        Resume::ControlAt(stream.unwrap_or(entry + CALL_SIZE))
+        // A deed's stream is the ROM's: the CPU plays a fighter it loaded.
+        Resume::ControlAt(stream.map_or(entry.after(CALL_SIZE), At::Rom))
     }
 
     /// Whether the CPU sees that the player attacks: in the attack's first

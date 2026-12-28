@@ -454,6 +454,29 @@ impl PowerOnMachine {
         config: crate::config::MatchConfig,
         start: &crate::direct::DirectStart,
     ) -> Option<Self> {
+        Self::start(program_rom, io, config, start, None)
+    }
+
+    /// The same, with P1 playing `fighter`, a fighter from outside the ROM
+    /// (ADR-0041): the book is given him, and P1 runs his moves from the
+    /// moment the game begins. The rest of the fight is the ROM's.
+    pub fn start_fight_with(
+        program_rom: Vec<u8>,
+        io: crate::tasks::Io,
+        config: crate::config::MatchConfig,
+        start: &crate::direct::DirectStart,
+        fighter: crate::fighter_data::FighterData,
+    ) -> Option<Self> {
+        Self::start(program_rom, io, config, start, Some(fighter))
+    }
+
+    fn start(
+        program_rom: Vec<u8>,
+        io: crate::tasks::Io,
+        config: crate::config::MatchConfig,
+        start: &crate::direct::DirectStart,
+        fighter: Option<crate::fighter_data::FighterData>,
+    ) -> Option<Self> {
         use crate::direct::{ready, FIGHT_BY, READY_BY};
         let mut machine = Self::with_io(program_rom, io).with_match_config(config);
         while !ready(&machine.program.game, &machine.scheduler.tasks) {
@@ -475,6 +498,11 @@ impl PowerOnMachine {
             unreachable!("the select's leave sleeps");
         };
         machine.scheduler.sleep_task(&mut bus, 1, crate::tasks::Task::Flow(flow), frames);
+        if let Some(fighter) = fighter {
+            let mut book = (*machine.program.book).clone();
+            machine.program.game.players.p1.moves = book.give(fighter);
+            machine.program.book = std::sync::Arc::new(book);
+        }
         if let Some(random) = start.random {
             random.put(&mut machine.program.game, &mut machine.scheduler.tasks);
         }

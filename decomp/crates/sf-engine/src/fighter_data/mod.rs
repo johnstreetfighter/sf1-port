@@ -9,11 +9,13 @@
 //! from 1 ([`FrameName`]). A stream that no header starts, as a reaction's,
 //! is named for what starts it.
 //!
-//! The fight reads a fighter that has typed data from that data alone. Its
-//! state keeps the original's bytes, as the projection and the checkpoints
-//! need them, so where the state names a stream entry or a damage entry it
-//! has the ROM's address of it: the loader's layout gives the typed thing at
-//! that address, as `routines.rs` gives a routine's name.
+//! The fight reads a fighter that has typed data from that data alone.
+//! Where the state names a stream entry ([`At`]) or a player's moves
+//! ([`MoveTable`]), a fighter the ROM loaded has the ROM's address of it,
+//! the original's bytes, as the projection and the checkpoints need them:
+//! the loader's layout gives the typed thing at that address, as
+//! `routines.rs` gives a routine's name. A fighter given from outside the
+//! ROM ([`Book::give`]) has his place, and the ROM has nothing of his.
 
 pub(crate) mod rom;
 
@@ -28,7 +30,9 @@ use std::collections::BTreeMap;
 /// A fighter.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FighterData {
-    pub fighter: TournamentFighter,
+    /// His name, and which of the twelve of 1987 he is, if he is one.
+    pub name: String,
+    pub fighter: Option<TournamentFighter>,
     /// The moves' headers, by the move's number: a player's fighter's 31,
     /// a CPU fighter's 13.
     pub moves: Vec<Header>,
@@ -62,7 +66,7 @@ impl FighterData {
             .filter(|entry| matches!(entry, Entry::Frame(_)))
             .count();
         Some(FrameName {
-            fighter: self.fighter,
+            fighter: self.name.clone(),
             stream: stream.name,
             frame: before as u16 + 1,
         })
@@ -90,6 +94,8 @@ pub struct Header {
     pub pose_x: i8,
     /// The attack's behaviour, where its bytes name one.
     pub attack: Option<AttackRoutine>,
+    /// What the attack does where it lands, in the fighter's damage.
+    pub damage: Option<u16>,
     /// Where its stream begins; none for a move of one frame.
     pub stream: Option<Place>,
 }
@@ -110,6 +116,12 @@ pub struct Frame {
     pub flags: u8,
     pub pose_x: i8,
     pub attack: Option<AttackRoutine>,
+    /// What the attack does where it lands, in the fighter's damage. The
+    /// ROM's frames have the damage their attack's routine picks first:
+    /// the outer box's, at the lightest strength. The fight takes a
+    /// 1987 fighter's from the routine, by the box and the strength, as
+    /// the original does.
+    pub damage: Option<u16>,
 }
 
 impl Frame {
@@ -166,9 +178,9 @@ pub struct Place {
 
 /// A frame's name: its fighter, its stream, and its place among the
 /// stream's frames, from 1.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FrameName {
-    pub fighter: TournamentFighter,
+    pub fighter: String,
     pub stream: StreamName,
     pub frame: u16,
 }
@@ -199,6 +211,72 @@ pub struct JumpAttack {
     pub moves: [Move; 3],
     pub streams: [Place; 3],
 }
+
+/// Where a fighter is in his streams: the ROM's address of an entry, for
+/// a fighter the ROM loaded, whose state keeps the original's bytes; or a
+/// place in his typed streams, for a fighter from outside the ROM.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum At {
+    Rom(u32),
+    Place(Place),
+}
+
+impl Default for At {
+    fn default() -> Self {
+        At::Rom(0)
+    }
+}
+
+impl At {
+    /// The entry after this one, which is `size` bytes long in the ROM.
+    pub(crate) fn after(self, size: u32) -> At {
+        match self {
+            At::Rom(address) => At::Rom(address.wrapping_add(size)),
+            At::Place(place) => At::Place(Place {
+                entry: place.entry.wrapping_add(1),
+                ..place
+            }),
+        }
+    }
+
+    /// The address the original's bytes have: a place has none.
+    pub(crate) fn address(self) -> u32 {
+        match self {
+            At::Rom(address) => address,
+            At::Place(_) => 0,
+        }
+    }
+}
+
+crate::canonical::canonical_struct!(Place, "Place.v1", { stream, entry });
+crate::canonical::canonical_enum!(At, "At.v1"; Rom(address) => 0, Place(place) => 1);
+
+/// Which fighter's moves a player runs: a table of the ROM's, by its
+/// address, as the original's player keeps it; or a fighter the book was
+/// given from outside the ROM, by his place among those.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MoveTable {
+    Rom(u32),
+    Given(u8),
+}
+
+impl Default for MoveTable {
+    fn default() -> Self {
+        MoveTable::Rom(0)
+    }
+}
+
+impl MoveTable {
+    /// The ROM's table, if it is one.
+    pub(crate) fn rom(self) -> Option<u32> {
+        match self {
+            MoveTable::Rom(address) => Some(address),
+            MoveTable::Given(_) => None,
+        }
+    }
+}
+
+crate::canonical::canonical_enum!(MoveTable, "MoveTable.v1"; Rom(address) => 0, Given(index) => 1);
 
 /// What an attack does where it lands: its points (their place in the
 /// game's table of scores), the quarters of health it takes, and the move
