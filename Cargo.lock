@@ -3493,6 +3493,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "sf-sameness"
+version = "2.0.0"
+dependencies = [
+ "lifted-engine",
+ "serde",
+ "serde_json",
+ "sf-engine",
+ "sf-host",
+]
+
+[[package]]
 name = "sf-scenario"
 version = "1.2.0"
 dependencies = [

@@ -1,0 +1,17 @@
+[package]
+name = "sf-sameness"
+version.workspace = true
+edition.workspace = true
+publish = false
+description = "Data against data: the lifted engine's fighters checked against the translation's export of each as built (DF8), apart from a written list of intended differences"
+
+[dependencies]
+lifted-engine = { path = "../../decomp/crates/sf-engine" }
+# The ROM set, loaded and checked as the shipped host loads it.
+sf-host = { path = "../sf-host" }
+# The presses the export played, and the rules it played them under, are
+# the translation's; they go with it at cut-over, when the export is the
+# record.
+sf-engine = { path = "../sf-engine" }
+serde = { workspace = true }
+serde_json = { workspace = true }

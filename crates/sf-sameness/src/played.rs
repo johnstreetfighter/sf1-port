@@ -1,28 +1,21 @@
-//! Ryu's and Ken's 1987 moves, played on the lifted engine and read through
-//! its read model alone, against the fighter export (SM2, #456).
+//! Ryu's and Ken's moves as played on the lifted engine, read through its
+//! read model alone, against the export's play of them (SM2).
 //!
-//! The export (DF8, `docs/reference/fighter-export/`) played each press in
-//! the translation's Arcade 1987 style, under Definitive Overhaul, against a
-//! standing Ryu. Here the same presses are played in a versus fight, Ryu as
-//! P1 and Ken as P2, each from the export's far place, and each move is
-//! compared game frame by game frame: the push box, the two hurtboxes, the
-//! attack box while it is live, and invulnerability. The read model must
-//! name the move and count its frames from 1 on every frame.
-//!
-//! - Under Definitive Overhaul's fixes, as many as the lifted engine
-//!   carries, every move is the export's, but for one listed difference
-//!   ([`Outcome::LandsSooner`]).
-//! - In the 1987 game itself, every fix off, as `--lifted` plays it, a move
-//!   is the export's, or the fixes [`changed_by`] names make it so.
+//! The export played each press in the translation's Arcade 1987 style,
+//! under Definitive Overhaul, against a standing Ryu, from a far place. Here
+//! the same presses are played in a versus fight, Ryu as P1 and Ken as P2,
+//! each from the export's far place, and each move is compared game frame by
+//! game frame: the push box, the two hurtboxes, the attack box while it is
+//! live, and invulnerability. The read model must name the move and count
+//! its frames from 1 on every frame.
 //!
 //! The close place is not compared: there every move hits a Ryu here played
 //! by Ken. Where the export's far move hit (the fireballs, the hurricane
 //! kicks and the forward jump kicks), the hit spends the attack at a frame
-//! that hangs on where the defender stands, and [`agree`] allows that. They
-//! need the ROM set, and skip without it.
+//! that hangs on where the defender stands, and [`agree`] allows that.
 
-use std::path::Path;
-
+use crate::difference::{Difference, Field, Named};
+use crate::export::Export;
 use lifted_engine::config::MatchConfig;
 use lifted_engine::fighter::PlayerId;
 use lifted_engine::power_on::PowerOnMachine;
@@ -30,10 +23,6 @@ use lifted_engine::read::{BodyBox, Place, PlayerReading, TournamentFighter};
 use serde_json::Value;
 use sf_engine::combo_search;
 use sf_engine::route_book::{self, Action, Pad, LEFT, RIGHT, UP};
-use sf_host::lifted;
-
-const ROMS: &str = "../../tools/reference/local/roms/sf";
-const EXPORT: &str = "../../docs/reference/fighter-export";
 
 /// The lifted engine reaches the title by this frame.
 const TITLE: u32 = 1700;
@@ -52,12 +41,28 @@ const FIRST_ACTION: u8 = 0x0c;
 /// (the export calls the last two back and front; the engine, which pushes
 /// the fighters apart by them, shows which is which).
 #[derive(Clone, Debug, PartialEq, Eq)]
-struct Row {
+pub struct Row {
     push: [i64; 4],
     tight: [i64; 4],
     loose: [i64; 4],
     attack: Option<[i64; 4]>,
     invulnerable: bool,
+}
+
+impl Row {
+    /// The first of a row's boxes in which it and `other` differ, by name,
+    /// with each one's.
+    fn parting(&self, other: &Row) -> (&'static str, String, String) {
+        let fields = [
+            ("push", format!("{:?}", self.push), format!("{:?}", other.push)),
+            ("tight", format!("{:?}", self.tight), format!("{:?}", other.tight)),
+            ("loose", format!("{:?}", self.loose), format!("{:?}", other.loose)),
+            ("attack", format!("{:?}", self.attack), format!("{:?}", other.attack)),
+            ("invulnerable", self.invulnerable.to_string(), other.invulnerable.to_string()),
+        ];
+        let (name, ours, theirs) = fields.into_iter().find(|(_, a, b)| a != b).unwrap_or(("attack", String::new(), String::new()));
+        (name, ours, theirs)
+    }
 }
 
 fn body(b: BodyBox) -> [i64; 4] {
@@ -83,7 +88,7 @@ fn four(v: &Value) -> [i64; 4] {
 /// The export's frames, a row for each game frame.
 fn expected(frames: &Value) -> Vec<Row> {
     let mut out = Vec::new();
-    for f in frames["frames"].as_array().expect("frames") {
+    for f in frames.as_array().expect("frames") {
         let r = Row {
             push: four(&f["push"]),
             tight: four(&f["tight"]),
@@ -160,11 +165,12 @@ struct Played {
 }
 
 impl Played {
-    /// Why the read model does not name `name` or count its frames from 1
-    /// on every frame, if it does not.
-    fn misread(&self, name: &str) -> Option<String> {
+    /// Where and why the read model does not name `name` or count its
+    /// frames from 1 on every frame, if it does not: the game frame, from 1.
+    fn misread(&self, name: &str) -> Option<(usize, String)> {
         if self.frames.first() != Some(&Some(1)) || self.frames.contains(&None) {
-            return Some(format!("the read model counts its frames {:?}", self.frames));
+            let at = if self.frames.first() != Some(&Some(1)) { 0 } else { self.frames.iter().position(Option::is_none).unwrap_or(0) };
+            return Some((at + 1, format!("the read model counts its frames {:?}", self.frames)));
         }
         // The export names a jump's attack that a motion enters by the
         // press, `fj.214+LK`; the move is the jump's `fj.LK`.
@@ -174,8 +180,8 @@ impl Played {
             }
             _ => name.to_owned(),
         };
-        let other = self.names.iter().find(|&&n| n != Some(name.as_str()))?;
-        Some(format!("the read model names it {other:?}"))
+        let at = self.names.iter().position(|&n| n != Some(name.as_str()))?;
+        Some((at + 1, format!("the read model names it {:?}", self.names[at])))
     }
 }
 
@@ -214,7 +220,7 @@ fn play(base: &PowerOnMachine, who: PlayerId, action: &Action, mv: &FarMove) -> 
 /// The fixes the export's fights were played under: Definitive Overhaul's,
 /// as many of them as the lifted engine carries. Its true combos, cancels
 /// and throws are the translation's own and have no fix here.
-fn export_rules() -> MatchConfig {
+pub fn export_rules() -> MatchConfig {
     let t = sf_engine::config::CoreToggles::definitive();
     let mut rules = MatchConfig::faithful();
     let f = &mut rules.fixes;
@@ -240,13 +246,8 @@ fn export_rules() -> MatchConfig {
 
 /// A versus fight, Ryu as P1 and Ken as P2, under `rules`, as it stands a
 /// second into the first round.
-fn versus(rules: MatchConfig) -> Option<PowerOnMachine> {
-    if !Path::new(ROMS).is_dir() {
-        eprintln!("skipping: local ROM set not present");
-        return None;
-    }
-    let (game, _) = lifted::load(Path::new(ROMS)).expect("the local ROM set loads");
-    let mut m = PowerOnMachine::new(game.assets().maincpu.clone()).with_match_config(rules);
+pub fn versus(rules: MatchConfig) -> Option<PowerOnMachine> {
+    let mut m = PowerOnMachine::new(crate::rom()?).with_match_config(rules);
     let mut fought = None;
     for f in 1..TITLE + 3000 {
         let coin = (TITLE..TITLE + 6).contains(&f) || (TITLE + 20..TITLE + 26).contains(&f);
@@ -267,7 +268,19 @@ fn versus(rules: MatchConfig) -> Option<PowerOnMachine> {
 
 /// The other of the two in the fight.
 fn other(who: PlayerId) -> PlayerId {
-    if who == PlayerId::P1 { PlayerId::P2 } else { PlayerId::P1 }
+    if who == PlayerId::P1 {
+        PlayerId::P2
+    } else {
+        PlayerId::P1
+    }
+}
+
+/// Which side plays `fighter` in [`versus`].
+pub fn side(fighter: TournamentFighter) -> PlayerId {
+    match fighter {
+        TournamentFighter::Ken => PlayerId::P2,
+        _ => PlayerId::P1,
+    }
 }
 
 /// From the attacker's middle to the near edge of the other's loose
@@ -276,13 +289,18 @@ fn gap(m: &PowerOnMachine, who: PlayerId) -> i16 {
     let read = m.read();
     let (me, foe) = (read.player(who).expect("the attacker"), read.player(other(who)).expect("the other"));
     let near = foe.on_screen(foe.boxes.loose);
-    if who == PlayerId::P1 { near.left - me.x } else { me.x - near.right }
+    if who == PlayerId::P1 {
+        near.left - me.x
+    } else {
+        me.x - near.right
+    }
 }
 
-/// The export's far place for `who` (its `combo_search::opening` and
+/// The export's far place for `fighter` (its `combo_search::opening` and
 /// `route_book::from_opening` for a jump-in): walked in until the gap stops
 /// closing, then stepped back until it is 70 pixels wider.
-fn far(base: &PowerOnMachine, who: PlayerId) -> PowerOnMachine {
+pub fn far(base: &PowerOnMachine, fighter: TournamentFighter) -> PowerOnMachine {
+    let who = side(fighter);
     let mut m = base.clone();
     let (mut last, mut still) = (gap(&m, who), 0);
     for _ in 0..400 {
@@ -313,13 +331,13 @@ fn far(base: &PowerOnMachine, who: PlayerId) -> PowerOnMachine {
 
 /// A move of a fighter's 1987 style that the export played from its far
 /// place.
-struct FarMove {
+pub struct FarMove {
     /// The export's press, by name.
-    press: String,
+    pub press: String,
     /// The move's name, its slot in the fighter's table, and its strength.
-    name: String,
-    slot: u8,
-    strength: u8,
+    pub name: String,
+    pub slot: u8,
+    pub strength: u8,
     /// It hit, or was guarded by, the export's defender.
     hit: bool,
     /// The export's rows, a row for each game frame.
@@ -334,35 +352,24 @@ impl FarMove {
     }
 }
 
-/// Ryu, P1, and Ken, P2, with the file of each one's export.
-const FIGHTERS: [(PlayerId, TournamentFighter, &str); 2] =
-    [(PlayerId::P1, TournamentFighter::Ryu, "ryu.json"), (PlayerId::P2, TournamentFighter::Ken, "ken.json")];
-
-/// The moves of a fighter's 1987 style the export played from its far
+/// The moves of `fighter` in `style` the export played from its far
 /// place.
-fn far_moves(file: &str) -> Vec<FarMove> {
-    let text = std::fs::read_to_string(Path::new(EXPORT).join(file)).expect("the export is checked in");
-    let j: Value = serde_json::from_str(&text).expect("the export parses");
-    let style = j["styles"]
-        .as_array()
-        .expect("styles")
-        .iter()
-        .find(|s| s["revision"] == "Arcade1987")
-        .expect("the 1987 style");
+pub fn far_moves(fighter: TournamentFighter, style: &str) -> Vec<FarMove> {
+    let export = Export::of(fighter);
+    let style = export.style(style).unwrap_or_else(|| panic!("{fighter:?}: the export has no style {style}"));
     let mut out = Vec::new();
     for played in style["played"].as_array().expect("played") {
-        let mv = &j["moves"][played.as_str().expect("a name")];
+        let mv = export.played(played.as_str().expect("a name"));
         let Some(far) = mv["inputs"].as_array().expect("inputs").iter().filter_map(Value::as_str).find_map(|i| i.strip_suffix(" (far)")) else {
             continue;
         };
-        let frames = &j["frames"][mv["frames"].as_str().expect("frames name")];
         out.push(FarMove {
             press: far.to_owned(),
             name: mv["name"].as_str().expect("name").to_owned(),
             slot: mv["slot"].as_u64().expect("slot") as u8,
             strength: mv["strength"].as_u64().expect("strength") as u8,
             hit: mv.get("on_hit").is_some() || mv.get("on_block").is_some(),
-            rows: expected(frames),
+            rows: expected(export.frames(mv["frames"].as_str().expect("frames name"))),
         });
     }
     out
@@ -371,28 +378,16 @@ fn far_moves(file: &str) -> Vec<FarMove> {
 /// Whether two frames agree. Where the export's move hit, the hit spent
 /// its attack at a frame that hangs on where the defender stood, so there
 /// an attack box may be gone on either side; where both have one, it must
-/// be the same. ([`compare`] holds the attack to coming out on the same
-/// frame, or to striking the defender there.)
+/// be the same. ([`compare_rows`] holds the attack to coming out on the
+/// same frame, or to striking the defender there.)
 fn agree(a: &Row, b: &Row, hit: bool) -> bool {
     let spent = hit && (a.attack.is_none() || b.attack.is_none());
     Row { attack: None, ..a.clone() } == Row { attack: None, ..b.clone() } && (spent || a.attack == b.attack)
 }
 
-/// How a move played here compares with the export.
-#[derive(Debug, PartialEq)]
-enum Outcome {
-    Same,
-    /// The one listed difference: a move in the air ends one game frame
-    /// sooner, on the frame it lands, where the export shows its last
-    /// frame once more. The lifted engine is the 1987 code, its fights
-    /// proven frame for frame against the original; the translation, whose
-    /// play the export records, holds a landing move's last frame a frame
-    /// longer.
-    LandsSooner,
-}
-
-/// How `played` compares with the export's `want`, if it agrees.
-fn compare(played: &Played, want: &[Row], hit: bool) -> Result<Outcome, String> {
+/// How `played` compares with the export's `mv`, if it differs.
+fn compare_rows(played: &Played, mv: &FarMove, this: &Named) -> Option<Difference> {
+    let (want, hit) = (&mv.rows[..], mv.hit);
     let got = &played.rows[..];
     // The attack comes out on the export's frame; or, where the export's
     // hit, it strikes the defender on that frame, which spends it before
@@ -401,157 +396,56 @@ fn compare(played: &Played, want: &[Row], hit: bool) -> Result<Outcome, String> 
     let (here, there) = (first_attack(got), first_attack(want));
     let spent_at_once = hit && there.is_some_and(|w| here.is_none_or(|h| h > w) && played.struck.get(w) == Some(&true));
     if here != there && !spent_at_once {
-        return Err(format!("its attack comes out on game frame {:?}, the export's on {:?}", here.map(|i| i + 1), there.map(|i| i + 1)));
+        let at = |f: Option<usize>| f.map_or("never".to_owned(), |i| format!("game frame {}", i + 1));
+        let first = here.into_iter().chain(there).min().map(|i| i + 1);
+        return Some(this.differs(Field::Played, first, format!("attack out on {}", at(here)), format!("attack out on {}", at(there))));
     }
     let alike = |a: &[Row], b: &[Row]| a.len() == b.len() && a.iter().zip(b).all(|(x, y)| agree(x, y, hit));
     if alike(got, want) {
-        return Ok(Outcome::Same);
+        return None;
     }
     if let Some((last, before)) = want.split_last() {
         if alike(got, before) && got.last().is_some_and(|g| agree(g, last, hit)) {
-            return Ok(Outcome::LandsSooner);
+            let field = if mv.airborne() { Field::LandsSoonerInTheAir } else { Field::LandsSoonerOnTheGround };
+            return Some(this.differs(field, Some(got.len() + 1), format!("{} game frames", got.len()), format!("{} game frames", want.len())));
         }
     }
-    Err(match got.iter().zip(want).position(|(x, y)| !agree(x, y, hit)) {
-        Some(i) => format!("game frame {}: played {:?}, export {:?} ({} frames against {})", i + 1, got[i], want[i], got.len(), want.len()),
-        None => format!("{} game frames against {}", got.len(), want.len()),
+    Some(match got.iter().zip(want).position(|(x, y)| !agree(x, y, hit)) {
+        Some(i) => {
+            let (name, ours, theirs) = got[i].parting(&want[i]);
+            this.differs(Field::Played, Some(i + 1), format!("{name} {ours}"), format!("{name} {theirs}"))
+        }
+        None => {
+            let first = got.len().min(want.len()) + 1;
+            this.differs(Field::Played, Some(first), format!("{} game frames", got.len()), format!("{} game frames", want.len()))
+        }
     })
 }
 
-#[test]
-fn under_the_exports_fixes_ryus_and_kens_moves_read_through_the_lifted_engine_are_the_exports() {
-    let Some(base) = versus(export_rules()) else { return };
-    let presses = presses();
-    let mut found: Vec<(String, String, String)> = Vec::new();
-    let (mut same, mut sooner) = (0, 0);
-    for (who, fighter, file) in FIGHTERS {
-        let place = far(&base, who);
-        for mv in far_moves(file) {
-            let action = presses.iter().find(|a| a.name == mv.press).unwrap_or_else(|| panic!("the export's press {}", mv.press));
-            let played = play(&place, who, action, &mv);
-            let label = format!("{} ({})", mv.name, mv.press);
-            let mut note = |why: String| found.push((format!("{fighter:?}"), label.clone(), why));
-            if played.rows.is_empty() {
-                note("the move never came out".into());
-                continue;
-            }
-            if let Some(why) = played.misread(&mv.name) {
-                note(why);
-            }
-            match compare(&played, &mv.rows, mv.hit) {
-                Ok(Outcome::Same) => same += 1,
-                Ok(Outcome::LandsSooner) if mv.airborne() => sooner += 1,
-                Ok(Outcome::LandsSooner) => note("it ends a frame sooner, on the ground".into()),
-                Err(why) => note(why),
-            }
-        }
-    }
-    for (fighter, label, why) in &found {
-        eprintln!("{fighter} {label}: {why}");
-    }
-    assert!(found.is_empty(), "{} differences beyond the listed one", found.len());
-    eprintln!("{same} moves the same, {sooner} landing a frame sooner");
-    assert_eq!(same + sooner, 108, "every far move of the two is compared");
+/// A move played and compared: how it differs from the export's, if it
+/// does. A misread and a box that differs are both kept.
+pub struct Compared {
+    pub differences: Vec<Difference>,
 }
 
-/// A fix of the lifted engine's that Definitive Overhaul turns on.
-#[derive(Clone, Copy, Debug)]
-enum Fix {
-    PositiveEdgeAttacks,
-    InterruptibleWalkCycle,
-    AnytimeJumpAttacks,
-    BalancedRoster,
-    NoFireballSlowdown,
-}
-
-/// The 1987 game with `fixes` turned on.
-fn faithful_with(fixes: &[Fix]) -> MatchConfig {
-    let mut rules = MatchConfig::faithful();
-    let f = &mut rules.fixes;
-    for fix in fixes {
-        match fix {
-            Fix::PositiveEdgeAttacks => f.positive_edge_attacks = true,
-            Fix::InterruptibleWalkCycle => f.interruptible_walk_cycle = true,
-            Fix::AnytimeJumpAttacks => f.anytime_jump_attacks = true,
-            Fix::BalancedRoster => f.balanced_roster = true,
-            Fix::NoFireballSlowdown => f.disable_fireball_slowdown = true,
-        }
+/// Play `mv` of `fighter` from `place` and compare it with the export's
+/// play of it in `style`.
+pub fn compare(place: &PowerOnMachine, fighter: TournamentFighter, style: &str, mv: &FarMove) -> Compared {
+    let action = presses().into_iter().find(|a| a.name == mv.press).unwrap_or_else(|| panic!("the export's press {}", mv.press));
+    let played = play(place, side(fighter), &action, mv);
+    let name = if mv.press == mv.name { mv.name.clone() } else { format!("{}, pressed {}", mv.name, mv.press) };
+    let this = Named { fighter, style: style.to_owned(), slot: mv.slot, name: Some(name) };
+    if played.rows.is_empty() {
+        let differences = vec![this.differs(Field::NeverCameOut, None, "no move".into(), "the move".into())];
+        return Compared { differences };
     }
-    rules
+    let misread = played.misread(&mv.name).map(|(at, why)| this.differs(Field::Reading, Some(at), why, "the move named, from frame 1".into()));
+    Compared { differences: misread.into_iter().chain(compare_rows(&played, mv, &this)).collect() }
 }
 
-/// Why the 1987 game plays a move otherwise than the export: the fixes
-/// that, turned on in it, make the move the export's.
-fn changed_by(fighter: TournamentFighter, name: &str) -> &'static [Fix] {
-    use Fix::*;
-    let ken = fighter == TournamentFighter::Ken;
-    let forward_jump = |button: char| name.strip_prefix("fj.").is_some_and(|b| b.ends_with(button));
-    match name {
-        // The roster's balance changes Ryu's and Ken's cr.HK, Shoryuken
-        // and j.HK, and Ken's MK and forward jump kicks.
-        "cr.HK" | "SHORYUKEN" | "j.HK" => &[BalancedRoster],
-        "MK" if ken => &[BalancedRoster],
-        _ if ken && forward_jump('K') => &[BalancedRoster],
-        // Out of a forward jump the punch comes as the button is pressed.
-        _ if forward_jump('P') => &[AnytimeJumpAttacks],
-        // The export's press lets go of forward before the 1987 game takes
-        // the button; its walk forward is the fix's, and its fireball is
-        // not slowed. Ken's is the roster's balance's too.
-        "HADOKEN" if ken => &[PositiveEdgeAttacks, InterruptibleWalkCycle, NoFireballSlowdown, BalancedRoster],
-        "HADOKEN" => &[PositiveEdgeAttacks, InterruptibleWalkCycle, NoFireballSlowdown],
-        "TATSUMAKI" => &[PositiveEdgeAttacks, BalancedRoster],
-        _ => &[],
-    }
+/// Every far move of `fighter`'s the export played in `style`, played on
+/// `base` from his far place and compared.
+pub fn compare_far(base: &PowerOnMachine, fighter: TournamentFighter, style: &str) -> Vec<Compared> {
+    let place = far(base, fighter);
+    far_moves(fighter, style).iter().map(|mv| compare(&place, fighter, style, mv)).collect()
 }
-
-#[test]
-fn the_1987_game_plays_ryus_and_kens_moves_as_the_export_but_where_its_fixes_change_them() {
-    let Some(faithful) = versus(MatchConfig::faithful()) else { return };
-    let presses = presses();
-    let mut wrong = Vec::new();
-    let (mut alike, mut changed) = (0, 0);
-    for (who, fighter, file) in FIGHTERS {
-        let place = far(&faithful, who);
-        let mut fixed = std::collections::HashMap::new();
-        for mv in far_moves(file) {
-            let action = presses.iter().find(|a| a.name == mv.press).expect("the export's press");
-            let label = format!("{fighter:?} {} ({})", mv.name, mv.press);
-            // Whether the move played from `place` is the export's, and if
-            // not, why.
-            let agrees = |place: &PowerOnMachine| -> Result<(), String> {
-                let played = play(place, who, action, &mv);
-                if played.rows.is_empty() {
-                    return Err("the move never came out".into());
-                }
-                if let Some(why) = played.misread(&mv.name) {
-                    return Err(why);
-                }
-                match compare(&played, &mv.rows, mv.hit)? {
-                    Outcome::Same => Ok(()),
-                    Outcome::LandsSooner if mv.airborne() => Ok(()),
-                    Outcome::LandsSooner => Err("it ends a frame sooner, on the ground".into()),
-                }
-            };
-            let fixes = changed_by(fighter, &mv.name);
-            if fixes.is_empty() {
-                match agrees(&place) {
-                    Ok(()) => alike += 1,
-                    Err(why) => wrong.push(format!("{label}: differs in the 1987 game, with no fix to say why: {why}")),
-                }
-                continue;
-            }
-            let with = fixed
-                .entry(format!("{fixes:?}"))
-                .or_insert_with(|| far(&versus(faithful_with(fixes)).expect("the ROM set"), who));
-            match (agrees(&place), agrees(with)) {
-                (Err(_), Ok(())) => changed += 1,
-                (Ok(()), _) => wrong.push(format!("{label}: listed as changed by {fixes:?}, but the 1987 game plays it as the export")),
-                (Err(_), Err(why)) => wrong.push(format!("{label}: {fixes:?} do not make it the export's: {why}")),
-            }
-        }
-    }
-    assert!(wrong.is_empty(), "{wrong:#?}");
-    eprintln!("{alike} moves alike in the 1987 game, {changed} changed by the fixes");
-    assert_eq!(alike + changed, 108, "every far move of the two is compared");
-}
-

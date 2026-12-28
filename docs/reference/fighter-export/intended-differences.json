@@ -1,0 +1,52 @@
+{
+  "differences": [
+    {
+      "fighters": ["Ryu", "Ken"],
+      "style": "Arcade1987 / Standard",
+      "field": "lands-sooner-in-the-air",
+      "reason": "A move in the air ends one game frame sooner, on the frame it lands, where the export shows its last frame once more. The lifted engine is the 1987 code, its fights proven frame for frame against the original; the translation, whose play the export records, holds a landing move's last frame a frame longer."
+    },
+    {
+      "fighters": ["Retsu", "Geki", "Joe", "Mike", "Lee", "Gen", "Birdie", "Eagle", "Adon"],
+      "style": "Arcade1987 / Standard",
+      "slots": [4, 5, 6, 7, 8],
+      "field": "frames",
+      "reason": "The export's 1987 style for the CPU's ten is the old port's table of each as a player's fighter, in its data bank. Its slots 4 to 8 are the bank's own moves for a player (its crouch and guards), not the CPU's."
+    },
+    {
+      "fighters": ["Sagat"],
+      "style": "Arcade1987 / Standard",
+      "slots": [4, 5, 6, 7, 8, 9, 10, 11],
+      "field": "frames",
+      "reason": "Sagat's slots 4 to 11 in the old port's bank are his own set for a player, not the CPU's."
+    },
+    {
+      "fighters": ["Geki"],
+      "style": "Arcade1987 / Standard",
+      "slots": [12],
+      "field": "frames",
+      "reason": "Geki's slot 12 goes on past his teleport in the export's walk, where the typed stream ends at the call that picks the place he comes out."
+    },
+    {
+      "fighters": ["Retsu", "Geki", "Joe", "Mike", "Lee", "Gen", "Birdie", "Eagle", "Adon"],
+      "style": "Arcade1987 / Standard",
+      "slots": [9, 10, 11],
+      "field": "end",
+      "reason": "The old port's bank copies a ROM stream up to the CPU's follow-up, which it makes the stream's end: the same frames, ending there."
+    },
+    {
+      "fighters": ["Retsu", "Geki", "Joe", "Mike", "Lee", "Gen", "Birdie", "Eagle", "Adon", "Sagat"],
+      "style": "Arcade1987 / Standard",
+      "any_of": [4, 5, 6, 7, 8, 9, 10, 11, 12],
+      "field": "end",
+      "reason": "Where a slot of the old port's bank holds its own move, not the CPU's (the slots whose frames differ above), its path ends as that move's does."
+    },
+    {
+      "fighters": ["Retsu", "Geki", "Joe", "Mike", "Lee", "Gen", "Birdie", "Eagle", "Adon", "Sagat"],
+      "style": "Arcade1987 / Standard",
+      "slots_from": 13,
+      "field": "no-such-move",
+      "reason": "The CPU's fighters have the 13 moves of the CPU's tables; the old port's bank gives each a player's full table, and its slots from 13 on are the bank's alone."
+    }
+  ]
+}

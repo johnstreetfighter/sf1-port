@@ -1,0 +1,117 @@
+//! Data against data (ADR-0046): a fighter as the lifted engine has him,
+//! checked against the translation's export of him as built (DF8,
+//! `docs/reference/fighter-export/`), in one of the export's styles.
+//!
+//! [`check`] compares two things. One is his moves' frames along each
+//! stream's primary path, as the export's table walk read them: their boxes,
+//! their ticks and how the path ends. The other is his moves as played,
+//! game frame by game frame, read through the read model, where the export
+//! played them. Each difference is named by fighter, style, move, frame and
+//! field, never by address. A difference is either fixed, or written in the
+//! list of intended differences (`intended-differences.json` beside the
+//! export) with its reason. The check fails on any that is not on the list,
+//! and on any listed one it does not find.
+
+mod difference;
+mod export;
+mod intended;
+pub mod played;
+mod table;
+
+pub use difference::{Difference, Field};
+pub use export::Export;
+pub use intended::{Entry, Intended};
+
+use lifted_engine::fighter_data::{Book, FighterData, TournamentFighter};
+use std::path::PathBuf;
+
+/// The export's 1987 style, by its name.
+pub const STYLE: &str = "Arcade1987 / Standard";
+
+/// The shipped host's ROM set, from the repository's root.
+const ROMS: &str = "tools/reference/local/roms/sf";
+
+/// The repository's root.
+pub(crate) fn root() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+/// The program ROM of the set the shipped host loads, loaded and checked as
+/// it loads it, if this machine has the set.
+pub fn rom() -> Option<Vec<u8>> {
+    let path = root().join(ROMS);
+    if !path.is_dir() {
+        eprintln!("skipping: local ROM set not present");
+        return None;
+    }
+    let (game, _) = sf_host::lifted::load(&path).expect("the local ROM set loads");
+    Some(game.assets().maincpu.clone())
+}
+
+/// The twelve as the lifted engine loads them from that ROM.
+pub fn book() -> Option<Book> {
+    rom().map(|rom| Book::from_rom(&rom))
+}
+
+/// A difference found, and the reason of the intended one that covers it,
+/// if one does.
+#[derive(Debug)]
+pub struct Found {
+    pub difference: Difference,
+    pub reason: Option<String>,
+}
+
+/// What a check compared, and what it found.
+#[derive(Debug, Default)]
+pub struct Report {
+    /// The moves whose frames it compared along their paths.
+    pub table: usize,
+    /// The moves it played and compared, if it played any.
+    pub played: usize,
+    /// Every difference.
+    pub found: Vec<Found>,
+    /// The listed differences it did not find.
+    pub unmet: Vec<String>,
+}
+
+impl Report {
+    /// The differences no intended one covers.
+    pub fn unlisted(&self) -> Vec<&Difference> {
+        self.found.iter().filter(|f| f.reason.is_none()).map(|f| &f.difference).collect()
+    }
+
+    /// Why the check fails, if it does: the first difference no intended
+    /// one covers, a listed one not found, or nothing compared.
+    pub fn failure(&self) -> Option<String> {
+        if self.table == 0 {
+            return Some("no move of the export's table was compared".into());
+        }
+        self.unlisted().first().map(|d| d.to_string()).or_else(|| self.unmet.first().cloned())
+    }
+}
+
+/// Check `data`, the lifted engine's `fighter`, against the export's
+/// `style` of him (by its name, as [`STYLE`]): his frames along each move's
+/// path, and, where `played` gives his moves as the lifted engine played
+/// them, those.
+pub fn check(fighter: TournamentFighter, style: &str, data: &FighterData, played: Option<&[played::Compared]>) -> Report {
+    let export = Export::of(fighter);
+    let intended = Intended::load();
+    let (table, mut all) = table::compare(fighter, style, data, &export);
+    let mut compared = Field::TABLE.to_vec();
+    let mut report = Report { table, ..Report::default() };
+    if let Some(played) = played {
+        report.played = played.len();
+        all.extend(played.iter().flat_map(|p| p.differences.iter().cloned()));
+        compared.extend(Field::PLAYED);
+    }
+    report.unmet = intended.unmet(fighter, style, &compared, &all);
+    report.found = all
+        .into_iter()
+        .map(|difference| {
+            let reason = intended.covering(&difference).map(str::to_owned);
+            Found { difference, reason }
+        })
+        .collect();
+    report
+}
