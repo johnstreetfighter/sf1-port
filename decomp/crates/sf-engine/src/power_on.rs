@@ -4,6 +4,7 @@
 //! capture code; `sf-scenario` drives it against recordings.
 
 use crate::fighter::Program;
+use crate::fighter::PlayerId;
 use crate::machine::MachineState;
 
 /// Last frame of the power-on boot set-up interval:
@@ -454,20 +455,27 @@ impl PowerOnMachine {
         config: crate::config::MatchConfig,
         start: &crate::direct::DirectStart,
     ) -> Option<Self> {
-        Self::start(program_rom, io, config, start, None)
+        Self::start(program_rom, io, config, start, [None, None])
     }
 
-    /// The same, with P1 playing `fighter`, a fighter from outside the ROM
-    /// (ADR-0041): the book is given him, and P1 runs his moves from the
-    /// moment the game begins. The rest of the fight is the ROM's.
+    /// The same, with the people's sides seated as `seats` says, P1's and
+    /// then P2's; `None` keeps a side's 1987 fighter. Either side can play
+    /// any of the twelve, the same one on both sides included, or a fighter
+    /// given from outside the ROM, which a copy of the book is given
+    /// (ADR-0041). Each runs his moves from the moment the game begins. One
+    /// player has no P2 to seat: the CPU plays the route's opponents.
     pub fn start_fight_with(
         program_rom: Vec<u8>,
         io: crate::tasks::Io,
         config: crate::config::MatchConfig,
         start: &crate::direct::DirectStart,
-        fighter: crate::fighter_data::FighterData,
+        seats: [Option<crate::direct::Seat>; 2],
     ) -> Option<Self> {
-        Self::start(program_rom, io, config, start, Some(fighter))
+        assert!(
+            start.players == crate::direct::Players::Versus || seats[1].is_none(),
+            "one player has no P2 to seat"
+        );
+        Self::start(program_rom, io, config, start, seats)
     }
 
     fn start(
@@ -475,7 +483,7 @@ impl PowerOnMachine {
         io: crate::tasks::Io,
         config: crate::config::MatchConfig,
         start: &crate::direct::DirectStart,
-        fighter: Option<crate::fighter_data::FighterData>,
+        seats: [Option<crate::direct::Seat>; 2],
     ) -> Option<Self> {
         use crate::direct::{ready, FIGHT_BY, READY_BY};
         let mut machine = Self::with_io(program_rom, io).with_match_config(config);
@@ -498,11 +506,7 @@ impl PowerOnMachine {
             unreachable!("the select's leave sleeps");
         };
         machine.scheduler.sleep_task(&mut bus, 1, crate::tasks::Task::Flow(flow), frames);
-        if let Some(fighter) = fighter {
-            let mut book = (*machine.program.book).clone();
-            machine.program.game.players.p1.moves = book.give(fighter);
-            machine.program.book = std::sync::Arc::new(book);
-        }
+        machine.seat(seats);
         if let Some(random) = start.random {
             random.put(&mut machine.program.game, &mut machine.scheduler.tasks);
         }
@@ -513,6 +517,27 @@ impl PowerOnMachine {
             machine.step();
         }
         Some(machine)
+    }
+
+    /// Seat the people's sides: each a table of the ROM's, or a fighter the
+    /// book is given.
+    fn seat(&mut self, seats: [Option<crate::direct::Seat>; 2]) {
+        use crate::direct::Seat;
+        use crate::fighter_data::MoveTable;
+        let mut book = None;
+        for (id, seat) in [PlayerId::P1, PlayerId::P2].into_iter().zip(seats) {
+            let moves = match seat {
+                None => continue,
+                Some(Seat::Fighter(fighter)) => MoveTable::Rom(fighter.moves()),
+                Some(Seat::Given(data)) => book
+                    .get_or_insert_with(|| (*self.program.book).clone())
+                    .give(*data),
+            };
+            self.program.game.players[id].moves = moves;
+        }
+        if let Some(book) = book {
+            self.program.book = std::sync::Arc::new(book);
+        }
     }
 
     /// The program ROM with these bytes cleared, the typed fighters as they

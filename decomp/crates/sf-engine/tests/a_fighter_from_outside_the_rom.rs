@@ -10,7 +10,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use lifted_engine::config::MatchConfig;
-use lifted_engine::direct::{Country, DirectStart, Players};
+use lifted_engine::direct::{Country, DirectStart, Players, Seat};
 use lifted_engine::fighter::PlayerId;
 use lifted_engine::fighter_data::{
     AttackRoutine, Body, Damage, Entry, FighterData, Frame, Header, Move, Place, Reaction, Sprite,
@@ -334,7 +334,7 @@ fn a_fighter_from_outside_the_rom_plays_a_fight() {
         country: Country::Japan,
         random: None,
     };
-    let machine = PowerOnMachine::start_fight_with(rom, Io::idle(), MatchConfig::faithful(), &start, tester())
+    let machine = PowerOnMachine::start_fight_with(rom, Io::idle(), MatchConfig::faithful(), &start, [Some(Seat::Given(Box::new(tester()))), None])
         .expect("the fight begins");
     let mut fight = Fight { machine, frames: 0 };
     let read = fight.read();
@@ -401,7 +401,7 @@ fn a_fighter_without_his_damage_is_noted() {
         damage: Vec::new(),
         ..tester()
     };
-    let mut m = PowerOnMachine::start_fight_with(rom, Io::idle(), MatchConfig::faithful(), &start, fighter)
+    let mut m = PowerOnMachine::start_fight_with(rom, Io::idle(), MatchConfig::faithful(), &start, [Some(Seat::Given(Box::new(fighter))), None])
         .expect("the fight begins");
     for frame in 0..WITHIN {
         let read = m.read();
@@ -414,4 +414,38 @@ fn a_fighter_without_his_damage_is_noted() {
         }
     }
     panic!("his punch landed without his damage being noted");
+}
+
+/// He plays P2's side as well (SM10): Ryu walks in and punches him until
+/// he is knocked out, which ends the round, with nothing noted.
+#[test]
+fn a_fighter_from_outside_the_rom_plays_p2() {
+    let Some(rom) = rom() else { return };
+    let start = DirectStart {
+        players: Players::Versus,
+        country: Country::Japan,
+        random: None,
+    };
+    let seats = [None, Some(Seat::Given(Box::new(tester())))];
+    let mut m = PowerOnMachine::start_fight_with(rom, Io::idle(), MatchConfig::faithful(), &start, seats)
+        .expect("the fight begins");
+    let read = m.read();
+    assert_eq!(read.player(PlayerId::P1).unwrap().fighter, Some(TournamentFighter::Ryu));
+    assert_eq!(read.player(PlayerId::P2).unwrap().fighter, None);
+    for frame in 0..4 * WITHIN {
+        let read = m.read();
+        if read.round_winner.is_some() {
+            break;
+        }
+        let ahead = read.player(PlayerId::P2).unwrap().x - read.player(PlayerId::P1).unwrap().x;
+        // Toward him, wherever he is.
+        let walk = ahead.abs() > CLOSE;
+        m.set_p1_direction(walk && ahead > 0, walk && ahead < 0, false, false);
+        m.set_p1_buttons([!walk && tap(frame), false, false, false, false, false]);
+        m.step();
+        assert_eq!(m.unrecovered(), Vec::<u32>::new(), "frame {frame}");
+    }
+    let read = m.read();
+    assert_eq!(read.round_winner, Some(PlayerId::P1));
+    assert!(read.player(PlayerId::P2).unwrap().knocked_out);
 }

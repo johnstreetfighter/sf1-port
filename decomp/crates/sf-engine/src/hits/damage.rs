@@ -2,7 +2,7 @@
 //! is hit goes into, all by the hit's damage entry.
 
 use crate::display::{decimal, hud};
-use crate::fighter_data::{At, MoveTable, TournamentFighter};
+use crate::fighter_data::{At, TournamentFighter};
 use crate::fighter::Bus;
 use crate::fighters::player::{Player, PlayerId};
 use crate::fighters::state::{FighterSlot, LastHit};
@@ -167,21 +167,13 @@ impl Bus<'_> {
     }
 
     /// The stream, the action and the sound of the player's move `number`
-    /// that a hit starts, from the typed data of the fighter whose records
-    /// the player reads: a person's Ryu's or Ken's by the side, the CPU's
-    /// the fighter it plays, and a fighter's given from outside the ROM his
-    /// own. Where that fighter has none, the ROM's records. The CPU's wait
-    /// ends either way ([`Self::records`]).
+    /// that a hit starts, from the typed data of the fighter the player
+    /// plays, on either side. Where that fighter has none, the ROM's
+    /// records, which the original keys by side ([`Self::records`]): a
+    /// person's Ryu's or Ken's, the CPU's the fighter it plays. The CPU's
+    /// wait ends either way.
     fn reaction(&mut self, player: PlayerId, falls: bool, number: u8) -> (At, u8, u8) {
-        let moves = self.player(player).moves;
-        let loaded = if let MoveTable::Given(_) = moves {
-            self.loaded_moves(moves)
-        } else if player.is_person() {
-            let fighter = if self.kens_side(player) { TournamentFighter::Ken } else { TournamentFighter::Ryu };
-            self.loaded_fighter(fighter)
-        } else {
-            self.loaded_moves(self.player(player).moves)
-        };
+        let loaded = self.loaded_moves(self.player(player).moves);
         let records = self.records(player, falls);
         if let Some(loaded) = loaded {
             let reactions = if falls { &loaded.data.knock_outs } else { &loaded.data.reactions };

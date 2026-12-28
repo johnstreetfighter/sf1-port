@@ -170,4 +170,33 @@ impl Bus<'_> {
         *self.player_mut(id).strength_mut(button) = 0;
         Some(mv)
     }
+
+    /// Start the move `mv` a person's stick or button picks, if the
+    /// player's fighter has it ([`Self::has_move`]); otherwise nothing
+    /// starts, and he goes on as he was.
+    pub(crate) fn start_own(&mut self, me: FighterSlot, id: PlayerId, mv: Move) {
+        if self.has_move(id, mv) {
+            self.start_move(me, id, mv);
+        }
+    }
+
+    /// The attack a person's button picks, as [`Self::pick_by_strength`]
+    /// does, if the player's fighter has it. The CPU's fighters have none of
+    /// the attacks a person's buttons pick: for one of them the press is
+    /// spent and starts nothing, and his strength is as it was.
+    pub(crate) fn pick_attack(
+        &mut self,
+        id: PlayerId,
+        button: Button,
+        table: u32,
+        me: FighterSlot,
+    ) -> Option<Move> {
+        let strength = self.fighter(me).strength;
+        let mv = self.pick_by_strength(id, button, table, me)?;
+        if self.has_move(id, mv) {
+            return Some(mv);
+        }
+        self.fighter_mut(me).strength = strength;
+        None
+    }
 }

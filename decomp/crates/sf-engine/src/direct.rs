@@ -25,6 +25,15 @@ use crate::scheduler::state::SlotRecord;
 use crate::state::GameState;
 use crate::tasks::Task;
 
+/// Who sits on a side of a directly started game: one of the twelve of
+/// 1987, whose moves the ROM has, or a fighter given from outside the ROM
+/// (ADR-0041).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Seat {
+    Fighter(TournamentFighter),
+    Given(Box<crate::fighter_data::FighterData>),
+}
+
 /// Who plays a directly started game.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Players {

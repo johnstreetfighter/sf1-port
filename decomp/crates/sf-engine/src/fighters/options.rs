@@ -11,7 +11,7 @@ use super::layout::*;
 use super::Resume;
 use crate::config::{AirCorrection, KeptButton};
 use crate::fighter::Bus;
-use crate::fighter_data::At;
+use crate::fighter_data::{At, MoveTable};
 use crate::routines::Handler;
 use crate::fighters::player::{Button, PlayerId};
 use crate::fighters::state::FighterSlot;
@@ -438,7 +438,7 @@ impl Bus<'_> {
         }
         let from = self.fighter(me).centre_y() as i16;
         let early = self.fighter(me).y_step < 0 && from > STILL_LOW;
-        let attack = if self.kens_side(id) {
+        let attack = if table == MoveTable::Rom(KEN_MOVES) {
             self.jump_top(me, TournamentFighter::Ken)
         } else {
             self.jump_top(me, TournamentFighter::Ryu)

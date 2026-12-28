@@ -1,5 +1,8 @@
 # Project handoff
 
+- **SM10 (#464), 2026-12-27, on the desktop: any side plays any fighter.** A fight started directly seats either people's side with any of the twelve, the same one on both included, or a given fighter (`direct::Seat`, `start_fight_with`). Reactions follow the fighter, not the side; a CPU fighter on a person's side has his 13 moves, and a button for an attack he lacks starts nothing. ADR-0041 gains a section.
+  - **Not done:** the CPU's ten's attacks for a person (phase 3, story 33); mirror palettes and side-drawn names (story 36); in a Ryu or Ken mirror, two Tatsumakis at once share the original's one count (SM11).
+
 - **SM9 (#463), 2026-12-27, on the desktop: a fighter from outside the ROM plays a fight.** A test fighter written as typed data plays P1's side of a versus fight started directly against Ken (`PowerOnMachine::start_fight_with`, `Book::give`): he walks, lands a hit, takes one and is knocked out, read through the read model, with nothing noted. The state's stream entries and the players' moves are typed keys (`At`, `MoveTable`): ROM addresses for the twelve, so the projection and the recordings are unchanged, and places for a given fighter. A typed frame names its damage. ADR-0041 gains a section.
   - **Not done:** only P1 in versus takes a given fighter (SM10); a given fighter has no jumps or projectiles; snapshots and the typed state's hash are SM13's.
 

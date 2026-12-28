@@ -262,7 +262,7 @@ A fight begun on the lifted engine from who plays, the country, the settings and
 _Avoid_: warp, skip to fight, cabinet driver (that one presses the coins and Start)
 
 **Typed fighter**:
-A fighter as names and numbers, in the lifted engine's `fighter_data`: its moves' headers, the streams they run, the attacks at its jumps' tops, its attacks' damage, and the reactions a hit starts in it, with no address of the original's. The ROM is one loader of it; the fight reads a fighter that has one from it alone (ADR-0041). Ryu and Ken have one from SM7, the CPU's ten from SM8. From SM9 a fighter from outside the ROM can be given one and play: where the fight's state names his stream entries or his moves, it keeps his places, and for the twelve the ROM's addresses.
+A fighter as names and numbers, in the lifted engine's `fighter_data`: its moves' headers, the streams they run, the attacks at its jumps' tops, its attacks' damage, and the reactions a hit starts in it, with no address of the original's. The ROM is one loader of it; the fight reads a fighter that has one from it alone (ADR-0041). Ryu and Ken have one from SM7, the CPU's ten from SM8. From SM9 a fighter from outside the ROM can be given one and play: where the fight's state names his stream entries or his moves, it keeps his places, and for the twelve the ROM's addresses. From SM10 either people's side can play any of them: a direct start's seat (`direct::Seat`) names a side's fighter, one of the twelve or one given from outside the ROM.
 _Avoid_: move table (for the typed data), fighter record
 
 **Frame name**:

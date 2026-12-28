@@ -229,7 +229,7 @@ impl Bus<'_> {
         if mv == Move::STANCE {
             self.make_pending_turn(me);
         } else {
-            self.start_move(me, id, Move::STANCE);
+            self.start_own(me, id, Move::STANCE);
         }
     }
 
@@ -243,7 +243,7 @@ impl Bus<'_> {
         if self.fighter(me).mv == Move::CROUCH {
             self.make_pending_turn(me);
         } else {
-            self.start_move(me, id, Move::CROUCH);
+            self.start_own(me, id, Move::CROUCH);
         }
     }
 
@@ -251,7 +251,7 @@ impl Bus<'_> {
     /// stick straight down or let go. It ends the Hadoken's command.
     fn attack_in_place(&mut self, id: PlayerId, me: FighterSlot, tables: [u32; 2]) -> bool {
         for (button, table) in Button::BOTH.into_iter().zip(tables) {
-            let Some(mv) = self.pick_by_strength(id, button, table, me) else {
+            let Some(mv) = self.pick_attack(id, button, table, me) else {
                 continue;
             };
             let special = self.lenient_special(id, me, button);
@@ -261,7 +261,7 @@ impl Bus<'_> {
             } else {
                 self.clear_command(id, &HADOKEN_COMMAND);
             }
-            self.start_move(me, id, special.unwrap_or(mv));
+            self.start_own(me, id, special.unwrap_or(mv));
             return true;
         }
         false
@@ -278,7 +278,7 @@ impl Bus<'_> {
     fn walk(&mut self, id: PlayerId, me: FighterSlot, other: FighterSlot, toward: u8) {
         let tables = [STANDING_PUNCHES, STANDING_KICKS];
         for (button, table) in Button::BOTH.into_iter().zip(tables) {
-            if let Some(mv) = self.pick_by_strength(id, button, table, me) {
+            if let Some(mv) = self.pick_attack(id, button, table, me) {
                 let special = self
                     .lenient_special(id, me, button)
                     .or_else(|| self.walking_special(id, me, button, toward));
@@ -338,7 +338,7 @@ impl Bus<'_> {
     /// ROM: maincpu 0x40894..0x40940 (pass 2); maincpu 0x4098e..0x40a38 (pass 2)
     fn crouch_toward(&mut self, id: PlayerId, me: FighterSlot, other: FighterSlot, toward: u8) {
         let forward = self.is_forward(me, toward);
-        if let Some(mv) = self.pick_by_strength(id, Button::Kick, LOW_KICKS, me) {
+        if let Some(mv) = self.pick_attack(id, Button::Kick, LOW_KICKS, me) {
             self.start_low_attack(id, me, Button::Kick, mv);
             return;
         }
@@ -347,7 +347,7 @@ impl Bus<'_> {
         } else {
             LOW_PUNCHES_BACK
         };
-        if let Some(mut mv) = self.pick_by_strength(id, Button::Punch, punches, me) {
+        if let Some(mut mv) = self.pick_attack(id, Button::Punch, punches, me) {
             if forward && self.command_done(id, &SHORYUKEN_COMMAND) {
                 mv = Move::SHORYUKEN;
                 self.end_shoryuken_command(id);
@@ -394,7 +394,7 @@ impl Bus<'_> {
         } else {
             Move::JUMP_BACK
         };
-        self.start_move(me, id, mv);
+        self.start_own(me, id, mv);
     }
 
     // ---- the moves they begin ------------------------------------------------
@@ -412,7 +412,7 @@ impl Bus<'_> {
         for button in Button::BOTH {
             *self.player_mut(id).strength_mut(button) = 0;
         }
-        self.start_move(me, id, mv);
+        self.start_own(me, id, mv);
     }
 
     /// ROM: maincpu 0x40940..0x40976 (pass 2); maincpu 0x40a38..0x40a6e (pass 2)
@@ -424,19 +424,19 @@ impl Bus<'_> {
             self.clear_command(id, &HADOKEN_COMMAND);
         }
         *self.player_mut(id).strength_mut(button.other()) = 0;
-        self.start_move(me, id, special.unwrap_or(mv));
+        self.start_own(me, id, special.unwrap_or(mv));
     }
 
     /// A walk goes on until it ends, then begins again.
     fn walk_on(&mut self, id: PlayerId, me: FighterSlot, mv: Move) {
         if !self.fighter(me).is_busy() || self.fighter(me).mv != mv {
-            self.start_move(me, id, mv);
+            self.start_own(me, id, mv);
         }
     }
 
     fn start_unless_current(&mut self, id: PlayerId, me: FighterSlot, mv: Move) {
         if self.fighter(me).mv != mv {
-            self.start_move(me, id, mv);
+            self.start_own(me, id, mv);
         }
     }
 

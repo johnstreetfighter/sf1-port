@@ -78,6 +78,16 @@ impl<'a> Bus<'a> {
         self.loaded_moves(self.player(id).moves)
     }
 
+    /// Whether the player's fighter has the move `mv` to start: not past
+    /// his moves, and not one whose stream nothing in 1987 starts (Joe's
+    /// crouch). Any move of a ROM table without typed data, as the original
+    /// reads past none.
+    pub(crate) fn has_move(&self, id: PlayerId, mv: Move) -> bool {
+        self.loaded_moves(self.player(id).moves).is_none_or(|loaded| {
+            usize::from(mv.0) < loaded.data.moves.len() && !loaded.unstarted(mv)
+        })
+    }
+
     /// A fighter's typed data.
     pub(crate) fn loaded_fighter(&self, fighter: TournamentFighter) -> Option<&'a Loaded> {
         self.book.loaded(fighter)

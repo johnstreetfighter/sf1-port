@@ -240,9 +240,9 @@ impl Bus<'_> {
 
     // ---- the player input handler (0x402f8) ---------------------------------
 
-    /// Whether the human side `id` takes Ken's per-player tables (hit,
-    /// knock-out, jump attack) rather than Ryu's. The 1987 game keys them
-    /// by side, Ken's on P2.
+    /// Whether the human side `id` takes Ken's records of reactions and
+    /// knock-outs rather than Ryu's, where the fighter it plays has no
+    /// typed data. The 1987 game keys them by side, Ken's on P2.
     pub(crate) fn kens_side(&self, id: PlayerId) -> bool {
         id == PlayerId::P2
     }

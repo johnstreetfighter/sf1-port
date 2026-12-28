@@ -236,6 +236,11 @@ impl Bus<'_> {
                 self.turn_to(me, other);
             }
             LowPunch => return self.hold_low_punch(me),
+            // What follows is the CPU's to choose. On a person's side, one
+            // of its fighters goes on to the move's end.
+            CpuFollowUp if self.player_of(me).is_person() => {
+                return Resume::ControlAt(entry.after(CALL_SIZE));
+            }
             CpuFollowUp => return self.cpu_follow_up(me, other, entry),
             Teleport => return self.teleport(entry),
         }
