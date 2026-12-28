@@ -2,7 +2,7 @@
 //! is hit goes into, all by the hit's damage entry.
 
 use crate::display::{decimal, hud};
-use crate::fighter_data::{At, TournamentFighter};
+use crate::fighter_data::{At, Damage, TournamentFighter};
 use crate::fighter::Bus;
 use crate::fighters::player::{Player, PlayerId};
 use crate::fighters::state::{FighterSlot, LastHit};
@@ -39,7 +39,7 @@ const TEXT: u32 = 0x80_0000;
 
 /// The moves a hit starts, from these numbers on, and their records: the
 /// stream's low word, the action, the sound.
-const FIRST_REACTION: Move = Move(0x30);
+pub(super) const FIRST_REACTION: Move = Move(0x30);
 const FIRST_KNOCK_OUT: Move = Move(0x40);
 const RECORD_SIZE: i32 = 4;
 const RECORD_ACTION: u32 = 2;
@@ -76,6 +76,11 @@ impl Bus<'_> {
 
     pub(super) fn score_hit(&mut self, me: FighterSlot, entry: u32) {
         let points = self.damage_entry(me, entry).points;
+        self.score_points(me, points);
+    }
+
+    /// Score the points at `points` in the table, and draw the score.
+    pub(super) fn score_points(&mut self, me: FighterSlot, points: u8) {
         self.add_score(me, points);
         hud::draw_player_score(self, self.player_of(me));
     }
@@ -137,6 +142,13 @@ impl Bus<'_> {
     ///
     /// ROM: maincpu 0x4451a..0x44860 (pass 2)
     pub(super) fn react(&mut self, me: FighterSlot, other: FighterSlot, entry: u32) {
+        let damage = self.damage_entry(me, entry);
+        self.react_with(me, other, damage);
+    }
+
+    /// The same with the damage entry itself, as a fighter's own
+    /// projectile has it (ADR-0049).
+    pub(super) fn react_with(&mut self, me: FighterSlot, other: FighterSlot, damage: Damage) {
         self.turn_to(other, me);
         let hit = self.fighter(other);
         self.game.fighters.last_hit = LastHit {
@@ -147,7 +159,6 @@ impl Bus<'_> {
         let player = self.player_of(other);
         self.end_air_corrections(player);
         let falls = !self.has_health(player);
-        let damage = self.damage_entry(me, entry);
         let numbers = if falls { damage.knock_outs } else { damage.reactions };
         let number = numbers[self.posture(other)];
         let (stream, action, sound) = self.reaction(player, falls, number);

@@ -9,7 +9,7 @@ use lifted_engine::fighter_data::{
     Animation, AttackRoutine, Body, Damage, EffectEntry, EffectFrame, EffectName, EffectPlace,
     EffectRoutine, Entry, FighterData, Frame, Header, Move, Picks, Place, Reaction, Sprite, Stream,
     StreamName, StreamRoutine, EffectTemplate, Button, Buttons, Command, Controls, Direction,
-    Fires, StrengthTable, Strengths,
+    Fires, StrengthTable, Strengths, OwnCall, OnTarget, OnAttack, OnProjectile,
 };
 
 /// His poses are drawn from tiles the graphics ROMs have; which tiles a
@@ -352,11 +352,125 @@ pub fn thrower() -> FighterData {
         on_projectile: None,
     };
     data.templates = BTreeMap::from([
-        (EffectName::Hadoken, template(HITS_TARGET, 0, Some(EffectRoutine::HadokenHits))),
+        (EffectName::Hadoken, template(HITS_TARGET, 0, Some(OnTarget::Rom(EffectRoutine::HadokenHits)))),
         (EffectName::Explosion, template(0, 1, None)),
     ]);
     // Where it lands, his punch's damage, whichever entry the behaviour
     // picks: unguarded, guarded, and by country.
+    data.effects = BTreeMap::from([(EffectRoutine::HadokenHits, Picks { damage: vec![PUNCH; 12], streams: vec![] })]);
+    data
+}
+
+/// What his own blast does (ADR-0049): its damage, out of 48, and its chip,
+/// and the boxes of the blast and of its break-up.
+pub const BLAST_DAMAGE: u8 = 14;
+pub const BLAST_CHIP: u8 = 4;
+pub const BLAST_HALF: u8 = 12;
+pub const BREAK_UP_HALF: u8 = 3;
+pub const BREAK_UP_TILE: u16 = 4612;
+/// A template's bits: it meets an attack box, and another projectile.
+pub const MEETS_ATTACKS: u8 = 0x40;
+pub const MEETS_PROJECTILES: u8 = 0x20;
+
+/// His streams' calls of his own: each move from his 14th calls `call` on
+/// its first frame, then stands for 100 frames, still in his attack, as a thrower is while
+/// his projectile flies across the screen.
+pub fn calling(call: OwnCall) -> FighterData {
+    let mut data = tester();
+    let stream = data.streams.len() as u16;
+    data.streams.push(Stream {
+        name: StreamName::GoesOn(0),
+        entries: vec![
+            Entry::Frame(frame(PUNCH_TILE, 4, [0, 0], PUNCHING)),
+            Entry::Own(call),
+            Entry::Frame(frame(STANDING_TILE, 100, [0, 0], STANDING)),
+            Entry::End,
+        ],
+    });
+    for header in &mut data.moves[13..] {
+        header.stream = Some(Place { stream, entry: 0 });
+    }
+    data
+}
+
+/// An effect of his own (ADR-0049), flying `half` each way at the
+/// fireball's step, with the bits `collides` and what it does then.
+pub fn own_template(half: u8, collides: u8, animation: u16, on_target: Option<OnTarget>, on_attack: Option<OnAttack>, on_projectile: Option<OnProjectile>) -> EffectTemplate {
+    EffectTemplate {
+        sprite: Sprite { code: 0, attribute: UPRIGHT, y: 0, x: 0 },
+        frames: 0,
+        y_step: 0,
+        x_step: 0,
+        half_height: half,
+        half_width: half,
+        collides,
+        sound: 0,
+        animation: EffectPlace { animation, entry: 0 },
+        on_target,
+        on_attack,
+        on_projectile,
+    }
+}
+
+/// An animation, his `at`th, that flies `half` each way, forever.
+fn flight(half: u8, at: u16) -> Animation {
+    let shown = |code| {
+        EffectEntry::Frame(EffectFrame { frames: 2, attribute: 0, y_step: 0, x_step: FIREBALL_STEP, half_height: half, half_width: half, code })
+    };
+    Animation { entries: vec![shown(FIREBALL_TILES[0]), shown(FIREBALL_TILES[1]), EffectEntry::GoTo(EffectPlace { animation: at, entry: 0 })] }
+}
+
+/// The test fighter with a blast of his own on every button: it lands his
+/// own damage (his second and third entries), and against Ken, an attack
+/// box or another projectile breaks up where it is, into his own
+/// stationary frames.
+pub fn blaster() -> FighterData {
+    let mut data = calling(OwnCall::Spawn { effect: EffectName::Own(0), sound: 0 });
+    let (hit, chip) = (data.damage.len() as u16, data.damage.len() as u16 + 1);
+    let entry = |damage| Damage { damage, ..data.damage[0] };
+    data.damage.extend([entry(BLAST_DAMAGE), entry(BLAST_CHIP)]);
+    let breaks = EffectName::Own(1);
+    data.animations = vec![
+        flight(BLAST_HALF, 0),
+        Animation {
+            entries: vec![
+                EffectEntry::Frame(EffectFrame { frames: 8, attribute: 0, y_step: 0, x_step: 0, half_height: BREAK_UP_HALF, half_width: BREAK_UP_HALF, code: BREAK_UP_TILE }),
+                EffectEntry::End,
+            ],
+        },
+    ];
+    data.templates = BTreeMap::from([
+        (
+            EffectName::Own(0),
+            own_template(
+                BLAST_HALF,
+                HITS_TARGET | MEETS_ATTACKS | MEETS_PROJECTILES,
+                0,
+                Some(OnTarget::Lands { hit, chip, becomes: breaks, ends_hold: false }),
+                Some(OnAttack::BreaksUp(breaks)),
+                Some(OnProjectile::BreaksUp(breaks)),
+            ),
+        ),
+        (breaks, own_template(BREAK_UP_HALF, 0, 1, None, None, None)),
+    ]);
+    data
+}
+
+/// The boxes of his three projectiles, light to heavy.
+pub const BY_STRENGTH_HALVES: [u8; 3] = [4, 6, 10];
+
+/// The test fighter whose button's strength picks one of three projectiles
+/// of his own, each its own size, which hit as his fireball does.
+pub fn by_strength() -> FighterData {
+    let effects = [0, 1, 2].map(EffectName::Own);
+    let mut data = calling(OwnCall::SpawnByStrength { effects, sound: 0 });
+    data.animations = (0..3u16).map(|k| flight(BY_STRENGTH_HALVES[usize::from(k)], k)).collect();
+    data.templates = (0..3u16)
+        .map(|k| {
+            let rom = Some(OnTarget::Rom(EffectRoutine::HadokenHits));
+            (effects[usize::from(k)], own_template(BY_STRENGTH_HALVES[usize::from(k)], HITS_TARGET, k, rom, None, None))
+        })
+        .collect();
     data.effects = BTreeMap::from([(EffectRoutine::HadokenHits, Picks { damage: vec![PUNCH; 12], streams: vec![] })]);
     data
 }

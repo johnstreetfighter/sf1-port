@@ -3,7 +3,7 @@
 
 use super::effects::MEETS_PROJECTILES;
 use crate::canonical::{canonical_enum, canonical_struct};
-use crate::fighter_data::{EffectAt, EffectTemplate};
+use crate::fighter_data::{EffectAt, EffectName, EffectTemplate, OnAttack, OnProjectile, OnTarget};
 use crate::routines::{EffectRoutine, Handler, MeetingRoutine};
 #[cfg(any(test, feature = "projection"))]
 use crate::fighter::OBJ_BASE;
@@ -84,6 +84,9 @@ pub(crate) struct Effect {
     pub(crate) on_target: Handler<EffectRoutine>,
     pub(crate) on_attack: Handler<EffectRoutine>,
     pub(crate) on_projectile: Handler<MeetingRoutine>,
+    /// What a fighter's own effect does where it is no routine of the
+    /// game's (ADR-0049), or scores when its routine lands.
+    pub(crate) own: OwnHandling,
     /// The player it belongs to, and the one it is aimed at. An effect that
     /// hits nothing leaves the ones its slot had; none before the first
     /// that does.
@@ -94,11 +97,60 @@ pub(crate) struct Effect {
     pub(crate) loop_start: EffectAt,
 }
 
-canonical_struct!(Effect, "Effect.v2", {
+canonical_struct!(Effect, "Effect.v3", {
     sprite, state, frames, y_step, x_step, half_height, half_width, collides,
-    sound, stream, on_target, on_attack, on_projectile, owner, target, loops,
+    sound, stream, on_target, on_attack, on_projectile, own, owner, target, loops,
     loop_start,
 });
+
+/// What a fighter's own effect does in a routine's place, on the target,
+/// an attack box and a projectile (ADR-0049); none for the game's own.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct OwnHandling {
+    /// Where it lands its own damage, and what it becomes.
+    pub(crate) lands: Option<Lands>,
+    /// The points its routine's hit scores: a damage entry's, by its place.
+    pub(crate) scores: Option<u16>,
+    /// What it breaks up into against an attack box, and a projectile.
+    pub(crate) attack_breaks: Option<EffectName>,
+    pub(crate) projectile_breaks: Option<EffectName>,
+}
+
+/// A projectile's own hit: its damage entries' places, what it becomes,
+/// and whether it cuts its thrower's hold short.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Lands {
+    pub(crate) hit: u16,
+    pub(crate) chip: u16,
+    pub(crate) becomes: EffectName,
+    pub(crate) ends_hold: bool,
+}
+
+canonical_struct!(OwnHandling, "OwnHandling.v1", { lands, scores, attack_breaks, projectile_breaks });
+canonical_struct!(Lands, "Lands.v1", { hit, chip, becomes, ends_hold });
+
+impl OwnHandling {
+    fn of(template: &EffectTemplate) -> OwnHandling {
+        OwnHandling {
+            lands: match template.on_target {
+                Some(OnTarget::Lands { hit, chip, becomes, ends_hold }) => Some(Lands { hit, chip, becomes, ends_hold }),
+                _ => None,
+            },
+            scores: match template.on_target {
+                Some(OnTarget::Scores { score, .. }) => Some(score),
+                _ => None,
+            },
+            attack_breaks: match template.on_attack {
+                Some(OnAttack::BreaksUp(name)) => Some(name),
+                _ => None,
+            },
+            projectile_breaks: match template.on_projectile {
+                Some(OnProjectile::BreaksUp(name)) => Some(name),
+                _ => None,
+            },
+        }
+    }
+}
 
 impl Effect {
     /// The effect in the original's bytes.
@@ -118,6 +170,7 @@ impl Effect {
             on_target: Handler::of(long(0x14)),
             on_attack: Handler::of(long(0x18)),
             on_projectile: Handler::of(long(0x1c)),
+            own: OwnHandling::default(),
             owner: PlayerId::of_structure(long(0x20)),
             target: PlayerId::of_structure(long(0x24)),
             loops: bytes[0x28],
@@ -149,9 +202,10 @@ impl Effect {
             collides: template.collides,
             sound: template.sound,
             stream,
-            on_target: named(template.on_target, fillers[0]),
-            on_attack: named(template.on_attack, fillers[1]),
-            on_projectile: template.on_projectile.map_or(Handler::of(fillers[2]), Handler::Named),
+            on_target: named(template.on_target.and_then(OnTarget::routine), fillers[0]),
+            on_attack: named(template.on_attack.and_then(OnAttack::routine), fillers[1]),
+            on_projectile: (template.on_projectile.and_then(OnProjectile::routine)).map_or(Handler::of(fillers[2]), Handler::Named),
+            own: OwnHandling::of(template),
             ..Effect::default()
         });
     }

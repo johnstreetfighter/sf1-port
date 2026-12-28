@@ -4,7 +4,7 @@
 //! nothing the fighter has is refused, naming the record, so the fight never
 //! meets one.
 
-use super::{EffectEntry, EffectPlace, Entry, FighterData, Place, MOST_COMMANDS};
+use super::{EffectEntry, EffectName, EffectPlace, Entry, FighterData, OwnCall, Place, MOST_COMMANDS};
 use crate::display::effects::{HITS_TARGET, MEETS_ATTACKS, MEETS_PROJECTILES};
 use crate::routines::AnimationRoutine;
 use serde::{Deserialize, Serialize};
@@ -115,6 +115,14 @@ impl FighterData {
                             damage(entry, &record)?;
                         }
                     }
+                    Entry::Own(call) => {
+                        let named: &[EffectName] = match call {
+                            OwnCall::Spawn { effect, .. } => std::slice::from_ref(effect),
+                            OwnCall::SpawnByStrength { effects, .. } => effects,
+                            OwnCall::Teleport { .. } => &[],
+                        };
+                        self.has_effects(named.iter().copied(), &record)?;
+                    }
                     Entry::Call { .. } | Entry::End => {}
                 }
             }
@@ -195,6 +203,14 @@ impl FighterData {
         Ok(())
     }
 
+    /// Each effect named is one of his templates.
+    fn has_effects(&self, mut names: impl Iterator<Item = EffectName>, record: &dyn Fn() -> String) -> Result<(), FileError> {
+        match names.find(|name| !self.templates.contains_key(name)) {
+            Some(name) => Err(FileError::Missing(format!("{}: effect {name}", record()))),
+            None => Ok(()),
+        }
+    }
+
     /// His effects (ADR-0047): each template's animation is there, and a
     /// routine for each thing it collides with; each animation ends or
     /// jumps, a jump goes to a frame, and no call is the ranking's, whose
@@ -218,6 +234,12 @@ impl FighterData {
                 if template.collides & bit != 0 && !handled {
                     return Err(FileError::Unplayable(format!("{}: it collides with {what} and does nothing there", record())));
                 }
+            }
+            // What his own handlers become, and the damage they land
+            // (ADR-0049), are his.
+            self.has_effects(template.becomes(), &record)?;
+            if let Some(entry) = template.damage_places().into_iter().find(|&entry| usize::from(entry) >= self.damage.len()) {
+                return Err(FileError::Missing(format!("{}: damage {entry}", record())));
             }
         }
         for (a, animation) in self.animations.iter().enumerate() {

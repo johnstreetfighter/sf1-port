@@ -5,7 +5,8 @@ use super::boxes::Area;
 use super::{guarded_entries, HitReach};
 use crate::display::decimal;
 use crate::display::effects::{HITS_TARGET, MEETS_ATTACKS, MEETS_PROJECTILES};
-use crate::display::state::{Effect, EffectState};
+use crate::display::state::{Effect, EffectState, Lands};
+use crate::fighter_data::EffectName;
 use crate::fighter::Bus;
 use crate::fighters::player::PlayerId;
 use crate::fighters::state::FighterSlot;
@@ -140,8 +141,55 @@ impl Bus<'_> {
             return self.effect_against_any(s);
         }
         if self.touches(s, self.effect_target(s)) {
-            self.effect_hits(s, self.effect(s).on_target);
+            self.effect_lands(s);
         }
+    }
+
+    /// What the effect does on its target: a fighter's own projectile's
+    /// hit, or its routine's, which may then score for him (ADR-0049).
+    fn effect_lands(&mut self, s: usize) {
+        let own = self.effect(s).own;
+        if let Some(lands) = own.lands {
+            return self.own_effect_lands(s, lands);
+        }
+        let Some(score) = own.scores else {
+            return self.effect_hits(s, self.effect(s).on_target);
+        };
+        let target = self.effect_target(s);
+        let before = (self.fighter(target).mv, self.fighter(target).stream);
+        self.effect_hits(s, self.effect(s).on_target);
+        let after = (self.fighter(target).mv, self.fighter(target).stream);
+        if after != before && after.0 >= super::damage::FIRST_REACTION {
+            let (me, _) = self.player_entities(self.effect_owner(s));
+            if let Some(damage) = self.own_damage(me, score) {
+                self.score_points(me, damage.points);
+                numbers::check_top_score(self, self.player_of(me));
+            }
+        }
+    }
+
+    /// A fighter's own projectile lands, as the Hadoken does, with his own
+    /// damage, into his own effect; it never slows the fight.
+    fn own_effect_lands(&mut self, s: usize, lands: Lands) {
+        self.transform_into_own(s, lands.becomes);
+        let (me, other) = self.player_entities(self.effect_owner(s));
+        let guarded = self.fighter(other).action.has(Action::GUARDING);
+        let Some(damage) = self.own_damage(me, if guarded { lands.chip } else { lands.hit }) else {
+            return;
+        };
+        if lands.ends_hold {
+            self.end_hold(me);
+        }
+        self.score_points(me, damage.points);
+        numbers::check_top_score(self, self.player_of(me));
+        let quarters = self.own_entry_damage(damage.damage, guarded);
+        self.damage(me, quarters, guarded);
+        self.react_with(me, other, damage);
+    }
+
+    /// The damage entry at `place` in the typed data of the fighter at `me`.
+    fn own_damage(&self, me: FighterSlot, place: u16) -> Option<crate::fighter_data::Damage> {
+        self.loaded(me)?.data.damage.get(usize::from(place)).copied()
     }
 
     /// Whether an effect touches the body of `target`, and he can be hit.
@@ -161,7 +209,7 @@ impl Bus<'_> {
             if self.touches(s, target) {
                 self.effect_mut(s).target = Some(self.player_of(target));
                 self.aim(owner, target);
-                return self.effect_hits(s, self.effect(s).on_target);
+                return self.effect_lands(s);
             }
         }
     }
@@ -176,8 +224,23 @@ impl Bus<'_> {
                 .effect_box(self.effect(s))
                 .overlaps(&self.fighter(self.effect_target(s)).attack_area())
         {
-            self.effect_hits(s, self.effect(s).on_attack);
+            match self.effect(s).own.attack_breaks {
+                Some(name) => self.own_effect_struck(s, name),
+                None => self.effect_hits(s, self.effect(s).on_attack),
+            }
         }
+    }
+
+    /// As the Hadoken's is put out by an attack of the CPU's, into the
+    /// fighter's own effect, and his hold left alone.
+    fn own_effect_struck(&mut self, s: usize, becomes: EffectName) {
+        if self.puts_out_hadoken() {
+            self.transform_into_own(s, becomes);
+        }
+    }
+
+    fn puts_out_hadoken(&self) -> bool {
+        self.game.play.mode != GameMode::Versus && self.rb(PUTS_OUT_HADOKEN + self.game.play.stage as u32) == 1
     }
 
     /// Only the first other projectile is looked at.
@@ -194,6 +257,10 @@ impl Bus<'_> {
             .effect_box(self.effect(s))
             .overlaps_projectile(&self.effect_box(&self.object_as_effect(other)))
         {
+            if let Some(name) = self.effect(s).own.projectile_breaks {
+                self.transform_into_own(s, name);
+                return self.end_projectile(other);
+            }
             match self.routine(self.effect(s).on_projectile) {
                 Some(MeetingRoutine::HadokenMeets) => self.projectiles_meet(s, other),
                 None => {}
@@ -308,9 +375,7 @@ impl Bus<'_> {
     ///
     /// ROM: maincpu 0x43490..0x434d0 (pass 2)
     fn hadoken_struck(&mut self, s: usize) {
-        if self.game.play.mode != GameMode::Versus
-            && self.rb(PUTS_OUT_HADOKEN + self.game.play.stage as u32) == 1
-        {
+        if self.puts_out_hadoken() {
             self.transform_effect(s, EXPLOSION);
             self.end_hold(self.fighter_of(self.effect_owner(s)));
         }

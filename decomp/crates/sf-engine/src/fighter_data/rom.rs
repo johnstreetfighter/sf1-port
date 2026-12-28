@@ -496,7 +496,7 @@ impl<'a> Loader<'a> {
             let size = match entry {
                 Entry::Frame(_) => frame::SIZE,
                 Entry::End => crate::fighters::layout::END_SIZE,
-                Entry::Call { .. } | Entry::GoTo(_) => CALL_SIZE,
+                Entry::Call { .. } | Entry::Own(_) | Entry::GoTo(_) => CALL_SIZE,
             };
             self.layout.sources.push(at..at + size);
             self.push(stream, entry, Some(at));

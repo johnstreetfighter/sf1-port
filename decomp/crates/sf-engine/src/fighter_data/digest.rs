@@ -6,7 +6,7 @@
 use super::*;
 use crate::canonical::{canonical_enum, canonical_struct, Canonical, CanonicalHasher};
 
-canonical_struct!(FighterData, "FighterData.v4", {
+canonical_struct!(FighterData, "FighterData.v5", {
     name, fighter, moves, streams, jump_attacks, damage, reactions, knock_outs, attacks, effects,
     templates, animations, controls,
 });
@@ -21,11 +21,23 @@ canonical_enum!(Button, "Button.v1"; Punch => 0, Kick => 1);
 canonical_struct!(Strengths, "Strengths.v1", { standing, low, low_punches_forward, low_punches_back });
 canonical_struct!(Buttons, "Buttons.v1", { punch, kick });
 canonical_struct!(StrengthTable, "StrengthTable.v1", { above, from, moves });
-canonical_enum!(EffectName, "EffectName.v1";
+canonical_enum!(EffectName, "EffectName.v2";
     Hadoken => 0, TigerShot => 1, SilentEffect => 2, Smoke => 3, SteepShuriken => 4,
-    MiddleShuriken => 5, FlatShuriken => 6, Explosion => 7, SpentShuriken => 8,
+    MiddleShuriken => 5, FlatShuriken => 6, Explosion => 7, SpentShuriken => 8, Own(number) => 9,
 );
-canonical_struct!(EffectTemplate, "EffectTemplate.v1", {
+canonical_enum!(OnTarget, "OnTarget.v1";
+    Rom(routine) => 0,
+    Lands { hit, chip, becomes, ends_hold } => 1,
+    Scores { routine, score } => 2,
+);
+canonical_enum!(OnAttack, "OnAttack.v1"; Rom(routine) => 0, BreaksUp(becomes) => 1);
+canonical_enum!(OnProjectile, "OnProjectile.v1"; Rom(routine) => 0, BreaksUp(becomes) => 1);
+canonical_enum!(OwnCall, "OwnCall.v1";
+    Spawn { effect, sound } => 0,
+    SpawnByStrength { effects, sound } => 1,
+    Teleport { gap } => 2,
+);
+canonical_struct!(EffectTemplate, "EffectTemplate.v2", {
     sprite, frames, y_step, x_step, half_height, half_width, collides, sound, animation, on_target,
     on_attack, on_projectile,
 });
@@ -56,11 +68,12 @@ canonical_enum!(StreamName, "StreamName.v1";
     KnockOut(mv) => 3,
     GoesOn(order) => 4,
 );
-canonical_enum!(Entry, "Entry.v1";
+canonical_enum!(Entry, "Entry.v2";
     Frame(frame) => 0,
     Call { routine, parameter } => 1,
     GoTo(place) => 2,
     End => 3,
+    Own(call) => 4,
 );
 canonical_struct!(JumpAttack, "JumpAttack.v2", { picks, streams });
 canonical_struct!(Damage, "Damage.v1", { points, damage, reactions, knock_outs });

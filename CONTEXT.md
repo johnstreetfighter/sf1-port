@@ -92,6 +92,10 @@ _Avoid_: input table, move list
 What an effect a fighter makes starts as, by its name (a Hadoken, a shuriken, the explosion one becomes): its sprite, its box and steps, what it collides with and what it does there, and the animation it goes through. A fighter's are his typed data; the game's own (sparks, the map's plane, the ranking's cursor) stay the ROM's (ADR-0047).
 _Avoid_: projectile record, effect address
 
+**Own call**:
+A stream entry that does what no routine of the 1987 game does, for a fighter's own moves: start one of his own effects, pick one by the attack's strength, or teleport to a gap in front of the other fighter. With it, an effect of his own may land his own damage, score, or break up into his own frames (ADR-0049). The translation did these with routine records in its data bank.
+_Avoid_: bank routine, routine record
+
 **Line-up**:
 A fight of more than two fighters in the lifted engine: each of the three players has a fighter, a side and a driver (a person or the CPU), and fights the nearest one standing on the other side. A side is out of the round when all its fighters are down (ADR-0043). It is where Dramatic Battle goes.
 _Avoid_: trio, team

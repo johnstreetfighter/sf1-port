@@ -13,7 +13,7 @@ use super::state::FighterSlot;
 use super::values::Move;
 use crate::fighter::Bus;
 use crate::fighter_data::rom::{read_frame, read_header, Loaded};
-use crate::fighter_data::{At, Damage, Entry, Frame, Header, MoveTable, Place};
+use crate::fighter_data::{At, Damage, Entry, Frame, Header, MoveTable, OwnCall, Place};
 use crate::fighter_data::Picks;
 use crate::hits::{attack_reach, effect_reach, HitReach};
 use crate::rom::Rom;
@@ -26,6 +26,8 @@ pub(crate) enum Step {
         routine: Handler<StreamRoutine>,
         parameter: u8,
     },
+    /// A call of the fighter's own (ADR-0049).
+    Own(OwnCall),
     GoTo(At),
     End,
 }
@@ -220,6 +222,7 @@ impl<'a> Bus<'a> {
                     routine: Handler::Named(routine),
                     parameter,
                 },
+                Entry::Own(call) => Step::Own(call),
                 Entry::GoTo(target) => Step::GoTo(loaded.at(target)),
                 Entry::End => Step::End,
             };

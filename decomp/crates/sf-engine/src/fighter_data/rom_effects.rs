@@ -5,7 +5,7 @@
 //! names none, so that the state keeps the original's bytes. The check at
 //! load walks the same typed effects ([`crate::known`]).
 
-use super::effects::{Animation, EffectEntry, EffectFrame, EffectName, EffectPlace, EffectTemplate};
+use super::effects::{Animation, EffectEntry, EffectFrame, EffectName, EffectPlace, EffectTemplate, OnAttack, OnProjectile, OnTarget};
 use crate::display::effects::{CALL, CALL_BYTES, END, ENTRY_ADDRESS, FRAME_BYTES, HITS_TARGET, JUMP, MEETS_ATTACKS, MEETS_PROJECTILES};
 use crate::display::state::{template, TEMPLATE_SIZE};
 use crate::rom::Rom;
@@ -98,9 +98,9 @@ pub(crate) fn of_names(rom: Rom<'_>, names: impl IntoIterator<Item = EffectName>
                 collides,
                 sound: digit(0xf),
                 animation,
-                on_target,
-                on_attack,
-                on_projectile,
+                on_target: on_target.map(OnTarget::Rom),
+                on_attack: on_attack.map(OnAttack::Rom),
+                on_projectile: on_projectile.map(OnProjectile::Rom),
             },
         );
         loaded.layout.templates.insert(at, (name, bytes));

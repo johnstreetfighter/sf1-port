@@ -131,11 +131,22 @@ impl Bus<'_> {
     ///
     /// ROM: maincpu 0x42e1e..0x42eb4 (pass 2)
     pub fn spawn_effect(&mut self, me: FighterSlot, template: u32) {
+        self.spawn_effect_named(me, EffectName::of_address(template), template);
+    }
+
+    /// The same for an effect of the fighter's own, by name (ADR-0049).
+    pub(crate) fn spawn_own_effect(&mut self, me: FighterSlot, name: EffectName) {
+        self.spawn_effect_named(me, Some(name), name.address());
+    }
+
+    fn spawn_effect_named(&mut self, me: FighterSlot, name: Option<EffectName>, template: u32) {
         let Some(s) = self.free_effect_slot() else {
             return;
         };
         let whose = self.fighter(me).player.map(|id| self.player(id).moves);
-        self.take_template(s, whose, template);
+        if !self.take_template(s, whose, name, template) {
+            return;
+        }
         let fighter = self.fighter(me);
         let (owner, target) = (fighter.player, fighter.opponent);
         let flipped = fighter.cells[0].attribute & Sprite::FLIP_X != 0;
@@ -168,7 +179,7 @@ impl Bus<'_> {
             return;
         };
         let whose = owner.and_then(|f| self.fighter(f).player).map(|id| self.player(id).moves);
-        self.take_template(s, whose, template);
+        let _ = self.take_template(s, whose, EffectName::of_address(template), template);
         let effect = self.effect_mut(s);
         effect.move_by(half.wrapping_neg(), half.wrapping_neg());
         if effect.sprite.attribute & Sprite::FLIP_X != 0 {
@@ -187,6 +198,15 @@ impl Bus<'_> {
     ///
     /// ROM: maincpu 0x42eb4..0x42f1e (pass 2)
     pub(crate) fn transform_effect(&mut self, s: usize, template: u32) {
+        self.transform_effect_named(s, EffectName::of_address(template), template);
+    }
+
+    /// The same into an effect of its fighter's own, by name (ADR-0049).
+    pub(crate) fn transform_into_own(&mut self, s: usize, name: EffectName) {
+        self.transform_effect_named(s, Some(name), name.address());
+    }
+
+    fn transform_effect_named(&mut self, s: usize, name: Option<EffectName>, template: u32) {
         let effect = self.effect(s);
         let whose = match effect.stream {
             EffectAt::Given { given, .. } => Some(MoveTable::Given(given)),
@@ -195,7 +215,9 @@ impl Bus<'_> {
         let effect = self.effect(s);
         let (x, y) = effect.centre();
         let flipped = effect.sprite.attribute & Sprite::FLIP_X != 0;
-        self.take_template(s, whose, template);
+        if !self.take_template(s, whose, name, template) {
+            return;
+        }
         let effect = self.effect_mut(s);
         if flipped {
             effect.flip();
@@ -206,15 +228,19 @@ impl Bus<'_> {
     /// Make effect `s` the effect of the template at `template`: the
     /// typed one of the same name of the fighter whose it is (`whose`),
     /// where he has one; for a fighter the ROM loaded, any loaded fighter's
-    /// with that template; otherwise the ROM's bytes (ADR-0047).
-    fn take_template(&mut self, s: usize, whose: Option<MoveTable>, template: u32) {
+    /// with that template; otherwise the ROM's bytes (ADR-0047). One of a
+    /// fighter's own (ADR-0049) is only ever his: the check at load makes
+    /// sure he has it; without it the slot is left as it was, and this says
+    /// so.
+    #[must_use]
+    fn take_template(&mut self, s: usize, whose: Option<MoveTable>, name: Option<EffectName>, template: u32) -> bool {
         let book = self.book;
         let owner = whose.and_then(|moves| book.of_moves(moves));
         let given = match whose {
             Some(MoveTable::Given(given)) => given,
             _ => 0,
         };
-        let typed = EffectName::of_address(template).and_then(|name| {
+        let typed = name.and_then(|name| {
             let loaded = match owner {
                 Some(loaded) if loaded.given || loaded.template(name).is_some() => loaded,
                 _ => book.of_template(template)?,
@@ -224,10 +250,14 @@ impl Bus<'_> {
         if let Some((loaded, (typed, fillers))) = typed {
             let stream = loaded.effect_at(typed.animation, given);
             self.effect_mut(s).take_typed(typed, stream, fillers);
-            return;
+            return true;
+        }
+        if matches!(name, Some(EffectName::Own(_))) {
+            return false;
         }
         let template = self.effect_template(template);
         self.effect_mut(s).take_template(&template);
+        true
     }
 
     fn effect_template(&self, at: u32) -> [u8; TEMPLATE_SIZE] {

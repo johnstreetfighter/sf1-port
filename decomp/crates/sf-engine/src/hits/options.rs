@@ -121,6 +121,15 @@ impl Bus<'_> {
         }
     }
 
+    /// The health a fighter's own projectile takes (ADR-0049): its entry's,
+    /// or guarded under `balanced_roster` 1/48, as every guarded special.
+    pub(super) fn own_entry_damage(&self, quarters: u8, guarded: bool) -> u8 {
+        if guarded && self.fixes.balanced_roster {
+            return 1;
+        }
+        quarters
+    }
+
     /// The health an attack of the CPU's takes.
     pub(super) fn cpu_damage(&mut self, me: FighterSlot, routine: AttackRoutine, entry: u32, inner: bool) -> u8 {
         let original = self.damage_entry(me, entry).damage;

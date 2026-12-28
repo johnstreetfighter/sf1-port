@@ -261,7 +261,7 @@ impl Bus<'_> {
                 Step::Call { routine: Handler::Named(StreamRoutine::LandingSound), .. } => {
                     return (frames, true)
                 }
-                Step::Call { .. } => entry = entry.after(CALL_SIZE),
+                Step::Call { .. } | Step::Own(_) => entry = entry.after(CALL_SIZE),
                 Step::End | Step::GoTo(_) => break,
                 Step::Frame => {
                     frames.push(entry);

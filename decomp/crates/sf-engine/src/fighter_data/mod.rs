@@ -29,7 +29,7 @@ pub use controls::{Buttons, Command, Controls, Direction, Fires, StrengthTable, 
 pub use crate::fighters::player::Button;
 pub use digest::SharedBook;
 pub(crate) use effects::EffectAt;
-pub use effects::{Animation, EffectEntry, EffectFrame, EffectName, EffectPlace, EffectTemplate};
+pub use effects::{Animation, EffectEntry, EffectFrame, EffectName, EffectPlace, EffectTemplate, OnAttack, OnProjectile, OnTarget};
 pub use file::{FileError, FORMAT};
 pub use rom::Book;
 
@@ -115,7 +115,7 @@ impl FighterData {
                 }
                 match self.streams.get(usize::from(at.stream))?.entries.get(usize::from(at.entry))? {
                     Entry::End => return None,
-                    Entry::Call { .. } => at.entry += 1,
+                    Entry::Call { .. } | Entry::Own(_) => at.entry += 1,
                     Entry::GoTo(to) => at = *to,
                     Entry::Frame(_) => {
                         at.entry += 1;
@@ -283,10 +283,28 @@ pub enum Entry {
         routine: StreamRoutine,
         parameter: u8,
     },
+    /// A call of the fighter's own, which no routine of the ROM's makes
+    /// (ADR-0049).
+    Own(OwnCall),
     /// The stream goes on at another place.
     GoTo(Place),
     /// The move's end.
     End,
+}
+
+/// What a fighter's own stream can call that the 1987 game's routines do
+/// not do: they hard-code Ryu's projectile, or Geki's choices.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum OwnCall {
+    /// Start his effect `effect` at his attack box, as the Hadoken starts,
+    /// with the sound (0 for none) first.
+    Spawn { effect: EffectName, sound: u8 },
+    /// The same with the one of three his attack's strength picks, light
+    /// to heavy.
+    SpawnByStrength { effects: [EffectName; 3], sound: u8 },
+    /// Move him, as he is, to `gap` pixels in front of the other fighter
+    /// on his own side, and go on to the next entry.
+    Teleport { gap: u16 },
 }
 
 /// The attack a jump's top starts with a button: by the button's

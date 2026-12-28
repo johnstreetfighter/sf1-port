@@ -213,28 +213,32 @@ impl Bus<'_> {
         }
         let mut entry = self.fighter(me).stream;
         let frame = loop {
-            match self.step(me, entry) {
+            let resume = match self.step(me, entry) {
                 Step::Call { routine, parameter } => {
                     let Some(routine) = self.routine(routine) else {
                         return;
                     };
-                    let resume = self.stream_call(me, other, routine, parameter, entry);
-                    let next = entry.after(CALL_SIZE);
-                    match resume {
-                        Resume::Load => break next,
-                        Resume::LoadAt(frame) => break frame,
-                        Resume::Control => entry = next,
-                        Resume::ControlAt(at) => entry = at,
-                        Resume::Restart => {
-                            self.fighter_mut(me).stream = next;
-                            self.run_move(me, other);
-                            return;
-                        }
-                    }
+                    self.stream_call(me, other, routine, parameter, entry)
                 }
-                Step::GoTo(target) => entry = target,
+                Step::Own(call) => self.own_call(me, other, call),
+                Step::GoTo(target) => {
+                    entry = target;
+                    continue;
+                }
                 Step::End => return self.end_move(me),
                 Step::Frame => break entry,
+            };
+            let next = entry.after(CALL_SIZE);
+            match resume {
+                Resume::Load => break next,
+                Resume::LoadAt(frame) => break frame,
+                Resume::Control => entry = next,
+                Resume::ControlAt(at) => entry = at,
+                Resume::Restart => {
+                    self.fighter_mut(me).stream = next;
+                    self.run_move(me, other);
+                    return;
+                }
             }
         };
         self.load_frame(me, frame);

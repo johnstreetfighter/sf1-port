@@ -8,7 +8,7 @@ use crate::fighters::state::{FighterSlot, Spin};
 use crate::fighters::values::{Action, Facing, FrameFlags, Move};
 use crate::flow::numbers;
 use crate::rom::Rom;
-use crate::fighter_data::{At, JumpAttack, TournamentFighter};
+use crate::fighter_data::{At, JumpAttack, OwnCall, TournamentFighter};
 use crate::routines::StreamRoutine;
 use std::cmp::Ordering;
 
@@ -243,6 +243,32 @@ impl Bus<'_> {
             }
             CpuFollowUp => return self.cpu_follow_up(me, other, entry),
             Teleport => return self.teleport(entry),
+        }
+        Resume::Load
+    }
+
+    /// Do what a call of the fighter's own does (ADR-0049); how the move
+    /// goes on.
+    pub(super) fn own_call(&mut self, me: FighterSlot, other: FighterSlot, call: OwnCall) -> Resume {
+        match call {
+            OwnCall::Spawn { effect, sound } => {
+                self.sound_unless_0(sound);
+                self.spawn_own_effect(me, effect);
+            }
+            OwnCall::SpawnByStrength { effects, sound } => {
+                self.sound_unless_0(sound);
+                let strength = usize::from(self.fighter(me).strength.clamp(1, STRENGTHS));
+                self.spawn_own_effect(me, effects[strength - 1]);
+            }
+            // He moves as he is, so the frame's step, the push apart and
+            // the screen's edges apply after, as to any step.
+            OwnCall::Teleport { gap } => {
+                let them = self.fighter(other).centre_x();
+                let to = if self.fighter(me).faces_left() { them.wrapping_add(gap) } else { them.wrapping_sub(gap) };
+                let by = to.wrapping_sub(self.fighter(me).centre_x());
+                self.fighter_mut(me).shift_x(by);
+                return Resume::Control;
+            }
         }
         Resume::Load
     }

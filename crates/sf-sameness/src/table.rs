@@ -62,7 +62,7 @@ fn primary_path(data: &FighterData, header: &Header) -> (Vec<Value>, &'static st
                 Entry::Call { .. } if usize::from(next.entry) >= data.streams[usize::from(at.stream)].entries.len() => {
                     break "routine"
                 }
-                Entry::Call { .. } => at = next,
+                Entry::Call { .. } | Entry::Own(_) => at = next,
                 Entry::Frame(frame) => {
                     visited.insert(at);
                     frames.push(exported(frame.ticks(), &frame.body, frame.flags));

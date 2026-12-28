@@ -11,7 +11,7 @@ Decided under the maintainer's word to take the builder's recommendations on tec
 ## The data
 
 - `FighterData` gains `templates`, his effects by name, and `animations`, the entries they go through. `FighterData.v3` adds both to the digest.
-- An effect is named, not addressed: `EffectName` is Hadoken, TigerShot, SilentEffect, Smoke, SteepShuriken, MiddleShuriken, FlatShuriken, Explosion and SpentShuriken. Each names the 1987 template the fighters' behaviours spawn (`EffectName::OF_1987`). The names are plain, so they are a JSON map's keys in a file.
+- An effect is named, not addressed: `EffectName` is Hadoken, TigerShot, SilentEffect, Smoke, SteepShuriken, MiddleShuriken, FlatShuriken, Explosion and SpentShuriken. Each names the 1987 template the fighters' behaviours spawn (`EffectName::OF_1987`). The names are plain, so they are a JSON map's keys in a file. A fighter's own effects (ADR-0049) add `Own(n)`, and a file writes every name as a string.
 - An `EffectTemplate` holds what the ROM's 32 bytes do: the sprite, its first frames, steps and box, what it collides with, its sound, its animation's place, and the routine for each thing it collides with.
 - An animation's entries are a frame (`EffectFrame`), a call to a named `AnimationRoutine` with its parameter, a go-to a place, and the end. A place is an animation and an entry, as a move's place is a stream and an entry.
 - The ROM loader loads every template a fighter's behaviours spawn, and every one those become when they hit: a Hadoken and a Tiger Shot become the explosion, a shuriken the spent one (`hits::effect_becomes`). Their bytes join the book's sources, so a fight with them cleared shows the fight reads the typed data.

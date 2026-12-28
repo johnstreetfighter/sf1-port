@@ -81,6 +81,8 @@ pub struct PlayerReading {
     pub health: u16,
     /// The rounds won in this match.
     pub wins: u8,
+    /// The points scored in this game.
+    pub score: u32,
     /// The middle of the fighter on the screen, in pixels from its left
     /// edge (0 to 383 on the screen; a fighter may stand partly off it),
     /// leaving out the frame's own shift of its pose. The boxes are
@@ -389,6 +391,7 @@ fn reading(game: &GameState, rom: &[u8], book: &Book, who: PlayerId) -> Option<P
         who,
         health: player.health.points(),
         wins: player.wins,
+        score: player.score.iter().fold(0, |sum, &digit| sum * 10 + u32::from(digit)),
         x: on_screen(fighter.middle(), SCREEN_ORIGIN.0),
         y: on_screen(fighter.centre_y(), SCREEN_ORIGIN.1),
         facing: if left { Facing::Left } else { Facing::Right },

@@ -176,6 +176,24 @@ fn a_bad_file_is_refused_naming_the_record() {
     astray.templates.get_mut(&EffectName::Explosion).expect("his explosion").animation = EffectPlace { animation: 9, entry: 0 };
     let message = refused(&astray.to_file());
     assert!(message.contains("Explosion") && message.contains("animation 9"), "{message}");
+    // His own calls and effects (ADR-0049): the blaster's file reads back,
+    // and a call of an effect he does not have, a break-up he does not
+    // have, and a hit past his damage are refused.
+    let blaster = tester::blaster();
+    assert_eq!(FighterData::from_file(&blaster.to_file()).expect("the blaster reads back"), blaster);
+    assert!(blaster.to_file().contains("\"Own(0)\""), "an own effect is written by its name");
+    let mut uncalled = tester::blaster();
+    uncalled.templates.remove(&EffectName::Own(0));
+    let message = refused(&uncalled.to_file());
+    assert!(message.contains("effect Own(0)") && message.contains("entry 1"), "{message}");
+    let mut lost = tester::blaster();
+    lost.templates.remove(&EffectName::Own(1));
+    let message = refused(&lost.to_file());
+    assert!(message.contains("effect Own(1)"), "{message}");
+    let mut overpaid = tester::blaster();
+    overpaid.damage.truncate(2);
+    let message = refused(&overpaid.to_file());
+    assert!(message.contains("Own(0)") && message.contains("damage 2"), "{message}");
 }
 
 /// What a player does on a frame: walk in, a Hadoken, a Shoryuken, a

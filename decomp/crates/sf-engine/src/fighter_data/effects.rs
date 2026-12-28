@@ -11,8 +11,9 @@
 use crate::routines::{AnimationRoutine, EffectRoutine, MeetingRoutine};
 use sf_video::scene::Sprite;
 
-/// An effect of a fighter's, by what it is.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize)]
+/// An effect of a fighter's, by what it is. A file names it as written
+/// here: `Hadoken`, or `Own(0)` for one of his own.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum EffectName {
     Hadoken,
     TigerShot,
@@ -28,6 +29,149 @@ pub enum EffectName {
     Explosion,
     /// What a shuriken becomes when it hits.
     SpentShuriken,
+    /// One of a fighter's own, which no fighter of 1987 has (ADR-0049),
+    /// by its number among his.
+    Own(u8),
+}
+
+impl EffectName {
+    /// The names of the 1987 game's effects, as a file writes them.
+    const WRITTEN: [(EffectName, &'static str); 9] = [
+        (EffectName::Hadoken, "Hadoken"),
+        (EffectName::TigerShot, "TigerShot"),
+        (EffectName::SilentEffect, "SilentEffect"),
+        (EffectName::Smoke, "Smoke"),
+        (EffectName::SteepShuriken, "SteepShuriken"),
+        (EffectName::MiddleShuriken, "MiddleShuriken"),
+        (EffectName::FlatShuriken, "FlatShuriken"),
+        (EffectName::Explosion, "Explosion"),
+        (EffectName::SpentShuriken, "SpentShuriken"),
+    ];
+}
+
+impl std::fmt::Display for EffectName {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            EffectName::Own(number) => write!(f, "Own({number})"),
+            name => {
+                let written = Self::WRITTEN.iter().find(|(n, _)| n == name).map_or("", |&(_, w)| w);
+                f.write_str(written)
+            }
+        }
+    }
+}
+
+impl std::str::FromStr for EffectName {
+    type Err = String;
+    fn from_str(written: &str) -> Result<Self, String> {
+        if let Some(number) = written.strip_prefix("Own(").and_then(|rest| rest.strip_suffix(')')) {
+            return number.parse().map(EffectName::Own).map_err(|_| format!("no effect is named {written}"));
+        }
+        Self::WRITTEN.iter().find(|&&(_, w)| w == written).map(|&(name, _)| name).ok_or_else(|| format!("no effect is named {written}"))
+    }
+}
+
+impl serde::Serialize for EffectName {
+    fn serialize<S: serde::Serializer>(&self, out: S) -> Result<S::Ok, S::Error> {
+        out.collect_str(self)
+    }
+}
+
+impl<'de> serde::Deserialize<'de> for EffectName {
+    fn deserialize<D: serde::Deserializer<'de>>(from: D) -> Result<Self, D::Error> {
+        let written = String::deserialize(from)?;
+        written.parse().map_err(serde::de::Error::custom)
+    }
+}
+
+/// What an effect does when it touches its target.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum OnTarget {
+    /// What one of the game's routines does.
+    Rom(EffectRoutine),
+    /// A projectile of the fighter's own (ADR-0049): as the Hadoken's hit,
+    /// it becomes `becomes` where it is and lands the damage at `hit`, or
+    /// on a guard at `chip`, by their places in his damage. It cuts its
+    /// thrower's hold short only with `ends_hold`, and never slows the
+    /// fight.
+    Lands { hit: u16, chip: u16, becomes: EffectName, ends_hold: bool },
+    /// What the routine does, and then, when it has put the target into a
+    /// hit's move, its thrower scores the points of the entry at `score`,
+    /// a place in his damage.
+    Scores { routine: EffectRoutine, score: u16 },
+}
+
+/// What an effect does when it touches the target's attack box.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum OnAttack {
+    Rom(EffectRoutine),
+    /// As the Hadoken's is put out, but into this, where it is, and its
+    /// thrower's hold left alone.
+    BreaksUp(EffectName),
+}
+
+/// What an effect does when it meets another projectile.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum OnProjectile {
+    Rom(MeetingRoutine),
+    /// Both end, as two Hadokens do, this one into this, where it is.
+    BreaksUp(EffectName),
+}
+
+impl OnTarget {
+    /// The game's routine it runs, if it runs one.
+    pub(crate) fn routine(self) -> Option<EffectRoutine> {
+        match self {
+            OnTarget::Rom(routine) | OnTarget::Scores { routine, .. } => Some(routine),
+            OnTarget::Lands { .. } => None,
+        }
+    }
+}
+
+impl EffectTemplate {
+    /// The effects its own rules make it into (ADR-0049).
+    pub(crate) fn becomes(&self) -> impl Iterator<Item = EffectName> {
+        let on_target = match self.on_target {
+            Some(OnTarget::Lands { becomes, .. }) => Some(becomes),
+            _ => None,
+        };
+        let on_attack = match self.on_attack {
+            Some(OnAttack::BreaksUp(becomes)) => Some(becomes),
+            _ => None,
+        };
+        let on_projectile = match self.on_projectile {
+            Some(OnProjectile::BreaksUp(becomes)) => Some(becomes),
+            _ => None,
+        };
+        [on_target, on_attack, on_projectile].into_iter().flatten()
+    }
+
+    /// The places in its fighter's damage its own rules land or score.
+    pub(crate) fn damage_places(&self) -> Vec<u16> {
+        match self.on_target {
+            Some(OnTarget::Lands { hit, chip, .. }) => vec![hit, chip],
+            Some(OnTarget::Scores { score, .. }) => vec![score],
+            Some(OnTarget::Rom(_)) | None => Vec::new(),
+        }
+    }
+}
+
+impl OnAttack {
+    pub(crate) fn routine(self) -> Option<EffectRoutine> {
+        match self {
+            OnAttack::Rom(routine) => Some(routine),
+            OnAttack::BreaksUp(_) => None,
+        }
+    }
+}
+
+impl OnProjectile {
+    pub(crate) fn routine(self) -> Option<MeetingRoutine> {
+        match self {
+            OnProjectile::Rom(routine) => Some(routine),
+            OnProjectile::BreaksUp(_) => None,
+        }
+    }
 }
 
 /// Where an effect is in a fighter's animations: which, and which entry.
@@ -57,9 +201,9 @@ pub struct EffectTemplate {
     pub animation: EffectPlace,
     /// What it does when it collides with each of the three. Only what it
     /// collides with has one.
-    pub on_target: Option<EffectRoutine>,
-    pub on_attack: Option<EffectRoutine>,
-    pub on_projectile: Option<MeetingRoutine>,
+    pub on_target: Option<OnTarget>,
+    pub on_attack: Option<OnAttack>,
+    pub on_projectile: Option<OnProjectile>,
 }
 
 /// A frame of an effect's animation: how many frames it stays, the low
