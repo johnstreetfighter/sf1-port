@@ -4,7 +4,9 @@
 //! nothing the fighter has is refused, naming the record, so the fight never
 //! meets one.
 
-use super::{Entry, FighterData, Place};
+use super::{EffectEntry, EffectPlace, Entry, FighterData, Place};
+use crate::display::effects::{HITS_TARGET, MEETS_ATTACKS, MEETS_PROJECTILES};
+use crate::routines::AnimationRoutine;
 use serde::{Deserialize, Serialize};
 
 /// The format a fighter's file is written in. A file under any other tag
@@ -26,6 +28,8 @@ pub enum FileError {
     Format(String),
     /// A record names a place or a damage entry the fighter does not have.
     Missing(String),
+    /// An effect the fight cannot play as it is written (ADR-0047).
+    Unplayable(String),
 }
 
 impl std::fmt::Display for FileError {
@@ -36,6 +40,7 @@ impl std::fmt::Display for FileError {
                 write!(f, "a fighter file in format {format}, not {FORMAT}")
             }
             FileError::Missing(what) => write!(f, "{what}, which is not there"),
+            FileError::Unplayable(what) => write!(f, "{what}, which the fight cannot play"),
         }
     }
 }
@@ -154,6 +159,59 @@ impl FighterData {
         ] {
             for (n, reaction) in reactions {
                 place(reaction.stream, &|| format!("{kind} {n}"))?;
+            }
+        }
+        self.check_effects()
+    }
+
+    /// His effects (ADR-0047): each template's animation is there, and a
+    /// routine for each thing it collides with; each animation ends or
+    /// jumps, a jump goes to a frame, and no call is the ranking's, whose
+    /// streams are the ROM's.
+    fn check_effects(&self) -> Result<(), FileError> {
+        let entry = |place: EffectPlace| {
+            self.animations.get(usize::from(place.animation))?.entries.get(usize::from(place.entry))
+        };
+        let missing = |record: String, place: EffectPlace| {
+            FileError::Missing(format!("{record}: animation {}, entry {}", place.animation, place.entry))
+        };
+        for (name, template) in &self.templates {
+            let record = || format!("effect {name:?}");
+            entry(template.animation).ok_or_else(|| missing(record(), template.animation))?;
+            let collides = [
+                (HITS_TARGET, template.on_target.is_some(), "the target"),
+                (MEETS_ATTACKS, template.on_attack.is_some(), "an attack"),
+                (MEETS_PROJECTILES, template.on_projectile.is_some(), "a projectile"),
+            ];
+            for (bit, handled, what) in collides {
+                if template.collides & bit != 0 && !handled {
+                    return Err(FileError::Unplayable(format!("{}: it collides with {what} and does nothing there", record())));
+                }
+            }
+        }
+        for (a, animation) in self.animations.iter().enumerate() {
+            for (e, at) in animation.entries.iter().enumerate() {
+                let record = || format!("animation {a}, entry {e}");
+                match at {
+                    EffectEntry::GoTo(to) => match entry(*to) {
+                        Some(EffectEntry::Frame(_)) => {}
+                        Some(_) => return Err(FileError::Unplayable(format!("{}: it jumps to an entry that is not a frame", record()))),
+                        None => return Err(missing(record(), *to)),
+                    },
+                    EffectEntry::Call { routine: AnimationRoutine::MoveCursor | AnimationRoutine::ChooseLetter, .. } => {
+                        return Err(FileError::Unplayable(format!("{}: the ranking's call", record())));
+                    }
+                    EffectEntry::Call { routine: AnimationRoutine::LoopStart, .. } => {
+                        let next = EffectPlace { animation: a as u16, entry: e as u16 + 1 };
+                        if !matches!(entry(next), Some(EffectEntry::Frame(_))) {
+                            return Err(FileError::Unplayable(format!("{}: its loop does not start at a frame", record())));
+                        }
+                    }
+                    EffectEntry::Frame(_) | EffectEntry::Call { .. } | EffectEntry::End => {}
+                }
+            }
+            if !matches!(animation.entries.last(), Some(EffectEntry::End | EffectEntry::GoTo(_))) {
+                return Err(FileError::Unplayable(format!("animation {a}: it runs past its last entry")));
             }
         }
         Ok(())

@@ -9,7 +9,10 @@ use std::path::Path;
 
 use lifted_engine::config::MatchConfig;
 use lifted_engine::direct::{Country, DirectStart, Players, Seat};
-use lifted_engine::fighter_data::{Book, Entry, FighterData, Picks, Place, SharedBook, TournamentFighter};
+use lifted_engine::fighter_data::{
+    AnimationRoutine, Book, EffectEntry, EffectName, EffectPlace, Entry, FighterData, Picks, Place, SharedBook,
+    TournamentFighter,
+};
 use lifted_engine::power_on::PowerOnMachine;
 use lifted_engine::tasks::Io;
 
@@ -140,6 +143,29 @@ fn a_bad_file_is_refused_naming_the_record() {
     wrong.attacks.insert(routine, Picks { damage: vec![0, entries], streams: Vec::new() });
     let message = refused(&wrong.to_file());
     assert!(message.contains(&format!("{routine:?}'s pick 1")) && message.contains(&format!("damage {entries}")), "{message}");
+
+    // His effects (ADR-0047): the thrower's file reads back, and a jump to
+    // what is not a frame, a template that hits and does nothing, and a
+    // lost animation are refused.
+    let thrower = tester::thrower();
+    assert_eq!(FighterData::from_file(&thrower.to_file()).expect("the thrower reads back"), thrower);
+    let mut looped = tester::thrower();
+    looped.animations[0].entries[2] = EffectEntry::GoTo(EffectPlace { animation: 0, entry: 2 });
+    let message = refused(&looped.to_file());
+    assert!(message.contains("animation 0, entry 2") && message.contains("not a frame"), "{message}");
+    let mut idle = tester::thrower();
+    idle.templates.get_mut(&EffectName::Hadoken).expect("his fireball").on_target = None;
+    let message = refused(&idle.to_file());
+    assert!(message.contains("Hadoken") && message.contains("does nothing"), "{message}");
+    let mut unlooped = tester::thrower();
+    unlooped.animations[0].entries.insert(0, EffectEntry::Call { routine: AnimationRoutine::LoopStart, parameter: 2 });
+    unlooped.animations[0].entries.insert(1, EffectEntry::End);
+    let message = refused(&unlooped.to_file());
+    assert!(message.contains("animation 0, entry 0") && message.contains("loop"), "{message}");
+    let mut astray = tester::thrower();
+    astray.templates.get_mut(&EffectName::Explosion).expect("his explosion").animation = EffectPlace { animation: 9, entry: 0 };
+    let message = refused(&astray.to_file());
+    assert!(message.contains("Explosion") && message.contains("animation 9"), "{message}");
 }
 
 /// What a player does on a frame: walk in, a Hadoken, a Shoryuken, a

@@ -30,13 +30,29 @@ const PUTS_OUT_HADOKEN: u32 = 0x434d0;
 
 /// Templates: an exploding projectile, a shuriken that has hit, and the
 /// pieces of a broken block.
-const EXPLOSION: u32 = 0x186fc;
-const SPENT_SHURIKEN: u32 = 0x18944;
+pub(crate) const EXPLOSION: u32 = 0x186fc;
+pub(crate) const SPENT_SHURIKEN: u32 = 0x18944;
 const PIECES: u32 = 0x18ec4;
 /// The effects a projectile's collisions make, for the check at load
 /// ([`crate::known`]): it turns into the first two, and the blocks make
 /// the pieces.
 pub(crate) const EFFECTS_MADE: [u32; 3] = [EXPLOSION, SPENT_SHURIKEN, PIECES];
+
+/// The effect a projectile becomes when this routine handles its
+/// collision, if it becomes one (ADR-0047): it is the fighter's, with his
+/// projectile.
+pub(crate) fn becomes(routine: EffectRoutine) -> Option<crate::fighter_data::EffectName> {
+    use crate::fighter_data::EffectName;
+    use EffectRoutine::*;
+    match routine {
+        HadokenHits | HadokenStruck | TigerShotHits => Some(EffectName::Explosion),
+        ShurikenHits => Some(EffectName::SpentShuriken),
+        ShurikenStruck | Ends | EndsUnnamed | FirstBlocks | SecondBlocks | ThirdBlocks | FourthBlocks | FifthBlocks => None,
+    }
+}
+
+/// What two projectiles that meet become: the first explodes.
+pub(crate) const MEETING_BECOMES: crate::fighter_data::EffectName = crate::fighter_data::EffectName::Explosion;
 
 /// How a struck shuriken goes on: down this fast, back where it came from,
 /// for longer than the way to the ground.
@@ -337,7 +353,7 @@ impl Bus<'_> {
     fn break_blocks(&mut self, s: usize, blocks: &Blocks) {
         self.spawn_effect(self.effect_target(s), PIECES);
         let effect = self.effect_mut(s);
-        effect.stream = blocks.broken;
+        effect.stream = crate::fighter_data::EffectAt::Rom(blocks.broken);
         effect.frames = 0;
         effect.collides = 0;
         let points: [u8; BONUS_DIGITS] = self.digits(blocks.points);

@@ -18,16 +18,21 @@
 //! ROM ([`Book::give`]) has his place, and the ROM has nothing of his.
 
 mod digest;
+mod effects;
+mod rom_effects;
+pub(crate) use rom_effects::{of_names as load_effects, LoadedEffects};
 mod file;
 pub(crate) mod rom;
 
 pub use digest::SharedBook;
+pub(crate) use effects::EffectAt;
+pub use effects::{Animation, EffectEntry, EffectFrame, EffectName, EffectPlace, EffectTemplate};
 pub use file::{FileError, FORMAT};
 pub use rom::Book;
 
 pub use crate::fighters::values::Move;
 pub use crate::read::TournamentFighter;
-pub use crate::routines::{AttackRoutine, EffectRoutine, StreamRoutine};
+pub use crate::routines::{AnimationRoutine, AttackRoutine, EffectRoutine, MeetingRoutine, StreamRoutine};
 pub use sf_video::scene::Sprite;
 use std::collections::BTreeMap;
 
@@ -60,6 +65,10 @@ pub struct FighterData {
     /// behaviour he has none for picks the damage his frame names.
     pub attacks: BTreeMap<AttackRoutine, Picks>,
     pub effects: BTreeMap<EffectRoutine, Picks>,
+    /// His effects (ADR-0047): what his stream's calls start and what
+    /// those become, by name, and the animations they run.
+    pub templates: BTreeMap<EffectName, EffectTemplate>,
+    pub animations: Vec<Animation>,
 }
 
 /// What a behaviour picks, in the order the behaviour names them: its

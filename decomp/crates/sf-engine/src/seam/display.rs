@@ -465,7 +465,7 @@ pub fn transform_effect(bus: &mut Bus, r: &mut Regs) -> Exit {
 
 /// 0x42fc6: the effect at D2 takes the frame at A0.
 pub fn effect_frame(bus: &mut Bus, r: &mut Regs) -> Exit {
-    bus.effect_frame(slot_at(r), r.a[0]);
+    bus.effect_frame(slot_at(r), crate::fighter_data::EffectAt::Rom(r.a[0]));
     r.a[0] += 8;
     Exit::Pc(r.pop_long(bus))
 }

@@ -50,5 +50,5 @@ Decided under the maintainer's word to take the builder's recommendations on tec
 - A 1987 fighter whose behaviours name an address the loader's layout lacks no longer loads; the twelve all do.
 
 - The CPU's ten are written to files and read back, but not seated from files in a fight; that is CT5's.
-- Projectiles' templates, animations and boxes still read the ROM (CT3). Their behaviours' picks are typed here, because the damage lookup needed them.
+- Projectiles' templates, animations and boxes still read the ROM; ADR-0047 makes them his data. Their behaviours' picks are typed here, because the damage lookup needed them.
 - Commands and strength tables are still the 1987 player handler's (CT4).

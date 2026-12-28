@@ -100,13 +100,13 @@ impl JumpAttacks {
 }
 
 /// The effects' templates.
-const HADOKEN_EFFECT: u32 = 0x186dc;
-const TIGER_SHOT_EFFECT: u32 = 0x1873c;
-const SILENT_EFFECT: u32 = 0x1871c;
-const SMOKE_EFFECT: u32 = 0x1847c;
+pub(crate) const HADOKEN_EFFECT: u32 = 0x186dc;
+pub(crate) const TIGER_SHOT_EFFECT: u32 = 0x1873c;
+pub(crate) const SILENT_EFFECT: u32 = 0x1871c;
+pub(crate) const SMOKE_EFFECT: u32 = 0x1847c;
 /// The shurikens, from the steepest, which comes down near him, to the
 /// flattest.
-const SHURIKEN_EFFECTS: [u32; 3] = [0x1849c, 0x184bc, 0x184dc];
+pub(crate) const SHURIKEN_EFFECTS: [u32; 3] = [0x1849c, 0x184bc, 0x184dc];
 
 const PROJECTILE_SOUND: u16 = 7;
 const GEKI_SOUND: u16 = 0x20;

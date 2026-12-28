@@ -290,9 +290,28 @@ pub struct ReadModel {
     pub match_winner: Option<PlayerId>,
     /// The camera's place along the stage, in pixels (0 to 384).
     pub camera: u16,
+    /// The projectiles in flight (ADR-0047), by the effect slot each is in:
+    /// the effects that can hit a fighter.
+    pub projectiles: [Option<ProjectileReading>; crate::display::state::SLOTS],
+}
+
+/// A projectile: whose it is, where its middle is on the screen, and half
+/// its box.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ProjectileReading {
+    pub owner: PlayerId,
+    pub x: i16,
+    pub y: i16,
+    pub half_width: u8,
+    pub half_height: u8,
 }
 
 impl ReadModel {
+    /// The projectiles in flight, in their slots' order.
+    pub fn projectiles(&self) -> impl Iterator<Item = &ProjectileReading> {
+        self.projectiles.iter().flatten()
+    }
+
     /// The reading of `who`, if `who` is in the fight and set up.
     pub fn player(&self, who: PlayerId) -> Option<&PlayerReading> {
         self.players.iter().flatten().find(|p| p.who == who)
@@ -315,8 +334,27 @@ impl ReadModel {
             round_winner: play.round_winner,
             match_winner: play.match_winner,
             camera: game.view.camera,
+            projectiles: std::array::from_fn(|s| projectile(game, s)),
         }
     }
+}
+
+/// The projectile in effect slot `s`, if one is there: an effect in use
+/// that collides with its target, and has an owner.
+fn projectile(game: &GameState, s: usize) -> Option<ProjectileReading> {
+    use crate::display::effects::HITS_TARGET;
+    let effect = &game.effects.slots[s];
+    if !effect.in_use() || effect.collides & HITS_TARGET == 0 {
+        return None;
+    }
+    let (x, y) = effect.centre();
+    Some(ProjectileReading {
+        owner: effect.owner?,
+        x: x.wrapping_sub(SCREEN_ORIGIN.0) as i16,
+        y: y.wrapping_sub(SCREEN_ORIGIN.1) as i16,
+        half_width: effect.half_width,
+        half_height: effect.half_height,
+    })
 }
 
 fn reading(game: &GameState, rom: &[u8], book: &Book, who: PlayerId) -> Option<PlayerReading> {

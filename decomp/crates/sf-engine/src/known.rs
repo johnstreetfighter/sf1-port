@@ -54,7 +54,9 @@ pub struct UnknownCall {
     /// The frame, header, stream entry, effect template or output test
     /// entry.
     pub record: u32,
-    /// The bytes it names in the routine's place.
+    /// The bytes it names in the routine's place; for a fighter's effect
+    /// template that does not load as his typed data (ADR-0047), the
+    /// template's own address.
     pub address: u32,
 }
 
@@ -257,9 +259,21 @@ impl<'a> Walk<'a> {
     }
 
     fn template(&mut self, template: u32) {
-        if !self.templates_seen.insert(template) {
+        if self.templates_seen.contains(&template) {
             return;
         }
+        // A fighter's effect is walked as the fight takes it: typed.
+        if let Some(name) = crate::fighter_data::EffectName::of_address(template) {
+            match crate::fighter_data::load_effects(self.rom, [name]) {
+                Some(loaded) => return self.typed_effects(&loaded),
+                // One the typed loader refuses is refused here too, by its
+                // template, as the fighter would not load.
+                None => {
+                    self.unknown.insert(UnknownCall { record: template, address: template });
+                }
+            }
+        }
+        self.templates_seen.insert(template);
         let collides = self.rom.byte(template + template::COLLIDES);
         let rom = self.rom;
         let handler = |offset| rom.long(template + offset);
@@ -275,6 +289,44 @@ impl<'a> Walk<'a> {
             self.name::<MeetingRoutine>(template, handler(template::ON_PROJECTILE));
         }
         self.animation(self.rom.long(template + template::STREAM));
+    }
+
+    /// A fighter's effects, typed (ADR-0047): each template's routines for
+    /// what it collides with, and each call of each animation, by the
+    /// record that names it.
+    fn typed_effects(&mut self, loaded: &crate::fighter_data::LoadedEffects) {
+        let layout = &loaded.layout;
+        let mut templates: Vec<_> = layout.templates.iter().map(|(&at, &(name, bytes))| (at, name, bytes)).collect();
+        templates.sort();
+        for (at, name, bytes) in templates {
+            if !self.templates_seen.insert(at) {
+                continue;
+            }
+            let collides = loaded.templates[&name].collides;
+            for (bit, bytes) in [(HITS_TARGET, bytes[0]), (MEETS_ATTACKS, bytes[1])] {
+                if collides & bit == 0 {
+                    continue;
+                }
+                if let Some(routine) = self.name::<EffectRoutine>(at, bytes) {
+                    self.take(crate::hits::effect_reach(self.rom, routine));
+                }
+            }
+            if collides & MEETS_PROJECTILES != 0 {
+                self.name::<MeetingRoutine>(at, bytes[2]);
+            }
+        }
+        let mut calls: Vec<(u32, u32)> = layout.places.iter().filter_map(|(&at, place)| {
+            let entry = loaded.animations[usize::from(place.animation)].entries[usize::from(place.entry)];
+            match entry {
+                crate::fighter_data::EffectEntry::Call { routine, .. } => Some((at, routine.address())),
+                _ => layout.unnamed_calls.get(&at).map(|&(bytes, _)| (at, bytes)),
+            }
+        }).collect();
+        calls.sort();
+        for (at, bytes) in calls {
+            self.animation_seen.insert(at);
+            self.name::<AnimationRoutine>(at, bytes);
+        }
     }
 
     /// An effect's animation. Each of its calls goes on to the next entry.

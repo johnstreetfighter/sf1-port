@@ -6,9 +6,28 @@
 use super::*;
 use crate::canonical::{canonical_enum, canonical_struct, Canonical, CanonicalHasher};
 
-canonical_struct!(FighterData, "FighterData.v2", {
+canonical_struct!(FighterData, "FighterData.v3", {
     name, fighter, moves, streams, jump_attacks, damage, reactions, knock_outs, attacks, effects,
+    templates, animations,
 });
+canonical_enum!(EffectName, "EffectName.v1";
+    Hadoken => 0, TigerShot => 1, SilentEffect => 2, Smoke => 3, SteepShuriken => 4,
+    MiddleShuriken => 5, FlatShuriken => 6, Explosion => 7, SpentShuriken => 8,
+);
+canonical_struct!(EffectTemplate, "EffectTemplate.v1", {
+    sprite, frames, y_step, x_step, half_height, half_width, collides, sound, animation, on_target,
+    on_attack, on_projectile,
+});
+canonical_struct!(EffectFrame, "EffectFrame.v1", {
+    frames, attribute, y_step, x_step, half_height, half_width, code,
+});
+canonical_enum!(EffectEntry, "EffectEntry.v1";
+    Frame(frame) => 0,
+    Call { routine, parameter } => 1,
+    GoTo(place) => 2,
+    End => 3,
+);
+canonical_struct!(Animation, "Animation.v1", { entries });
 canonical_struct!(Picks, "Picks.v1", { damage, streams });
 canonical_struct!(Header, "Header.v1", {
     pose, state, action, mv, repeats, rows, columns, hold, flags, sounds, step, body, pose_x,

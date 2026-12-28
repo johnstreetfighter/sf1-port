@@ -130,6 +130,18 @@ impl Canonical for EffectRoutine {
     }
 }
 
+impl Canonical for MeetingRoutine {
+    fn encode(&self, out: &mut CanonicalHasher) {
+        self.address().encode(out);
+    }
+}
+
+impl Canonical for AnimationRoutine {
+    fn encode(&self, out: &mut CanonicalHasher) {
+        self.address().encode(out);
+    }
+}
+
 routines! {
     /// A frame's attack routine: what its attack does where it touches.
     /// Ryu's and Ken's are named by their moves; the CPU's fighters' by

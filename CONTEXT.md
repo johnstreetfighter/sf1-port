@@ -84,6 +84,10 @@ _Avoid_: choice, lookup table
 A way a fighter on the lifted engine is meant to differ from the translation's export of him, written in the one list beside the export with its reason. The check of data against data fails on any difference the list does not cover (ADR-0046).
 _Avoid_: allowlist, exception, known failure
 
+**Effect template**:
+What an effect a fighter makes starts as, by its name (a Hadoken, a shuriken, the explosion one becomes): its sprite, its box and steps, what it collides with and what it does there, and the animation it goes through. A fighter's are his typed data; the game's own (sparks, the map's plane, the ranking's cursor) stay the ROM's (ADR-0047).
+_Avoid_: projectile record, effect address
+
 **Line-up**:
 A fight of more than two fighters in the lifted engine: each of the three players has a fighter, a side and a driver (a person or the CPU), and fights the nearest one standing on the other side. A side is out of the round when all its fighters are down (ADR-0043). It is where Dramatic Battle goes.
 _Avoid_: trio, team

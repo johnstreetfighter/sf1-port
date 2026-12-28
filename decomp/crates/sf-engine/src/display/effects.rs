@@ -8,6 +8,7 @@ use crate::fighter::Bus;
 use crate::fighters::state::FighterSlot;
 use crate::fighters::values::{Action, State};
 use crate::flow::ranking;
+use crate::fighter_data::{EffectAt, EffectEntry, EffectFrame, EffectName, MoveTable};
 use crate::routines::{AnimationRoutine, Handler};
 
 /// [`Effect::collides`]'s bits.
@@ -32,12 +33,20 @@ const VISIBLE_Y: std::ops::RangeInclusive<u16> = 0x10..=0xe8;
 /// Where an effect's stream goes on after one of its calls.
 enum Next {
     /// At this entry, whatever it is.
-    Entry(u32),
+    Entry(EffectAt),
     /// At this entry, which another call may not be: it would be taken as
     /// a frame, kept deliberately. No stream in the ROM has one there.
-    Jump(u32),
+    Jump(EffectAt),
     /// At this entry, taken as a frame.
-    Frame(u32),
+    Frame(EffectAt),
+}
+
+/// An entry of an effect's animation, as the fight takes it.
+enum EffectStep {
+    Frame(EffectFrame),
+    Call(Handler<AnimationRoutine>, u8),
+    Jump(EffectAt),
+    End,
 }
 
 impl Bus<'_> {
@@ -125,13 +134,13 @@ impl Bus<'_> {
         let Some(s) = self.free_effect_slot() else {
             return;
         };
-        let template = self.effect_template(template);
+        let whose = self.fighter(me).player.map(|id| self.player(id).moves);
+        self.take_template(s, whose, template);
         let fighter = self.fighter(me);
         let (owner, target) = (fighter.player, fighter.opponent);
         let flipped = fighter.cells[0].attribute & Sprite::FLIP_X != 0;
         let hit = fighter.attack_area();
         let effect = self.effect_mut(s);
-        effect.take_template(&template);
         (effect.owner, effect.target) = (owner, target);
         if flipped {
             effect.flip();
@@ -158,9 +167,9 @@ impl Bus<'_> {
         let Some(s) = self.free_effect_slot() else {
             return;
         };
-        let template = self.effect_template(template);
+        let whose = owner.and_then(|f| self.fighter(f).player).map(|id| self.player(id).moves);
+        self.take_template(s, whose, template);
         let effect = self.effect_mut(s);
-        effect.take_template(&template);
         effect.move_by(half.wrapping_neg(), half.wrapping_neg());
         if effect.sprite.attribute & Sprite::FLIP_X != 0 {
             effect.turn_step();
@@ -173,23 +182,96 @@ impl Bus<'_> {
         }
     }
 
-    /// Turn effect `s` into `template` where it is, turned as it was.
+    /// Turn effect `s` into `template` where it is, turned as it was. What
+    /// it becomes is the same fighter's as it is.
     ///
     /// ROM: maincpu 0x42eb4..0x42f1e (pass 2)
     pub(crate) fn transform_effect(&mut self, s: usize, template: u32) {
-        let template = self.effect_template(template);
-        let effect = self.effect_mut(s);
+        let effect = self.effect(s);
+        let whose = match effect.stream {
+            EffectAt::Given { given, .. } => Some(MoveTable::Given(given)),
+            EffectAt::Rom(_) => effect.owner.map(|id| self.player(id).moves),
+        };
+        let effect = self.effect(s);
         let (x, y) = effect.centre();
         let flipped = effect.sprite.attribute & Sprite::FLIP_X != 0;
-        effect.take_template(&template);
+        self.take_template(s, whose, template);
+        let effect = self.effect_mut(s);
         if flipped {
             effect.flip();
         }
         effect.centre_on(x, y);
     }
 
+    /// Make effect `s` the effect of the template at `template`: the
+    /// typed one of the same name of the fighter whose it is (`whose`),
+    /// where he has one; for a fighter the ROM loaded, any loaded fighter's
+    /// with that template; otherwise the ROM's bytes (ADR-0047).
+    fn take_template(&mut self, s: usize, whose: Option<MoveTable>, template: u32) {
+        let book = self.book;
+        let owner = whose.and_then(|moves| book.of_moves(moves));
+        let given = match whose {
+            Some(MoveTable::Given(given)) => given,
+            _ => 0,
+        };
+        let typed = EffectName::of_address(template).and_then(|name| {
+            let loaded = match owner {
+                Some(loaded) if loaded.given || loaded.template(name).is_some() => loaded,
+                _ => book.of_template(template)?,
+            };
+            Some((loaded, loaded.template(name)?))
+        });
+        if let Some((loaded, (typed, fillers))) = typed {
+            let stream = loaded.effect_at(typed.animation, given);
+            self.effect_mut(s).take_typed(typed, stream, fillers);
+            return;
+        }
+        let template = self.effect_template(template);
+        self.effect_mut(s).take_template(&template);
+    }
+
     fn effect_template(&self, at: u32) -> [u8; TEMPLATE_SIZE] {
         self.digits(at)
+    }
+
+    /// The entry of an effect's animation at `at`: from the typed data
+    /// whose it is, or the ROM's bytes.
+    fn effect_step(&self, at: EffectAt) -> EffectStep {
+        if let Some(loaded) = self.book.of_effect(at) {
+            if let Some((entry, unnamed)) = loaded.effect_entry(at) {
+                if let Some((bytes, parameter)) = unnamed {
+                    return EffectStep::Call(Handler::of(bytes), parameter);
+                }
+                let given = match at {
+                    EffectAt::Given { given, .. } => given,
+                    EffectAt::Rom(_) => 0,
+                };
+                return match entry {
+                    EffectEntry::Frame(frame) => EffectStep::Frame(frame),
+                    EffectEntry::Call { routine, parameter } => EffectStep::Call(Handler::Named(routine), parameter),
+                    EffectEntry::GoTo(place) => EffectStep::Jump(loaded.effect_at(place, given)),
+                    EffectEntry::End => EffectStep::End,
+                };
+            }
+        }
+        let at = at.address();
+        match self.rb(at) {
+            CALL => EffectStep::Call(Handler::of(self.rl(at + ENTRY_ADDRESS)), self.rb(at + ENTRY_PARAMETER)),
+            JUMP => EffectStep::Jump(EffectAt::Rom(self.rl(at + ENTRY_ADDRESS))),
+            END => EffectStep::End,
+            _ => EffectStep::Frame(EffectFrame::of_bytes(self.digits(at))),
+        }
+    }
+
+    /// The frame at `at`, which is taken as one whatever it is: the bytes
+    /// of another entry there are read as a frame's, kept deliberately. A
+    /// given fighter's animation has none there.
+    fn effect_frame_at(&self, at: EffectAt) -> EffectFrame {
+        match self.effect_step(at) {
+            EffectStep::Frame(frame) => frame,
+            _ if matches!(at, EffectAt::Given { .. }) => EffectFrame::default(),
+            _ => EffectFrame::of_bytes(self.digits(at.address())),
+        }
     }
 
     // ---- a frame -------------------------------------------------------------------
@@ -237,23 +319,25 @@ impl Bus<'_> {
     /// is noted ([`Bus::routine`]).
     ///
     /// ROM: maincpu 0x42dd2..0x42dfe (pass 2)
-    fn next_effect_frame(&mut self, s: usize) -> Option<u32> {
+    fn next_effect_frame(&mut self, s: usize) -> Option<EffectAt> {
         let mut next = Next::Entry(self.effect(s).stream);
         loop {
             let at = match next {
                 Next::Frame(at) => return Some(at),
-                Next::Entry(at) if self.rb(at) == CALL => {
-                    let routine = self.rl(at + ENTRY_ADDRESS);
-                    self.effect_stream_calls.insert(routine);
-                    let routine = self.routine(Handler::of(routine))?;
-                    next = self.call_from_stream(s, at, routine);
-                    continue;
-                }
-                Next::Entry(at) | Next::Jump(at) => at,
+                Next::Entry(at) => match self.effect_step(at) {
+                    EffectStep::Call(handler, parameter) => {
+                        self.effect_stream_calls.insert(handler.address());
+                        let routine = self.routine(handler)?;
+                        next = self.call_from_stream(s, at, routine, parameter);
+                        continue;
+                    }
+                    _ => at,
+                },
+                Next::Jump(at) => at,
             };
-            return match self.rb(at) {
-                JUMP => Some(self.rl(at + ENTRY_ADDRESS)),
-                END => {
+            return match self.effect_step(at) {
+                EffectStep::Jump(target) => Some(target),
+                EffectStep::End => {
                     self.effect_mut(s).free();
                     None
                 }
@@ -266,16 +350,15 @@ impl Bus<'_> {
     /// the steps down and across, the box, the tile. It moves at once.
     ///
     /// ROM: maincpu 0x42fc6..0x4302c (pass 2)
-    pub(crate) fn effect_frame(&mut self, s: usize, frame: u32) {
-        let [frames, attribute, y_step, x_step, half_height, half_width] = self.digits(frame);
-        let code = self.rw(frame + 6);
+    pub(crate) fn effect_frame(&mut self, s: usize, frame: EffectAt) {
+        let shown = self.effect_frame_at(frame);
         let effect = self.effect_mut(s);
-        effect.frames = frames.wrapping_sub(1);
-        effect.sprite.attribute = effect.sprite.attribute & 0xff00 | u16::from(attribute);
-        effect.sprite.code = code;
-        (effect.y_step, effect.x_step) = (y_step as i8, x_step as i8);
-        (effect.half_height, effect.half_width) = (half_height, half_width);
-        effect.stream = frame + FRAME_BYTES;
+        effect.frames = shown.frames.wrapping_sub(1);
+        effect.sprite.attribute = effect.sprite.attribute & 0xff00 | u16::from(shown.attribute);
+        effect.sprite.code = shown.code;
+        (effect.y_step, effect.x_step) = (shown.y_step, shown.x_step);
+        (effect.half_height, effect.half_width) = (shown.half_height, shown.half_width);
+        effect.stream = frame.after(FRAME_BYTES);
         if effect.sprite.attribute & Sprite::FLIP_X != 0 {
             effect.turn_step();
         }
@@ -307,22 +390,23 @@ impl Bus<'_> {
 
     // ---- the streams' calls ----------------------------------------------------------
 
-    /// Run what the stream's entry at `at` calls.
+    /// Run what the stream's entry at `at` calls, with its parameter.
     ///
     /// ROM: maincpu 0x43306..0x4333a (pass 2)
-    fn call_from_stream(&mut self, s: usize, at: u32, routine: AnimationRoutine) -> Next {
+    fn call_from_stream(&mut self, s: usize, at: EffectAt, routine: AnimationRoutine, parameter: u8) -> Next {
         use AnimationRoutine::*;
         match routine {
-            MoveCursor => Next::Jump(ranking::move_cursor(self, s, at)),
-            ChooseLetter => Next::Jump(ranking::choose_letter(self, at)),
-            LoopStart => self.start_loop(s, at),
+            // The ranking's: its streams are the ROM's.
+            MoveCursor => Next::Jump(EffectAt::Rom(ranking::move_cursor(self, s, at.address()))),
+            ChooseLetter => Next::Jump(EffectAt::Rom(ranking::choose_letter(self, at.address()))),
+            LoopStart => self.start_loop(s, at, parameter),
             LoopNext => self.next_loop(s),
             TurnOver => {
                 self.effect_mut(s).sprite.attribute |= Sprite::FLIP_Y;
                 self.after_call(s)
             }
             PlaySound => {
-                self.queue_sound(self.rb(at + ENTRY_PARAMETER) as u16);
+                self.queue_sound(u16::from(parameter));
                 self.after_call(s)
             }
         }
@@ -332,10 +416,10 @@ impl Bus<'_> {
     /// the first.
     ///
     /// ROM: maincpu 0x432c4..0x432e0 (pass 2)
-    fn start_loop(&mut self, s: usize, at: u32) -> Next {
-        self.effect_mut(s).loops = self.rb(at + ENTRY_PARAMETER);
-        self.effect_mut(s).loop_start = at + CALL_BYTES;
-        Next::Jump(at + CALL_BYTES)
+    fn start_loop(&mut self, s: usize, at: EffectAt, passes: u8) -> Next {
+        self.effect_mut(s).loops = passes;
+        self.effect_mut(s).loop_start = at.after(CALL_BYTES);
+        Next::Jump(at.after(CALL_BYTES))
     }
 
     /// The loop's end: back to its start, or on.
@@ -356,7 +440,7 @@ impl Bus<'_> {
     /// one there.
     fn after_call(&mut self, s: usize) -> Next {
         let effect = self.effect_mut(s);
-        effect.stream += CALL_BYTES;
+        effect.stream = effect.stream.after(CALL_BYTES);
         Next::Entry(effect.stream)
     }
 

@@ -2582,6 +2582,8 @@
       }
     },
     "attacks": {},
-    "effects": {}
+    "effects": {},
+    "templates": {},
+    "animations": []
   }
 }

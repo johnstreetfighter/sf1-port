@@ -10,14 +10,14 @@ mod attacks;
 mod boxes;
 mod damage;
 mod options;
-mod projectiles;
+pub(crate) mod projectiles;
 
 pub(crate) use attacks::reach as attack_reach;
 pub(crate) use damage::{
     read_damage, reaction_numbers, reaction_streams, record, records_of,
     ENTRY_SIZE as DAMAGE_ENTRY_SIZE,
 };
-pub(crate) use projectiles::{reach as effect_reach, EFFECTS_MADE as PROJECTILE_EFFECTS};
+pub(crate) use projectiles::{becomes as effect_becomes, reach as effect_reach, EFFECTS_MADE as PROJECTILE_EFFECTS, MEETING_BECOMES};
 
 use crate::fighter::Bus;
 use crate::flow::layout::STAGES;

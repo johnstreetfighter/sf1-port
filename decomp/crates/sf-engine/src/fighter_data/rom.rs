@@ -45,9 +45,44 @@ struct Layout {
     unnamed_calls: HashMap<u32, (u32, u8)>,
     /// The ROM's bytes the data was read from.
     sources: Vec<Range<u32>>,
+    /// Where his effects are (ADR-0047).
+    pub(crate) effects: super::rom_effects::EffectLayout,
 }
 
 impl Loaded {
+    /// The typed entry of his effects' at `at`, and the bytes and the
+    /// parameter of a call there whose bytes name no routine.
+    pub(crate) fn effect_entry(&self, at: EffectAt) -> Option<(EffectEntry, Option<(u32, u8)>)> {
+        let place = match at {
+            EffectAt::Rom(address) if !self.given => *self.layout.effects.places.get(&address)?,
+            EffectAt::Given { place, .. } if self.given => place,
+            _ => return None,
+        };
+        let entry = *self.data.animations.get(usize::from(place.animation))?.entries.get(usize::from(place.entry))?;
+        let unnamed = self.layout.effects.unnamed_calls.get(&at.address()).copied().filter(|_| !self.given);
+        Some((entry, unnamed))
+    }
+
+    /// Where the fight keeps a place of his effects': given from outside the
+    /// ROM as the book's `given`th.
+    pub(crate) fn effect_at(&self, place: EffectPlace, given: u8) -> EffectAt {
+        if self.given {
+            EffectAt::Given { given, place }
+        } else {
+            EffectAt::Rom(self.layout.effects.addresses[usize::from(place.animation)][usize::from(place.entry)])
+        }
+    }
+
+    /// His template of `name`, and the bytes it has in its routines' places
+    /// where it names none: none for a fighter given from outside the ROM.
+    pub(crate) fn template(&self, name: EffectName) -> Option<(&EffectTemplate, [u32; 3])> {
+        let template = self.data.templates.get(&name)?;
+        let fillers = (self.layout.effects.templates.get(&name.address()))
+            .filter(|_| !self.given)
+            .map_or([0; 3], |&(_, bytes)| bytes);
+        Some((template, fillers))
+    }
+
     /// The place of the entry at `address`.
     pub(crate) fn place(&self, address: u32) -> Option<Place> {
         self.layout.places.get(&address).copied()
@@ -147,6 +182,22 @@ impl Book {
 
     pub(crate) fn loaded(&self, fighter: TournamentFighter) -> Option<&Loaded> {
         self.fighters.iter().find(|l| l.data.fighter == Some(fighter))
+    }
+
+    /// The typed data whose effects have the entry at `at`, if any does: a
+    /// fighter the ROM loaded, by its address; one given, by his place in
+    /// the book.
+    pub(crate) fn of_effect(&self, at: EffectAt) -> Option<&Loaded> {
+        match at {
+            EffectAt::Rom(address) => self.fighters.iter().find(|l| l.layout.effects.places.contains_key(&address)),
+            EffectAt::Given { given, .. } => self.given.get(usize::from(given)),
+        }
+    }
+
+    /// The fighter the ROM loaded whose effects have a template at
+    /// `address`, if one does.
+    pub(crate) fn of_template(&self, address: u32) -> Option<&Loaded> {
+        self.fighters.iter().find(|l| l.layout.effects.templates.contains_key(&address))
     }
 
     /// The fighter whose move table this is, if it is loaded.
@@ -338,6 +389,11 @@ fn fighter_of(rom: Rom<'_>, fighter: TournamentFighter, entries: &[u32]) -> Opti
     let effects = (loader.effect_routines.iter())
         .map(|&r| Some((r, picks(crate::hits::effect_reach(rom, r))?)))
         .collect::<Option<_>>()?;
+    // His effects: what his calls start, and what those become.
+    let names = loader.templates.iter().filter_map(|&at| EffectName::of_address(at));
+    let loaded_effects = super::rom_effects::of_names(rom, names.collect::<Vec<_>>())?;
+    loader.layout.sources.extend(loaded_effects.layout.sources.iter().cloned());
+    loader.layout.effects = loaded_effects.layout;
     Some(Loaded {
         data: FighterData {
             name: format!("{fighter:?}"),
@@ -350,6 +406,8 @@ fn fighter_of(rom: Rom<'_>, fighter: TournamentFighter, entries: &[u32]) -> Opti
             knock_outs,
             attacks,
             effects,
+            templates: loaded_effects.templates,
+            animations: loaded_effects.animations,
         },
         layout: loader.layout,
         given: false,

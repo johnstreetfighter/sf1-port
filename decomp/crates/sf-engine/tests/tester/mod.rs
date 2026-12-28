@@ -6,8 +6,9 @@
 use std::collections::BTreeMap;
 
 use lifted_engine::fighter_data::{
-    AttackRoutine, Body, Damage, Entry, FighterData, Frame, Header, Move, Place, Reaction, Sprite,
-    Stream, StreamName, StreamRoutine,
+    Animation, AttackRoutine, Body, Damage, EffectEntry, EffectFrame, EffectName, EffectPlace,
+    EffectRoutine, Entry, FighterData, Frame, Header, Move, Picks, Place, Reaction, Sprite, Stream,
+    StreamName, StreamRoutine, EffectTemplate,
 };
 
 /// His poses are drawn from tiles the graphics ROMs have; which tiles a
@@ -241,5 +242,78 @@ pub fn tester() -> FighterData {
         // names its damage.
         attacks: BTreeMap::new(),
         effects: BTreeMap::new(),
+        templates: BTreeMap::new(),
+        animations: Vec::new(),
     }
+}
+
+/// The tiles his fireball shows, and its explosion.
+pub const FIREBALL_TILES: [u16; 2] = [4600, 4604];
+pub const EXPLOSION_TILE: u16 = 4608;
+/// How far his fireball goes across in a frame.
+pub const FIREBALL_STEP: i8 = 3;
+/// A template's bit: it collides with the target.
+pub const HITS_TARGET: u8 = 0x80;
+
+/// The test fighter, who throws a fireball of his own with every button
+/// (ADR-0047): its template, which a Hadoken's behaviour handles where it
+/// lands, its animation, and the explosion it becomes.
+pub fn thrower() -> FighterData {
+    let mut data = tester();
+    let throw = data.streams.len() as u16;
+    data.streams.push(Stream {
+        name: StreamName::GoesOn(0),
+        entries: vec![
+            Entry::Frame(frame(PUNCH_TILE, 4, [0, 0], PUNCHING)),
+            Entry::Call { routine: StreamRoutine::Hadoken, parameter: 0 },
+            Entry::Frame(frame(STANDING_TILE, 20, [0, 0], STANDING)),
+            Entry::End,
+        ],
+    });
+    for header in &mut data.moves[13..] {
+        header.stream = Some(Place { stream: throw, entry: 0 });
+    }
+    let shown = |frames, x_step, half, code| {
+        EffectEntry::Frame(EffectFrame {
+            frames,
+            attribute: 0,
+            y_step: 0,
+            x_step,
+            half_height: half,
+            half_width: half,
+            code,
+        })
+    };
+    data.animations = vec![
+        Animation {
+            entries: vec![
+                shown(2, FIREBALL_STEP, 8, FIREBALL_TILES[0]),
+                shown(2, FIREBALL_STEP, 8, FIREBALL_TILES[1]),
+                EffectEntry::GoTo(EffectPlace { animation: 0, entry: 0 }),
+            ],
+        },
+        Animation { entries: vec![shown(6, 0, 0, EXPLOSION_TILE), EffectEntry::End] },
+    ];
+    let template = |collides, animation, on_target| EffectTemplate {
+        sprite: Sprite { code: 0, attribute: UPRIGHT, y: 0, x: 0 },
+        frames: 0,
+        y_step: 0,
+        x_step: 0,
+        half_height: 8,
+        half_width: 8,
+        collides,
+        sound: 0,
+        animation: EffectPlace { animation, entry: 0 },
+        on_target,
+        on_attack: None,
+        on_projectile: None,
+    };
+    data.templates = BTreeMap::from([
+        (EffectName::Hadoken, template(HITS_TARGET, 0, Some(EffectRoutine::HadokenHits))),
+        (EffectName::Explosion, template(0, 1, None)),
+    ]);
+    // Where it lands, his punch's damage, whichever entry the behaviour
+    // picks: unguarded, guarded, and by country.
+    data.effects = BTreeMap::from([(EffectRoutine::HadokenHits, Picks { damage: vec![PUNCH; 12], streams: vec![] })]);
+    data
 }

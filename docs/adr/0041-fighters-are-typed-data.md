@@ -32,7 +32,7 @@ Where a fighter has typed data, the fight reads its headers, stream entries, fra
 
 A fighter with typed data whose state names an address the layout lacks is a gap in the loader. The address is noted as an untranslated branch, which stops every run of the engine there, and the ROM is read. A program region one of whose twelve does not load at all has his move table noted the same way when the program powers on. Where a read cannot note (the jump fixes look ahead along a stream for its landing, and ask where a jump's stream begins), a miss reads the ROM unnoted; the fighter's own frames reach the same places and note them there.
 
-The effects a fighter makes still read the ROM: the Hadoken's template, its animation and its boxes are an effect's records, read as every effect's are. Typing a fighter's projectiles is left to a later ticket. What the player handler reads for every player alike (the commands' directions, the strengths of the normals) and a routine's own tables (the crouching punch's holds, the scores' table, the countries' chip tables) stay in the code, as they belong to no fighter.
+The effects a fighter makes still read the ROM: the Hadoken's template, its animation and its boxes are an effect's records, read as every effect's are. Typing a fighter's projectiles is left to a later ticket; ADR-0047 does it. What the player handler reads for every player alike (the commands' directions, the strengths of the normals) and a routine's own tables (the crouching punch's holds, the scores' table, the countries' chip tables) stay in the code, as they belong to no fighter.
 
 ## The CPU's ten (SM8)
 

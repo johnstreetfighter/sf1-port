@@ -3,6 +3,7 @@
 
 use super::effects::MEETS_PROJECTILES;
 use crate::canonical::{canonical_enum, canonical_struct};
+use crate::fighter_data::{EffectAt, EffectTemplate};
 use crate::routines::{EffectRoutine, Handler, MeetingRoutine};
 #[cfg(any(test, feature = "projection"))]
 use crate::fighter::OBJ_BASE;
@@ -76,8 +77,9 @@ pub(crate) struct Effect {
     pub(crate) collides: u8,
     /// The sound it starts with, 0 for none.
     pub(crate) sound: u8,
-    /// The next entry of its stream.
-    pub(crate) stream: u32,
+    /// The next entry of its stream: the ROM's address, or a place in a
+    /// given fighter's animations (ADR-0047).
+    pub(crate) stream: EffectAt,
     /// What handles a collision with each of the three.
     pub(crate) on_target: Handler<EffectRoutine>,
     pub(crate) on_attack: Handler<EffectRoutine>,
@@ -89,10 +91,10 @@ pub(crate) struct Effect {
     pub(crate) target: Option<PlayerId>,
     /// The stream's loop: the passes left, and its first entry.
     pub(crate) loops: u8,
-    pub(crate) loop_start: u32,
+    pub(crate) loop_start: EffectAt,
 }
 
-canonical_struct!(Effect, "Effect.v1", {
+canonical_struct!(Effect, "Effect.v2", {
     sprite, state, frames, y_step, x_step, half_height, half_width, collides,
     sound, stream, on_target, on_attack, on_projectile, owner, target, loops,
     loop_start,
@@ -112,14 +114,14 @@ impl Effect {
             half_width: bytes[0xd],
             collides: bytes[0xe],
             sound: bytes[0xf],
-            stream: long(0x10),
+            stream: EffectAt::Rom(long(0x10)),
             on_target: Handler::of(long(0x14)),
             on_attack: Handler::of(long(0x18)),
             on_projectile: Handler::of(long(0x1c)),
             owner: PlayerId::of_structure(long(0x20)),
             target: PlayerId::of_structure(long(0x24)),
             loops: bytes[0x28],
-            loop_start: long(0x2a),
+            loop_start: EffectAt::Rom(long(0x2a)),
         }
     }
 
@@ -128,12 +130,39 @@ impl Effect {
     pub(crate) fn take_template(&mut self, template: &[u8; TEMPLATE_SIZE]) {
         let mut bytes = [0; OBJECT_SIZE];
         bytes[..TEMPLATE_SIZE].copy_from_slice(template);
+        self.take(Effect::from_bytes(&bytes));
+    }
+
+    /// Become the effect of a typed template (ADR-0047), whose animation is
+    /// kept at `stream`. Where it names no routine, the template's bytes
+    /// there, `fillers`, are kept, as the original has them.
+    pub(crate) fn take_typed(&mut self, template: &EffectTemplate, stream: EffectAt, fillers: [u32; 3]) {
+        let named = |routine: Option<EffectRoutine>, bytes| routine.map_or(Handler::of(bytes), Handler::Named);
+        self.take(Effect {
+            sprite: template.sprite,
+            state: EffectState::New,
+            frames: template.frames,
+            y_step: template.y_step,
+            x_step: template.x_step,
+            half_height: template.half_height,
+            half_width: template.half_width,
+            collides: template.collides,
+            sound: template.sound,
+            stream,
+            on_target: named(template.on_target, fillers[0]),
+            on_attack: named(template.on_attack, fillers[1]),
+            on_projectile: template.on_projectile.map_or(Handler::of(fillers[2]), Handler::Named),
+            ..Effect::default()
+        });
+    }
+
+    fn take(&mut self, new: Effect) {
         *self = Effect {
             owner: self.owner,
             target: self.target,
             loops: self.loops,
             loop_start: self.loop_start,
-            ..Effect::from_bytes(&bytes)
+            ..new
         };
     }
 
@@ -149,13 +178,13 @@ impl Effect {
         set(0xe, &[self.collides, self.sound]);
         set(0x28, &[self.loops]);
         for (at, long) in [
-            (0x10, self.stream),
+            (0x10, self.stream.address()),
             (0x14, self.on_target.address()),
             (0x18, self.on_attack.address()),
             (0x1c, self.on_projectile.address()),
             (0x20, structure(self.owner)),
             (0x24, structure(self.target)),
-            (0x2a, self.loop_start),
+            (0x2a, self.loop_start.address()),
         ] {
             set(at, &long.to_be_bytes());
         }
@@ -326,7 +355,7 @@ mod tests {
             owner: Some(PlayerId::P2),
             target: Some(PlayerId::Cpu),
             loops: 3,
-            loop_start: 0x18000,
+            loop_start: EffectAt::Rom(0x18000),
             sound: 9,
             ..Effect::default()
         };
@@ -337,6 +366,6 @@ mod tests {
         assert_eq!((effect.x_step, effect.sound, effect.loops), (-2, 4, 3));
         assert_eq!(effect.owner, Some(PlayerId::P2));
         assert_eq!(effect.target, Some(PlayerId::Cpu));
-        assert_eq!(effect.loop_start, 0x18000);
+        assert_eq!(effect.loop_start, EffectAt::Rom(0x18000));
     }
 }
