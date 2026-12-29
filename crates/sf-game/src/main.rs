@@ -234,7 +234,7 @@ fn main() {
         settings.rom_folder.as_deref(),
     );
     if args.iter().any(|arg| arg == "--lifted") {
-        std::process::exit(run_lifted(&candidates, log, bindings, settings, pads, &catalogue));
+        std::process::exit(run_lifted(&candidates, log, bindings, settings, &config, pads, &catalogue));
     }
     let mut game = Game {
         args,
@@ -283,6 +283,7 @@ fn run_lifted(
     mut log: Log,
     bindings: BindingsTable,
     settings: Settings,
+    config: &MatchConfig,
     pads: PadReader,
     catalogue: &Catalogue,
 ) -> i32 {
@@ -296,7 +297,7 @@ fn run_lifted(
             return 1;
         }
     };
-    let (game, sound) = match sf_host::lifted::load(&set.folder) {
+    let (game, sound) = match sf_host::lifted::load(&set.folder, sf_host::lifted::rules_for(config)) {
         Ok(loaded) => loaded,
         Err(e) => {
             log.line("roms", &e);

@@ -29,7 +29,7 @@ fn load() -> Option<(LiftedGame, SoundRoms)> {
         eprintln!("skipping: local ROM set not present");
         return None;
     }
-    Some(lifted::load(Path::new(ROMS)).expect("the local ROM set loads"))
+    Some(lifted::load(Path::new(ROMS), MatchConfig::faithful()).expect("the local ROM set loads"))
 }
 
 fn colours(argb: &[u32]) -> usize {
@@ -227,7 +227,7 @@ fn a_fight_started_directly_through_the_host_begins_at_the_fight_and_plays_on_it
     }
     for (players, country) in [(Players::OnePlayer, Country::Usa), (Players::Versus, Country::Japan)] {
         let start = DirectStart { players, country, random: None };
-        let (mut game, _) = lifted::load_fight(Path::new(ROMS), &start).expect("the fight starts");
+        let (mut game, _) = lifted::load_fight(Path::new(ROMS), &start, MatchConfig::faithful()).expect("the fight starts");
         let read = game.read();
         assert_eq!((read.place, read.round, read.timer), (Place::Fight, 1, 100), "{start:?}: the first reading is the fight");
         let fighters = read.players.map(|p| p.and_then(|p| p.fighter));
@@ -247,21 +247,41 @@ fn a_fight_started_directly_through_the_host_begins_at_the_fight_and_plays_on_it
     }
 }
 
-/// The game's lifted runs, from reset and started directly, have every
-/// optional fix and rule off (SM11): the three only sf1-decomp has are not
-/// shown to players, and nothing the host gives them switches one on.
+/// The game's lifted runs, from reset and started directly, play the
+/// match's chosen rules: each preset the translation's configuration names
+/// is the lifted engine's same preset, a fix changed away from it comes
+/// through, and the three fixes only sf1-decomp has stay off, as nothing
+/// the host gives shows them to players.
 #[test]
-fn the_host_runs_the_lifted_game_with_every_fix_off() {
+fn the_host_runs_the_lifted_game_under_the_match_s_chosen_rules() {
+    use lifted_engine::config::Preset;
+    use sf_engine::config::{MatchConfig as Chosen, RulesetPreset};
+    for (chosen, lifted) in [
+        (RulesetPreset::Faithful1987, Preset::Faithful1987),
+        (RulesetPreset::DefinitiveOverhaul, Preset::DefinitiveOverhaul),
+        (RulesetPreset::ClassicCompetitive, Preset::ClassicCompetitive),
+        (RulesetPreset::PureFootsies1987Plus, Preset::PureFootsies1987Plus),
+    ] {
+        let rules = lifted::rules_for(&Chosen::from_preset(chosen));
+        assert_eq!(rules, MatchConfig::from_preset(lifted), "{chosen:?}: the lifted engine's same preset");
+    }
+    let mut custom = Chosen::from_preset(RulesetPreset::ClassicCompetitive);
+    custom.set_field_by_name("lenient_command_trackers", "off").expect("a fix both engines have");
+    let rules = lifted::rules_for(&custom);
+    assert!(!rules.fixes.lenient_command_trackers && rules.fixes.positive_edge_attacks, "the changed fix comes through");
+    assert_eq!(rules.preset, Preset::Custom, "a fix away from its preset makes the match Custom");
     if !Path::new(ROMS).is_dir() {
         eprintln!("skipping: local ROM set not present");
         return;
     }
     let start = DirectStart { players: Players::Versus, country: Country::Japan, random: None };
-    let games = [load().expect("the ROM set").0, lifted::load_fight(Path::new(ROMS), &start).expect("the fight starts").0];
+    let games = [
+        lifted::load(Path::new(ROMS), rules).expect("the ROM set").0,
+        lifted::load_fight(Path::new(ROMS), &start, rules).expect("the fight starts").0,
+    ];
     for game in games {
         let fixes = game.machine().match_config().fixes;
-        assert_eq!(fixes, MatchConfig::faithful().fixes, "the faithful configuration");
+        assert_eq!(fixes, rules.fixes, "the match's chosen rules");
         assert!(!fixes.knockout_before_time_over && !fixes.aimed_shurikens && !fixes.bonus_blocks_pay_in_full);
-        assert!(!fixes.recovery_input_buffer, "the recovery buffer's rule is off");
     }
 }

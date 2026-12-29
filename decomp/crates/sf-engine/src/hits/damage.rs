@@ -104,8 +104,10 @@ impl Bus<'_> {
     /// ROM: maincpu 0x3c034..0x3c0a6 (pass 2)
     pub(super) fn damage(&mut self, me: FighterSlot, quarters: u8, guarded: bool) {
         let target = self.opponent_of(me);
+        // What a guarded special takes: the original's can knock out, kept
+        // deliberately (the fix is `balanced_roster`, without `chip_death`).
         let quarters = if guarded {
-            self.chip(target, quarters)
+            self.rules_guarded_damage(target, quarters)
         } else {
             quarters
         };
@@ -132,7 +134,7 @@ impl Bus<'_> {
         }
     }
 
-    pub(super) fn has_health(&self, player: PlayerId) -> bool {
+    pub(crate) fn has_health(&self, player: PlayerId) -> bool {
         self.player(player).health.points() != 0
     }
 

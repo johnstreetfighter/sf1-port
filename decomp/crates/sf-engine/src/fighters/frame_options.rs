@@ -65,7 +65,6 @@ impl Bus<'_> {
         let moves = moves.rom().unwrap_or(0);
         let slot = self.place_of(id);
         self.fix_state.dp_connected[slot] = false;
-        self.fix_state.human_attack_frames[slot] = 0;
         self.rules_move_begins(e, id, moves, mv);
         let fixes = self.fixes;
         if fixes.balanced_roster {

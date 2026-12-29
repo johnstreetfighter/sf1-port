@@ -138,7 +138,7 @@ impl Bus<'_> {
     pub fn setup_cpu_opponent(&mut self) {
         self.set_cpu_moves();
         self.read_opponent_tables();
-        self.scale_thailand();
+        self.rules_cpu_set_up();
     }
 }
 

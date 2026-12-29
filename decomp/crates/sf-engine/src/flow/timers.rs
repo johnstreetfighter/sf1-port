@@ -20,8 +20,6 @@ const START_CONTINUE: u8 = 0x02;
 /// times a second, kept deliberately (the fix is
 /// `real_second_timer_and_draws`).
 const TIME_STEP: u8 = 0x12;
-/// With the real-seconds fix, every 60th.
-const TIME_STEP_SECONDS: u8 = 59;
 
 /// The timers.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -146,11 +144,7 @@ impl Timers {
 pub fn run_timers(bus: &mut Bus) {
     let round_time: [u8; 3] = bus.digits(TIME_SETTINGS + 4 * bus.game.settings.round_time as u32);
     let ranking_passes = bus.rom.byte(RANKING_TIMER_FRAMES);
-    let time_step = if bus.fixes.real_second_timer_and_draws {
-        TIME_STEP_SECONDS
-    } else {
-        TIME_STEP
-    };
+    let time_step = bus.rules_time_step().unwrap_or(TIME_STEP);
     let timers = &mut bus.game.timers;
     if timers.take_start(START_ROUND) {
         timers.time = round_time;

@@ -9,6 +9,8 @@
 
 use std::path::Path;
 
+use lifted_engine::config::MatchConfig;
+
 use lifted_engine::fighter::PlayerId;
 use lifted_engine::fighter_data::{Pose, TournamentFighter};
 use lifted_video::scene::Sprite;
@@ -102,7 +104,7 @@ fn kiai_shot(side: PlayerId, t: u32) -> FrameInputs {
 fn check_drawn(art: &Art, drawn: &sf_video::romset::Assets, side: PlayerId, motion: fn(PlayerId, u32) -> FrameInputs, names: &[&str], his: bool) -> String {
     let poses = lifted::poses(art, RETSU).expect("his poses");
     let seats = if side == PlayerId::P1 { [Some(RETSU), None] } else { [None, Some(RETSU)] };
-    let (mut game, _) = lifted::load_fight_seated(Path::new(ROMS), &VERSUS, seats, art).expect("the fight begins");
+    let (mut game, _) = lifted::load_fight_seated(Path::new(ROMS), &VERSUS, seats, art, MatchConfig::faithful()).expect("the fight begins");
     let stance_palette = in_pose(&game, &poses["stance"]).first().expect("he stands in his stance").attribute & 0xf;
     let mut shown = None;
     for t in 0..120 {
@@ -186,8 +188,8 @@ fn the_kiai_shot_s_blast_draws_as_the_translation_draws_it_on_both_sides() {
 #[test]
 fn with_no_built_fighter_the_art_changes_no_picture() {
     let Some((_, art)) = art() else { return };
-    let (mut plain, _) = lifted::load_fight(Path::new(ROMS), &VERSUS).expect("the fight begins");
-    let (mut with_art, _) = lifted::load_fight_seated(Path::new(ROMS), &VERSUS, [None, None], &art).expect("the fight begins");
+    let (mut plain, _) = lifted::load_fight(Path::new(ROMS), &VERSUS, MatchConfig::faithful()).expect("the fight begins");
+    let (mut with_art, _) = lifted::load_fight_seated(Path::new(ROMS), &VERSUS, [None, None], &art, MatchConfig::faithful()).expect("the fight begins");
     for t in 0..240 {
         let mut inputs = crouching_punch(PlayerId::P1, t % 60);
         inputs.p2.directions = [t % 90 < 45, false, false, false];
@@ -203,6 +205,6 @@ fn with_no_built_fighter_the_art_changes_no_picture() {
 fn a_fighter_the_art_has_no_poses_for_is_refused_by_name() {
     let recipes: Vec<&str> = sf_host::art::RECIPES.iter().copied().filter(|r| !r.contains("\"fighter\": \"retsu\"")).collect();
     let Some((_, art)) = art_from(&recipes) else { return };
-    let why = lifted::load_fight_seated(Path::new(ROMS), &VERSUS, [Some(RETSU), None], &art).err().expect("he is refused");
+    let why = lifted::load_fight_seated(Path::new(ROMS), &VERSUS, [Some(RETSU), None], &art, MatchConfig::faithful()).err().expect("he is refused");
     assert!(why.contains("Retsu"), "{why}");
 }

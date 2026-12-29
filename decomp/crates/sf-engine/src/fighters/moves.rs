@@ -130,10 +130,7 @@ impl Bus<'_> {
     ///
     /// ROM: maincpu 0x42ad0..0x42b34 (pass 2)
     pub fn run_fighter(&mut self, me: FighterSlot, other: FighterSlot) {
-        let slot = self.place_of(self.player_of(me));
-        let attacks = self.fighter(me).action.has(Action::ATTACKING);
-        let frames = &mut self.fix_state.human_attack_frames[slot];
-        *frames = if attacks { frames.saturating_add(1) } else { 0 };
+        self.rules_fighter_runs(me);
         if self.fighter(me).state == State::BEGUN {
             self.fighter_mut(me).hold_left = self.fighter(me).hold;
             self.fighter_mut(me).state = State::RUNNING;

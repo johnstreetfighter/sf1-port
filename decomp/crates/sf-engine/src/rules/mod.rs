@@ -33,15 +33,28 @@
 //!   ([`Bus::rules_attacked_from`]), whether a guard stops it
 //!   ([`Bus::rules_guard_stops`]), whether he guards the CPU's
 //!   ([`Bus::rules_guards_against_cpu`]) and a shuriken
-//!   ([`Bus::rules_guards_shuriken`]).
+//!   ([`Bus::rules_guards_shuriken`]);
+//! - a fighter's frame runs ([`Bus::rules_fighter_runs`]);
+//! - the CPU is set up for a fight ([`Bus::rules_cpu_set_up`]), and whether
+//!   it sees the other's attack ([`Bus::rules_cpu_sees_attack`]) or he
+//!   guards its attack that has none ([`Bus::rules_guards_unguarded`]);
+//! - a guarded special takes health ([`Bus::rules_guarded_damage`]), and
+//!   whether the fight slows after a projectile's hit
+//!   ([`Bus::rules_fight_slows`]);
+//! - the round's timer steps ([`Bus::rules_time_step`]), and the match is
+//!   tied after its rounds ([`Bus::rules_match_tied`]).
 //!
 //! A rule is a module here, its state a field of [`RulesState`]. It is
 //! switched on by the match's configuration.
 
 mod button_edges;
+mod chip_death;
+mod fair_cpu;
+mod fireball_slowdown;
 mod high_low_block;
 mod jump_attacks;
 mod lenient_commands;
+mod real_second_timer;
 mod recovery_buffer;
 mod walk_cancel;
 
@@ -76,10 +89,13 @@ pub struct RulesState {
     /// The way an early or a late jump attack still has to go, in its two
     /// halves ([`OptionalFixes::anytime_jump_attacks`]).
     pub air_corrections: [[AirCorrection; 2]; 3],
+    /// The frames the fighter has been in his attack, which the CPU waits
+    /// for ([`OptionalFixes::fair_cpu_and_sagat_scaling`]).
+    pub attack_frames: [u8; 3],
 }
 
-crate::canonical::canonical_struct!(RulesState, "RulesState.v3", {
-    recovery_buffer, release_marks, tracker_release_age, air_corrections,
+crate::canonical::canonical_struct!(RulesState, "RulesState.v4", {
+    recovery_buffer, release_marks, tracker_release_age, air_corrections, attack_frames,
 });
 
 impl RulesState {
@@ -97,6 +113,9 @@ impl RulesState {
         }
         if !fixes.anytime_jump_attacks {
             self.air_corrections = new.air_corrections;
+        }
+        if !fixes.fair_cpu_and_sagat_scaling {
+            self.attack_frames = new.attack_frames;
         }
     }
 }
@@ -200,6 +219,7 @@ impl Bus<'_> {
     /// has it (0 for one from outside the ROM).
     pub(crate) fn rules_move_begins(&mut self, e: FighterSlot, id: PlayerId, moves: u32, mv: Move) {
         self.rules_flight_ends(id);
+        self.forget_attack_frames(id);
         let people = id.is_person() && matches!(moves, RYU_MOVES | KEN_MOVES);
         self.walk_back_in_place(e, people, mv);
         self.guard_keeps_boxes(e, moves, mv);
@@ -270,6 +290,49 @@ impl Bus<'_> {
     /// Whether the fighter guards a shuriken.
     pub(crate) fn rules_guards_shuriken(&self, other: FighterSlot) -> bool {
         self.guards_shuriken_too(other)
+    }
+
+    /// A fighter's frame runs.
+    pub(crate) fn rules_fighter_runs(&mut self, me: FighterSlot) {
+        self.count_attack_frames(me);
+    }
+
+    /// The CPU is set up for a fight.
+    pub(crate) fn rules_cpu_set_up(&mut self) {
+        self.scale_thailand();
+    }
+
+    /// Whether the CPU sees that the other attacks: at once, as the
+    /// original sees it, or after a rule's delay.
+    pub(crate) fn rules_cpu_sees_attack(&self, other: FighterSlot) -> bool {
+        self.has_had_time_to_react(other)
+    }
+
+    /// Whether the fighter guards an attack of the CPU's that has no guard.
+    pub(crate) fn rules_guards_unguarded(&self, other: FighterSlot) -> bool {
+        self.guards_the_unguarded(other)
+    }
+
+    /// What a guarded special takes of the player's health.
+    pub(crate) fn rules_guarded_damage(&self, target: PlayerId, quarters: u8) -> u8 {
+        self.chip(target, quarters)
+    }
+
+    /// Whether the fight slows down after the fighter's projectile hits.
+    pub(crate) fn rules_fight_slows(&self, me: FighterSlot) -> bool {
+        self.slows_after_projectile(me)
+    }
+
+    /// The round's timer steps: the frames of its unit, less one, as a rule
+    /// has it.
+    pub(crate) fn rules_time_step(&self) -> Option<u8> {
+        self.seconds_step()
+    }
+
+    /// The match is tied after its rounds: whether a rule plays it on, from
+    /// the round given.
+    pub(crate) fn rules_match_tied(&mut self, last_round: u8) -> bool {
+        self.decides_tie(last_round)
     }
 
     /// A frame in which the player's fighter is knocked out.

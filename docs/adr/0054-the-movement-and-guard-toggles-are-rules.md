@@ -1,5 +1,5 @@
 ---
-status: accepted (CT7c, #507)
+status: accepted (CT7c, #507); the host passes the match's rules since ADR-0055
 ---
 
 # The movement and guard toggles are rules

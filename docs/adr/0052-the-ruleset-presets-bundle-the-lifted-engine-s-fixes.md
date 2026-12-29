@@ -1,5 +1,5 @@
 ---
-status: accepted (CT7a, #505)
+status: accepted (CT7a, #505); the host passes the chosen preset since ADR-0055
 ---
 
 # The ruleset presets bundle the lifted engine's fixes

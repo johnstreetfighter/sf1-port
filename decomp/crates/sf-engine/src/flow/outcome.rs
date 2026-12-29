@@ -176,9 +176,7 @@ pub(super) fn next_round(bus: &mut Bus, io: &Io) -> Next {
 fn count_wins(bus: &mut Bus, io: &Io) -> Next {
     let [one, other] = both_players(bus);
     let [wins, other_wins] = [one, other].map(|p| bus.player(p).wins);
-    if bus.fixes.real_second_timer_and_draws && wins == other_wins {
-        // The option's decider: the third round over again.
-        bus.game.play.round = ROUNDS - 1;
+    if wins == other_wins && bus.rules_match_tied(ROUNDS - 1) {
         return request(bus, io, Event::Wipe, Flow::AwaitWipe);
     }
     let winner = match wins.cmp(&other_wins) {

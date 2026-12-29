@@ -1,5 +1,5 @@
 ---
-status: accepted (CT7b, #506)
+status: accepted (CT7b, #506); the host passes the match's rules since ADR-0055
 ---
 
 # The input toggles are rules at named points

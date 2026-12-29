@@ -441,7 +441,7 @@ fn fair_cpu_and_sagat_scaling_paired_differential() {
 
     // 1. CPU Input-Reading Reaction Delay (`cpu_follow_up` at `0x45630`):
     //    test directly at a CPU follow-up decision frame when P1 has just started a standing punch (+9 = 0xc2, mv = 0x0d):
-    //    - With `fair_cpu_and_sagat_scaling = false`: CPU reads P1's input on frame 1 (`human_attack_frames == 1`)
+    //    - With `fair_cpu_and_sagat_scaling = false`: CPU reads P1's input on frame 1 (`attack_frames == 1`)
     //      and immediately takes the `cpu_react` (0x4571a) branch.
     //    - With `fair_cpu_and_sagat_scaling = true`: CPU does NOT read P1's input on frames `1..delay`,
     //      and only takes `cpu_react` once P1's attack has been visible for `>= cpu_reaction_delay` frames!
@@ -490,7 +490,7 @@ fn fair_cpu_and_sagat_scaling_paired_differential() {
             bus.set_eb(cpu_e, 0x33, 0);
             bus.set_eb(cpu_e, 0xb, 0);
             bus.set_el(cpu_e, 0x2c, follow_up_entry);
-            bus.fix_state.human_attack_frames[0] = attack_frames_elapsed;
+            bus.rules.attack_frames[0] = attack_frames_elapsed;
             let slot = |e| FighterSlot::of_offset(e).unwrap();
             bus.run_fighter(slot(cpu_e), slot(p1_e));
             (bus.eb(cpu_e, 0xa), react_mv)

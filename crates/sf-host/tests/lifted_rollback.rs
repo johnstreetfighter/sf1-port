@@ -6,6 +6,8 @@
 
 use std::path::Path;
 
+use lifted_engine::config::MatchConfig;
+
 use lifted_audio::live::LatchFrame;
 use sf_engine::front::FrameInputs;
 use sf_host::lifted::direct::{Country, DirectStart, Players};
@@ -29,7 +31,7 @@ fn fight() -> Option<LiftedGame> {
         country: Country::Japan,
         random: None,
     };
-    Some(lifted::load_fight(Path::new(ROMS), &start).expect("the fight starts").0)
+    Some(lifted::load_fight(Path::new(ROMS), &start, MatchConfig::faithful()).expect("the fight starts").0)
 }
 
 /// P1's inputs at a frame, the same however often it is played.

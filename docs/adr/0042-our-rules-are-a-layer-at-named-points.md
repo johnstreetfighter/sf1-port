@@ -1,5 +1,5 @@
 ---
-status: accepted; seam 5 of the ruled order of phase 2, in docs/design/2026-12-25-decomp-foundation-design.md (SM11, #465); attacks on the press, specials on the release and lenient commands join the layer (CT7b, #506, ADR-0053); walk cancel, anytime jump attacks, the fast crouch and the high and low block join it (CT7c, #507, ADR-0054)
+status: accepted; seam 5 of the ruled order of phase 2, in docs/design/2026-12-25-decomp-foundation-design.md (SM11, #465); attacks on the press, specials on the release and lenient commands join the layer (CT7b, #506, ADR-0053); walk cancel, anytime jump attacks, the fast crouch and the high and low block join it (CT7c, #507, ADR-0054); the hit, round and CPU toggles join it, and the host passes the match's rules (CT7d, #508, ADR-0055)
 ---
 
 # Our rules are a layer the engine calls at named points
@@ -40,4 +40,4 @@ Knockout before time over, aimed shurikens and bonus blocks that pay in full com
 
 - `decomp/crates/sf-engine/tests/rules_layer.rs`: with the rule on and a window of 3, a kick pressed in the last frames of P1's punch begins on his first free frame; one pressed at the punch's start is too old, and he stands; with the rule off it is lost. A kick pressed as P1's punch knocks Ken out is kept until the next round begins (seen through `PowerOnMachine::rules`), and no attack of P1's begins in that round. The moves and rounds are read through the read model.
 - `power_on.rs`'s canonical gameplay test: the layer's state is hashed, and live and saved state hash alike.
-- `crates/sf-host/tests/lifted_session.rs`: the host's lifted runs, from reset and started directly, have every fix off.
+- `crates/sf-host/tests/lifted_session.rs`: the host's lifted runs, from reset and started directly, have every fix off. (Since ADR-0055 they play the match's chosen rules, and the test checks that.)

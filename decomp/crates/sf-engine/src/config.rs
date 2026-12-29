@@ -195,11 +195,10 @@ impl crate::canonical::Canonical for MatchConfig {
 impl crate::canonical::Canonical for FixState {
     fn encode(&self, out: &mut crate::canonical::CanonicalHasher) {
         let Self {
-            dp_connected, human_attack_frames,
+            dp_connected,
         } = self;
-        out.tag("FixState.v5");
+        out.tag("FixState.v6");
         dp_connected.encode(out);
-        human_attack_frames.encode(out);
     }
 }
 
@@ -795,9 +794,6 @@ pub struct FixState {
     /// Whether the Shoryuken or the Tatsumaki the fighter is in has
     /// connected, guarded or not ([`OptionalFixes::balanced_roster`]).
     pub dp_connected: [bool; 3],
-    /// The frames the fighter has been in its attack, which the CPU waits
-    /// for ([`OptionalFixes::fair_cpu_and_sagat_scaling`]).
-    pub human_attack_frames: [u8; 3],
 }
 
 impl FixState {

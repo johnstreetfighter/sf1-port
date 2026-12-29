@@ -6,13 +6,14 @@
 //! Adapted from sf1-decomp's runner (`decomp/crates/sf-runner/src/game.rs`,
 //! v1.2.0). The engine, picture and sound libraries are the lifted ones in
 //! `decomp/crates`; the ROM set is read here, on the host side, by the
-//! lifted `sf-romset`. The match configuration is the faithful one, so the
-//! optional fixes only sf1-decomp has stay off.
+//! lifted `sf-romset`. The match's rules are the ones the player chose, as
+//! the translation's configuration holds them (`rules_for`); the optional
+//! fixes only sf1-decomp has stay off.
 
 use std::path::Path;
 
 use lifted_audio::live::LatchFrame;
-use lifted_engine::config::MatchConfig;
+use lifted_engine::config::{MatchConfig, Preset};
 use lifted_engine::fighter::PlayerId;
 use lifted_engine::fighter_data::{build_player, Pose, Poses, TournamentFighter};
 use lifted_engine::power_on::PowerOnMachine;
@@ -47,20 +48,81 @@ pub struct LiftedGame {
 /// The lifted engine's direct start (SM3, ADR-0039), for the game binary.
 pub use lifted_engine::direct;
 
+/// The lifted engine's rules for a match the translation's configuration
+/// describes: its preset, and each fix both engines have as it sets it, set
+/// as a player would, so a fix away from the preset makes the match Custom.
+/// The translation's own (true combos, cancels, throws) the lifted engine
+/// has not, and the three only sf1-decomp has stay off.
+pub fn rules_for(config: &sf_engine::config::MatchConfig) -> MatchConfig {
+    use sf_engine::config::{CoreToggles, RulesetPreset};
+    let preset = match config.preset {
+        RulesetPreset::DefinitiveOverhaul => Preset::DefinitiveOverhaul,
+        RulesetPreset::Faithful1987 => Preset::Faithful1987,
+        RulesetPreset::ClassicCompetitive => Preset::ClassicCompetitive,
+        RulesetPreset::PureFootsies1987Plus => Preset::PureFootsies1987Plus,
+        RulesetPreset::Custom => Preset::Custom,
+    };
+    let CoreToggles {
+        positive_edge_attacks,
+        negative_edge_specials,
+        recovery_input_buffer,
+        recovery_buffer_window,
+        lenient_command_trackers,
+        command_tracker_window,
+        command_release_grace,
+        interruptible_walk_cycle,
+        anytime_jump_attacks,
+        fast_prejump_crouch,
+        standard_high_low_block,
+        balanced_roster,
+        true_combos: _,
+        cancels: _,
+        throws: _,
+        chip_death,
+        disable_fireball_slowdown,
+        real_second_timer_and_draws,
+        fair_cpu_and_sagat_scaling,
+        cpu_reaction_delay,
+    } = config.toggles;
+    let mut rules = MatchConfig::from_preset(preset);
+    rules.set_positive_edge_attacks(positive_edge_attacks);
+    rules.set_negative_edge_specials(negative_edge_specials);
+    rules.set_recovery_input_buffer(recovery_input_buffer);
+    rules.set_recovery_buffer_window(recovery_buffer_window);
+    rules.set_lenient_command_trackers(lenient_command_trackers);
+    rules.set_command_tracker_window(command_tracker_window);
+    rules.set_command_release_grace(command_release_grace);
+    rules.set_interruptible_walk_cycle(interruptible_walk_cycle);
+    rules.set_anytime_jump_attacks(anytime_jump_attacks);
+    rules.set_fast_prejump_crouch(fast_prejump_crouch);
+    rules.set_standard_high_low_block(standard_high_low_block);
+    rules.set_balanced_roster(balanced_roster);
+    rules.set_chip_death(chip_death);
+    rules.set_disable_fireball_slowdown(disable_fireball_slowdown);
+    rules.set_real_second_timer_and_draws(real_second_timer_and_draws);
+    rules.set_fair_cpu_and_sagat_scaling(fair_cpu_and_sagat_scaling);
+    rules.set_cpu_reaction_delay(cpu_reaction_delay);
+    rules
+}
+
 /// Load and check the player's ROM set (a folder, `.zip` or `.7z`), and
-/// power the game on. The error is a message for the player.
-pub fn load(path: &Path) -> Result<(LiftedGame, SoundRoms), String> {
+/// power the game on under `rules`. The error is a message for the player.
+pub fn load(path: &Path, rules: MatchConfig) -> Result<(LiftedGame, SoundRoms), String> {
     let (assets, sound) = load_set(path)?;
-    let machine = PowerOnMachine::new(assets.maincpu.clone()).with_match_config(MatchConfig::faithful());
+    let machine = PowerOnMachine::new(assets.maincpu.clone()).with_match_config(rules);
     Ok((LiftedGame { machine, assets }, sound))
 }
 
 /// Load the ROM set as [`load`] does and start `start`'s fight directly,
 /// under the cabinet's default switches: the game stands at the fight's
 /// first frame, with no coin, Start or select pressed for it.
-pub fn load_fight(path: &Path, start: &direct::DirectStart) -> Result<(LiftedGame, SoundRoms), String> {
+pub fn load_fight(
+    path: &Path,
+    start: &direct::DirectStart,
+    rules: MatchConfig,
+) -> Result<(LiftedGame, SoundRoms), String> {
     let (assets, sound) = load_set(path)?;
-    let machine = PowerOnMachine::start_fight(assets.maincpu.clone(), Io::idle(), MatchConfig::faithful(), start)
+    let machine = PowerOnMachine::start_fight(assets.maincpu.clone(), Io::idle(), rules, start)
         .ok_or_else(|| "The lifted engine did not reach the fight it was asked to start.".to_owned())?;
     Ok((LiftedGame { machine, assets }, sound))
 }
@@ -76,6 +138,7 @@ pub fn load_fight_seated(
     start: &direct::DirectStart,
     seats: [Option<TournamentFighter>; 2],
     art: &Art,
+    rules: MatchConfig,
 ) -> Result<(LiftedGame, SoundRoms), String> {
     let (assets, sound) = load_set(path)?;
     let mut given = [None, None];
@@ -86,7 +149,7 @@ pub fn load_fight_seated(
             *seat = Some(direct::Seat::Given(Box::new(built)));
         }
     }
-    let machine = PowerOnMachine::start_fight_with(assets.maincpu.clone(), Io::idle(), MatchConfig::faithful(), start, given)
+    let machine = PowerOnMachine::start_fight_with(assets.maincpu.clone(), Io::idle(), rules, start, given)
         .ok_or_else(|| "The lifted engine did not reach the fight it was asked to start.".to_owned())?;
     Ok((LiftedGame { machine, assets: with_art(assets, art) }, sound))
 }

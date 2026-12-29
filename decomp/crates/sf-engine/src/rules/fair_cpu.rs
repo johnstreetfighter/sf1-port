@@ -1,10 +1,13 @@
-//! What the optional fixes change of the CPU opponent. None of it is the
-//! original's.
+//! The fair CPU (`OptionalFixes::fair_cpu_and_sagat_scaling`): the CPU sees
+//! a player's attack only once it has been on for the reaction delay
+//! (`OptionalFixes::cpu_reaction_delay`); Thailand's two are scaled by the
+//! difficulty; and Retsu's kick, which has no guard, can be guarded.
 
-use super::state::{Deed, CHANGE, READ};
 use crate::fighter::Bus;
+use crate::fighters::player::PlayerId;
 use crate::fighters::state::FighterSlot;
 use crate::fighters::values::{Action, Move};
+use crate::opponent::state::{Deed, CHANGE, READ};
 
 /// The last country, Thailand, and the fight in it that is Adon's; the
 /// other is Sagat's.
@@ -35,14 +38,38 @@ const ADON_PLAIN: [(u32, Move); 2] = [(0x132dc, Move(0x0d)), (0x1336c, Move(0x0f
 const SAGAT_PLAIN: [(u32, Move); 2] = [(0x13ec0, Move(0x0d)), (0x14030, Move(0x15))];
 
 impl Bus<'_> {
+    /// Count the frames the fighter has been in his attack.
+    pub(super) fn count_attack_frames(&mut self, me: FighterSlot) {
+        if !self.fixes.fair_cpu_and_sagat_scaling {
+            return;
+        }
+        let slot = self.place_of(self.player_of(me));
+        let attacks = self.fighter(me).action.has(Action::ATTACKING);
+        let frames = &mut self.rules.attack_frames[slot];
+        *frames = if attacks { frames.saturating_add(1) } else { 0 };
+    }
+
+    /// A new move's attack is counted from its start.
+    pub(super) fn forget_attack_frames(&mut self, id: PlayerId) {
+        if self.fixes.fair_cpu_and_sagat_scaling {
+            self.rules.attack_frames[self.place_of(id)] = 0;
+        }
+    }
+
     /// Whether the player's attack has been on for as long as the CPU takes
-    /// to see it; without the fix, it sees it at once.
+    /// to see it; without the rule, it sees it at once.
     pub(super) fn has_had_time_to_react(&self, other: FighterSlot) -> bool {
         if !self.fixes.fair_cpu_and_sagat_scaling {
             return true;
         }
         let slot = self.place_of(self.player_of(other));
-        self.fix_state.human_attack_frames[slot] >= self.fixes.cpu_reaction_delay
+        self.rules.attack_frames[slot] >= self.fixes.cpu_reaction_delay
+    }
+
+    /// Whether the fighter guards an attack of the CPU's that has no guard,
+    /// Retsu's kick.
+    pub(super) fn guards_the_unguarded(&self, other: FighterSlot) -> bool {
+        self.fixes.fair_cpu_and_sagat_scaling && self.is_guarding(other)
     }
 
     /// Thailand's two by the difficulty: the easier it is, the less they

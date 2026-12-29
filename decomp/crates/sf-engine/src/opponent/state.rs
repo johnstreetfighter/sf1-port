@@ -11,9 +11,9 @@ use crate::state::image;
 pub(super) const ROLLS: usize = 16;
 
 /// Whether to look for another range: this if so.
-pub(super) const CHANGE: u8 = 0x40;
+pub(crate) const CHANGE: u8 = 0x40;
 /// Whether to see an attack: this if so.
-pub(super) const READ: u8 = 0x20;
+pub(crate) const READ: u8 = 0x20;
 
 /// The bytes the ROM has for the ranges, the limits, a deed for each roll,
 /// and the attacks of a range.

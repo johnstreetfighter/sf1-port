@@ -8,7 +8,6 @@ use crate::balanced_roster;
 use crate::routines::AttackRoutine;
 use crate::display::effects::HITS_TARGET;
 use crate::fighter::Bus;
-use crate::fighters::player::PlayerId;
 use crate::fighters::state::FighterSlot;
 use crate::fighters::values::{Action, Move};
 use crate::flow::state::{Event, GameMode};
@@ -49,7 +48,7 @@ impl Bus<'_> {
         match guard {
             // The one attack without a guard, Retsu's kick, kept
             // deliberately (the fix is `fair_cpu_and_sagat_scaling`).
-            None => self.fixes.fair_cpu_and_sagat_scaling && self.is_guarding(other),
+            None => self.rules_guards_unguarded(other),
             Some(Height::Low) => action == Action::CROUCHING_GUARD,
             Some(_) => action == Action::STANDING_GUARD,
         }
@@ -124,22 +123,11 @@ impl Bus<'_> {
         }
     }
 
-    /// What a guarded special takes: the original's can knock out, kept
-    /// deliberately (the fix is `balanced_roster`, without `chip_death`).
-    pub(super) fn chip(&self, target: PlayerId, quarters: u8) -> u8 {
-        let health = self.player(target).health.points();
-        if !self.fixes.balanced_roster || self.fixes.chip_death || health == 0 {
-            return quarters;
-        }
-        (health - 1).min(quarters as u16) as u8
-    }
-
     /// The fight slows down after a projectile's hit, whether it ends the
     /// round or not, kept deliberately. With the fix
     /// `disable_fireball_slowdown`, only after a knock-out.
     pub(super) fn slow_down(&mut self, me: FighterSlot) {
-        let knocked_out = !self.has_health(self.opponent_of(me));
-        if !self.fixes.disable_fireball_slowdown || knocked_out {
+        if self.rules_fight_slows(me) {
             self.game.play.scene.event = true;
             self.game.play.event = Event::SlowMotion;
         }

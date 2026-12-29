@@ -7,7 +7,6 @@
 //! range's far end. At a move's end it attacks if the player is in the
 //! range, and may instead answer an attack that would reach it.
 
-mod options;
 pub(crate) mod range;
 pub(crate) mod state;
 mod tables;
@@ -206,7 +205,7 @@ impl Bus<'_> {
     /// frame, kept deliberately (the fix is `fair_cpu_and_sagat_scaling`).
     fn reads_attack(&self, other: FighterSlot) -> bool {
         self.fighter(other).action.has(Action::ATTACKING)
-            && self.has_had_time_to_react(other)
+            && self.rules_cpu_sees_attack(other)
             && self.game.opponent.reads[self.roll(roll::READ)] == READ
     }
 

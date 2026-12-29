@@ -48,7 +48,7 @@ pub fn rom() -> Option<Vec<u8>> {
         eprintln!("skipping: local ROM set not present");
         return None;
     }
-    let (game, _) = sf_host::lifted::load(&path).expect("the local ROM set loads");
+    let (game, _) = sf_host::lifted::load(&path, lifted_engine::config::MatchConfig::faithful()).expect("the local ROM set loads");
     Some(game.assets().maincpu.clone())
 }
 
