@@ -205,3 +205,41 @@ fn retsu_s_jump_tops_start_his_own_jump_attacks() {
     }
 }
 
+/// Lee, built, on a person's side: his Zesshouohken, on the Hadoken's
+/// command, a lunging twin-palm thrust, lands.
+#[test]
+fn lee_on_a_person_s_side_lands_the_zesshouohken() {
+    let Some(rom) = rom() else { return };
+    let mut m = fight_with(&rom, TournamentFighter::Lee);
+    walk_in(&mut m, IN_REACH);
+    let out = play(&mut m, quarter_circle_forward);
+    assert_eq!(out.first_hit.map(|(_, slot)| slot), Some(HADOKEN), "{out:?}");
+}
+
+/// Gen, built, on a person's side, close in: his Gekiro, on the
+/// Shoryuken's command, lands.
+#[test]
+fn gen_on_a_person_s_side_lands_the_gekiro() {
+    let Some(rom) = rom() else { return };
+    let mut m = fight_with(&rom, TournamentFighter::Gen);
+    walk_in(&mut m, CLOSE);
+    let out = play(&mut m, forward_down_down_forward);
+    assert_eq!(out.first_hit.map(|(_, slot)| slot), Some(SHORYUKEN), "{out:?}");
+}
+
+/// The Hadoken's command with forward held on. Birdie's ROM walk is
+/// rising for its first frames, and the 1987 rules begin no move until it
+/// falls; let go of forward first and the done command is dropped.
+fn quarter_circle_forward_held(t: u32) -> ([bool; 4], bool) {
+    ([(2..24).contains(&t), false, t < 4, false], (4..6).contains(&t))
+}
+
+/// Birdie, built, on a person's side, from where the fight starts: his
+/// Bull Head, on the Hadoken's command, charges in head first and lands.
+#[test]
+fn birdie_on_a_person_s_side_lands_the_bull_head() {
+    let Some(rom) = rom() else { return };
+    let mut m = fight_with(&rom, TournamentFighter::Birdie);
+    let out = play(&mut m, quarter_circle_forward_held);
+    assert_eq!(out.first_hit.map(|(_, slot)| slot), Some(HADOKEN), "{out:?}");
+}

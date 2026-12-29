@@ -7,7 +7,7 @@
       "reason": "A move in the air ends one game frame sooner, on the frame it lands, where the export shows its last frame once more. The lifted engine is the 1987 code, its fights proven frame for frame against the original; the translation, whose play the export records, holds a landing move's last frame a frame longer."
     },
     {
-      "fighters": ["Lee", "Gen", "Birdie", "Eagle", "Adon"],
+      "fighters": ["Eagle", "Adon"],
       "style": "Arcade1987 / Standard",
       "slots": [4, 5, 6, 7, 8],
       "field": "frames",
@@ -35,32 +35,46 @@
       "reason": "His slot 12's path ends at his teleport's call, as its frames do (above)."
     },
     {
-      "fighters": ["Lee", "Gen", "Birdie", "Eagle", "Adon"],
+      "fighters": ["Eagle", "Adon"],
       "style": "Arcade1987 / Standard",
       "slots": [9, 10, 11],
       "field": "end",
       "reason": "The old port's bank copies a ROM stream up to the CPU's follow-up, which it makes the stream's end: the same frames, ending there."
     },
     {
-      "fighters": ["Lee", "Gen", "Birdie", "Eagle", "Adon", "Sagat"],
+      "fighters": ["Eagle", "Adon", "Sagat"],
       "style": "Arcade1987 / Standard",
       "any_of": [4, 5, 6, 7, 8, 9, 10, 11, 12],
       "field": "end",
       "reason": "Where a slot of the old port's bank holds its own move, not the CPU's (the slots whose frames differ above), its path ends as that move's does."
     },
     {
-      "fighters": ["Lee", "Gen", "Birdie", "Eagle", "Adon", "Sagat"],
+      "fighters": ["Eagle", "Adon", "Sagat"],
       "style": "Arcade1987 / Standard",
       "slots_from": 13,
       "field": "no-such-move",
       "reason": "The CPU's fighters have the 13 moves of the CPU's tables; the old port's bank gives each a player's full table, and its slots from 13 on are the bank's alone."
     },
     {
-      "fighters": ["Retsu", "Geki", "Joe", "Mike"],
+      "fighters": ["Retsu", "Geki", "Joe", "Mike", "Lee", "Gen", "Birdie"],
       "style": "Arcade1987 / Standard",
       "slots": [46],
       "field": "no-such-move",
       "reason": "The old port's bank gives every fighter later eras' moves beside his 1987 table, such as the Alpha counter in slot 46, which the 1987 style never starts. The lifted engine builds the 1987 table alone (ADR-0050)."
+    },
+    {
+      "fighters": ["Gen"],
+      "style": "Arcade1987 / Standard",
+      "slots": [31, 37, 38, 39, 40, 41, 42, 43, 44, 45, 47],
+      "field": "no-such-move",
+      "reason": "The old port's bank lays its Alpha layer for him into the same table, after his 1987 builder: moves the 1987 style never starts. The lifted engine builds the 1987 table alone (ADR-0050)."
+    },
+    {
+      "fighters": ["Birdie"],
+      "style": "Arcade1987 / Standard",
+      "slots": [41, 42, 44, 45],
+      "field": "no-such-move",
+      "reason": "The old port's bank lays its Alpha layer for him into the same table, after his 1987 builder: moves the 1987 style never starts. The lifted engine builds the 1987 table alone (ADR-0050)."
     },
     {
       "fighters": ["Retsu"],
@@ -85,6 +99,20 @@
     },
     {
       "fighters": ["Mike"],
+      "style": "Arcade1987 / Standard",
+      "slots": [27],
+      "field": "not-in-export",
+      "reason": "A special slot the bank's table leaves out, for a fighter without that special, is a move of his stance in the lifted engine's table, which has a move in every slot up to its last. No command starts it (ADR-0050)."
+    },
+    {
+      "fighters": ["Lee", "Birdie"],
+      "style": "Arcade1987 / Standard",
+      "slots": [25],
+      "field": "not-in-export",
+      "reason": "A special slot the bank's table leaves out, for a fighter without that special, is a move of his stance in the lifted engine's table, which has a move in every slot up to its last. No command starts it (ADR-0050)."
+    },
+    {
+      "fighters": ["Gen"],
       "style": "Arcade1987 / Standard",
       "slots": [27],
       "field": "not-in-export",

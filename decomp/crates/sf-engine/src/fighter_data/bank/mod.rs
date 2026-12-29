@@ -7,8 +7,11 @@
 //! others use are kept for them.
 #![allow(dead_code)]
 
+mod birdie;
 mod geki;
+mod gen;
 mod joe;
+mod lee;
 mod mike;
 mod retsu;
 
@@ -26,6 +29,9 @@ pub fn build_player(rom: &[u8], fighter: TournamentFighter, poses: &Poses) -> Re
         TournamentFighter::Geki => geki::build(rom, poses)?,
         TournamentFighter::Joe => joe::build(rom, poses)?,
         TournamentFighter::Mike => mike::build(rom, poses)?,
+        TournamentFighter::Lee => lee::build(rom, poses)?,
+        TournamentFighter::Gen => gen::build(rom, poses)?,
+        TournamentFighter::Birdie => birdie::build(rom, poses)?,
         _ => return Err(format!("no builder for {fighter:?} yet")),
     };
     let (base, end) = (region.base as usize, region.here() as usize);

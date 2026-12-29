@@ -1,0 +1,322 @@
+{
+  "crane_crouch": {
+    "code": 23568,
+    "large": true,
+    "rows": 2,
+    "cols": 2,
+    "anchor": [
+      -44,
+      -96
+    ]
+  },
+  "crane_idle": {
+    "code": 23440,
+    "large": true,
+    "rows": 3,
+    "cols": 1,
+    "anchor": [
+      -24,
+      -128
+    ]
+  },
+  "crouch": {
+    "code": 22416,
+    "large": false,
+    "rows": 3,
+    "cols": 3,
+    "anchor": [
+      -21,
+      -64
+    ]
+  },
+  "crouching_block": {
+    "code": 22480,
+    "large": false,
+    "rows": 3,
+    "cols": 3,
+    "anchor": [
+      -21,
+      -64
+    ]
+  },
+  "crouching_hit": {
+    "code": 22544,
+    "large": false,
+    "rows": 4,
+    "cols": 3,
+    "anchor": [
+      -25,
+      -69
+    ]
+  },
+  "crouching_kick": {
+    "code": 22688,
+    "large": false,
+    "rows": 3,
+    "cols": 5,
+    "anchor": [
+      -21,
+      -64
+    ]
+  },
+  "crouching_punch": {
+    "code": 22624,
+    "large": false,
+    "rows": 3,
+    "cols": 4,
+    "anchor": [
+      -21,
+      -64
+    ]
+  },
+  "gekiro_fall": {
+    "code": 8780,
+    "large": true,
+    "rows": 2,
+    "cols": 1,
+    "anchor": [
+      -32,
+      -120
+    ]
+  },
+  "gekiro_flip": {
+    "code": 23296,
+    "large": false,
+    "rows": 4,
+    "cols": 3,
+    "anchor": [
+      -27,
+      -167
+    ]
+  },
+  "gekiro_kick": {
+    "code": 8672,
+    "large": true,
+    "rows": 2,
+    "cols": 2,
+    "anchor": [
+      -32,
+      -136
+    ]
+  },
+  "gekiro_over": {
+    "code": 23200,
+    "large": true,
+    "rows": 2,
+    "cols": 2,
+    "anchor": [
+      -34,
+      -170
+    ]
+  },
+  "gekiro_round": {
+    "code": 23376,
+    "large": false,
+    "rows": 3,
+    "cols": 4,
+    "anchor": [
+      -35,
+      -156
+    ]
+  },
+  "grab": {
+    "code": 8480,
+    "large": true,
+    "rows": 2,
+    "cols": 2,
+    "anchor": [
+      -24,
+      -96
+    ]
+  },
+  "grabbed": {
+    "code": 8288,
+    "large": true,
+    "rows": 2,
+    "cols": 1,
+    "anchor": [
+      -32,
+      -96
+    ]
+  },
+  "hyaku_cross": {
+    "code": 8684,
+    "large": true,
+    "rows": 2,
+    "cols": 1,
+    "anchor": [
+      -32,
+      -96
+    ]
+  },
+  "hyaku_low": {
+    "code": 8874,
+    "large": true,
+    "rows": 2,
+    "cols": 1,
+    "anchor": [
+      -32,
+      -96
+    ]
+  },
+  "hyaku_raise": {
+    "code": 8768,
+    "large": true,
+    "rows": 2,
+    "cols": 2,
+    "anchor": [
+      -48,
+      -96
+    ]
+  },
+  "hyaku_spread": {
+    "code": 8678,
+    "large": true,
+    "rows": 2,
+    "cols": 2,
+    "anchor": [
+      -48,
+      -96
+    ]
+  },
+  "jump_kick": {
+    "code": 8582,
+    "large": true,
+    "rows": 2,
+    "cols": 2,
+    "anchor": [
+      -32,
+      -144
+    ]
+  },
+  "jump_punch": {
+    "code": 23008,
+    "large": true,
+    "rows": 2,
+    "cols": 2,
+    "anchor": [
+      -32,
+      -144
+    ]
+  },
+  "jump_punch_down": {
+    "code": 23104,
+    "large": true,
+    "rows": 2,
+    "cols": 2,
+    "anchor": [
+      -32,
+      -144
+    ]
+  },
+  "jump_top": {
+    "code": 8870,
+    "large": true,
+    "rows": 2,
+    "cols": 1,
+    "anchor": [
+      -32,
+      -144
+    ]
+  },
+  "kick_chamber": {
+    "code": 8492,
+    "large": true,
+    "rows": 2,
+    "cols": 1,
+    "anchor": [
+      -24,
+      -96
+    ]
+  },
+  "low_kick": {
+    "code": 22752,
+    "large": true,
+    "rows": 2,
+    "cols": 2,
+    "anchor": [
+      -12,
+      -95
+    ]
+  },
+  "lying": {
+    "code": 9032,
+    "large": false,
+    "rows": 1,
+    "cols": 6,
+    "anchor": [
+      -56,
+      -32
+    ]
+  },
+  "rising": {
+    "code": 8960,
+    "large": true,
+    "rows": 1,
+    "cols": 1,
+    "anchor": [
+      -32,
+      -64
+    ]
+  },
+  "rising_2": {
+    "code": 8396,
+    "large": true,
+    "rows": 2,
+    "cols": 1,
+    "anchor": [
+      -32,
+      -96
+    ]
+  },
+  "stance": {
+    "code": 8192,
+    "large": true,
+    "rows": 2,
+    "cols": 1,
+    "anchor": [
+      -32,
+      -96
+    ]
+  },
+  "throw_palm": {
+    "code": 8864,
+    "large": true,
+    "rows": 2,
+    "cols": 2,
+    "anchor": [
+      -40,
+      -96
+    ]
+  },
+  "throw_spin": {
+    "code": 8774,
+    "large": true,
+    "rows": 2,
+    "cols": 2,
+    "anchor": [
+      -40,
+      -96
+    ]
+  },
+  "thrown_1": {
+    "code": 22848,
+    "large": false,
+    "rows": 3,
+    "cols": 5,
+    "anchor": [
+      -48,
+      -96
+    ]
+  },
+  "thrown_2": {
+    "code": 22912,
+    "large": false,
+    "rows": 5,
+    "cols": 3,
+    "anchor": [
+      -32,
+      -144
+    ]
+  }
+}
