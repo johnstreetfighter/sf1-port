@@ -10,7 +10,7 @@ use crate::fighter::Bus;
 use crate::fighters::player::{Button, PlayerId};
 use crate::flow::state::GameMode;
 use super::data::Step;
-use crate::fighter_data::{At, MoveTable};
+use crate::fighter_data::At;
 
 /// Which fighter runs first: a table by a random nibble, then for each
 /// game mode the two orders of its players.
@@ -156,7 +156,7 @@ impl Bus<'_> {
     }
 
     /// Out of the other's body, and on the screen.
-    pub(super) fn keep_in_place(&mut self, me: FighterSlot, other: FighterSlot) {
+    pub(crate) fn keep_in_place(&mut self, me: FighterSlot, other: FighterSlot) {
         self.push_out(me, other);
         self.clamp_y(me);
         self.clamp_x(me);
@@ -187,7 +187,7 @@ impl Bus<'_> {
         if !self.fighter(me).is_busy() {
             return;
         }
-        if self.fixes.anytime_jump_attacks && self.try_anytime_jump_attack(me, other) {
+        if self.rules_move_runs(me, other) {
             return;
         }
         let fighter = self.fighter_mut(me);
@@ -195,7 +195,7 @@ impl Bus<'_> {
         let hold = self.fighter(me).hold_left;
         if hold != 0 {
             self.fighter_mut(me).hold_left = hold - 1;
-            self.correct_air_attack(me);
+            self.rules_fighter_moved(me);
             self.strike_others(me, other);
             return;
         }
@@ -206,7 +206,7 @@ impl Bus<'_> {
             let fighter = self.fighter_mut(me);
             fighter.shift_y(fighter.y_step as u16);
             fighter.shift_x(fighter.x_step as u16);
-            self.correct_air_attack(me);
+            self.rules_fighter_moved(me);
             self.keep_in_place(me, other);
             self.strike_others(me, other);
             return;
@@ -242,7 +242,7 @@ impl Bus<'_> {
             }
         };
         self.load_frame(me, frame);
-        self.correct_air_attack(me);
+        self.rules_fighter_moved(me);
         let (me, other) = self.swap_if_asked(me, other);
         self.keep_in_place(me, other);
         self.strike_others(me, other);
@@ -252,7 +252,7 @@ impl Bus<'_> {
     /// is but for the frame's step.
     ///
     /// ROM: maincpu 0x442e2..0x443c6 (pass 2)
-    pub(super) fn load_frame(&mut self, e: FighterSlot, from: At) {
+    pub(crate) fn load_frame(&mut self, e: FighterSlot, from: At) {
         let (frame, hit_function) = self.frame_at(e, from);
         let fighter = self.fighter_mut(e);
         (fighter.cells[0].x, fighter.cells[0].y) = (fighter.middle(), fighter.centre_y());
@@ -288,16 +288,8 @@ impl Bus<'_> {
                 }
             }
         }
-        self.end_air_corrections(id);
-        if self.fixes.standard_high_low_block
-            && id == PlayerId::Cpu
-            && self.player(id).moves == MoveTable::Rom(ADON_MOVES)
-            && self.fighter(me).mv == Move::GUARD
-        {
-            // The CPU counts its waits in the box's height that the option has
-            // put back: no wait.
-            self.fighter_mut(me).inner.up = 0;
-        }
+        self.rules_flight_ends(id);
+        self.rules_move_ends(me);
         let action = &mut self.fighter_mut(me).action;
         *action = action.without(Action::BUSY.with(Action::ATTACKING));
     }

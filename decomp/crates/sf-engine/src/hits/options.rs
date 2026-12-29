@@ -29,10 +29,7 @@ impl Bus<'_> {
     pub(super) fn guards(&self, other: FighterSlot, height: Height) -> bool {
         let guard = self.fighter(other).mv;
         match height {
-            Height::High => {
-                guard == Move::GUARD
-                    || self.fixes.standard_high_low_block && guard == Move::LOW_GUARD
-            }
+            Height::High => guard == Move::GUARD || self.rules_guard_stops(other, height),
             Height::Jumping => guard == Move::GUARD,
             Height::Low => guard == Move::LOW_GUARD,
         }
@@ -45,39 +42,28 @@ impl Bus<'_> {
         other: FighterSlot,
         guard: Option<Height>,
     ) -> bool {
-        let action = self.fighter(other).action;
-        if !self.fixes.standard_high_low_block {
-            return match guard {
-                // The one attack without a guard, Retsu's kick, kept
-                // deliberately (the fix is `fair_cpu_and_sagat_scaling`).
-                None => self.fixes.fair_cpu_and_sagat_scaling && self.is_guarding(other),
-                Some(Height::Low) => action == Action::CROUCHING_GUARD,
-                Some(_) => action == Action::STANDING_GUARD,
-            };
+        if let Some(guards) = self.rules_guards_against_cpu(me, other, guard) {
+            return guards;
         }
-        let low_in_air = self.fighter(me).mv.is_rising_special();
-        let mine = self.fighter(me).action;
-        let in_jump = mine.has(Action::RISING) && !mine.has(Action::FALLING);
-        if matches!(guard, None | Some(Height::Low)) {
-            // Only crouching.
-            action == Action::CROUCHING_GUARD || self.fighter(other).mv == Move::LOW_GUARD
-        } else if in_jump && !low_in_air {
-            // From a jump: only standing.
-            action == Action::STANDING_GUARD || self.fighter(other).mv == Move::GUARD
-        } else {
-            self.is_guarding(other)
+        let action = self.fighter(other).action;
+        match guard {
+            // The one attack without a guard, Retsu's kick, kept
+            // deliberately (the fix is `fair_cpu_and_sagat_scaling`).
+            None => self.fixes.fair_cpu_and_sagat_scaling && self.is_guarding(other),
+            Some(Height::Low) => action == Action::CROUCHING_GUARD,
+            Some(_) => action == Action::STANDING_GUARD,
         }
     }
 
     /// In either guard, by its action or its move.
-    fn is_guarding(&self, fighter: FighterSlot) -> bool {
+    pub(crate) fn is_guarding(&self, fighter: FighterSlot) -> bool {
         matches!(
             self.fighter(fighter).action,
             Action::STANDING_GUARD | Action::CROUCHING_GUARD
         ) || self.fighter(fighter).mv.is_guard()
     }
 
-    fn holds_guard(&self, fighter: FighterSlot) -> bool {
+    pub(crate) fn holds_guard(&self, fighter: FighterSlot) -> bool {
         self.fighter(fighter).action.has(Action::GUARDING) || self.fighter(fighter).mv.is_guard()
     }
 
@@ -85,11 +71,6 @@ impl Bus<'_> {
     /// fix is `balanced_roster`).
     pub(super) fn guards_shoryuken(&self, other: FighterSlot) -> bool {
         self.fixes.balanced_roster && self.holds_guard(other)
-    }
-
-    /// The original's shurikens cannot be guarded.
-    pub(super) fn guards_shuriken(&self, other: FighterSlot) -> bool {
-        self.fixes.standard_high_low_block && self.holds_guard(other)
     }
 
     // ---- the damage -----------------------------------------------------------

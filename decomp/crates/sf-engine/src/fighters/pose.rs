@@ -78,7 +78,7 @@ impl Fighter {
     /// The whole pose moved down.
     ///
     /// ROM: maincpu 0x43c82..0x43c9a (pass 2)
-    pub(super) fn shift_y(&mut self, by: u16) {
+    pub(crate) fn shift_y(&mut self, by: u16) {
         for cell in self.pose_mut() {
             cell.y = cell.y.wrapping_add(by);
         }
@@ -175,7 +175,7 @@ impl Bus<'_> {
     /// place the frame names. Returns the fighter and the other after it.
     ///
     /// ROM: maincpu 0x3b828..0x3b852 (pass 2)
-    pub(super) fn swap_if_asked(
+    pub(crate) fn swap_if_asked(
         &mut self,
         me: FighterSlot,
         other: FighterSlot,

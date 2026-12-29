@@ -157,7 +157,7 @@ impl Bus<'_> {
             action: hit.action,
         };
         let player = self.player_of(other);
-        self.end_air_corrections(player);
+        self.rules_flight_ends(player);
         let falls = !self.has_health(player);
         let numbers = if falls { damage.knock_outs } else { damage.reactions };
         let number = numbers[self.posture(other)];

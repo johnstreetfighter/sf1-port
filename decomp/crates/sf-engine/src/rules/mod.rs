@@ -21,23 +21,40 @@
 //! - a move begins from his walk ([`Bus::rules_move_from_walk`]);
 //! - he has acted on his stick and buttons ([`Bus::rules_has_acted`]);
 //! - his frame's input is done ([`Bus::rules_input_done`]);
-//! - a frame in which he is knocked out ([`Bus::rules_knocked_out`]).
+//! - a frame in which he is knocked out ([`Bus::rules_knocked_out`]);
+//! - a fighter's move begins ([`Bus::rules_move_begins`]), a frame of it is
+//!   loaded ([`Bus::rules_frame_loads`]), a frame of it runs
+//!   ([`Bus::rules_move_runs`]), and it ends ([`Bus::rules_move_ends`]);
+//! - he has moved for the frame ([`Bus::rules_fighter_moved`]);
+//! - his way through the air ends ([`Bus::rules_flight_ends`]);
+//! - whether he may leave his walk ([`Bus::rules_walk_may_end`]), and he
+//!   guards from it ([`Bus::rules_guard_from_walk`]);
+//! - whether the other's attack is one to guard from
+//!   ([`Bus::rules_attacked_from`]), whether a guard stops it
+//!   ([`Bus::rules_guard_stops`]), whether he guards the CPU's
+//!   ([`Bus::rules_guards_against_cpu`]) and a shuriken
+//!   ([`Bus::rules_guards_shuriken`]).
 //!
 //! A rule is a module here, its state a field of [`RulesState`]. It is
 //! switched on by the match's configuration.
 
 mod button_edges;
+mod high_low_block;
+mod jump_attacks;
 mod lenient_commands;
 mod recovery_buffer;
+mod walk_cancel;
 
 pub use recovery_buffer::KeptButton;
 
-use crate::config::OptionalFixes;
+use crate::config::{AirCorrection, OptionalFixes};
 use crate::fighter::Bus;
 use crate::fighter_data::{Command, MOST_COMMANDS};
 use crate::fighters::player::{Button, PlayerId};
 use crate::fighters::state::FighterSlot;
+use crate::fighters::layout::{KEN_MOVES, RYU_MOVES};
 use crate::fighters::values::Move;
+use crate::hits::attacks::Height;
 use crate::inputs::buttons::{ButtonLatch, LatchStep};
 
 /// What the rules keep from frame to frame. Each place is for P1, P2 and
@@ -56,10 +73,13 @@ pub struct RulesState {
     /// go, in the order of the trackers
     /// ([`OptionalFixes::lenient_command_trackers`]).
     pub tracker_release_age: [[u8; MOST_COMMANDS]; 3],
+    /// The way an early or a late jump attack still has to go, in its two
+    /// halves ([`OptionalFixes::anytime_jump_attacks`]).
+    pub air_corrections: [[AirCorrection; 2]; 3],
 }
 
-crate::canonical::canonical_struct!(RulesState, "RulesState.v2", {
-    recovery_buffer, release_marks, tracker_release_age,
+crate::canonical::canonical_struct!(RulesState, "RulesState.v3", {
+    recovery_buffer, release_marks, tracker_release_age, air_corrections,
 });
 
 impl RulesState {
@@ -74,6 +94,9 @@ impl RulesState {
         }
         if !fixes.lenient_command_trackers {
             self.tracker_release_age = new.tracker_release_age;
+        }
+        if !fixes.anytime_jump_attacks {
+            self.air_corrections = new.air_corrections;
         }
     }
 }
@@ -171,6 +194,82 @@ impl Bus<'_> {
         if self.fixes.positive_edge_attacks && self.is_in_recovery_or_stun(me) {
             self.clear_latches(id);
         }
+    }
+
+    /// A fighter's move begins, by his player's table of moves as the ROM
+    /// has it (0 for one from outside the ROM).
+    pub(crate) fn rules_move_begins(&mut self, e: FighterSlot, id: PlayerId, moves: u32, mv: Move) {
+        self.rules_flight_ends(id);
+        let people = id.is_person() && matches!(moves, RYU_MOVES | KEN_MOVES);
+        self.walk_back_in_place(e, people, mv);
+        self.guard_keeps_boxes(e, moves, mv);
+        self.crouch_before_jump(e, people, mv);
+    }
+
+    /// A frame of a move is loaded, by its place in the ROM.
+    pub(crate) fn rules_frame_loads(&mut self, e: FighterSlot, frame: u32) {
+        self.guard_frame_keeps_boxes(e, frame);
+    }
+
+    /// A frame of the fighter's move runs: whether a rule ran it, in place
+    /// of the original.
+    pub(crate) fn rules_move_runs(&mut self, me: FighterSlot, other: FighterSlot) -> bool {
+        self.fixes.anytime_jump_attacks && self.try_anytime_jump_attack(me, other)
+    }
+
+    /// The fighter has moved for the frame.
+    pub(crate) fn rules_fighter_moved(&mut self, me: FighterSlot) {
+        self.correct_air_attack(me);
+    }
+
+    /// The fighter's way through the air ends: he lands, is hit, or his
+    /// move ends or another begins.
+    pub(crate) fn rules_flight_ends(&mut self, id: PlayerId) {
+        self.end_air_corrections(id);
+    }
+
+    /// A fighter's move ends.
+    pub(crate) fn rules_move_ends(&mut self, me: FighterSlot) {
+        self.guard_ends_without_wait(me);
+    }
+
+    /// Whether the fighter, in a frame of his walk the original holds him
+    /// to, may leave it.
+    pub(crate) fn rules_walk_may_end(&self, me: FighterSlot, other: FighterSlot, held: u8) -> bool {
+        self.cancels_walk(me) || self.guards_from_walk(me, other, held)
+    }
+
+    /// The fighter guards from his walk: whether his commands and buttons
+    /// are kept, as a rule keeps them.
+    pub(crate) fn rules_guard_from_walk(&self) -> bool {
+        self.keeps_commands_in_guard()
+    }
+
+    /// Whether the other's attack is one to guard from, standing or low, as
+    /// a rule has it.
+    pub(crate) fn rules_attacked_from(&self, other: FighterSlot, low: bool) -> Option<bool> {
+        self.attacked_by_height(other, low)
+    }
+
+    /// Whether a rule's guard stops a player's attack of this height.
+    pub(crate) fn rules_guard_stops(&self, other: FighterSlot, height: Height) -> bool {
+        self.low_guard_stops(other, height)
+    }
+
+    /// Whether the fighter guards against an attack of the CPU's, as a rule
+    /// has it.
+    pub(crate) fn rules_guards_against_cpu(
+        &self,
+        me: FighterSlot,
+        other: FighterSlot,
+        guard: Option<Height>,
+    ) -> Option<bool> {
+        self.guards_cpu_by_height(me, other, guard)
+    }
+
+    /// Whether the fighter guards a shuriken.
+    pub(crate) fn rules_guards_shuriken(&self, other: FighterSlot) -> bool {
+        self.guards_shuriken_too(other)
     }
 
     /// A frame in which the player's fighter is knocked out.

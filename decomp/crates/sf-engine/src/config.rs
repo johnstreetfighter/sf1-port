@@ -195,12 +195,11 @@ impl crate::canonical::Canonical for MatchConfig {
 impl crate::canonical::Canonical for FixState {
     fn encode(&self, out: &mut crate::canonical::CanonicalHasher) {
         let Self {
-            dp_connected, human_attack_frames, air_corrections,
+            dp_connected, human_attack_frames,
         } = self;
-        out.tag("FixState.v4");
+        out.tag("FixState.v5");
         dp_connected.encode(out);
         human_attack_frames.encode(out);
-        air_corrections.encode(out);
     }
 }
 
@@ -799,17 +798,12 @@ pub struct FixState {
     /// The frames the fighter has been in its attack, which the CPU waits
     /// for ([`OptionalFixes::fair_cpu_and_sagat_scaling`]).
     pub human_attack_frames: [u8; 3],
-    /// What is left of a jump attack's way, for the two halves of its time.
-    pub air_corrections: [[AirCorrection; 2]; 3],
 }
 
 impl FixState {
     /// Forget what belongs to the fixes that are off.
     pub(crate) fn drop_unused(&mut self, fixes: &OptionalFixes) {
         let new = Self::default();
-        if !fixes.anytime_jump_attacks {
-            self.air_corrections = new.air_corrections;
-        }
         if !fixes.balanced_roster {
             self.dp_connected = new.dp_connected;
         }

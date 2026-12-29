@@ -60,7 +60,7 @@ struct Normal {
 
 /// Which guard stops an attack.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Height {
+pub(crate) enum Height {
     /// The standing one.
     High,
     /// The crouching one.

@@ -131,7 +131,7 @@ impl Bus<'_> {
             }
         }
         let can_act = action != Action::BUSY && (free || !action.has(CANNOT_ACT));
-        if !can_act && !self.may_leave_walk(me, other, held) {
+        if !can_act && !self.rules_walk_may_end(me, other, held) {
             self.rules_cannot_act(id, me, held);
             return;
         }
@@ -285,7 +285,7 @@ impl Bus<'_> {
         } else if !self.attacked_from(other, false) {
             self.walk_on(id, me, Move::WALK_BACK);
         } else if toward == pad::RIGHT
-            || self.fixes.standard_high_low_block
+            || self.rules_guard_from_walk()
             || self.fixes.balanced_roster
         {
             self.start_unless_current(id, me, Move::GUARD);
@@ -437,16 +437,11 @@ impl Bus<'_> {
     /// down-back stays a crouch. A low guard begins against a jump's attack,
     /// which it does not stop. A projectile asks for a guard only while its
     /// fighter still attacks.
-    pub(super) fn attacked_from(&self, other: FighterSlot, low: bool) -> bool {
-        let action = self.fighter(other).action;
-        if self.fixes.standard_high_low_block {
-            return self.has_incoming_projectile(other)
-                || matches!(action, Action::HIGH_ATTACK | Action::LOW_ATTACK)
-                // In the air these two are low; the rest of a jump's are
-                // not.
-                || (action == Action::JUMP_ATTACK
-                    && (!low || self.fighter(other).mv.is_rising_special()));
+    pub(crate) fn attacked_from(&self, other: FighterSlot, low: bool) -> bool {
+        if let Some(attacked) = self.rules_attacked_from(other, low) {
+            return attacked;
         }
+        let action = self.fighter(other).action;
         action == Action::JUMP_ATTACK
             || action
                 == if low {

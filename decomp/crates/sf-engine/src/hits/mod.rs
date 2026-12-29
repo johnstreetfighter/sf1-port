@@ -6,7 +6,7 @@
 //! function, one of 101 near-copies of a few shapes ([`attacks`]), and each
 //! has its damage entries ([`damage`]).
 
-mod attacks;
+pub(crate) mod attacks;
 mod boxes;
 mod damage;
 mod options;

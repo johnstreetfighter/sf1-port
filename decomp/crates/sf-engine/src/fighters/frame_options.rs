@@ -1,6 +1,6 @@
 //! What the optional fixes change of a move as it begins and of a frame as
-//! it loads: `standard_high_low_block`'s boxes, and `balanced_roster`'s
-//! holds, flags and boxes. None of it is the original's. The moves and
+//! it loads: `balanced_roster`'s holds, flags and boxes. The rules have
+//! theirs too (`crate::rules`). None of it is the original's. The moves and
 //! frames are named here by where the ROM has them.
 
 use super::layout::*;
@@ -11,17 +11,6 @@ use crate::fighter::Bus;
 use crate::fighter_data::{At, MoveTable};
 use crate::fighters::player::PlayerId;
 
-/// The boxes of a fighter that stands: the inner and the outer.
-type Standing = [HitBox; 2];
-const LEE_STANDING: Standing = [HitBox::of([32, 8, -8, 8]), HitBox::of([-4, 44, -16, 16])];
-const BIRDIE_STANDING: Standing = [HitBox::of([24, 8, 0, 8]), HitBox::of([-4, 60, -8, 16])];
-const ADON_STANDING: Standing = [HitBox::of([24, 8, 0, 8]), HitBox::of([0, 48, -8, 16])];
-
-/// The frames of their guards, and of what a guarded attack does to them.
-const LEE_GUARD: u32 = 0x0f236;
-const BIRDIE_GUARD: u32 = 0x1138c;
-const ADON_GUARD: [u32; 2] = [0x1324c, 0x1326c];
-
 /// Geki's inner box in his walk forward, the size of the one he stands with.
 const GEKI_WALK: HitBox = HitBox::of([16, 8, 8, 8]);
 
@@ -29,9 +18,6 @@ const GEKI_WALK: HitBox = HitBox::of([16, 8, 8, 8]);
 /// than Ryu's.
 const MEDIUM_KICK: Move = Move(0x15);
 const MEDIUM_KICK_HOLD: u8 = 13;
-
-/// The hold of the crouch before a jump: 4 frames, for the original's 9.
-const FAST_CROUCH_HOLD: u8 = 3;
 
 /// The fourth frame of Ken's forward jump's kick.
 const KEN_JUMP_KICK: u32 = 0x03b30;
@@ -71,26 +57,6 @@ fn falls_from_shoryuken(frame: u32) -> bool {
         .any(|&[first, last]| (first..=last).contains(&frame))
 }
 
-/// The boxes a fighter's guard should have, by its table of moves.
-fn guard_boxes(moves: u32) -> Option<Standing> {
-    match moves {
-        LEE_MOVES => Some(LEE_STANDING),
-        BIRDIE_MOVES => Some(BIRDIE_STANDING),
-        ADON_MOVES => Some(ADON_STANDING),
-        _ => None,
-    }
-}
-
-/// The same by the frame, for the frames that have smaller ones.
-fn guard_frame_boxes(frame: u32) -> Option<Standing> {
-    match frame {
-        LEE_GUARD => Some(LEE_STANDING),
-        BIRDIE_GUARD => Some(BIRDIE_STANDING),
-        _ if ADON_GUARD.contains(&frame) => Some(ADON_STANDING),
-        _ => None,
-    }
-}
-
 impl Bus<'_> {
     /// What the fixes change of a move just begun.
     pub(super) fn move_started(&mut self, e: FighterSlot, id: PlayerId, moves: MoveTable, mv: Move) {
@@ -100,18 +66,8 @@ impl Bus<'_> {
         let slot = self.place_of(id);
         self.fix_state.dp_connected[slot] = false;
         self.fix_state.human_attack_frames[slot] = 0;
-        self.end_air_corrections(id);
+        self.rules_move_begins(e, id, moves, mv);
         let fixes = self.fixes;
-        let people = id.is_person() && matches!(moves, RYU_MOVES | KEN_MOVES);
-        if fixes.interruptible_walk_cycle && mv == Move::WALK_BACK && people {
-            // Ryu's and Ken's walk back starts 16 pixels back, which would
-            // take an attack begun with the stick held back out of range.
-            // (Retsu's moves only by that step, so the CPU keeps it.)
-            self.fighter_mut(e).cells[0].x = 0;
-        }
-        if fixes.standard_high_low_block && mv.is_guard() {
-            self.set_boxes(e, guard_boxes(moves));
-        }
         if fixes.balanced_roster {
             let fighter = self.fighter_mut(e);
             match (moves, mv) {
@@ -129,9 +85,6 @@ impl Bus<'_> {
                 _ => {}
             }
         }
-        if fixes.anytime_jump_attacks && fixes.fast_prejump_crouch && people && mv.is_jump() {
-            self.fighter_mut(e).hold = FAST_CROUCH_HOLD;
-        }
     }
 
     /// What the fixes change of a frame just loaded, before the fighter is
@@ -139,18 +92,9 @@ impl Bus<'_> {
     pub(super) fn frame_loaded(&mut self, e: FighterSlot, frame: At) {
         // The fixes key on the 1987 frames; a place is none of them.
         let frame = frame.address();
-        if self.fixes.standard_high_low_block {
-            self.set_boxes(e, guard_frame_boxes(frame));
-        }
+        self.rules_frame_loads(e, frame);
         if self.fixes.balanced_roster {
             self.balance_frame(e, frame);
-        }
-    }
-
-    fn set_boxes(&mut self, e: FighterSlot, boxes: Option<Standing>) {
-        if let Some([inner, outer]) = boxes {
-            let fighter = self.fighter_mut(e);
-            (fighter.inner, fighter.outer) = (inner, outer);
         }
     }
 
@@ -191,7 +135,7 @@ impl Bus<'_> {
     }
 
     /// The hold a frame in the air will have.
-    pub(super) fn hold_in_air(&self, me: FighterSlot, frame: At) -> u8 {
+    pub(crate) fn hold_in_air(&self, me: FighterSlot, frame: At) -> u8 {
         if self.fixes.balanced_roster && frame == At::Rom(KEN_JUMP_KICK) {
             even_hold(KEN_JUMP_KICK).expect("one of the even holds")
         } else {

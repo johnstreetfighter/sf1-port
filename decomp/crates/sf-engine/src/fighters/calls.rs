@@ -206,7 +206,7 @@ impl Bus<'_> {
             Falling => self.set_posture(me, Action::FALLING),
             Low => self.set_posture(me, Action::LOW),
             LandingSound => {
-                self.end_air_corrections(self.player_of(me));
+                self.rules_flight_ends(self.player_of(me));
                 self.sound_unless_0(self.fighter(me).landing_sound);
             }
             // A hit has cleared the flag.
@@ -303,7 +303,7 @@ impl Bus<'_> {
     /// attacking, so its player's latches are cleared in every frame.
     ///
     /// ROM: maincpu 0x452e0..0x45386 (pass 2); maincpu 0x453b6..0x4545c (pass 2)
-    pub(super) fn jump_top(&mut self, me: FighterSlot, fighter: TournamentFighter) -> Resume {
+    pub(crate) fn jump_top(&mut self, me: FighterSlot, fighter: TournamentFighter) -> Resume {
         if self.fighter(me).action != Action::JUMP_ATTACK {
             return Resume::Load;
         }

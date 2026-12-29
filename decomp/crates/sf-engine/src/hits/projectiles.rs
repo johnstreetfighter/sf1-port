@@ -325,7 +325,9 @@ impl Bus<'_> {
             return;
         }
         self.transform_effect(s, SPENT_SHURIKEN);
-        if self.guards_shuriken(other) {
+        // The original's shurikens cannot be guarded, kept deliberately (the
+        // fix is `standard_high_low_block`).
+        if self.rules_guards_shuriken(other) {
             self.queue_sound(super::GUARD_SOUND);
             return;
         }

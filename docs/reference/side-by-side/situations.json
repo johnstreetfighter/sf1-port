@@ -4627,5 +4627,617 @@
       }
     ],
     "fixes": {}
+  },
+  {
+    "name": "Ryu's jab pressed in his walk, with attacks on the press, waits for the walk",
+    "fighters": [
+      "Ryu",
+      "Ken"
+    ],
+    "style": "Arcade1987 / Standard",
+    "preset": "faithful_1987",
+    "fixes": {
+      "positive_edge_attacks": "on"
+    },
+    "frames": 200,
+    "presses": [
+      {
+        "side": "P1",
+        "from": 0,
+        "to": 130,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 90,
+        "to": 92,
+        "buttons": [
+          "LP"
+        ]
+      }
+    ],
+    "expect": [
+      {
+        "frame": 99,
+        "event": "P2 takes 2 damage"
+      },
+      {
+        "frame": 99,
+        "event": "P2 is hit (reaction 0x30)"
+      }
+    ]
+  },
+  {
+    "name": "Ryu's jab pressed in his walk, with walk cancel",
+    "fighters": [
+      "Ryu",
+      "Ken"
+    ],
+    "style": "Arcade1987 / Standard",
+    "preset": "faithful_1987",
+    "fixes": {
+      "positive_edge_attacks": "on",
+      "interruptible_walk_cycle": "on"
+    },
+    "frames": 200,
+    "presses": [
+      {
+        "side": "P1",
+        "from": 0,
+        "to": 130,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 90,
+        "to": 92,
+        "buttons": [
+          "LP"
+        ]
+      }
+    ],
+    "expect": [
+      {
+        "frame": 93,
+        "event": "P2 takes 2 damage"
+      },
+      {
+        "frame": 93,
+        "event": "P2 is hit (reaction 0x30)"
+      }
+    ]
+  },
+  {
+    "name": "Ryu's jab pressed in his walk, under Classic Competitive",
+    "fighters": [
+      "Ryu",
+      "Ken"
+    ],
+    "style": "Arcade1987 / Standard",
+    "preset": "classic_competitive",
+    "fixes": {},
+    "frames": 200,
+    "presses": [
+      {
+        "side": "P1",
+        "from": 0,
+        "to": 130,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 90,
+        "to": 92,
+        "buttons": [
+          "LP"
+        ]
+      }
+    ],
+    "expect": [
+      {
+        "frame": 93,
+        "event": "P2 takes 2 damage"
+      },
+      {
+        "frame": 93,
+        "event": "P2 is hit (reaction 0x30)"
+      }
+    ]
+  },
+  {
+    "name": "Ken's jump kick pressed on the way up comes at the jump's top",
+    "fighters": [
+      "Ryu",
+      "Ken"
+    ],
+    "style": "Arcade1987 / Standard",
+    "preset": "faithful_1987",
+    "fixes": {},
+    "frames": 240,
+    "presses": [
+      {
+        "side": "P1",
+        "from": 0,
+        "to": 90,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 100,
+        "to": 104,
+        "stick": [
+          "up"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 114,
+        "to": 116,
+        "buttons": [
+          "MK"
+        ]
+      }
+    ],
+    "expect": [
+      {
+        "frame": 131,
+        "event": "P1 takes 8 damage"
+      },
+      {
+        "frame": 131,
+        "event": "P1 is hit (reaction 0x33)"
+      }
+    ]
+  },
+  {
+    "name": "Ken's jump kick pressed on the way up, with anytime jump attacks",
+    "fighters": [
+      "Ryu",
+      "Ken"
+    ],
+    "style": "Arcade1987 / Standard",
+    "preset": "faithful_1987",
+    "fixes": {
+      "positive_edge_attacks": "on",
+      "anytime_jump_attacks": "on"
+    },
+    "frames": 240,
+    "presses": [
+      {
+        "side": "P1",
+        "from": 0,
+        "to": 90,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 100,
+        "to": 104,
+        "stick": [
+          "up"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 114,
+        "to": 116,
+        "buttons": [
+          "MK"
+        ]
+      }
+    ],
+    "expect": [
+      {
+        "frame": 118,
+        "event": "P1 takes 8 damage"
+      },
+      {
+        "frame": 118,
+        "event": "P1 is hit (reaction 0x33)"
+      }
+    ]
+  },
+  {
+    "name": "Ken's jump kick pressed on the way up, under Classic Competitive",
+    "fighters": [
+      "Ryu",
+      "Ken"
+    ],
+    "style": "Arcade1987 / Standard",
+    "preset": "classic_competitive",
+    "fixes": {},
+    "frames": 240,
+    "presses": [
+      {
+        "side": "P1",
+        "from": 0,
+        "to": 90,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 100,
+        "to": 104,
+        "stick": [
+          "up"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 114,
+        "to": 116,
+        "buttons": [
+          "MK"
+        ]
+      }
+    ],
+    "expect": [
+      {
+        "frame": 118,
+        "event": "P1 takes 8 damage"
+      },
+      {
+        "frame": 118,
+        "event": "P1 is hit (reaction 0x33)"
+      }
+    ]
+  },
+  {
+    "name": "Ken's late jump kick, with anytime jump attacks",
+    "fighters": [
+      "Ryu",
+      "Ken"
+    ],
+    "style": "Arcade1987 / Standard",
+    "preset": "faithful_1987",
+    "fixes": {
+      "positive_edge_attacks": "on",
+      "anytime_jump_attacks": "on"
+    },
+    "frames": 240,
+    "presses": [
+      {
+        "side": "P1",
+        "from": 0,
+        "to": 90,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 100,
+        "to": 104,
+        "stick": [
+          "up"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 128,
+        "to": 130,
+        "buttons": [
+          "MK"
+        ]
+      }
+    ],
+    "expect": [
+      {
+        "frame": 132,
+        "event": "P1 takes 8 damage"
+      },
+      {
+        "frame": 132,
+        "event": "P1 is hit (reaction 0x33)"
+      }
+    ]
+  },
+  {
+    "name": "Ken's late jump kick, with the fast crouch before the jump, is too late",
+    "fighters": [
+      "Ryu",
+      "Ken"
+    ],
+    "style": "Arcade1987 / Standard",
+    "preset": "faithful_1987",
+    "fixes": {
+      "positive_edge_attacks": "on",
+      "anytime_jump_attacks": "on",
+      "fast_prejump_crouch": "on"
+    },
+    "frames": 240,
+    "presses": [
+      {
+        "side": "P1",
+        "from": 0,
+        "to": 90,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 100,
+        "to": 104,
+        "stick": [
+          "up"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 128,
+        "to": 130,
+        "buttons": [
+          "MK"
+        ]
+      }
+    ],
+    "expect": []
+  },
+  {
+    "name": "Ken's late jump kick, under Classic Competitive, is too late",
+    "fighters": [
+      "Ryu",
+      "Ken"
+    ],
+    "style": "Arcade1987 / Standard",
+    "preset": "classic_competitive",
+    "fixes": {},
+    "frames": 240,
+    "presses": [
+      {
+        "side": "P1",
+        "from": 0,
+        "to": 90,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 100,
+        "to": 104,
+        "stick": [
+          "up"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 128,
+        "to": 130,
+        "buttons": [
+          "MK"
+        ]
+      }
+    ],
+    "expect": []
+  },
+  {
+    "name": "Ryu's stick from down to back does not guard Ken's jab",
+    "fighters": [
+      "Ryu",
+      "Ken"
+    ],
+    "style": "Arcade1987 / Standard",
+    "preset": "faithful_1987",
+    "fixes": {},
+    "frames": 160,
+    "presses": [
+      {
+        "side": "P2",
+        "from": 0,
+        "to": 90,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 100,
+        "to": 102,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 92,
+        "to": 98,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 95,
+        "to": 160,
+        "stick": [
+          "back"
+        ]
+      }
+    ],
+    "expect": [
+      {
+        "frame": 105,
+        "event": "P1 takes 2 damage"
+      },
+      {
+        "frame": 105,
+        "event": "P1 is hit (reaction 0x36)"
+      }
+    ]
+  },
+  {
+    "name": "Ryu's stick from down to back, with attacks on the press, does not guard Ken's jab",
+    "fighters": [
+      "Ryu",
+      "Ken"
+    ],
+    "style": "Arcade1987 / Standard",
+    "preset": "faithful_1987",
+    "fixes": {
+      "positive_edge_attacks": "on"
+    },
+    "frames": 160,
+    "presses": [
+      {
+        "side": "P2",
+        "from": 0,
+        "to": 90,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 100,
+        "to": 102,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 92,
+        "to": 98,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 95,
+        "to": 160,
+        "stick": [
+          "back"
+        ]
+      }
+    ],
+    "expect": [
+      {
+        "frame": 103,
+        "event": "P1 takes 2 damage"
+      },
+      {
+        "frame": 103,
+        "event": "P1 is hit (reaction 0x36)"
+      }
+    ]
+  },
+  {
+    "name": "Ryu's stick from down to back guards Ken's jab, with the high and low block",
+    "fighters": [
+      "Ryu",
+      "Ken"
+    ],
+    "style": "Arcade1987 / Standard",
+    "preset": "faithful_1987",
+    "fixes": {
+      "standard_high_low_block": "on"
+    },
+    "frames": 160,
+    "presses": [
+      {
+        "side": "P2",
+        "from": 0,
+        "to": 90,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 100,
+        "to": 102,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 92,
+        "to": 98,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 95,
+        "to": 160,
+        "stick": [
+          "back"
+        ]
+      }
+    ],
+    "expect": [
+      {
+        "frame": 106,
+        "event": "P1 guards"
+      }
+    ]
+  },
+  {
+    "name": "Ryu's stick from down to back guards Ken's jab, under Classic Competitive",
+    "fighters": [
+      "Ryu",
+      "Ken"
+    ],
+    "style": "Arcade1987 / Standard",
+    "preset": "classic_competitive",
+    "fixes": {},
+    "frames": 160,
+    "presses": [
+      {
+        "side": "P2",
+        "from": 0,
+        "to": 90,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 100,
+        "to": 102,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 92,
+        "to": 98,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 95,
+        "to": 160,
+        "stick": [
+          "back"
+        ]
+      }
+    ],
+    "expect": [
+      {
+        "frame": 104,
+        "event": "P1 guards"
+      }
+    ]
   }
 ]
