@@ -1,6 +1,6 @@
 //! The one check of data against data (CT2, ADR-0046): Ryu and Ken in the
 //! 1987 style pass it, their tables and their moves as played; the CPU's
-//! ten pass it on their tables; and a frame changed on purpose fails it,
+//! ten, built as the bank built them, pass it on their tables; and a frame changed on purpose fails it,
 //! named by fighter, style, move, frame and field. Those need the ROM set,
 //! and skip without it. The list's own tests need nothing.
 
@@ -40,7 +40,7 @@ fn ryu_and_ken_in_1987_pass_the_check() {
 
 /// The ten the lifted engine builds as the old port's bank built them for
 /// a player's side (ADR-0050).
-const BUILT: [TournamentFighter; 7] = [
+const BUILT: [TournamentFighter; 10] = [
     TournamentFighter::Retsu,
     TournamentFighter::Geki,
     TournamentFighter::Joe,
@@ -48,6 +48,9 @@ const BUILT: [TournamentFighter; 7] = [
     TournamentFighter::Lee,
     TournamentFighter::Gen,
     TournamentFighter::Birdie,
+    TournamentFighter::Eagle,
+    TournamentFighter::Adon,
+    TournamentFighter::Sagat,
 ];
 
 /// The recipe's name of one of the ten.
@@ -65,6 +68,7 @@ fn the_ten_as_the_bank_builds_them_pass_the_check() {
     let list = Intended::load();
     let mut failed = Vec::new();
     for fighter in BUILT {
+        assert_eq!(table_from(fighter), ["player table"], "{fighter:?}: the export read the bank's table");
         let poses = sf_sameness::poses(&recipe(fighter)).expect("the ROM set is here");
         let data = build_player(&rom, fighter, &poses).unwrap_or_else(|why| panic!("{fighter:?}: {why}"));
         let report = check(fighter, STYLE, &data, None);
@@ -82,10 +86,13 @@ fn the_ten_as_the_bank_builds_them_pass_the_check() {
             .iter()
             .filter(|m| list.covering(&difference(fighter, STYLE, m["slot"].as_u64().expect("a slot") as u8, Field::NoSuchMove)).is_some())
             .count();
-        // The Alpha counter, and the bank's Alpha layer for Gen and Birdie.
+        // The Alpha counter, and the bank's later layers for the others.
         let listed = match fighter {
             TournamentFighter::Gen => 12,
             TournamentFighter::Birdie => 5,
+            TournamentFighter::Eagle => 7,
+            TournamentFighter::Adon => 5,
+            TournamentFighter::Sagat => 6,
             _ => 1,
         };
         assert_eq!(later, listed, "{fighter:?}: the later eras' moves the list names");
@@ -111,28 +118,6 @@ fn the_lifted_engine_s_copies_of_their_poses_are_the_art_s() {
         let copy = std::fs::read_to_string(&path).unwrap_or_default().replace("\r\n", "\n");
         assert!(copy == text, "{fighter:?}: {} is not the art's poses (UPDATE_FIGHTER_FILES=1 writes it)", path.display());
     }
-}
-
-/// The CPU's ten, whose 1987 style in the export is the old port's table of
-/// each as a player's fighter: where it differs from theirs, the list says
-/// why, and each slot it lists does differ.
-#[test]
-fn the_cpu_s_ten_pass_the_check_on_their_tables() {
-    let Some(book) = sf_sameness::book() else { return };
-    let mut failed = Vec::new();
-    for &fighter in TournamentFighter::ALL[2..].iter().filter(|f| !BUILT.contains(f)) {
-        assert_eq!(table_from(fighter), ["player table"], "{fighter:?}: the export read the bank's table");
-        let report = check(fighter, STYLE, book.fighter(fighter).expect("loaded"), None);
-        for d in report.unlisted() {
-            eprintln!("{d}");
-        }
-        for u in &report.unmet {
-            eprintln!("{u}");
-        }
-        failed.extend(report.failure());
-        assert_eq!(report.table, 13, "{fighter:?}: every one of his moves is compared");
-    }
-    assert!(failed.is_empty(), "{failed:#?}");
 }
 
 /// A negative control: Ryu's standing frame with its tight hurtbox moved a
@@ -177,29 +162,26 @@ fn difference(fighter: TournamentFighter, style: &str, slot: u8, field: Field) -
 #[test]
 fn the_list_covers_only_what_it_names() {
     let list = Intended::load();
-    let eagle = TournamentFighter::Eagle;
-    assert!(list.covering(&difference(eagle, STYLE, 4, Field::Frames)).is_some(), "listed");
-    assert!(list.covering(&difference(TournamentFighter::Ryu, STYLE, 4, Field::Frames)).is_none(), "another fighter");
-    assert!(list.covering(&difference(eagle, "Sf1Plus / Standard", 4, Field::Frames)).is_none(), "another style");
-    assert!(list.covering(&difference(eagle, STYLE, 12, Field::Frames)).is_none(), "another slot");
-    assert!(list.covering(&difference(eagle, STYLE, 4, Field::Played)).is_none(), "another field");
-    assert!(list.covering(&difference(eagle, STYLE, 12, Field::NoSuchMove)).is_none(), "below the slots it starts from");
-    assert!(list.covering(&difference(eagle, STYLE, 30, Field::NoSuchMove)).is_some(), "from 13 on");
+    let gen = TournamentFighter::Gen;
+    assert!(list.covering(&difference(gen, STYLE, 31, Field::NoSuchMove)).is_some(), "listed");
+    assert!(list.covering(&difference(TournamentFighter::Ryu, STYLE, 31, Field::NoSuchMove)).is_none(), "another fighter");
+    assert!(list.covering(&difference(gen, "Sf1Plus / Standard", 31, Field::NoSuchMove)).is_none(), "another style");
+    assert!(list.covering(&difference(gen, STYLE, 32, Field::NoSuchMove)).is_none(), "another slot");
+    assert!(list.covering(&difference(gen, STYLE, 31, Field::Frames)).is_none(), "another field");
 }
 
-/// A listed difference that is not found is stale: Eagle's slots 4 to 8
-/// are listed as differing, and with slot 4 found the same, the list names
-/// it.
+/// A listed difference that is not found is stale: Gen's later eras'
+/// slots are listed as having no move here, and with slot 31 found to have
+/// one, the list names it.
 #[test]
 fn a_listed_difference_not_found_is_named() {
     let list = Intended::load();
-    let eagle = TournamentFighter::Eagle;
-    let mut found: Vec<Difference> = (5..=8).map(|slot| difference(eagle, STYLE, slot, Field::Frames)).collect();
-    found.extend((9..=11).map(|slot| difference(eagle, STYLE, slot, Field::End)));
-    found.push(difference(eagle, STYLE, 13, Field::NoSuchMove));
-    let unmet = list.unmet(eagle, STYLE, &Field::TABLE, &found);
+    let gen = TournamentFighter::Gen;
+    let mut found: Vec<Difference> = [37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47].map(|slot| difference(gen, STYLE, slot, Field::NoSuchMove)).to_vec();
+    found.push(difference(gen, STYLE, 27, Field::NotInExport));
+    let unmet = list.unmet(gen, STYLE, &Field::TABLE, &found);
     assert_eq!(unmet.len(), 1, "{unmet:?}");
-    assert!(unmet[0].contains("Frames") && unmet[0].contains("[4]"), "{unmet:?}");
-    found.push(difference(eagle, STYLE, 4, Field::Frames));
-    assert!(list.unmet(eagle, STYLE, &Field::TABLE, &found).is_empty(), "with slot 4 found");
+    assert!(unmet[0].contains("NoSuchMove") && unmet[0].contains("[31]"), "{unmet:?}");
+    found.push(difference(gen, STYLE, 31, Field::NoSuchMove));
+    assert!(list.unmet(gen, STYLE, &Field::TABLE, &found).is_empty(), "with slot 31 found");
 }

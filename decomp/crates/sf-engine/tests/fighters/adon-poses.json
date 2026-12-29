@@ -1,0 +1,262 @@
+{
+  "crouch": {
+    "code": 27776,
+    "large": false,
+    "rows": 4,
+    "cols": 3,
+    "anchor": [
+      -30,
+      -70
+    ]
+  },
+  "crouching_block": {
+    "code": 27856,
+    "large": false,
+    "rows": 4,
+    "cols": 3,
+    "anchor": [
+      -25,
+      -66
+    ]
+  },
+  "crouching_hit": {
+    "code": 27936,
+    "large": false,
+    "rows": 4,
+    "cols": 3,
+    "anchor": [
+      -31,
+      -68
+    ]
+  },
+  "crouching_kick": {
+    "code": 28112,
+    "large": true,
+    "rows": 2,
+    "cols": 2,
+    "anchor": [
+      -30,
+      -70
+    ]
+  },
+  "crouching_punch": {
+    "code": 28016,
+    "large": true,
+    "rows": 2,
+    "cols": 2,
+    "anchor": [
+      -30,
+      -70
+    ]
+  },
+  "grab": {
+    "code": 12484,
+    "large": true,
+    "rows": 2,
+    "cols": 2,
+    "anchor": [
+      -32,
+      -96
+    ]
+  },
+  "grabbed": {
+    "code": 12672,
+    "large": true,
+    "rows": 2,
+    "cols": 1,
+    "anchor": [
+      -32,
+      -96
+    ]
+  },
+  "jk_dive": {
+    "code": 13066,
+    "large": true,
+    "rows": 1,
+    "cols": 2,
+    "anchor": [
+      -61,
+      -148
+    ]
+  },
+  "jk_flip": {
+    "code": 12964,
+    "large": true,
+    "rows": 2,
+    "cols": 1,
+    "anchor": [
+      -32,
+      -136
+    ]
+  },
+  "jk_kick": {
+    "code": 12968,
+    "large": true,
+    "rows": 1,
+    "cols": 3,
+    "anchor": [
+      -64,
+      -88
+    ]
+  },
+  "jump_kick": {
+    "code": 28768,
+    "large": true,
+    "rows": 2,
+    "cols": 2,
+    "anchor": [
+      -25,
+      -143
+    ]
+  },
+  "jump_kick_high": {
+    "code": 28864,
+    "large": true,
+    "rows": 2,
+    "cols": 2,
+    "anchor": [
+      -24,
+      -144
+    ]
+  },
+  "jump_punch": {
+    "code": 28592,
+    "large": true,
+    "rows": 2,
+    "cols": 2,
+    "anchor": [
+      -35,
+      -146
+    ]
+  },
+  "jump_punch_down": {
+    "code": 28688,
+    "large": false,
+    "rows": 4,
+    "cols": 3,
+    "anchor": [
+      -33,
+      -145
+    ]
+  },
+  "jump_top": {
+    "code": 12872,
+    "large": true,
+    "rows": 2,
+    "cols": 1,
+    "anchor": [
+      -32,
+      -144
+    ]
+  },
+  "lying": {
+    "code": 13032,
+    "large": false,
+    "rows": 1,
+    "cols": 6,
+    "anchor": [
+      -56,
+      -32
+    ]
+  },
+  "rise": {
+    "code": 12868,
+    "large": true,
+    "rows": 2,
+    "cols": 1,
+    "anchor": [
+      -32,
+      -120
+    ]
+  },
+  "rising": {
+    "code": 28528,
+    "large": false,
+    "rows": 3,
+    "cols": 3,
+    "anchor": [
+      -32,
+      -56
+    ]
+  },
+  "rj_knee": {
+    "code": 28960,
+    "large": false,
+    "rows": 5,
+    "cols": 2,
+    "anchor": [
+      -26,
+      -152
+    ]
+  },
+  "stance": {
+    "code": 12384,
+    "large": true,
+    "rows": 2,
+    "cols": 1,
+    "anchor": [
+      -32,
+      -96
+    ]
+  },
+  "sweep": {
+    "code": 28208,
+    "large": false,
+    "rows": 3,
+    "cols": 5,
+    "anchor": [
+      -32,
+      -61
+    ]
+  },
+  "takeoff": {
+    "code": 12864,
+    "large": true,
+    "rows": 2,
+    "cols": 1,
+    "anchor": [
+      -32,
+      -96
+    ]
+  },
+  "throw_knee": {
+    "code": 28272,
+    "large": false,
+    "rows": 5,
+    "cols": 3,
+    "anchor": [
+      -32,
+      -96
+    ]
+  },
+  "throw_shove": {
+    "code": 13060,
+    "large": true,
+    "rows": 2,
+    "cols": 2,
+    "anchor": [
+      -32,
+      -96
+    ]
+  },
+  "thrown_1": {
+    "code": 28368,
+    "large": false,
+    "rows": 3,
+    "cols": 5,
+    "anchor": [
+      -48,
+      -112
+    ]
+  },
+  "thrown_2": {
+    "code": 28432,
+    "large": false,
+    "rows": 5,
+    "cols": 3,
+    "anchor": [
+      -32,
+      -144
+    ]
+  }
+}

@@ -78,6 +78,12 @@ fn quarter_circle_forward(t: u32) -> ([bool; 4], bool) {
     ([(2..16).contains(&t), false, t < 4, false], (4..6).contains(&t))
 }
 
+/// The Shoryuken's command with down-forward held on to frame 24. Adon,
+/// given it let go of at frame 16, walks and jabs instead.
+fn forward_down_down_forward_held(t: u32) -> ([bool; 4], bool) {
+    ([t < 2 || (4..24).contains(&t), false, (2..24).contains(&t), false], (4..6).contains(&t))
+}
+
 /// Forward, down, down-forward and a punch: the Shoryuken's.
 fn forward_down_down_forward(t: u32) -> ([bool; 4], bool) {
     ([t < 2 || (4..16).contains(&t), false, (2..16).contains(&t), false], (4..6).contains(&t))
@@ -149,7 +155,8 @@ fn geki_on_a_person_s_side_lands_the_shuriken() {
     let mut m = fight_with(&rom, TournamentFighter::Geki);
     let out = play(&mut m, quarter_circle_forward);
     assert!(out.slots.contains(&HADOKEN) && out.flew, "his star flies: {out:?}");
-    assert!(out.first_hit.is_some() && out.score > 0, "it lands and scores: {out:?}");
+    assert_eq!(out.first_hit.map(|(_, slot)| slot), Some(HADOKEN), "{out:?}");
+    assert!(out.score > 0, "it scores: {out:?}");
 }
 
 /// Joe, built, on a person's side, close in: his Dynamite Straight, on
@@ -242,4 +249,37 @@ fn birdie_on_a_person_s_side_lands_the_bull_head() {
     let mut m = fight_with(&rom, TournamentFighter::Birdie);
     let out = play(&mut m, quarter_circle_forward_held);
     assert_eq!(out.first_hit.map(|(_, slot)| slot), Some(HADOKEN), "{out:?}");
+}
+
+/// Eagle, built, on a person's side: his Manchester Black, on the
+/// Hadoken's command, a barrage of his sticks, lands.
+#[test]
+fn eagle_on_a_person_s_side_lands_the_manchester_black() {
+    let Some(rom) = rom() else { return };
+    let mut m = fight_with(&rom, TournamentFighter::Eagle);
+    walk_in(&mut m, IN_REACH);
+    let out = play(&mut m, quarter_circle_forward);
+    assert_eq!(out.first_hit.map(|(_, slot)| slot), Some(HADOKEN), "{out:?}");
+}
+
+/// Adon, built, on a person's side, close in: his Rising Jaguar, on the
+/// Shoryuken's command, lands.
+#[test]
+fn adon_on_a_person_s_side_lands_the_rising_jaguar() {
+    let Some(rom) = rom() else { return };
+    let mut m = fight_with(&rom, TournamentFighter::Adon);
+    walk_in(&mut m, CLOSE);
+    let out = play(&mut m, forward_down_down_forward_held);
+    assert_eq!(out.first_hit.map(|(_, slot)| slot), Some(SHORYUKEN), "{out:?}");
+}
+
+/// Sagat, built, on a person's side, from where the fight starts: his
+/// High Tiger Shot, on the Hadoken's command, flies and lands.
+#[test]
+fn sagat_on_a_person_s_side_lands_the_high_tiger_shot() {
+    let Some(rom) = rom() else { return };
+    let mut m = fight_with(&rom, TournamentFighter::Sagat);
+    let out = play(&mut m, quarter_circle_forward);
+    assert!(out.flew, "his Tiger Shot flies: {out:?}");
+    assert!(out.first_hit.is_some() && out.score > 0, "it lands and scores: {out:?}");
 }

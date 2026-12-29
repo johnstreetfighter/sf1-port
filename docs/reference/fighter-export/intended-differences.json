@@ -7,20 +7,6 @@
       "reason": "A move in the air ends one game frame sooner, on the frame it lands, where the export shows its last frame once more. The lifted engine is the 1987 code, its fights proven frame for frame against the original; the translation, whose play the export records, holds a landing move's last frame a frame longer."
     },
     {
-      "fighters": ["Eagle", "Adon"],
-      "style": "Arcade1987 / Standard",
-      "slots": [4, 5, 6, 7, 8],
-      "field": "frames",
-      "reason": "The export's 1987 style for the CPU's ten is the old port's table of each as a player's fighter, in its data bank. Its slots 4 to 8 are the bank's own moves for a player (its crouch and guards), not the CPU's."
-    },
-    {
-      "fighters": ["Sagat"],
-      "style": "Arcade1987 / Standard",
-      "slots": [4, 5, 6, 7, 8, 9, 10, 11],
-      "field": "frames",
-      "reason": "Sagat's slots 4 to 11 in the old port's bank are his own set for a player, not the CPU's."
-    },
-    {
       "fighters": ["Geki"],
       "style": "Arcade1987 / Standard",
       "slots": [12],
@@ -35,28 +21,7 @@
       "reason": "His slot 12's path ends at his teleport's call, as its frames do (above)."
     },
     {
-      "fighters": ["Eagle", "Adon"],
-      "style": "Arcade1987 / Standard",
-      "slots": [9, 10, 11],
-      "field": "end",
-      "reason": "The old port's bank copies a ROM stream up to the CPU's follow-up, which it makes the stream's end: the same frames, ending there."
-    },
-    {
-      "fighters": ["Eagle", "Adon", "Sagat"],
-      "style": "Arcade1987 / Standard",
-      "any_of": [4, 5, 6, 7, 8, 9, 10, 11, 12],
-      "field": "end",
-      "reason": "Where a slot of the old port's bank holds its own move, not the CPU's (the slots whose frames differ above), its path ends as that move's does."
-    },
-    {
-      "fighters": ["Eagle", "Adon", "Sagat"],
-      "style": "Arcade1987 / Standard",
-      "slots_from": 13,
-      "field": "no-such-move",
-      "reason": "The CPU's fighters have the 13 moves of the CPU's tables; the old port's bank gives each a player's full table, and its slots from 13 on are the bank's alone."
-    },
-    {
-      "fighters": ["Retsu", "Geki", "Joe", "Mike", "Lee", "Gen", "Birdie"],
+      "fighters": ["Retsu", "Geki", "Joe", "Mike", "Lee", "Gen", "Birdie", "Eagle", "Adon", "Sagat"],
       "style": "Arcade1987 / Standard",
       "slots": [46],
       "field": "no-such-move",
@@ -70,7 +35,7 @@
       "reason": "The old port's bank lays its Alpha layer for him into the same table, after his 1987 builder: moves the 1987 style never starts. The lifted engine builds the 1987 table alone (ADR-0050)."
     },
     {
-      "fighters": ["Birdie"],
+      "fighters": ["Birdie", "Adon"],
       "style": "Arcade1987 / Standard",
       "slots": [41, 42, 44, 45],
       "field": "no-such-move",
@@ -91,7 +56,7 @@
       "reason": "A special slot the bank's table leaves out, for a fighter without that special, is a move of his stance in the lifted engine's table, which has a move in every slot up to its last. No command starts it (ADR-0050)."
     },
     {
-      "fighters": ["Joe"],
+      "fighters": ["Joe", "Adon"],
       "style": "Arcade1987 / Standard",
       "slots": [26],
       "field": "not-in-export",
@@ -105,7 +70,7 @@
       "reason": "A special slot the bank's table leaves out, for a fighter without that special, is a move of his stance in the lifted engine's table, which has a move in every slot up to its last. No command starts it (ADR-0050)."
     },
     {
-      "fighters": ["Lee", "Birdie"],
+      "fighters": ["Lee", "Birdie", "Eagle"],
       "style": "Arcade1987 / Standard",
       "slots": [25],
       "field": "not-in-export",
@@ -117,6 +82,20 @@
       "slots": [27],
       "field": "not-in-export",
       "reason": "A special slot the bank's table leaves out, for a fighter without that special, is a move of his stance in the lifted engine's table, which has a move in every slot up to its last. No command starts it (ADR-0050)."
+    },
+    {
+      "fighters": ["Eagle"],
+      "style": "Arcade1987 / Standard",
+      "slots": [31, 41, 42, 44, 45, 47],
+      "field": "no-such-move",
+      "reason": "The old port's bank lays its Alpha layer for him into the same table, after his 1987 builder: moves the 1987 style never starts. The lifted engine builds the 1987 table alone (ADR-0050)."
+    },
+    {
+      "fighters": ["Sagat"],
+      "style": "Arcade1987 / Standard",
+      "slots": [31, 41, 42, 43, 47],
+      "field": "no-such-move",
+      "reason": "The old port's bank gives Sagat later eras' moves in the same table: his own builder writes his SF2 Tiger Uppercut (slot 31) and Tiger Genocide (41), and the bank's Alpha layer the rest. The 1987 style never starts them. The lifted engine builds the 1987 table alone (ADR-0050)."
     }
   ]
 }

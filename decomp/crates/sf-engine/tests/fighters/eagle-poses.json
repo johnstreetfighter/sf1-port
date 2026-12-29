@@ -1,0 +1,332 @@
+{
+  "crouch": {
+    "code": 26096,
+    "large": false,
+    "rows": 4,
+    "cols": 3,
+    "anchor": [
+      -27,
+      -72
+    ]
+  },
+  "crouching_block": {
+    "code": 26176,
+    "large": false,
+    "rows": 4,
+    "cols": 3,
+    "anchor": [
+      -27,
+      -71
+    ]
+  },
+  "crouching_hit": {
+    "code": 26256,
+    "large": false,
+    "rows": 4,
+    "cols": 3,
+    "anchor": [
+      -28,
+      -70
+    ]
+  },
+  "crouching_sweep": {
+    "code": 26336,
+    "large": true,
+    "rows": 2,
+    "cols": 2,
+    "anchor": [
+      -25,
+      -73
+    ]
+  },
+  "crouching_uppercut": {
+    "code": 26432,
+    "large": true,
+    "rows": 3,
+    "cols": 1,
+    "anchor": [
+      -25,
+      -110
+    ]
+  },
+  "dive_chamber": {
+    "code": 27600,
+    "large": false,
+    "rows": 4,
+    "cols": 3,
+    "anchor": [
+      -33,
+      -148
+    ]
+  },
+  "dive_thrust": {
+    "code": 27680,
+    "large": true,
+    "rows": 2,
+    "cols": 2,
+    "anchor": [
+      -28,
+      -140
+    ]
+  },
+  "grabbed": {
+    "code": 10920,
+    "large": true,
+    "rows": 2,
+    "cols": 1,
+    "anchor": [
+      -32,
+      -96
+    ]
+  },
+  "jab": {
+    "code": 10624,
+    "large": true,
+    "rows": 2,
+    "cols": 3,
+    "anchor": [
+      -48,
+      -96
+    ]
+  },
+  "jab_windup": {
+    "code": 10540,
+    "large": true,
+    "rows": 2,
+    "cols": 1,
+    "anchor": [
+      -24,
+      -96
+    ]
+  },
+  "jump_high": {
+    "code": 27008,
+    "large": true,
+    "rows": 3,
+    "cols": 2,
+    "anchor": [
+      -34,
+      -177
+    ]
+  },
+  "jump_jab": {
+    "code": 27136,
+    "large": true,
+    "rows": 2,
+    "cols": 3,
+    "anchor": [
+      -34,
+      -152
+    ]
+  },
+  "jump_poke": {
+    "code": 27232,
+    "large": true,
+    "rows": 2,
+    "cols": 2,
+    "anchor": [
+      -34,
+      -152
+    ]
+  },
+  "jump_rise": {
+    "code": 10732,
+    "large": true,
+    "rows": 2,
+    "cols": 1,
+    "anchor": [
+      -36,
+      -120
+    ]
+  },
+  "jump_smash": {
+    "code": 10820,
+    "large": true,
+    "rows": 2,
+    "cols": 2,
+    "anchor": [
+      -24,
+      -144
+    ]
+  },
+  "jump_squat": {
+    "code": 10728,
+    "large": true,
+    "rows": 2,
+    "cols": 1,
+    "anchor": [
+      -32,
+      -96
+    ]
+  },
+  "jump_swing": {
+    "code": 27328,
+    "large": true,
+    "rows": 2,
+    "cols": 3,
+    "anchor": [
+      -72,
+      -143
+    ]
+  },
+  "jump_top": {
+    "code": 10816,
+    "large": true,
+    "rows": 2,
+    "cols": 1,
+    "anchor": [
+      -36,
+      -144
+    ]
+  },
+  "lying": {
+    "code": 11113,
+    "large": false,
+    "rows": 1,
+    "cols": 6,
+    "anchor": [
+      -56,
+      -32
+    ]
+  },
+  "rising": {
+    "code": 26944,
+    "large": false,
+    "rows": 3,
+    "cols": 2,
+    "anchor": [
+      -19,
+      -56
+    ]
+  },
+  "rising_strike": {
+    "code": 26560,
+    "large": true,
+    "rows": 3,
+    "cols": 2,
+    "anchor": [
+      -32,
+      -114
+    ]
+  },
+  "smash": {
+    "code": 26688,
+    "large": true,
+    "rows": 2,
+    "cols": 2,
+    "anchor": [
+      -24,
+      -82
+    ]
+  },
+  "smash_windup": {
+    "code": 10632,
+    "large": true,
+    "rows": 2,
+    "cols": 1,
+    "anchor": [
+      -56,
+      -96
+    ]
+  },
+  "spin_back": {
+    "code": 11016,
+    "large": true,
+    "rows": 2,
+    "cols": 3,
+    "anchor": [
+      -56,
+      -96
+    ]
+  },
+  "spin_front": {
+    "code": 11008,
+    "large": true,
+    "rows": 2,
+    "cols": 3,
+    "anchor": [
+      -64,
+      -96
+    ]
+  },
+  "spin_side": {
+    "code": 10826,
+    "large": true,
+    "rows": 2,
+    "cols": 2,
+    "anchor": [
+      -48,
+      -96
+    ]
+  },
+  "spin_turn": {
+    "code": 9128,
+    "large": true,
+    "rows": 2,
+    "cols": 2,
+    "anchor": [
+      -48,
+      -96
+    ]
+  },
+  "stance": {
+    "code": 10528,
+    "large": true,
+    "rows": 2,
+    "cols": 1,
+    "anchor": [
+      -32,
+      -96
+    ]
+  },
+  "thrown_1": {
+    "code": 26784,
+    "large": false,
+    "rows": 3,
+    "cols": 5,
+    "anchor": [
+      -48,
+      -96
+    ]
+  },
+  "thrown_2": {
+    "code": 26848,
+    "large": false,
+    "rows": 5,
+    "cols": 3,
+    "anchor": [
+      -32,
+      -144
+    ]
+  },
+  "thrust_chamber": {
+    "code": 27424,
+    "large": false,
+    "rows": 4,
+    "cols": 3,
+    "anchor": [
+      -27,
+      -74
+    ]
+  },
+  "thrust_windup": {
+    "code": 10636,
+    "large": true,
+    "rows": 2,
+    "cols": 1,
+    "anchor": [
+      -24,
+      -96
+    ]
+  },
+  "two_stick_thrust": {
+    "code": 27504,
+    "large": true,
+    "rows": 2,
+    "cols": 2,
+    "anchor": [
+      -25,
+      -66
+    ]
+  }
+}
