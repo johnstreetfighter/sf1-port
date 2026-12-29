@@ -88,13 +88,13 @@ impl Bus<'_> {
 
     /// What the fixes change of a frame just loaded, before the fighter is
     /// turned to where it faces.
-    pub(super) fn frame_loaded(&mut self, e: FighterSlot, frame: At) {
+    pub(crate) fn frame_loaded(&mut self, e: FighterSlot, frame: At) {
         self.rules_frame_loads(e, frame);
         // The fixes here key on the 1987 frames; a place is none of them.
-        let frame = frame.address();
         if self.fixes.balanced_roster {
-            self.balance_frame(e, frame);
+            self.balance_frame(e, frame.address());
         }
+        self.rules_frame_shows(e, frame);
     }
 
     /// The balanced roster's frame: Ken as fast as Ryu, a Shoryuken that can

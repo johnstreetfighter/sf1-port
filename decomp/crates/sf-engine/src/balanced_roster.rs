@@ -14,7 +14,10 @@
 //! never touched: only boxes, steps, durations, flags and damage.
 
 use crate::fighters::values::FrameFlags;
+use crate::fighter_data::At;
+use crate::read::TournamentFighter;
 use crate::routines::AttackRoutine;
+use crate::rules::true_combos::Stun;
 
 /// A box in a frame record's order: `[dy, hh, dx, hw]` (signed bytes,
 /// facing right; the engine flips `dx` for a fighter facing left).
@@ -307,10 +310,45 @@ pub fn shoto_entry_damage(entry: u32) -> Option<u8> {
     }
 }
 
+/// Joe's low kick into a straight (move `0x15`, stream `0x0e706`): with
+/// true combos its stun is its first strike's, so a spaced hit on the
+/// second strike alone was +6 on hit and +1 guarded. The balanced roster
+/// gives the second strike (frames past `0x0e76c`) its own.
+pub fn second_hit_stun(fighter: Option<TournamentFighter>, mv: u8, stream: u32) -> Option<Stun> {
+    (fighter == Some(TournamentFighter::Joe) && mv == JOE_KICK_INTO_STRAIGHT && stream > JOE_SECOND_STRIKE_AFTER)
+        .then_some(Stun { hit: 19, block: 14 })
+}
+
+/// Joe's low kick into a straight, by its move.
+const JOE_KICK_INTO_STRAIGHT: u8 = 0x15;
+/// The last frame of its first strike, on the ROM's stream.
+const JOE_SECOND_STRIKE_AFTER: u32 = 0x0e76c;
+
+/// [`second_hit_stun`] where the fighter's stream is. A Joe given from
+/// outside the ROM takes it on every frame of the move, as in the
+/// translation, which keeps his stream above the ROM's, past the first
+/// strike's last frame.
+pub(crate) fn second_hit_stun_at(fighter: Option<TournamentFighter>, mv: u8, stream: At) -> Option<Stun> {
+    let stream = match stream {
+        At::Rom(address) => address,
+        At::Place(_) => u32::MAX,
+    };
+    second_hit_stun(fighter, mv, stream)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::routines::Routine;
+
+    #[test]
+    fn only_joe_s_second_strike_takes_its_own_stun() {
+        let joe = Some(TournamentFighter::Joe);
+        assert_eq!(second_hit_stun(joe, 0x15, 0x0e7b2), Some(Stun { hit: 19, block: 14 }));
+        assert_eq!(second_hit_stun(joe, 0x15, 0x0e726), None);
+        assert_eq!(second_hit_stun(joe, 0x16, 0x0e7b2), None);
+        assert_eq!(second_hit_stun(Some(TournamentFighter::Ryu), 0x15, 0x0e7b2), None);
+    }
 
     #[test]
     fn each_frame_is_patched_once_and_says_why() {

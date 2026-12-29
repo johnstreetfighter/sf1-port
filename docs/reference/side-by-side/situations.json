@@ -6159,7 +6159,7 @@
     ]
   },
   {
-    "name": "Ryu's jab, cancelled into a Hadoken as it hits, combos with cancels and true combos",
+    "name": "Ryu's jab, cancelled into a Hadoken as it hits, with cancels and true combos",
     "fighters": [
       "Ryu",
       "Ken"
@@ -6417,6 +6417,142 @@
       {
         "frame": 81,
         "event": "P2 is hit (reaction 0x33)"
+      }
+    ]
+  },
+  {
+    "name": "Under Definitive Overhaul, Ryu's jab is cancelled into a Hadoken",
+    "fighters": [
+      "Ryu",
+      "Ken"
+    ],
+    "style": "Arcade1987 / Standard",
+    "preset": "definitive_overhaul",
+    "frames": 200,
+    "presses": [
+      {
+        "side": "P1",
+        "from": 0,
+        "to": 58,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 60,
+        "to": 62,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 61,
+        "to": 63,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 62,
+        "to": 67,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 63,
+        "to": 65,
+        "buttons": [
+          "LP"
+        ]
+      }
+    ],
+    "expect": [
+      {
+        "frame": 63,
+        "event": "P2 takes 4 damage"
+      },
+      {
+        "frame": 63,
+        "event": "P2 is hit (reaction 0x30)"
+      },
+      {
+        "frame": 75,
+        "event": "P2 takes 9 damage"
+      },
+      {
+        "frame": 75,
+        "event": "P2 is hit (reaction 0x35)"
+      }
+    ]
+  },
+  {
+    "name": "Under Definitive Overhaul, Ryu's crouching jab cancelled into a Hadoken combos",
+    "fighters": [
+      "Ryu",
+      "Ken"
+    ],
+    "style": "Arcade1987 / Standard",
+    "preset": "definitive_overhaul",
+    "frames": 200,
+    "presses": [
+      {
+        "side": "P1",
+        "from": 0,
+        "to": 50,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 58,
+        "to": 66,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 65,
+        "to": 71,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 60,
+        "to": 62,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 67,
+        "to": 69,
+        "buttons": [
+          "LP"
+        ]
+      }
+    ],
+    "expect": [
+      {
+        "frame": 72,
+        "event": "P2 takes 3 damage"
+      },
+      {
+        "frame": 72,
+        "event": "P2 is hit (reaction 0x30)"
+      },
+      {
+        "frame": 84,
+        "event": "P2 takes 9 damage"
       }
     ]
   }

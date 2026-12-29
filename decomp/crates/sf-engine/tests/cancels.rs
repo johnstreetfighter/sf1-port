@@ -6,7 +6,7 @@
 
 use std::path::Path;
 
-use lifted_engine::config::MatchConfig;
+use lifted_engine::config::{MatchConfig, Preset};
 use lifted_engine::direct::{Country, DirectStart, Players};
 use lifted_engine::fighter::PlayerId;
 use lifted_engine::fighter_data::Book;
@@ -145,3 +145,30 @@ fn the_cpu_s_fighters_have_no_cancels() {
     }
 }
 
+
+/// Under Definitive Overhaul, Ryu crouches, jabs on frame 60, and makes the
+/// Hadoken's command with a second jab as the first plays out. Ken's
+/// hitstun and health on each frame from the first jab on.
+fn crouching_jab_then_hadoken(rom: &[u8]) -> Vec<(u8, u16)> {
+    let mut m = fight(rom, MatchConfig::from_preset(Preset::DefinitiveOverhaul));
+    let mut seen = Vec::new();
+    for frame in 0..110u32 {
+        m.set_p1_direction(frame < 50 || (65..71).contains(&frame), false, (58..66).contains(&frame), false);
+        m.set_p1_buttons([(60..62).contains(&frame) || (67..69).contains(&frame), false, false, false, false, false]);
+        m.step();
+        if frame >= 60 {
+            let ken = m.read().player(PlayerId::P2).expect("Ken").clone();
+            seen.push((ken.hitstun, ken.health));
+        }
+    }
+    seen
+}
+
+#[test]
+fn a_crouching_jab_cancelled_into_a_hadoken_combos_under_definitive_overhaul() {
+    let Some(rom) = rom() else { return };
+    let seen = crouching_jab_then_hadoken(&rom);
+    let hits: Vec<usize> = (1..seen.len()).filter(|&f| seen[f].1 < seen[f - 1].1).collect();
+    assert_eq!(hits.len(), 2, "the jab and the Hadoken hit: {seen:?}");
+    assert!(seen[hits[1] - 1].0 > 0, "Ken is still in the jab's hitstun as the Hadoken hits: {seen:?}");
+}

@@ -23,7 +23,8 @@
 //! - his frame's input is done ([`Bus::rules_input_done`]);
 //! - a frame in which he is knocked out ([`Bus::rules_knocked_out`]);
 //! - a fighter's move begins ([`Bus::rules_move_begins`]), a frame of it is
-//!   loaded ([`Bus::rules_frame_loads`]), a frame of it runs
+//!   loaded ([`Bus::rules_frame_loads`]) and about to show
+//!   ([`Bus::rules_frame_shows`]), a frame of it runs
 //!   ([`Bus::rules_move_runs`]), and it ends ([`Bus::rules_move_ends`]);
 //! - he has moved for the frame ([`Bus::rules_fighter_moved`]);
 //! - his way through the air ends ([`Bus::rules_flight_ends`]);
@@ -268,7 +269,13 @@ impl Bus<'_> {
     pub(crate) fn rules_frame_loads(&mut self, e: FighterSlot, frame: At) {
         // The guards key on the 1987 frames; a place is none of them.
         self.guard_frame_keeps_boxes(e, frame.address());
-        self.combo_frame_loads(e, frame);
+    }
+
+    /// The frame loaded at `frame` is about to show, with all that the
+    /// balanced roster made of it. What a rule makes of it now stands over
+    /// the balanced roster's boxes, holds and flags, as in the translation.
+    pub(crate) fn rules_frame_shows(&mut self, e: FighterSlot, frame: At) {
+        self.combo_frame_shows(e, frame);
     }
 
     /// A frame of the fighter's move runs: whether a rule ran it, in place

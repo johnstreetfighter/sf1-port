@@ -677,8 +677,8 @@ Default is Definitive Overhaul's value.
 - [ ] FAST PRE-JUMP: pre-jump crouch 4 frames instead of 9 (`fast_prejump_crouch`, on) — `crates/sf-engine/src/config.rs:186`, `crates/sf-engine/src/fighter.rs:1020`
 - [ ] HIGH LOW BLOCK: back / down-back guard, lows and jump attacks must be guarded correctly, same for P1 and P2 (`standard_high_low_block`, on) — `crates/sf-engine/src/config.rs:188`, `crates/sf-engine/src/fighter.rs:3430`
 - [ ] BALANCED ROSTER: roster tuning (damage, chip, frame data, blockable single-hit Shoryuken, symmetric shotos) (`balanced_roster`, on) — `crates/sf-engine/src/config.rs:196`
-- [ ] TRUE COMBOS: modern hitstun/blockstun combo rule (`true_combos`, on) — `crates/sf-engine/src/config.rs:201`
-- [ ] CANCELS: normals cancel into specials (`cancels`, on) — `crates/sf-engine/src/config.rs:206`
+- [x] TRUE COMBOS: modern hitstun/blockstun combo rule (`true_combos`, on) — `crates/sf-engine/src/config.rs:201`
+- [x] CANCELS: normals cancel into specials (`cancels`, on) — `crates/sf-engine/src/config.rs:206`
 - [ ] THROWS: modern throws and throw tech (`throws`, on) — `crates/sf-engine/src/config.rs:211`
 - [ ] CHIP DEATH: chip damage can KO (`chip_death`, default OFF); with Balanced Roster on and this off, chip cannot KO — `crates/sf-engine/src/config.rs:213`, `crates/sf-engine/src/fighter.rs:3886`
 - [ ] NO FIREBALL SLOWDOWN: removes the 1987 slowdown on projectile hits, except on a KO (`disable_fireball_slowdown`, on) — `crates/sf-engine/src/config.rs:215`, `crates/sf-engine/src/fighter.rs:5421`
@@ -729,23 +729,23 @@ Default is Definitive Overhaul's value.
 
 ### Combo rules (True Combos)
 
-- [ ] Ground hit reactions are hittable and can be comboed; no new juggles from this rule — `crates/sf-engine/src/combo/mod.rs:1`
-- [ ] Hitstun and blockstun come from per-move data, by fighter, with class medians as fallback — `crates/sf-engine/src/combo/mod.rs:274` (`class_default`)
-- [ ] Blockstun on a player's guard; during it you may switch high/low only — `crates/sf-engine/src/combo/mod.rs:1` (module rules)
-- [ ] One hit per move once it connects — `crates/sf-engine/src/combo/mod.rs:1` (module rules)
-- [ ] Combo damage scaling 100, 100, 80, 70, 60, 50, 40, 30, 20, 10 percent (minimum 1 damage) — `crates/sf-engine/src/combo/mod.rs:824` (`scale_percent`)
-- [ ] Projectile stun: 26 frames on hit — `crates/sf-engine/src/combo/mod.rs:286` (`PROJECTILE`)
+- [x] Ground hit reactions are hittable and can be comboed; no new juggles from this rule — `crates/sf-engine/src/combo/mod.rs:1`
+- [x] Hitstun and blockstun come from per-move data, by fighter, with class medians as fallback — `crates/sf-engine/src/combo/mod.rs:274` (`class_default`)
+- [x] Blockstun on a player's guard; during it you may switch high/low only — `crates/sf-engine/src/combo/mod.rs:1` (module rules)
+- [x] One hit per move once it connects — `crates/sf-engine/src/combo/mod.rs:1` (module rules)
+- [x] Combo damage scaling 100, 100, 80, 70, 60, 50, 40, 30, 20, 10 percent (minimum 1 damage) — `crates/sf-engine/src/combo/mod.rs:824` (`scale_percent`)
+- [x] Projectile stun: 26 frames on hit — `crates/sf-engine/src/combo/mod.rs:286` (`PROJECTILE`)
 - [ ] Per-style juggle limits for air hits — `crates/sf-engine/src/fighter.rs:3902` (`era_can_juggle`)
 - [ ] Era styles other than SF1 and SF1+ always have cancels, throws and true combos whatever the toggles say; SF1 style never does — `crates/sf-engine/src/era_fight.rs:1878` (`era_offense_flag`)
-- [ ] Input buffering: the recovery buffer also records specials pressed during lock — `crates/sf-engine/src/fighter.rs:9225` (`record_recovery_buffer_frame`)
+- [x] Input buffering: the recovery buffer also records specials pressed during lock — `crates/sf-engine/src/fighter.rs:9225` (`record_recovery_buffer_frame`)
 - [ ] Era styles give a motion 32 frames from its first direction or full charge — `crates/sf-engine/src/era_fight.rs:28` (`MOTION_WINDOW`)
 
 ### Cancel rules
 
-- [ ] Cancel window is 12 frames and opens only on contact (hit or guard), never on whiff — `crates/sf-engine/src/combo/cancel.rs:81` (`WINDOW`)
-- [ ] Only specials cancel a normal; there are no normal-into-normal chains here — `crates/sf-engine/src/combo/cancel.rs:1`
-- [ ] Cancelable: light punches, standing light kick, standing medium punch, crouching medium punch, crouching light/medium kick; heavies, sweep, standing medium kick, jump attacks and specials do not cancel (one table for every fighter) — `crates/sf-engine/src/combo/cancel.rs:154` (`window`)
-- [ ] A special buffered before the window opens comes out when it opens — `crates/sf-engine/src/fighter.rs:10386` (`cancel_from_buffer`)
+- [x] Cancel window is 12 frames and opens only on contact (hit or guard), never on whiff — `crates/sf-engine/src/combo/cancel.rs:81` (`WINDOW`)
+- [x] Only specials cancel a normal; there are no normal-into-normal chains here — `crates/sf-engine/src/combo/cancel.rs:1`
+- [x] Cancelable: light punches, standing light kick, standing medium punch, crouching medium punch, crouching light/medium kick; heavies, sweep, standing medium kick, jump attacks and specials do not cancel (one table for every fighter) — `crates/sf-engine/src/combo/cancel.rs:154` (`window`)
+- [x] A special buffered before the window opens comes out when it opens — `crates/sf-engine/src/fighter.rs:10386` (`cancel_from_buffer`)
 - [ ] Super Turbo Ryu/Ken crouching normals have their own measured cancel windows — `crates/sf-engine/src/fighter/st_ryu_contact.rs:399` (`st_ryu_crouching_cancel_window`)
 - [ ] Super Turbo grounded normal-into-Super cancels (Ryu, Ken crouching kicks, Sagat crouching normals) — `crates/sf-engine/src/fighter/st_ryu_shinku.rs:52` (`try_st_grounded_super_cancel`)
 - [ ] Modern scheme: the assist button gives a 3-step auto combo by strength (36-frame window) — `crates/sf-engine/src/control.rs:183`

@@ -27,7 +27,7 @@ Decided under the maintainer's word to take the builder's recommendations on tec
   - A Custom file keeps each later fix it does not name off.
   - The rule's state is saved and hashed.
 - Side by side, the two engines playing the same:
-  - Ryu's jab, cancelled into a Hadoken as it hits, combos with cancels and true combos.
+  - Ryu's jab, cancelled into a Hadoken as it hits, with cancels and true combos. The Hadoken does not combo: the jab's 9 frames of hitstun run out three frames before it hits (found in CT8c, ADR-0058).
   - Without cancels the command is lost.
   - A jab that misses opens no window, and nor does a heavy punch that hits.
   - A probe of 92 cases (a walk, guarded or not, or a whiff; the second press on frames 62 to 66; cancels alone, with the recovery buffer, with true combos, and off; a heavy punch; presses after the jab ends) parted nowhere. A press after the jab has ended starts the Hadoken as it would without the rule.

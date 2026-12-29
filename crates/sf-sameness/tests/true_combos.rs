@@ -31,3 +31,19 @@ fn every_fighter_s_stun_is_the_translation_s() {
         }
     }
 }
+
+/// The balanced roster's own stun for the second strike of a move, for
+/// every fighter, move and stream place, is the translation's.
+#[test]
+fn the_balanced_roster_s_second_hit_stun_is_the_translation_s() {
+    for (lifted, old) in Lifted::ALL.into_iter().zip(Old::ALL) {
+        assert_eq!(format!("{lifted:?}"), format!("{old:?}"));
+        for mv in 0..0x40u8 {
+            for stream in (0x0e000..0x0f000u32).step_by(2) {
+                let ours = lifted_engine::balanced_roster::second_hit_stun(Some(lifted), mv, stream).map(|s| (s.hit, s.block));
+                let theirs = sf_engine::balanced_roster::second_hit_stun(Some(old), mv, stream).map(|s| (s.hit, s.block));
+                assert_eq!(ours, theirs, "{lifted:?} {mv:#x} {stream:#x}");
+            }
+        }
+    }
+}

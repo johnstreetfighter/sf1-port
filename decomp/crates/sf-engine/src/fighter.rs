@@ -352,6 +352,29 @@ mod tests {
         }
     }
 
+    /// With true combos, the CPU's jabs that the balanced roster makes live
+    /// are, like every other attack, spent once they have connected: the
+    /// rule's frame comes after the balanced roster's, as in the translation.
+    #[test]
+    fn an_attack_the_balanced_roster_makes_live_is_spent_once_it_connects() {
+        use crate::config::OptionalFixes;
+        use crate::fighter_data::At;
+        use crate::fighters::values::FrameFlags;
+        for frame in crate::balanced_roster::frames_made_to_hit() {
+            let mut ram = Ram::new();
+            ram.fixes = OptionalFixes { balanced_roster: true, true_combos: true, ..OptionalFixes::faithful() };
+            let mut bus = ram.bus();
+            let e = FighterSlot::Second;
+            bus.fighter_mut(e).player = Some(PlayerId::Cpu);
+            let place = crate::rules::true_combos::place(&bus.game, PlayerId::Cpu);
+            bus.frame_loaded(e, At::Rom(frame));
+            assert!(bus.fighter(e).flags.has(FrameFlags::CAN_HIT), "{frame:#x} is made live");
+            bus.rules.combo.connected[place] = true;
+            bus.frame_loaded(e, At::Rom(frame));
+            assert!(!bus.fighter(e).flags.has(FrameFlags::CAN_HIT), "{frame:#x} is spent once it connects");
+        }
+    }
+
     #[test]
     fn button_latch_writes_the_strength_on_release_only() {
         let mut ram = Ram::new();

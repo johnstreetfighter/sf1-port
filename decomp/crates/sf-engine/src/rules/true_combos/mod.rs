@@ -155,7 +155,11 @@ impl Bus<'_> {
     fn move_stun_of(&self, me: FighterSlot) -> Stun {
         let fighter = self.loaded(me).and_then(|loaded| loaded.data.fighter);
         let f = self.fighter(me);
-        stun(fighter, f.mv.0, f.strength)
+        let second_hit = || crate::balanced_roster::second_hit_stun_at(fighter, f.mv.0, f.stream);
+        match self.fixes.balanced_roster.then(second_hit).flatten() {
+            Some(stun) => stun,
+            None => stun(fighter, f.mv.0, f.strength),
+        }
     }
 
     /// Once a fight frame, before the inputs: each fighter's stun is
@@ -239,11 +243,12 @@ impl Bus<'_> {
         ends && self.game.play.scene.fights() && self.combo_reacting(me)
     }
 
-    /// A frame of the fighter's move is loaded, at `at`. In a reaction that
-    /// can be combo'd its frames can be hit, with their own hurtboxes, and
-    /// its first is held longer if the stream is shorter than the hitstun.
+    /// A frame of the fighter's move, loaded at `at`, is about to show. In
+    /// a reaction that can be combo'd its frames can be hit, with their own
+    /// hurtboxes, and its first is held longer if the stream is shorter than
+    /// the hitstun.
     /// A move that has connected hits no more.
-    pub(super) fn combo_frame_loads(&mut self, e: FighterSlot, at: At) {
+    pub(super) fn combo_frame_shows(&mut self, e: FighterSlot, at: At) {
         if !self.fixes.true_combos {
             return;
         }

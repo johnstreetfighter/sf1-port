@@ -307,3 +307,33 @@ fn the_ten_built_as_a_player_s_have_ryu_s_cancels() {
         assert_eq!(built.controls.cancels, ryu, "{fighter:?}");
     }
 }
+
+/// Ken's hitstun as Joe's low kick into a straight first hits him, Joe
+/// built as P1 and walked in close, with true combos.
+fn joe_s_kick_stun(rom: &[u8], balanced_roster: bool) -> Option<u8> {
+    let config = MatchConfig::faithful().with_true_combos(true).with_balanced_roster(balanced_roster);
+    let built = build_player(rom, TournamentFighter::Joe, &poses("joe")).expect("Joe builds");
+    let seats = [Some(Seat::Given(Box::new(built))), None];
+    let mut m = PowerOnMachine::start_fight_with(rom.to_vec(), Io::idle(), config, &VERSUS, seats).expect("the fight begins");
+    walk_in(&mut m, 56);
+    m.set_p1_direction(false, false, false, false);
+    let health = m.read().player(PlayerId::P2).expect("Ken").health;
+    for frame in 0..60 {
+        m.set_p1_buttons([false, false, false, false, frame < 2, false]);
+        m.step();
+        let ken = m.read().player(PlayerId::P2).expect("Ken").clone();
+        if ken.health < health {
+            return Some(ken.hitstun);
+        }
+    }
+    None
+}
+
+/// A Joe built from the bank takes the balanced roster's own stun for his
+/// low kick into a straight on every strike, as the translation's does.
+#[test]
+fn a_built_joe_s_low_kick_into_a_straight_takes_the_balanced_roster_s_stun() {
+    let Some(rom) = rom() else { return };
+    assert_eq!(joe_s_kick_stun(&rom, true), Some(19));
+    assert_ne!(joe_s_kick_stun(&rom, false), Some(19));
+}
