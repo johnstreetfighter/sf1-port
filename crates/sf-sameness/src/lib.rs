@@ -22,7 +22,7 @@ pub use difference::{Difference, Field};
 pub use export::Export;
 pub use intended::{Entry, Intended};
 
-use lifted_engine::fighter_data::{Book, FighterData, Pose, Poses, TournamentFighter};
+use lifted_engine::fighter_data::{Book, FighterData, Poses, TournamentFighter};
 use std::path::PathBuf;
 
 /// The export's 1987 style, by its name.
@@ -64,17 +64,11 @@ pub fn poses(fighter: &str) -> Option<Poses> {
     let pack = sf_video::art_pack::ArtPack::open(&root().join(PACK)).expect("the art pack opens");
     let sources = sf_video::art::ArtSources { recipes: &sf_host::art::RECIPES, reviews: Some(&sf_host::art::REVIEWS), pack: Ok(&pack) };
     let art = sf_video::art::load_art_from(&assets, &sources).expect("the art loads");
-    let catalogue = art.catalogue(fighter).unwrap_or_else(|| panic!("{fighter}'s poses load: {:?}", art.kept));
-    Some(
-        catalogue
-            .poses
-            .iter()
-            .map(|p| {
-                let pose = Pose { code: p.grid.code, large: p.grid.large, rows: p.grid.rows, cols: p.grid.cols, anchor: p.anchor };
-                (p.name.clone(), pose)
-            })
-            .collect(),
-    )
+    let fighter = TournamentFighter::ALL
+        .into_iter()
+        .find(|f| format!("{f:?}").to_lowercase() == fighter)
+        .unwrap_or_else(|| panic!("{fighter} is one of the twelve"));
+    Some(sf_host::lifted::poses(&art, fighter).unwrap_or_else(|why| panic!("{why}")))
 }
 
 /// The twelve as the lifted engine loads them from that ROM.

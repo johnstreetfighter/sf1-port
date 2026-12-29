@@ -15,6 +15,7 @@ fn empty_assets() -> Assets {
         gfx3: vec![0u8; 128],
         gfx4: vec![0u8; 16], // 1 char tile
         tilerom: vec![0u8; 0x40000],
+        sprite_swaps: Default::default(),
     }
 }
 
@@ -94,4 +95,48 @@ fn tx_pen_3_is_transparent_but_other_pens_are_not() {
     assert_eq!(frame.argb[0], 0xff111111, "pen 3 shows the backdrop");
     assert_eq!(frame.argb[1], 0xff00ff00, "pen 2 drawn");
     assert_eq!(frame.argb[2], 0xffff00ff, "pen 1 drawn");
+}
+
+/// Two sprite tiles: slot 0 all pen 0, slot 1 all pen 12 (planes 0 and 1,
+/// the first half's bytes), and a scene with only sprites on, pen 0 red and
+/// pen 12 green in sprite palette 0.
+fn two_tiles() -> (Assets, SceneState) {
+    let mut assets = empty_assets();
+    assets.gfx3 = vec![0u8; 256];
+    assets.gfx3[64..128].fill(0xff);
+    let mut scene = empty_scene();
+    scene.active = 0x80;
+    set_palette_entry(&mut scene, 512, 0x0f00);
+    set_palette_entry(&mut scene, 512 + 12, 0x00f0);
+    (assets, scene)
+}
+
+fn sprite_at(code: u16, attribute: u16) -> lifted_video::scene::Sprite {
+    use lifted_video::render::{VISAREA_X, VISAREA_Y};
+    lifted_video::scene::Sprite { code, attribute, y: (VISAREA_Y + 10) as u16, x: (VISAREA_X + 10) as u16 }
+}
+
+/// A facing fix-up draws its tile in place of the sprite's, in the facing
+/// it is for only: the sprite's own x-flip bit.
+#[test]
+fn a_facing_fix_up_draws_its_tile_in_its_facing_only() {
+    let (mut assets, mut scene) = two_tiles();
+    assets.sprite_swaps = [((0, true), 1)].into_iter().collect();
+    let palette = lifted_video::palette::Palette::from_ram(&scene.paletteram);
+    let (zero, twelve) = (palette.argb(512), palette.argb(512 + 12));
+    assert_ne!(zero, twelve);
+    let at = 15 * WIDTH + 15;
+    scene.sprites = vec![sprite_at(0, 0)];
+    assert_eq!(render_frame(&assets, &scene).argb[at], zero, "facing right: his own tile");
+    scene.sprites = vec![sprite_at(0, 0x100)];
+    assert_eq!(render_frame(&assets, &scene).argb[at], twelve, "facing left: the fix-up's");
+}
+
+/// A sprite whose tile is past the graphics draws nothing.
+#[test]
+fn a_tile_past_the_graphics_draws_nothing() {
+    let (assets, mut scene) = two_tiles();
+    let empty = render_frame(&assets, &scene).argb;
+    scene.sprites = vec![sprite_at(2, 0)];
+    assert_eq!(render_frame(&assets, &scene).argb, empty);
 }

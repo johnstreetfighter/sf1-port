@@ -56,6 +56,29 @@ pub struct Assets {
     pub gfx3: Vec<u8>,
     pub gfx4: Vec<u8>,
     pub tilerom: Vec<u8>,
+    /// The facing fix-ups of tiles a host adds above the ROM's (none in
+    /// the ROM's own graphics).
+    pub sprite_swaps: SpriteSwaps,
+}
+
+/// Facing fix-ups: sprite tiles drawn in place of others, by the slot the
+/// renderer reads, in one facing only. The facing is the sprite's own
+/// x-flip bit, which a fighter facing left sets; a flipped screen keeps a
+/// fighter's handedness, so it does not count.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct SpriteSwaps(BTreeMap<(usize, bool), usize>);
+
+impl SpriteSwaps {
+    /// The slot to draw for `slot` in a sprite whose x-flip bit is `flipped`.
+    pub fn slot(&self, slot: usize, flipped: bool) -> usize {
+        self.0.get(&(slot, flipped)).copied().unwrap_or(slot)
+    }
+}
+
+impl FromIterator<((usize, bool), usize)> for SpriteSwaps {
+    fn from_iter<I: IntoIterator<Item = ((usize, bool), usize)>>(swaps: I) -> Self {
+        SpriteSwaps(swaps.into_iter().collect())
+    }
 }
 
 /// The validated ROM files assembled into all regions the game needs.
@@ -208,6 +231,7 @@ fn assets<B: AsRef<[u8]>>(
         gfx3: region(&manifest.entries, "gfx3", read)?,
         gfx4: region(&manifest.entries, "gfx4", read)?,
         tilerom: region(&manifest.entries, "tilerom", read)?,
+        sprite_swaps: SpriteSwaps::default(),
     })
 }
 

@@ -221,8 +221,10 @@ fn draw_sprites(pens: &mut [u16], assets: &Assets, scene: &SceneState) {
     for sprite in scene.sprites.iter().rev() {
         let palette_base = GFX3_PALETTE_BASE + usize::from(sprite.attribute & 0x000f) * 16;
         let at = (sprite.x as i32, sprite.y as i32);
+        let flipped = sprite.attribute & Sprite::FLIP_X != 0;
         sprite_tiles(sprite.code, sprite.attribute, at, scene.flip_screen, |code, flip, pos| {
-            draw_sprite_tile(pens, assets, usize::from(code), palette_base, flip, pos);
+            let slot = assets.sprite_swaps.slot(usize::from(code), flipped);
+            draw_sprite_tile(pens, assets, slot, palette_base, flip, pos);
         });
     }
 }

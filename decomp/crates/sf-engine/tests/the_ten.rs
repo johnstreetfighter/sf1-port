@@ -283,3 +283,14 @@ fn sagat_on_a_person_s_side_lands_the_high_tiger_shot() {
     assert!(out.flew, "his Tiger Shot flies: {out:?}");
     assert!(out.first_hit.is_some() && out.score > 0, "it lands and scores: {out:?}");
 }
+
+/// A pose his poses lack is named, and he is not built: nothing draws the
+/// tiles of a pose the art does not have.
+#[test]
+fn a_pose_his_poses_lack_is_named_and_he_is_not_built() {
+    let Some(rom) = rom() else { return };
+    let mut poses = retsu_s_poses();
+    poses.remove("crouching_punch_1");
+    let why = build_player(&rom, TournamentFighter::Retsu, &poses).expect_err("he is not built");
+    assert!(why.contains("crouching_punch_1"), "{why}");
+}

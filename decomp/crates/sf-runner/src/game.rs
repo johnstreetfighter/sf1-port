@@ -48,6 +48,7 @@ pub fn load_roms(path: &Path, fixes: MatchConfig) -> Result<(Game, SoundRoms), S
         gfx3: a.gfx3,
         gfx4: a.gfx4,
         tilerom: a.tilerom,
+        sprite_swaps: Default::default(),
     };
     let game = Game {
         machine: PowerOnMachine::new(assets.maincpu.clone()).with_match_config(fixes),

@@ -14,6 +14,7 @@ use std::path::Path;
 use lifted_audio::live::LatchFrame;
 use lifted_engine::config::MatchConfig;
 use lifted_engine::fighter::PlayerId;
+use lifted_engine::fighter_data::{build_player, Pose, Poses, TournamentFighter};
 use lifted_engine::power_on::PowerOnMachine;
 use lifted_engine::read::{Place, ReadModel};
 use lifted_engine::tasks::Io;
@@ -22,6 +23,7 @@ use lifted_engine::tasks::Io;
 pub use lifted_engine::read;
 use lifted_video::romset::Assets;
 use sf_engine::front::FrameInputs;
+use sf_video::art::Art;
 use sf_video::render::Frame;
 
 /// The interrupt latency assumed for every latch write: the observed band's
@@ -63,6 +65,64 @@ pub fn load_fight(path: &Path, start: &direct::DirectStart) -> Result<(LiftedGam
     Ok((LiftedGame { machine, assets }, sound))
 }
 
+/// Load the ROM set as [`load_fight`] does and start `start`'s fight with a
+/// fighter built as the bank built him (ADR-0050) in each seat given one,
+/// his new poses drawn from `art`: its tiles go above the ROM's, with its
+/// facing fix-ups, as the translation's game draws them. A seat given none
+/// keeps the start's fighter. The error is a message for the player, and
+/// names a fighter the art cannot build.
+pub fn load_fight_seated(
+    path: &Path,
+    start: &direct::DirectStart,
+    seats: [Option<TournamentFighter>; 2],
+    art: &Art,
+) -> Result<(LiftedGame, SoundRoms), String> {
+    let (assets, sound) = load_set(path)?;
+    let mut given = [None, None];
+    for (seat, fighter) in given.iter_mut().zip(seats) {
+        if let Some(fighter) = fighter {
+            let built = build_player(&assets.maincpu, fighter, &poses(art, fighter)?)
+                .map_err(|why| format!("{fighter:?} cannot be built from the art: {why}."))?;
+            *seat = Some(direct::Seat::Given(Box::new(built)));
+        }
+    }
+    let machine = PowerOnMachine::start_fight_with(assets.maincpu.clone(), Io::idle(), MatchConfig::faithful(), start, given)
+        .ok_or_else(|| "The lifted engine did not reach the fight it was asked to start.".to_owned())?;
+    Ok((LiftedGame { machine, assets: with_art(assets, art) }, sound))
+}
+
+/// The poses `art` gives `fighter`, as the lifted engine takes them: each
+/// one's grid and anchor, as the art placed it.
+pub fn poses(art: &Art, fighter: TournamentFighter) -> Result<Poses, String> {
+    let name = format!("{fighter:?}").to_lowercase();
+    let catalogue = art.catalogue(&name).ok_or_else(|| {
+        let why = art.kept.iter().find(|(f, _)| *f == name).map_or("the art has no recipe for him", |(_, why)| why.as_str());
+        format!("{fighter:?} cannot be seated: his art has no poses ({why}).")
+    })?;
+    Ok(catalogue
+        .poses
+        .iter()
+        .map(|p| (p.name.clone(), Pose { code: p.grid.code, large: p.grid.large, rows: p.grid.rows, cols: p.grid.cols, anchor: p.anchor }))
+        .collect())
+}
+
+/// The ROM's graphics with the art's tiles above its sprite tiles, laid out
+/// as the translation's sprite bank lays them, and the art's facing fix-ups.
+fn with_art(assets: Assets, art: &Art) -> Assets {
+    let Assets { maincpu, gfx1, gfx2, gfx3, gfx4, tilerom, .. } = assets;
+    let rom = sf_video::romset::Assets {
+        maincpu: Vec::new(),
+        gfx1: Vec::new(),
+        gfx2: Vec::new(),
+        gfx3,
+        gfx4: Vec::new(),
+        tilerom: Vec::new(),
+        sprite_swaps: Default::default(),
+    };
+    let gfx3 = rom.with_sprite_bank(&art.bank).gfx3;
+    Assets { maincpu, gfx1, gfx2, gfx3, gfx4, tilerom, sprite_swaps: art.bank.swaps().iter().collect() }
+}
+
 /// Why a ROM set whose program the engine does not know is refused: the
 /// records that call bytes no routine has (ADR-0040).
 fn refusal(path: &Path, unknown: &[lifted_engine::known::UnknownCall]) -> String {
@@ -93,6 +153,7 @@ fn load_set(path: &Path) -> Result<(Assets, SoundRoms), String> {
         gfx3: a.gfx3,
         gfx4: a.gfx4,
         tilerom: a.tilerom,
+        sprite_swaps: Default::default(),
     };
     Ok((assets, SoundRoms { audio2: set.audio2, audiocpu: set.audiocpu }))
 }
