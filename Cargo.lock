@@ -3501,6 +3501,7 @@ dependencies = [
  "serde_json",
  "sf-engine",
  "sf-host",
+ "sf-video",
 ]
 
 [[package]]

@@ -22,7 +22,7 @@ pub use difference::{Difference, Field};
 pub use export::Export;
 pub use intended::{Entry, Intended};
 
-use lifted_engine::fighter_data::{Book, FighterData, TournamentFighter};
+use lifted_engine::fighter_data::{Book, FighterData, Pose, Poses, TournamentFighter};
 use std::path::PathBuf;
 
 /// The export's 1987 style, by its name.
@@ -30,6 +30,9 @@ pub const STYLE: &str = "Arcade1987 / Standard";
 
 /// The shipped host's ROM set, from the repository's root.
 const ROMS: &str = "tools/reference/local/roms/sf";
+/// What the ROM set is made of, and the art pack.
+const MANIFEST: &str = "tools/reference/rom-manifest.json";
+const PACK: &str = "assets/sf1-port-art";
 
 /// The repository's root.
 pub(crate) fn root() -> PathBuf {
@@ -46,6 +49,32 @@ pub fn rom() -> Option<Vec<u8>> {
     }
     let (game, _) = sf_host::lifted::load(&path).expect("the local ROM set loads");
     Some(game.assets().maincpu.clone())
+}
+
+/// The poses the shipped host's art gives `fighter` (his recipe's name),
+/// as the lifted engine takes them (ADR-0050), if this machine has the ROM
+/// set the art is built from.
+pub fn poses(fighter: &str) -> Option<Poses> {
+    let roms = root().join(ROMS);
+    if !roms.is_dir() {
+        eprintln!("skipping: local ROM set not present");
+        return None;
+    }
+    let assets = sf_video::romset::load_assets(&roms, &root().join(MANIFEST)).expect("the local ROM set loads");
+    let pack = sf_video::art_pack::ArtPack::open(&root().join(PACK)).expect("the art pack opens");
+    let sources = sf_video::art::ArtSources { recipes: &sf_host::art::RECIPES, reviews: Some(&sf_host::art::REVIEWS), pack: Ok(&pack) };
+    let art = sf_video::art::load_art_from(&assets, &sources).expect("the art loads");
+    let catalogue = art.catalogue(fighter).unwrap_or_else(|| panic!("{fighter}'s poses load: {:?}", art.kept));
+    Some(
+        catalogue
+            .poses
+            .iter()
+            .map(|p| {
+                let pose = Pose { code: p.grid.code, large: p.grid.large, rows: p.grid.rows, cols: p.grid.cols, anchor: p.anchor };
+                (p.name.clone(), pose)
+            })
+            .collect(),
+    )
 }
 
 /// The twelve as the lifted engine loads them from that ROM.

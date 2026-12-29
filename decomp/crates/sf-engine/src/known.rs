@@ -264,7 +264,7 @@ impl<'a> Walk<'a> {
         }
         // A fighter's effect is walked as the fight takes it: typed.
         if let Some(name) = crate::fighter_data::EffectName::of_address(template) {
-            match crate::fighter_data::load_effects(self.rom, [name]) {
+            match crate::fighter_data::load_effects(self.rom, [name], &mut Vec::new()) {
                 Some(loaded) => return self.typed_effects(&loaded),
                 // One the typed loader refuses is refused here too, by its
                 // template, as the fighter would not load.

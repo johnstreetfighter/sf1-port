@@ -4,8 +4,9 @@
 //! named by fighter, style, move, frame and field. Those need the ROM set,
 //! and skip without it. The list's own tests need nothing.
 
-use lifted_engine::fighter_data::TournamentFighter;
+use lifted_engine::fighter_data::{build_player, TournamentFighter};
 use sf_sameness::played;
+use std::path::PathBuf;
 use sf_sameness::{check, Difference, Export, Field, Intended, STYLE};
 
 /// Where the export's table of `fighter` in the 1987 style came from.
@@ -37,6 +38,59 @@ fn ryu_and_ken_in_1987_pass_the_check() {
     }
 }
 
+/// The ten the lifted engine builds as the old port's bank built them for
+/// a player's side (ADR-0050).
+const BUILT: [TournamentFighter; 1] = [TournamentFighter::Retsu];
+
+/// The recipe's name of one of the ten.
+fn recipe(fighter: TournamentFighter) -> String {
+    format!("{fighter:?}").to_lowercase()
+}
+
+/// Each of the ten the lifted engine builds as the bank built him, from
+/// the shipped art's poses, passes the check on the export's whole table
+/// of him; the moves of later eras the bank gives every fighter are not
+/// his 1987 table's, and the list says so.
+#[test]
+fn the_ten_as_the_bank_builds_them_pass_the_check() {
+    let Some(rom) = sf_sameness::rom() else { return };
+    let mut failed = Vec::new();
+    for fighter in BUILT {
+        let poses = sf_sameness::poses(&recipe(fighter)).expect("the ROM set is here");
+        let data = build_player(&rom, fighter, &poses).unwrap_or_else(|why| panic!("{fighter:?}: {why}"));
+        let report = check(fighter, STYLE, &data, None);
+        for d in report.unlisted() {
+            eprintln!("{d}");
+        }
+        for u in &report.unmet {
+            eprintln!("{u}");
+        }
+        failed.extend(report.failure());
+        let exported = Export::of(fighter).style(STYLE).expect("the 1987 style")["table"].as_array().expect("a table").len();
+        assert_eq!(report.table, exported - 1, "{fighter:?}: every move but the Alpha counter is compared");
+    }
+    assert!(failed.is_empty(), "{failed:#?}");
+}
+
+/// The lifted engine's own tests build the ten from a copy of their poses,
+/// since its crates have no art. Each copy is the shipped art's; with
+/// `UPDATE_FIGHTER_FILES` set it is written again.
+#[test]
+fn the_lifted_engine_s_copies_of_their_poses_are_the_art_s() {
+    for fighter in BUILT {
+        let Some(poses) = sf_sameness::poses(&recipe(fighter)) else { return };
+        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../decomp/crates/sf-engine/tests/fighters")
+            .join(format!("{}-poses.json", recipe(fighter)));
+        let text = serde_json::to_string_pretty(&poses).expect("poses write") + "\n";
+        if std::env::var_os("UPDATE_FIGHTER_FILES").is_some() {
+            std::fs::write(&path, &text).expect("the copy writes");
+        }
+        let copy = std::fs::read_to_string(&path).unwrap_or_default().replace("\r\n", "\n");
+        assert!(copy == text, "{fighter:?}: {} is not the art's poses (UPDATE_FIGHTER_FILES=1 writes it)", path.display());
+    }
+}
+
 /// The CPU's ten, whose 1987 style in the export is the old port's table of
 /// each as a player's fighter: where it differs from theirs, the list says
 /// why, and each slot it lists does differ.
@@ -44,7 +98,7 @@ fn ryu_and_ken_in_1987_pass_the_check() {
 fn the_cpu_s_ten_pass_the_check_on_their_tables() {
     let Some(book) = sf_sameness::book() else { return };
     let mut failed = Vec::new();
-    for &fighter in &TournamentFighter::ALL[2..] {
+    for &fighter in TournamentFighter::ALL[2..].iter().filter(|f| !BUILT.contains(f)) {
         assert_eq!(table_from(fighter), ["player table"], "{fighter:?}: the export read the bank's table");
         let report = check(fighter, STYLE, book.fighter(fighter).expect("loaded"), None);
         for d in report.unlisted() {
@@ -101,29 +155,29 @@ fn difference(fighter: TournamentFighter, style: &str, slot: u8, field: Field) -
 #[test]
 fn the_list_covers_only_what_it_names() {
     let list = Intended::load();
-    let retsu = TournamentFighter::Retsu;
-    assert!(list.covering(&difference(retsu, STYLE, 4, Field::Frames)).is_some(), "listed");
+    let joe = TournamentFighter::Joe;
+    assert!(list.covering(&difference(joe, STYLE, 4, Field::Frames)).is_some(), "listed");
     assert!(list.covering(&difference(TournamentFighter::Ryu, STYLE, 4, Field::Frames)).is_none(), "another fighter");
-    assert!(list.covering(&difference(retsu, "Sf1Plus / Standard", 4, Field::Frames)).is_none(), "another style");
-    assert!(list.covering(&difference(retsu, STYLE, 12, Field::Frames)).is_none(), "another slot");
-    assert!(list.covering(&difference(retsu, STYLE, 4, Field::Played)).is_none(), "another field");
-    assert!(list.covering(&difference(retsu, STYLE, 12, Field::NoSuchMove)).is_none(), "below the slots it starts from");
-    assert!(list.covering(&difference(retsu, STYLE, 30, Field::NoSuchMove)).is_some(), "from 13 on");
+    assert!(list.covering(&difference(joe, "Sf1Plus / Standard", 4, Field::Frames)).is_none(), "another style");
+    assert!(list.covering(&difference(joe, STYLE, 12, Field::Frames)).is_none(), "another slot");
+    assert!(list.covering(&difference(joe, STYLE, 4, Field::Played)).is_none(), "another field");
+    assert!(list.covering(&difference(joe, STYLE, 12, Field::NoSuchMove)).is_none(), "below the slots it starts from");
+    assert!(list.covering(&difference(joe, STYLE, 30, Field::NoSuchMove)).is_some(), "from 13 on");
 }
 
-/// A listed difference that is not found is stale: Retsu's slots 4 to 8
+/// A listed difference that is not found is stale: Joe's slots 4 to 8
 /// are listed as differing, and with slot 4 found the same, the list names
 /// it.
 #[test]
 fn a_listed_difference_not_found_is_named() {
     let list = Intended::load();
-    let retsu = TournamentFighter::Retsu;
-    let mut found: Vec<Difference> = (5..=8).map(|slot| difference(retsu, STYLE, slot, Field::Frames)).collect();
-    found.extend((9..=11).map(|slot| difference(retsu, STYLE, slot, Field::End)));
-    found.push(difference(retsu, STYLE, 13, Field::NoSuchMove));
-    let unmet = list.unmet(retsu, STYLE, &Field::TABLE, &found);
+    let joe = TournamentFighter::Joe;
+    let mut found: Vec<Difference> = (5..=8).map(|slot| difference(joe, STYLE, slot, Field::Frames)).collect();
+    found.extend((9..=11).map(|slot| difference(joe, STYLE, slot, Field::End)));
+    found.push(difference(joe, STYLE, 13, Field::NoSuchMove));
+    let unmet = list.unmet(joe, STYLE, &Field::TABLE, &found);
     assert_eq!(unmet.len(), 1, "{unmet:?}");
     assert!(unmet[0].contains("Frames") && unmet[0].contains("[4]"), "{unmet:?}");
-    found.push(difference(retsu, STYLE, 4, Field::Frames));
-    assert!(list.unmet(retsu, STYLE, &Field::TABLE, &found).is_empty(), "with slot 4 found");
+    found.push(difference(joe, STYLE, 4, Field::Frames));
+    assert!(list.unmet(joe, STYLE, &Field::TABLE, &found).is_empty(), "with slot 4 found");
 }

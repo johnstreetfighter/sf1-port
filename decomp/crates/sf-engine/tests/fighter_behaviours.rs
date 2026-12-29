@@ -179,6 +179,28 @@ fn he_teleports_to_a_gap_in_front_of_the_other() {
     assert!(gaps.iter().all(|&g| g > 0), "on his own side: {gaps:?}");
 }
 
+/// How far his shift moves him up.
+const SHIFT: i16 = 24;
+
+/// His shift moves his grid up or down in the frame it runs, and he
+/// stays where it put him.
+#[test]
+fn he_shifts_his_grid_as_his_call_says() {
+    let Some(rom) = rom() else { return };
+    let mut m = fight(&rom, tester::calling(OwnCall::Shift { down: -SHIFT, sound: 0 }), None);
+    let y = |m: &PowerOnMachine| m.read().player(PlayerId::P1).expect("in the fight").y;
+    let before = y(&m);
+    let mut ys = Vec::new();
+    for f in 0..30 {
+        m.set_p1_buttons([f < 4, false, false, false, false, false]);
+        m.step();
+        assert_eq!(m.unrecovered(), Vec::<u32>::new(), "frame {f}");
+        ys.push(y(&m));
+    }
+    assert!(ys.contains(&(before - SHIFT)), "he goes {SHIFT} up: from {before}, {ys:?}");
+    assert_eq!(ys.last(), Some(&(before - SHIFT)), "and stays there: {ys:?}");
+}
+
 /// A ROM projectile's hit that scores nothing (a shuriken's) scores for
 /// him with the points his data names, when it lands.
 #[test]

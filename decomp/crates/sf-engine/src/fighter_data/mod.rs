@@ -17,6 +17,8 @@
 //! `routines.rs` gives a routine's name. A fighter given from outside the
 //! ROM ([`Book::give`]) has his place, and the ROM has nothing of his.
 
+mod bank;
+pub use bank::{build_player, Pose, Poses};
 pub(crate) mod controls;
 mod digest;
 mod effects;
@@ -305,6 +307,10 @@ pub enum OwnCall {
     /// Move him, as he is, to `gap` pixels in front of the other fighter
     /// on his own side, and go on to the next entry.
     Teleport { gap: u16 },
+    /// Move his grid `down` pixels (up where less than 0) as it is, with
+    /// the sound (0 for none) first, and go on in the same frame: the
+    /// next pose then keeps his centre from there.
+    Shift { down: i16, sound: u8 },
 }
 
 /// The attack a jump's top starts with a button: by the button's

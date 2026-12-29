@@ -32,10 +32,11 @@ canonical_enum!(OnTarget, "OnTarget.v1";
 );
 canonical_enum!(OnAttack, "OnAttack.v1"; Rom(routine) => 0, BreaksUp(becomes) => 1);
 canonical_enum!(OnProjectile, "OnProjectile.v1"; Rom(routine) => 0, BreaksUp(becomes) => 1);
-canonical_enum!(OwnCall, "OwnCall.v1";
+canonical_enum!(OwnCall, "OwnCall.v2";
     Spawn { effect, sound } => 0,
     SpawnByStrength { effects, sound } => 1,
     Teleport { gap } => 2,
+    Shift { down, sound } => 3,
 );
 canonical_struct!(EffectTemplate, "EffectTemplate.v2", {
     sprite, frames, y_step, x_step, half_height, half_width, collides, sound, animation, on_target,

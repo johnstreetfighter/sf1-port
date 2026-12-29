@@ -13,5 +13,8 @@ sf-host = { path = "../sf-host" }
 # the translation's; they go with it at cut-over, when the export is the
 # record.
 sf-engine = { path = "../sf-engine" }
+# The art the old port draws the CPU's ten with as players: the lifted
+# engine builds them from their poses (ADR-0050).
+sf-video = { path = "../sf-video" }
 serde = { workspace = true }
 serde_json = { workspace = true }

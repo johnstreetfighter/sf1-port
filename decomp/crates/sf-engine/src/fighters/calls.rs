@@ -12,6 +12,10 @@ use crate::fighter_data::{At, JumpAttack, OwnCall, TournamentFighter};
 use crate::routines::StreamRoutine;
 use std::cmp::Ordering;
 
+/// For each way to jump (up, forward, back), the punch's and the kick's
+/// strength table and their streams by strength, by address.
+pub(crate) type JumpTables = [[(u32, [u32; 3]); 2]; 3];
+
 /// The attacks at a jump's top, for each way to jump: a strength table, and
 /// the streams by strength.
 pub(crate) struct JumpAttacks {
@@ -60,7 +64,7 @@ impl JumpAttacks {
     /// For each way to jump, the punch's and the kick's strength table and
     /// streams by strength, as [`Bus::jump_top`] reads them: for the loader
     /// of typed fighters ([`crate::fighter_data::rom`]).
-    pub(crate) fn tables(&self, rom: Rom<'_>) -> [[(u32, [u32; 3]); 2]; 3] {
+    pub(crate) fn tables(&self, rom: Rom<'_>) -> JumpTables {
         std::array::from_fn(|jump| {
             [self.punches, self.kicks].map(|table| {
                 let attack = Self::entry(table, jump as u32);
@@ -267,6 +271,11 @@ impl Bus<'_> {
                 let to = if self.fighter(me).faces_left() { them.wrapping_add(gap) } else { them.wrapping_sub(gap) };
                 let by = to.wrapping_sub(self.fighter(me).centre_x());
                 self.fighter_mut(me).shift_x(by);
+                return Resume::Control;
+            }
+            OwnCall::Shift { down, sound } => {
+                self.sound_unless_0(sound);
+                self.fighter_mut(me).shift_y(down as u16);
                 return Resume::Control;
             }
         }

@@ -119,7 +119,7 @@ impl FighterData {
                         let named: &[EffectName] = match call {
                             OwnCall::Spawn { effect, .. } => std::slice::from_ref(effect),
                             OwnCall::SpawnByStrength { effects, .. } => effects,
-                            OwnCall::Teleport { .. } => &[],
+                            OwnCall::Teleport { .. } | OwnCall::Shift { .. } => &[],
                         };
                         self.has_effects(named.iter().copied(), &record)?;
                     }

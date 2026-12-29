@@ -245,21 +245,48 @@ struct Record {
     sound: u8,
 }
 
+/// Where a fighter's move table is: the ROM's own, or a player's table the
+/// bank's builder wrote at `at` in a scratch beside the ROM (ADR-0050).
+#[derive(Clone, Copy)]
+enum Source {
+    Rom,
+    Bank { at: u32 },
+}
+
 /// A fighter from the ROM. `entries` are every fighter's damage entries,
 /// whose reaction numbers say which of this fighter's reactions a hit can
 /// start.
 fn fighter_of(rom: Rom<'_>, fighter: TournamentFighter, entries: &[u32]) -> Option<Loaded> {
+    fighter_of_table(rom, fighter, entries, Source::Rom)
+}
+
+/// One of the CPU's fighters as a player's, from the table the bank's
+/// builder wrote at `table` in `image`: the ROM with the scratch beside it.
+pub(crate) fn fighter_of_bank(image: Rom<'_>, fighter: TournamentFighter, table: u32, entries: &[u32]) -> Option<Loaded> {
+    fighter_of_table(image, fighter, entries, Source::Bank { at: table })
+}
+
+fn fighter_of_table(rom: Rom<'_>, fighter: TournamentFighter, entries: &[u32], source: Source) -> Option<Loaded> {
     let table = fighter.moves();
     let person = fighter.is_players();
     let mut loader = Loader::new(rom);
-    let count = if person { PLAYER_MOVE_COUNT } else { CPU_MOVE_COUNT };
-    let headers: Vec<u32> = (0..count).map(|mv| table + mv * MOVE_SIZE).collect();
+    // A move a bank table leaves out, which nothing starts, holds his
+    // stance.
+    let (headers, left_out): (Vec<u32>, Vec<usize>) = match source {
+        Source::Rom => {
+            let count = if person { PLAYER_MOVE_COUNT } else { CPU_MOVE_COUNT };
+            ((0..count).map(|mv| table + mv * MOVE_SIZE).collect(), Vec::new())
+        }
+        Source::Bank { at } => super::bank::headers(rom, at, Move::STANCE)?,
+    };
     // The CPU's fighters' records are in its tables, and its deeds start
-    // their streams.
+    // their streams. A player's table from the bank keeps the CPU's
+    // records and has no deeds.
     let (deeds, records_at) = if person {
         (Vec::new(), crate::hits::records_of(fighter))
     } else {
-        crate::opponent::cpu_fighter(rom, table, crate::hits::records_of(fighter))?
+        let (deeds, records) = crate::opponent::cpu_fighter(rom, table, crate::hits::records_of(fighter))?;
+        (if matches!(source, Source::Rom) { deeds } else { Vec::new() }, records)
     };
     // Joe's crouch, which nothing starts (the check at load leaves it out
     // too, [`crate::known`]).
@@ -267,7 +294,10 @@ fn fighter_of(rom: Rom<'_>, fighter: TournamentFighter, entries: &[u32]) -> Opti
         loader.layout.unstarted = Some(Move::CROUCH);
     }
     let jumps = JumpAttacks::of_moves(table);
-    let jump_tables = jumps.as_ref().map(|jumps| jumps.tables(rom));
+    let jump_tables = match source {
+        Source::Rom => jumps.as_ref().map(|jumps| jumps.tables(rom)),
+        Source::Bank { at } => super::bank::jump_tables(rom, at),
+    };
     if let Some(jumps) = &jumps {
         loader.layout.sources.extend(jumps.sources(rom));
     }
@@ -317,6 +347,9 @@ fn fighter_of(rom: Rom<'_>, fighter: TournamentFighter, entries: &[u32]) -> Opti
         loader.layout.header_fillers.push(filler);
         moves.push(header);
     }
+    for mv in left_out {
+        moves[mv].mv = Move(mv as u8);
+    }
     let mut jump_attacks = jump_tables.map(|_| [[JumpAttack::default(); 2]; 3]);
     for (jump, tables) in jump_tables.iter().flatten().enumerate() {
         for (button, &(picks, streams)) in tables.iter().enumerate() {
@@ -351,6 +384,12 @@ fn fighter_of(rom: Rom<'_>, fighter: TournamentFighter, entries: &[u32]) -> Opti
         kept.insert(record.number, reaction);
     }
     loader.go_on()?;
+
+    // His effects: what his calls start, and what those become; and the
+    // damage entries his own ones land with.
+    let names = loader.templates.iter().filter_map(|&at| EffectName::of_address(at));
+    let mut loaded_effects = super::rom_effects::of_names(rom, names.collect::<Vec<_>>(), &mut loader.own_templates)?;
+    loader.damage_entries.extend(loaded_effects.lands.iter().flat_map(|&(_, hit, chip)| [hit, chip]));
 
     let mut damage = Vec::new();
     for &entry in &loader.damage_entries {
@@ -388,14 +427,20 @@ fn fighter_of(rom: Rom<'_>, fighter: TournamentFighter, entries: &[u32]) -> Opti
     let effects = (loader.effect_routines.iter())
         .map(|&r| Some((r, picks(crate::hits::effect_reach(rom, r))?)))
         .collect::<Option<_>>()?;
-    // His effects: what his calls start, and what those become.
-    let names = loader.templates.iter().filter_map(|&at| EffectName::of_address(at));
-    let loaded_effects = super::rom_effects::of_names(rom, names.collect::<Vec<_>>())?;
+    for &(name, hit, chip) in &loaded_effects.lands {
+        let template = loaded_effects.templates.get_mut(&name)?;
+        if let Some(OnTarget::Lands { hit: h, chip: c, .. }) = &mut template.on_target {
+            (*h, *c) = (first(&hit)?, first(&chip)?);
+        }
+    }
     loader.layout.sources.extend(loaded_effects.layout.sources.iter().cloned());
     loader.layout.effects = loaded_effects.layout;
     // His controls: the 1987 player handler's, which every fighter of the
     // ROM's has (ADR-0048).
-    let (controls, control_sources) = super::Controls::of_rom(rom)?;
+    let (mut controls, control_sources) = super::Controls::of_rom(rom)?;
+    if let Source::Bank { at } = source {
+        controls.commands = super::bank::commands(rom, at, &controls.commands)?;
+    }
     loader.layout.sources.extend(control_sources);
     Some(Loaded {
         data: FighterData {
@@ -439,6 +484,9 @@ struct Loader<'a> {
     /// The behaviours his attacks and projectiles have, for their picks.
     attack_routines: BTreeSet<AttackRoutine>,
     effect_routines: BTreeSet<EffectRoutine>,
+    /// His own effects' templates, by their place: `EffectName::Own`'s
+    /// number.
+    own_templates: Vec<u32>,
 }
 
 impl<'a> Loader<'a> {
@@ -458,6 +506,7 @@ impl<'a> Loader<'a> {
             goes_on: 0,
             attack_routines: BTreeSet::new(),
             effect_routines: BTreeSet::new(),
+            own_templates: Vec::new(),
         }
     }
 
@@ -517,6 +566,10 @@ impl<'a> Loader<'a> {
     fn entry(&mut self, at: u32, place: Place) -> Option<(Entry, Option<u32>)> {
         let rom = self.rom;
         Some(match rom.byte(at) {
+            CALL if super::bank::holds(rom.long(at + TARGET)) => {
+                let parameter = rom.byte(at + crate::fighters::layout::PARAMETER);
+                (self.bank_call(rom.long(at + TARGET), parameter)?, Some(at + CALL_SIZE))
+            }
             CALL => {
                 let parameter = rom.byte(at + crate::fighters::layout::PARAMETER);
                 let Some(routine) = StreamRoutine::of_address(rom.long(at + TARGET)) else {
@@ -550,6 +603,27 @@ impl<'a> Loader<'a> {
                 (Entry::Frame(frame), Some(at + frame::SIZE))
             }
         })
+    }
+
+    /// A call of a bank table's to its routine record at `record`: one of
+    /// his own (ADR-0049), or the top of a jump, whose attacks the jumps'
+    /// tables name. None for a record the loader does not know.
+    fn bank_call(&mut self, record: u32, parameter: u8) -> Option<Entry> {
+        use super::bank::*;
+        let rom = self.rom;
+        let sound = rom.byte(record + 1);
+        let effect = |loader: &mut Self, n: u32| own_effect(&mut loader.own_templates, rom.long(record + 4 + 4 * n));
+        let call = match rom.byte(record) {
+            ROUTINE_PROJECTILE => OwnCall::Spawn { effect: effect(self, 0), sound },
+            ROUTINE_PROJECTILE_BY_STRENGTH => OwnCall::SpawnByStrength { effects: [0, 1, 2].map(|n| effect(self, n)), sound },
+            ROUTINE_TELEPORT => OwnCall::Teleport { gap: rom.word(record + 2) },
+            ROUTINE_POSE_ORIGIN => OwnCall::Shift { down: rom.word(record + 2) as i16, sound },
+            // Either fighter's top of a jump runs a given fighter's own
+            // jump attacks.
+            ROUTINE_JUMP_APEX => return Some(Entry::Call { routine: StreamRoutine::RyuJumpTop, parameter }),
+            _ => return None,
+        };
+        Some(Entry::Own(call))
     }
 
     /// What an attack that can hit reaches: its damage entries, and where
