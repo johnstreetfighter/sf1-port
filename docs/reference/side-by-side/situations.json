@@ -6,7 +6,7 @@
       "Ken"
     ],
     "style": "Arcade1987 / Standard",
-    "rules": "Faithful1987",
+    "preset": "faithful_1987",
     "frames": 160,
     "presses": [
       {
@@ -44,7 +44,7 @@
       "Ken"
     ],
     "style": "Arcade1987 / Standard",
-    "rules": "Faithful1987",
+    "preset": "faithful_1987",
     "frames": 160,
     "presses": [
       {
@@ -86,7 +86,7 @@
       "Ken"
     ],
     "style": "Arcade1987 / Standard",
-    "rules": "Faithful1987",
+    "preset": "faithful_1987",
     "frames": 160,
     "presses": [
       {
@@ -128,7 +128,7 @@
       "Ken"
     ],
     "style": "Arcade1987 / Standard",
-    "rules": "Faithful1987",
+    "preset": "faithful_1987",
     "frames": 200,
     "presses": [
       {
@@ -170,7 +170,7 @@
       "Ken"
     ],
     "style": "Arcade1987 / Standard",
-    "rules": "Faithful1987",
+    "preset": "faithful_1987",
     "frames": 150,
     "presses": [
       {
@@ -216,7 +216,7 @@
       "Ken"
     ],
     "style": "Arcade1987 / Standard",
-    "rules": "Faithful1987",
+    "preset": "faithful_1987",
     "frames": 300,
     "presses": [
       {
@@ -278,7 +278,7 @@
       "Ken"
     ],
     "style": "Arcade1987 / Standard",
-    "rules": "Faithful1987",
+    "preset": "faithful_1987",
     "frames": 220,
     "presses": [
       {
@@ -340,7 +340,7 @@
       "Ken"
     ],
     "style": "Arcade1987 / Standard",
-    "rules": "Faithful1987",
+    "preset": "faithful_1987",
     "frames": 220,
     "presses": [
       {
@@ -386,7 +386,7 @@
       "Ken"
     ],
     "style": "Arcade1987 / Standard",
-    "rules": "Faithful1987",
+    "preset": "faithful_1987",
     "frames": 240,
     "presses": [
       {
@@ -432,7 +432,7 @@
       "Ken"
     ],
     "style": "Arcade1987 / Standard",
-    "rules": "Faithful1987",
+    "preset": "faithful_1987",
     "frames": 2600,
     "presses": [
       {
@@ -1198,7 +1198,7 @@
       "Ken"
     ],
     "style": "Arcade1987 / Standard",
-    "rules": "Faithful1987",
+    "preset": "faithful_1987",
     "frames": 2600,
     "presses": [
       {
@@ -1953,6 +1953,1938 @@
       },
       {
         "frame": 402,
+        "event": "the round ends, won by P2"
+      }
+    ]
+  },
+  {
+    "name": "Ryu's roundhouse, pressed in his jab, is lost",
+    "fighters": [
+      "Ryu",
+      "Ken"
+    ],
+    "style": "Arcade1987 / Standard",
+    "preset": "faithful_1987",
+    "fixes": {},
+    "frames": 200,
+    "presses": [
+      {
+        "side": "P1",
+        "from": 0,
+        "to": 18,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 100,
+        "to": 102,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 104,
+        "to": 106,
+        "buttons": [
+          "HK"
+        ]
+      }
+    ],
+    "expect": [
+      {
+        "frame": 105,
+        "event": "P2 takes 1 damage"
+      },
+      {
+        "frame": 105,
+        "event": "P2 is hit (reaction 0x30)"
+      }
+    ]
+  },
+  {
+    "name": "Ryu's roundhouse, pressed in his jab, is kept by the recovery buffer",
+    "fighters": [
+      "Ryu",
+      "Ken"
+    ],
+    "style": "Arcade1987 / Standard",
+    "preset": "faithful_1987",
+    "fixes": {
+      "recovery_input_buffer": "on"
+    },
+    "frames": 200,
+    "presses": [
+      {
+        "side": "P1",
+        "from": 0,
+        "to": 18,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 100,
+        "to": 102,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 104,
+        "to": 106,
+        "buttons": [
+          "HK"
+        ]
+      }
+    ],
+    "expect": [
+      {
+        "frame": 105,
+        "event": "P2 takes 1 damage"
+      },
+      {
+        "frame": 105,
+        "event": "P2 is hit (reaction 0x30)"
+      },
+      {
+        "frame": 135,
+        "event": "P2 takes 8 damage"
+      },
+      {
+        "frame": 135,
+        "event": "P2 is hit (reaction 0x34)"
+      }
+    ]
+  },
+  {
+    "name": "Ryu's roundhouse, pressed too early for a window of 2, is lost",
+    "fighters": [
+      "Ryu",
+      "Ken"
+    ],
+    "style": "Arcade1987 / Standard",
+    "preset": "faithful_1987",
+    "fixes": {
+      "recovery_input_buffer": "on",
+      "recovery_buffer_window": "2"
+    },
+    "frames": 200,
+    "presses": [
+      {
+        "side": "P1",
+        "from": 0,
+        "to": 18,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 100,
+        "to": 102,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 104,
+        "to": 106,
+        "buttons": [
+          "HK"
+        ]
+      }
+    ],
+    "expect": [
+      {
+        "frame": 105,
+        "event": "P2 takes 1 damage"
+      },
+      {
+        "frame": 105,
+        "event": "P2 is hit (reaction 0x30)"
+      }
+    ]
+  },
+  {
+    "name": "Ryu's roundhouse, pressed early, is kept by a window of 8",
+    "fighters": [
+      "Ryu",
+      "Ken"
+    ],
+    "style": "Arcade1987 / Standard",
+    "preset": "faithful_1987",
+    "fixes": {
+      "recovery_input_buffer": "on",
+      "recovery_buffer_window": "8"
+    },
+    "frames": 200,
+    "presses": [
+      {
+        "side": "P1",
+        "from": 0,
+        "to": 18,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 100,
+        "to": 102,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 102,
+        "to": 104,
+        "buttons": [
+          "HK"
+        ]
+      }
+    ],
+    "expect": [
+      {
+        "frame": 105,
+        "event": "P2 takes 1 damage"
+      },
+      {
+        "frame": 105,
+        "event": "P2 is hit (reaction 0x30)"
+      },
+      {
+        "frame": 135,
+        "event": "P2 takes 8 damage"
+      },
+      {
+        "frame": 135,
+        "event": "P2 is hit (reaction 0x34)"
+      }
+    ]
+  },
+  {
+    "name": "Ryu's jab hits Ken, under Classic Competitive",
+    "fighters": [
+      "Ryu",
+      "Ken"
+    ],
+    "style": "Arcade1987 / Standard",
+    "preset": "classic_competitive",
+    "frames": 160,
+    "presses": [
+      {
+        "side": "P1",
+        "from": 0,
+        "to": 90,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 100,
+        "to": 102,
+        "buttons": [
+          "LP"
+        ]
+      }
+    ],
+    "expect": [
+      {
+        "frame": 103,
+        "event": "P2 takes 2 damage"
+      },
+      {
+        "frame": 103,
+        "event": "P2 is hit (reaction 0x30)"
+      }
+    ]
+  },
+  {
+    "name": "Ken's Shoryuken hits Ryu, under Classic Competitive",
+    "fighters": [
+      "Ryu",
+      "Ken"
+    ],
+    "style": "Arcade1987 / Standard",
+    "preset": "classic_competitive",
+    "frames": 220,
+    "presses": [
+      {
+        "side": "P1",
+        "from": 0,
+        "to": 90,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 110,
+        "to": 112,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 112,
+        "to": 118,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 115,
+        "to": 130,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 116,
+        "to": 118,
+        "buttons": [
+          "LP"
+        ]
+      }
+    ],
+    "expect": [
+      {
+        "frame": 120,
+        "event": "P1 takes 20 damage"
+      },
+      {
+        "frame": 120,
+        "event": "P1 is hit (reaction 0x35)"
+      }
+    ]
+  },
+  {
+    "name": "Ryu's Hadokens knock Ken out, under Classic Competitive",
+    "fighters": [
+      "Ryu",
+      "Ken"
+    ],
+    "style": "Arcade1987 / Standard",
+    "preset": "classic_competitive",
+    "frames": 2600,
+    "presses": [
+      {
+        "side": "P1",
+        "from": 10,
+        "to": 14,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 12,
+        "to": 26,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 14,
+        "to": 16,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 90,
+        "to": 94,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 92,
+        "to": 106,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 94,
+        "to": 96,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 170,
+        "to": 174,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 172,
+        "to": 186,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 174,
+        "to": 176,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 250,
+        "to": 254,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 252,
+        "to": 266,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 254,
+        "to": 256,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 330,
+        "to": 334,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 332,
+        "to": 346,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 334,
+        "to": 336,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 410,
+        "to": 414,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 412,
+        "to": 426,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 414,
+        "to": 416,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 490,
+        "to": 494,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 492,
+        "to": 506,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 494,
+        "to": 496,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 570,
+        "to": 574,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 572,
+        "to": 586,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 574,
+        "to": 576,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 650,
+        "to": 654,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 652,
+        "to": 666,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 654,
+        "to": 656,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 730,
+        "to": 734,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 732,
+        "to": 746,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 734,
+        "to": 736,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 810,
+        "to": 814,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 812,
+        "to": 826,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 814,
+        "to": 816,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 890,
+        "to": 894,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 892,
+        "to": 906,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 894,
+        "to": 896,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 970,
+        "to": 974,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 972,
+        "to": 986,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 974,
+        "to": 976,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 1050,
+        "to": 1054,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 1052,
+        "to": 1066,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 1054,
+        "to": 1056,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 1130,
+        "to": 1134,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 1132,
+        "to": 1146,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 1134,
+        "to": 1136,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 1210,
+        "to": 1214,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 1212,
+        "to": 1226,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 1214,
+        "to": 1216,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 1290,
+        "to": 1294,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 1292,
+        "to": 1306,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 1294,
+        "to": 1296,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 1370,
+        "to": 1374,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 1372,
+        "to": 1386,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 1374,
+        "to": 1376,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 1450,
+        "to": 1454,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 1452,
+        "to": 1466,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 1454,
+        "to": 1456,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 1530,
+        "to": 1534,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 1532,
+        "to": 1546,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 1534,
+        "to": 1536,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 1610,
+        "to": 1614,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 1612,
+        "to": 1626,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 1614,
+        "to": 1616,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 1690,
+        "to": 1694,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 1692,
+        "to": 1706,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 1694,
+        "to": 1696,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 1770,
+        "to": 1774,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 1772,
+        "to": 1786,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 1774,
+        "to": 1776,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 1850,
+        "to": 1854,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 1852,
+        "to": 1866,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 1854,
+        "to": 1856,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 1930,
+        "to": 1934,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 1932,
+        "to": 1946,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 1934,
+        "to": 1936,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 2010,
+        "to": 2014,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 2012,
+        "to": 2026,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 2014,
+        "to": 2016,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 2090,
+        "to": 2094,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 2092,
+        "to": 2106,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 2094,
+        "to": 2096,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 2170,
+        "to": 2174,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 2172,
+        "to": 2186,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 2174,
+        "to": 2176,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 2250,
+        "to": 2254,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 2252,
+        "to": 2266,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 2254,
+        "to": 2256,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 2330,
+        "to": 2334,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 2332,
+        "to": 2346,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 2334,
+        "to": 2336,
+        "buttons": [
+          "LP"
+        ]
+      }
+    ],
+    "expect": [
+      {
+        "frame": 39,
+        "event": "P2 takes 20 damage"
+      },
+      {
+        "frame": 39,
+        "event": "P2 is hit (reaction 0x35)"
+      },
+      {
+        "frame": 153,
+        "event": "P2 takes 20 damage"
+      },
+      {
+        "frame": 153,
+        "event": "P2 is hit (reaction 0x35)"
+      },
+      {
+        "frame": 237,
+        "event": "P2 takes 8 damage"
+      },
+      {
+        "frame": 237,
+        "event": "P2 is hit (reaction 0x43)"
+      },
+      {
+        "frame": 237,
+        "event": "P2 is knocked out"
+      },
+      {
+        "frame": 244,
+        "event": "the round ends, won by P1"
+      }
+    ]
+  },
+  {
+    "name": "Ryu guards Ken's jab, under Pure Footsies (1987+)",
+    "fighters": [
+      "Ryu",
+      "Ken"
+    ],
+    "style": "Arcade1987 / Standard",
+    "preset": "pure_footsies_1987_plus",
+    "frames": 160,
+    "presses": [
+      {
+        "side": "P2",
+        "from": 0,
+        "to": 90,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 100,
+        "to": 102,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 0,
+        "to": 160,
+        "stick": [
+          "back"
+        ]
+      }
+    ],
+    "expect": [
+      {
+        "frame": 104,
+        "event": "P1 guards"
+      }
+    ]
+  },
+  {
+    "name": "Ryu's sweep, under Pure Footsies (1987+)",
+    "fighters": [
+      "Ryu",
+      "Ken"
+    ],
+    "style": "Arcade1987 / Standard",
+    "preset": "pure_footsies_1987_plus",
+    "frames": 220,
+    "presses": [
+      {
+        "side": "P1",
+        "from": 0,
+        "to": 90,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 100,
+        "to": 130,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 102,
+        "to": 104,
+        "buttons": [
+          "HK"
+        ]
+      }
+    ],
+    "expect": [
+      {
+        "frame": 111,
+        "event": "P2 takes 6 damage"
+      },
+      {
+        "frame": 111,
+        "event": "P2 is hit (reaction 0x33)"
+      }
+    ]
+  },
+  {
+    "name": "Ken's Hadokens knock Ryu out, under Pure Footsies (1987+)",
+    "fighters": [
+      "Ryu",
+      "Ken"
+    ],
+    "style": "Arcade1987 / Standard",
+    "preset": "pure_footsies_1987_plus",
+    "frames": 2600,
+    "presses": [
+      {
+        "side": "P2",
+        "from": 10,
+        "to": 14,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 12,
+        "to": 26,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 14,
+        "to": 16,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 90,
+        "to": 94,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 92,
+        "to": 106,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 94,
+        "to": 96,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 170,
+        "to": 174,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 172,
+        "to": 186,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 174,
+        "to": 176,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 250,
+        "to": 254,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 252,
+        "to": 266,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 254,
+        "to": 256,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 330,
+        "to": 334,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 332,
+        "to": 346,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 334,
+        "to": 336,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 410,
+        "to": 414,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 412,
+        "to": 426,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 414,
+        "to": 416,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 490,
+        "to": 494,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 492,
+        "to": 506,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 494,
+        "to": 496,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 570,
+        "to": 574,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 572,
+        "to": 586,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 574,
+        "to": 576,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 650,
+        "to": 654,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 652,
+        "to": 666,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 654,
+        "to": 656,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 730,
+        "to": 734,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 732,
+        "to": 746,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 734,
+        "to": 736,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 810,
+        "to": 814,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 812,
+        "to": 826,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 814,
+        "to": 816,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 890,
+        "to": 894,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 892,
+        "to": 906,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 894,
+        "to": 896,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 970,
+        "to": 974,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 972,
+        "to": 986,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 974,
+        "to": 976,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 1050,
+        "to": 1054,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 1052,
+        "to": 1066,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 1054,
+        "to": 1056,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 1130,
+        "to": 1134,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 1132,
+        "to": 1146,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 1134,
+        "to": 1136,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 1210,
+        "to": 1214,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 1212,
+        "to": 1226,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 1214,
+        "to": 1216,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 1290,
+        "to": 1294,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 1292,
+        "to": 1306,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 1294,
+        "to": 1296,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 1370,
+        "to": 1374,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 1372,
+        "to": 1386,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 1374,
+        "to": 1376,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 1450,
+        "to": 1454,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 1452,
+        "to": 1466,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 1454,
+        "to": 1456,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 1530,
+        "to": 1534,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 1532,
+        "to": 1546,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 1534,
+        "to": 1536,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 1610,
+        "to": 1614,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 1612,
+        "to": 1626,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 1614,
+        "to": 1616,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 1690,
+        "to": 1694,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 1692,
+        "to": 1706,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 1694,
+        "to": 1696,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 1770,
+        "to": 1774,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 1772,
+        "to": 1786,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 1774,
+        "to": 1776,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 1850,
+        "to": 1854,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 1852,
+        "to": 1866,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 1854,
+        "to": 1856,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 1930,
+        "to": 1934,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 1932,
+        "to": 1946,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 1934,
+        "to": 1936,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 2010,
+        "to": 2014,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 2012,
+        "to": 2026,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 2014,
+        "to": 2016,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 2090,
+        "to": 2094,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 2092,
+        "to": 2106,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 2094,
+        "to": 2096,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 2170,
+        "to": 2174,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 2172,
+        "to": 2186,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 2174,
+        "to": 2176,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 2250,
+        "to": 2254,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 2252,
+        "to": 2266,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 2254,
+        "to": 2256,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 2330,
+        "to": 2334,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 2332,
+        "to": 2346,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 2334,
+        "to": 2336,
+        "buttons": [
+          "LP"
+        ]
+      }
+    ],
+    "expect": [
+      {
+        "frame": 39,
+        "event": "P1 takes 20 damage"
+      },
+      {
+        "frame": 39,
+        "event": "P1 is hit (reaction 0x35)"
+      },
+      {
+        "frame": 153,
+        "event": "P1 takes 20 damage"
+      },
+      {
+        "frame": 153,
+        "event": "P1 is hit (reaction 0x35)"
+      },
+      {
+        "frame": 233,
+        "event": "P1 takes 8 damage"
+      },
+      {
+        "frame": 233,
+        "event": "P1 is hit (reaction 0x43)"
+      },
+      {
+        "frame": 233,
+        "event": "P1 is knocked out"
+      },
+      {
+        "frame": 240,
         "event": "the round ends, won by P2"
       }
     ]

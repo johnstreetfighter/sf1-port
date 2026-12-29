@@ -7,7 +7,7 @@
 //! run by event and frame. They need the ROM set, and skip without it.
 
 use sf_engine::front::PlayerInputs;
-use sf_sameness::side_by_side::{failures, intended, missing, play, situations, Engine, Event, Listed, Parting, Played, Side};
+use sf_sameness::side_by_side::{failures, intended, off_script, play, situations, Engine, Event, Listed, Parting, Played, Side};
 
 #[test]
 fn ryu_and_ken_play_the_same_on_both_engines() {
@@ -15,14 +15,19 @@ fn ryu_and_ken_play_the_same_on_both_engines() {
     let list = intended();
     let mut failed = Vec::new();
     let mut seen = Vec::new();
+    let mut presets = std::collections::BTreeSet::new();
     for situation in situations() {
+        presets.insert(situation.preset.clone());
         let played = play(&situation, &assets, None).unwrap_or_else(|why| panic!("{why}"));
         assert!(!situation.expect.is_empty(), "{}: it is written to show something", situation.name);
-        failed.extend(missing(&situation, &played));
+        failed.extend(off_script(&situation, &played));
         failed.extend(failures(&situation.name, &played, &list));
         seen.extend(played.shared.iter().map(|(_, e)| *e));
     }
     assert!(failed.is_empty(), "{failed:#?}");
+    for preset in ["faithful_1987", "classic_competitive", "pure_footsies_1987_plus"] {
+        assert!(presets.contains(preset), "the set plays under {preset}");
+    }
     let shows = |what: &dyn Fn(&Event) -> bool| seen.iter().any(what);
     for side in [Side::P1, Side::P2] {
         assert!(shows(&|e| matches!(e, Event::Damage { on, .. } if *on == side)), "{side:?} takes damage");
@@ -53,7 +58,7 @@ fn a_press_taken_from_one_engine_fails_by_event_and_frame() {
     for lost in ["P2 is hit (reaction", "P2 takes 2 damage"] {
         assert!(failed.iter().any(|f| f.contains("frame 105: on the old engine, ") && f.contains(lost)), "{lost}: {failed:#?}");
     }
-    assert!(!missing(&jab, &played).is_empty(), "what it is written to show is not shown by both");
+    assert!(!off_script(&jab, &played).is_empty(), "what it is written to show is not shown by both");
 }
 
 /// A changed outcome: the jab made a fierce punch on the lifted engine
@@ -95,12 +100,34 @@ fn the_list_covers_its_own_partings_and_names_a_stale_one() {
     assert_eq!(failures("a jab", &other_engine, &[listed(105)]).len(), 2, "another engine");
 }
 
-/// A situation both engines cannot play is refused, by its name.
+/// A situation both engines cannot play is refused, by its name: one with
+/// another fighter, or a preset or fix an engine does not read.
 #[test]
 fn a_situation_both_engines_cannot_play_is_refused() {
     let Some(assets) = sf_sameness::assets() else { return };
-    let mut situation = situations().remove(0);
-    situation.fighters = ["Ryu".into(), "Sagat".into()];
-    let why = play(&situation, &assets, None).expect_err("refused");
-    assert!(why.contains(&situation.name) && why.contains("Sagat"), "{why}");
+    let refused = |change: &dyn Fn(&mut sf_sameness::side_by_side::Situation), named: &str| {
+        let mut situation = situations().remove(0);
+        change(&mut situation);
+        let why = play(&situation, &assets, None).expect_err("refused");
+        assert!(why.contains(&situation.name) && why.contains(named), "{why}");
+    };
+    refused(&|s| s.fighters = ["Ryu".into(), "Sagat".into()], "Sagat");
+    refused(&|s| s.preset = "turbo".into(), "turbo");
+    refused(&|s| _ = s.fixes.insert("throws".into(), "on".into()), "the lifted engine: unknown optional fix 'throws'");
+}
+
+/// A situation's written events are all it may show: one it is not
+/// written to show is named, as is one it does not show.
+#[test]
+fn an_event_a_situation_is_not_written_to_show_fails_it() {
+    let Some(assets) = sf_sameness::assets() else { return };
+    let mut lost = situations().into_iter().find(|s| s.name == "Ryu's roundhouse, pressed in his jab, is lost").expect("the lost roundhouse");
+    let played = play(&lost, &assets, None).expect("it plays");
+    assert!(off_script(&lost, &played).is_empty());
+    lost.fixes.insert("recovery_input_buffer".into(), "on".into());
+    let kept = play(&lost, &assets, None).expect("it plays");
+    let failed = off_script(&lost, &kept);
+    assert!(failed.iter().any(|f| f.contains("frame 135: P2 takes 8 damage, which it is not written to show")), "{failed:#?}");
+    lost.expect.pop();
+    assert!(off_script(&lost, &played).iter().any(|f| f.contains("frame 105: P2 is hit (reaction 0x30), which it is not written to show")));
 }

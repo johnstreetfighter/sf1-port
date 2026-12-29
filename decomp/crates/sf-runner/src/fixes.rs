@@ -102,11 +102,13 @@ mod tests {
             assert!(!(s.get)(&config.fixes), "{} is off by default", s.name);
         }
         assert_eq!(describe(&config), "");
-        // The engine's text form names exactly these fields.
+        // The engine's text form names exactly these fields, after the
+        // preset, which names a bundle of them and is not one.
         let text = config.to_toml();
         let keys: Vec<&str> = text
             .lines()
             .filter_map(|l| l.split_once(" = ").map(|(k, _)| k.trim()))
+            .filter(|k| *k != "preset")
             .collect();
         let ours: Vec<&str> = SWITCHES.iter().map(|s| s.name).chain(SETTINGS.iter().map(|s| s.name)).collect();
         let mut a = keys.clone();

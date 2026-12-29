@@ -1,5 +1,5 @@
 ---
-status: accepted (CT6, #474)
+status: accepted (CT6, #474); a situation names a preset and fixes, and its written events are all it shows (CT7a, #505, ADR-0052)
 ---
 
 # Side-by-side play compares events, read the same way from both engines

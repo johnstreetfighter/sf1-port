@@ -79,8 +79,15 @@ const TERMS: &[(&str, bool)] = &[
 ];
 
 /// Phrases removed before the scan: the optional fix "Balanced roster" is one
-/// of sf1-port's optional fixes for the 1987 game's own fighters.
-const ALLOWED_PHRASES: &[&str] = &["balanced_roster", "balanced roster"];
+/// of sf1-port's optional fixes for the 1987 game's own fighters, and the
+/// ruleset preset "Definitive Overhaul" is a bundle of those fixes.
+const ALLOWED_PHRASES: &[&str] = &[
+    "balanced_roster",
+    "balanced roster",
+    "definitive_overhaul",
+    "definitive overhaul",
+    "definitiveoverhaul",
+];
 
 /// `(file, term, why)`: the mentions that stay.
 const EXCEPTIONS: &[(&str, &str, &str)] = &[

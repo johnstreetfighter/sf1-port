@@ -2,7 +2,7 @@
 //! lifted engine play the same scripted situation, and what happens is
 //! compared by event, not frame by frame.
 //!
-//! A situation names its fighters, style and rules, and the presses each
+//! A situation names its fighters, style, preset and fixes, and the presses each
 //! side makes, by frame. Neither engine sets a fighter's place, so a
 //! situation reaches its places by the presses it scripts from the round's
 //! own start. Frames count from each engine's first frame of the fight with
@@ -19,7 +19,10 @@
 //! - a knockout: a fighter is knocked out (in 1987 every knockdown is one);
 //! - the round's end: the fight stops, won by the side with more health.
 
+use std::collections::BTreeMap;
 use std::fmt;
+
+use lifted_engine::config::{MatchConfig as LiftedConfig, Preset as LiftedPreset};
 
 use lifted_engine::fighter::PlayerId;
 use lifted_engine::power_on::PowerOnMachine as Lifted;
@@ -33,9 +36,8 @@ use sf_engine::front::PlayerInputs;
 use sf_engine::roster::PlayMode;
 use sf_video::romset::Assets;
 
-/// The style and rules both engines play a situation in.
+/// The style both engines play a situation in.
 pub const STYLE: &str = "Arcade1987 / Standard";
-pub const RULES: &str = "Faithful1987";
 /// The guard sound's command (the 1987 hit code's, on a guarded contact).
 const GUARD_SOUND: u8 = 0x08;
 /// The guard moves, standing and crouching.
@@ -107,12 +109,17 @@ pub struct Situation {
     /// P1's fighter, then P2's.
     pub fighters: [String; 2],
     pub style: String,
-    pub rules: String,
+    /// The ruleset preset, by the key both engines read it by.
+    pub preset: String,
+    /// Fixes set over the preset, by name: each engine's setting of the
+    /// same name.
+    #[serde(default)]
+    pub fixes: BTreeMap<String, String>,
     /// Frames played, at most: the run stops early when the round ends.
     pub frames: u32,
     pub presses: Vec<Press>,
-    /// What the situation is written to show: events both engines must
-    /// show, each on its frame.
+    /// What the situation is written to show: every event both engines
+    /// show, each on its frame, and no other.
     pub expect: Vec<Expected>,
 }
 
@@ -148,16 +155,27 @@ impl Situation {
     }
 
     /// Why both engines cannot play it, if they cannot: the lifted engine's
-    /// versus start seats Ryu against Ken, and both play the 1987 style
-    /// under the faithful rules.
+    /// versus start seats Ryu against Ken in the 1987 style.
     fn refusal(&self) -> Option<String> {
         if self.fighters != ["Ryu", "Ken"] {
             return Some(format!("{}: only Ryu against Ken plays on both engines, not {:?}", self.name, self.fighters));
         }
-        if self.style != STYLE || self.rules != RULES {
-            return Some(format!("{}: only {STYLE} under {RULES} plays on both engines", self.name));
+        if self.style != STYLE {
+            return Some(format!("{}: only {STYLE} plays on both engines", self.name));
         }
         None
+    }
+
+    /// Each engine's match: its preset, with the fixes set over it.
+    fn configs(&self) -> Result<(MatchConfig, LiftedConfig), String> {
+        let named = |why: String| format!("{}: {why}", self.name);
+        let mut old = MatchConfig::from_preset(RulesetPreset::from_str_name(&self.preset).map_err(named)?);
+        let mut lifted = LiftedConfig::from_preset(LiftedPreset::from_name(&self.preset).map_err(named)?);
+        for (fix, value) in &self.fixes {
+            old.set_field_by_name(fix, value).map_err(|why| named(format!("the old engine: {why}")))?;
+            lifted.set_field_by_name(fix, value).map_err(|why| named(format!("the lifted engine: {why}")))?;
+        }
+        Ok((old, lifted))
     }
 }
 
@@ -227,16 +245,14 @@ trait Plays {
     fn step(&mut self, inputs: [PlayerInputs; 2]);
 }
 
-/// The old engine: the translation's versus fight, under the faithful
-/// 1987 preset.
+/// The old engine: the translation's versus fight.
 struct OldFight<'a> {
     fight: Fight,
     assets: &'a Assets,
 }
 
 impl<'a> OldFight<'a> {
-    fn start(assets: &'a Assets) -> Result<Self, String> {
-        let mut config = MatchConfig::from_preset(RulesetPreset::Faithful1987);
+    fn start(assets: &'a Assets, mut config: MatchConfig) -> Result<Self, String> {
         config.roster.mode = PlayMode::Versus;
         let setup = FightSetup { kind: FightKind::Local, players: Players::Two, config, dsw1: FightDips::DSW1, dsw2: FightDips::default().dsw2() };
         let fight = Fight::start(&assets.maincpu, setup, Some(0), None).map_err(|e| format!("the old engine's fight did not start: {e:?}"))?;
@@ -269,14 +285,14 @@ impl Plays for OldFight<'_> {
     }
 }
 
-/// The lifted engine's direct versus start, under the faithful rules.
+/// The lifted engine's direct versus start.
 struct LiftedFight(Lifted);
 
 impl LiftedFight {
-    fn start(rom: &[u8]) -> Result<Self, String> {
+    fn start(rom: &[u8], config: LiftedConfig) -> Result<Self, String> {
         use lifted_engine::direct::{Country, DirectStart, Players};
         let start = DirectStart { players: Players::Versus, country: Country::Japan, random: None };
-        let machine = Lifted::start_fight(rom.to_vec(), lifted_engine::tasks::Io::idle(), lifted_engine::config::MatchConfig::faithful(), &start)
+        let machine = Lifted::start_fight(rom.to_vec(), lifted_engine::tasks::Io::idle(), config, &start)
             .ok_or("the lifted engine did not reach the fight")?;
         let mut lifted = LiftedFight(machine);
         for _ in 0..REACH {
@@ -359,8 +375,9 @@ pub fn play(situation: &Situation, assets: &Assets, tamper: Option<Tamper>) -> R
     if let Some(why) = situation.refusal() {
         return Err(why);
     }
-    let mut old = OldFight::start(assets)?;
-    let mut lifted = LiftedFight::start(&assets.maincpu)?;
+    let (old_config, lifted_config) = situation.configs()?;
+    let mut old = OldFight::start(assets, old_config)?;
+    let mut lifted = LiftedFight::start(&assets.maincpu, lifted_config)?;
     let (mut old_look, mut lifted_look) = (old.look(), lifted.look());
     let mut played = Played { shared: Vec::new(), partings: Vec::new() };
     for frame in 0..situation.frames {
@@ -448,13 +465,13 @@ pub fn failures(situation: &str, played: &Played, list: &[Listed]) -> Vec<String
     out
 }
 
-/// The events `situation` is written to show that both engines did not
-/// show together, named.
-pub fn missing(situation: &Situation, played: &Played) -> Vec<String> {
-    situation
-        .expect
-        .iter()
-        .filter(|e| !played.shared.iter().any(|(frame, event)| *frame == e.frame && event.to_string() == e.event))
-        .map(|e| format!("{}, frame {}: {} is not shown by both", situation.name, e.frame, e.event))
-        .collect()
+/// Where what both engines showed is not what `situation` is written to
+/// show: each written event they did not show together, and each event
+/// they showed that it does not name, named.
+pub fn off_script(situation: &Situation, played: &Played) -> Vec<String> {
+    let shown = |e: &Expected| played.shared.iter().any(|(frame, event)| *frame == e.frame && event.to_string() == e.event);
+    let written = |frame: u32, event: &Event| situation.expect.iter().any(|e| e.frame == frame && e.event == event.to_string());
+    let missing = situation.expect.iter().filter(|e| !shown(e)).map(|e| format!("{}, frame {}: {} is not shown by both", situation.name, e.frame, e.event));
+    let unwritten = played.shared.iter().filter(|(frame, event)| !written(*frame, event)).map(|(frame, event)| format!("{}, frame {frame}: {event}, which it is not written to show", situation.name));
+    missing.chain(unwritten).collect()
 }

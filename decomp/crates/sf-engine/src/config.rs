@@ -3,8 +3,8 @@
 //! ([`FixState`]). Most were sf1-port's core toggles. Every one is
 //! off by default ([`MatchConfig::faithful`], [`MatchConfig::default`]): then
 //! execution is bit-for-bit the 1987 arcade ROM's, as the MAME 0.289
-//! comparisons check. sf1-port's ruleset presets, which only bundled these,
-//! were removed with the expanded content.
+//! comparisons check. The ruleset presets ([`Preset`]) bundle them, as
+//! sf1-port's did.
 
 use std::collections::BTreeMap;
 
@@ -38,6 +38,70 @@ pub const DEFAULT_COMMAND_RELEASE_GRACE: u8 = 8;
 /// [`OptionalFixes::fair_cpu_and_sagat_scaling`] is enabled (original
 /// 1987 delay is 0 frames / immediate frame-1 input reading).
 pub const DEFAULT_CPU_REACTION_DELAY: u8 = 8;
+
+/// The five ruleset presets, each a bundle of the optional fixes as
+/// sf1-port's presets set its core toggles. Faithful 1987 has every fix
+/// off. Custom is any mix: its own fixes are Definitive Overhaul's, and a
+/// fix set away from a preset's value makes the match Custom. No preset turns on
+/// the three fixes only sf1-decomp has, or chip death.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Preset {
+    DefinitiveOverhaul,
+    #[default]
+    Faithful1987,
+    ClassicCompetitive,
+    PureFootsies1987Plus,
+    Custom,
+}
+
+impl Preset {
+    pub const ALL: [Preset; 5] = [
+        Preset::DefinitiveOverhaul,
+        Preset::Faithful1987,
+        Preset::ClassicCompetitive,
+        Preset::PureFootsies1987Plus,
+        Preset::Custom,
+    ];
+
+    /// The names Classic Competitive had before it was renamed; a file
+    /// naming either still reads as it.
+    pub const OLD_CLASSIC_COMPETITIVE_NAMES: [&'static str; 2] =
+        ["sf1_plus_plus_competitive", "SF1++ Competitive"];
+
+    /// The key a file names it by.
+    pub const fn key(self) -> &'static str {
+        match self {
+            Preset::DefinitiveOverhaul => "definitive_overhaul",
+            Preset::Faithful1987 => "faithful_1987",
+            Preset::ClassicCompetitive => "classic_competitive",
+            Preset::PureFootsies1987Plus => "pure_footsies_1987_plus",
+            Preset::Custom => "custom",
+        }
+    }
+
+    /// The name a player sees.
+    pub const fn name(self) -> &'static str {
+        match self {
+            Preset::DefinitiveOverhaul => "Definitive Overhaul",
+            Preset::Faithful1987 => "Faithful 1987",
+            Preset::ClassicCompetitive => "Classic Competitive",
+            Preset::PureFootsies1987Plus => "Pure Footsies (1987+)",
+            Preset::Custom => "Custom",
+        }
+    }
+
+    /// A preset by its key, its name or an old name, in any case.
+    pub fn from_name(name: &str) -> Result<Self, String> {
+        let name = name.trim();
+        if Self::OLD_CLASSIC_COMPETITIVE_NAMES.iter().any(|old| old.eq_ignore_ascii_case(name)) {
+            return Ok(Preset::ClassicCompetitive);
+        }
+        Self::ALL
+            .into_iter()
+            .find(|p| p.key().eq_ignore_ascii_case(name) || p.name().eq_ignore_ascii_case(name))
+            .ok_or_else(|| format!("unknown ruleset preset '{name}'"))
+    }
+}
 
 /// The optional fixes, all off by default.
 ///
@@ -122,7 +186,7 @@ crate::canonical::canonical_struct!(AirCorrection, "AirCorrection.v1", { frames,
 
 impl crate::canonical::Canonical for MatchConfig {
     fn encode(&self, out: &mut crate::canonical::CanonicalHasher) {
-        let Self { fixes } = self;
+        let Self { preset: _, fixes } = self;
         out.tag("MatchConfig.v5");
         fixes.encode(out);
     }
@@ -171,6 +235,40 @@ impl OptionalFixes {
     }
 }
 
+impl OptionalFixes {
+    /// The fixes `preset` sets. The control fixes (attacks on the press,
+    /// specials on the release, the recovery buffer, lenient commands, the
+    /// walk left at once, jump attacks at any point, the fast pre-jump and
+    /// standard guards) are on in all but Faithful 1987, lenient commands
+    /// but in Pure Footsies; so are no fireball slowdown, the real second
+    /// timer and the fair CPU. Balanced Roster is on in Definitive Overhaul
+    /// and Custom. The windows are the defaults in each.
+    pub const fn for_preset(preset: Preset) -> Self {
+        let off = Self::faithful();
+        let (controls, lenient, balanced) = match preset {
+            Preset::Faithful1987 => return off,
+            Preset::DefinitiveOverhaul | Preset::Custom => (true, true, true),
+            Preset::ClassicCompetitive => (true, true, false),
+            Preset::PureFootsies1987Plus => (true, false, false),
+        };
+        Self {
+            positive_edge_attacks: controls,
+            negative_edge_specials: controls,
+            recovery_input_buffer: controls,
+            lenient_command_trackers: lenient,
+            interruptible_walk_cycle: controls,
+            anytime_jump_attacks: controls,
+            fast_prejump_crouch: controls,
+            standard_high_low_block: controls,
+            balanced_roster: balanced,
+            disable_fireball_slowdown: controls,
+            real_second_timer_and_draws: controls,
+            fair_cpu_and_sagat_scaling: controls,
+            ..off
+        }
+    }
+}
+
 impl Default for OptionalFixes {
     fn default() -> Self {
         Self::faithful()
@@ -180,6 +278,10 @@ impl Default for OptionalFixes {
 /// Session-level match configuration: the [`OptionalFixes`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct MatchConfig {
+    /// The preset the match's fixes were chosen by, or Custom. It names
+    /// them and changes nothing of the game itself: the hash takes the
+    /// fixes alone.
+    pub preset: Preset,
     pub fixes: OptionalFixes,
 }
 
@@ -193,7 +295,28 @@ impl Default for MatchConfig {
 impl MatchConfig {
     /// The 1987 game: every fix `false`.
     pub const fn faithful() -> Self {
-        Self { fixes: OptionalFixes::faithful() }
+        Self::from_preset(Preset::Faithful1987)
+    }
+
+    /// The match `preset` sets.
+    pub const fn from_preset(preset: Preset) -> Self {
+        Self { preset, fixes: OptionalFixes::for_preset(preset) }
+    }
+
+    /// Choose `preset`: its fixes are set, but Custom's, which keeps the
+    /// fixes as they are.
+    pub fn apply_preset(&mut self, preset: Preset) {
+        self.preset = preset;
+        if preset != Preset::Custom {
+            self.fixes = OptionalFixes::for_preset(preset);
+        }
+    }
+
+    /// The match is Custom once its fixes are not its preset's.
+    fn sync_preset(&mut self) {
+        if self.preset != Preset::Custom && self.fixes != OptionalFixes::for_preset(self.preset) {
+            self.preset = Preset::Custom;
+        }
     }
 
     /// Builder: override `positive_edge_attacks`.
@@ -223,21 +346,25 @@ impl MatchConfig {
     /// Set `positive_edge_attacks`.
     pub fn set_positive_edge_attacks(&mut self, enabled: bool) {
         self.fixes.positive_edge_attacks = enabled;
+        self.sync_preset();
     }
 
     /// Set `negative_edge_specials`.
     pub fn set_negative_edge_specials(&mut self, enabled: bool) {
         self.fixes.negative_edge_specials = enabled;
+        self.sync_preset();
     }
 
     /// Set `recovery_input_buffer`.
     pub fn set_recovery_input_buffer(&mut self, enabled: bool) {
         self.fixes.recovery_input_buffer = enabled;
+        self.sync_preset();
     }
 
     /// Set `recovery_buffer_window` (`0..=30`).
     pub fn set_recovery_buffer_window(&mut self, window: u8) {
         self.fixes.recovery_buffer_window = window.min(30);
+        self.sync_preset();
     }
 
     /// Builder: override `lenient_command_trackers`.
@@ -291,41 +418,49 @@ impl MatchConfig {
     /// Set `lenient_command_trackers`.
     pub fn set_lenient_command_trackers(&mut self, enabled: bool) {
         self.fixes.lenient_command_trackers = enabled;
+        self.sync_preset();
     }
 
     /// Set `command_tracker_window` (`1..=60`).
     pub fn set_command_tracker_window(&mut self, window: u8) {
         self.fixes.command_tracker_window = window.clamp(1, 60);
+        self.sync_preset();
     }
 
     /// Set `command_release_grace` (`0..=30`).
     pub fn set_command_release_grace(&mut self, grace: u8) {
         self.fixes.command_release_grace = grace.min(30);
+        self.sync_preset();
     }
 
     /// Set `interruptible_walk_cycle`.
     pub fn set_interruptible_walk_cycle(&mut self, enabled: bool) {
         self.fixes.interruptible_walk_cycle = enabled;
+        self.sync_preset();
     }
 
     /// Set `anytime_jump_attacks`.
     pub fn set_anytime_jump_attacks(&mut self, enabled: bool) {
         self.fixes.anytime_jump_attacks = enabled;
+        self.sync_preset();
     }
 
     /// Set `fast_prejump_crouch`.
     pub fn set_fast_prejump_crouch(&mut self, enabled: bool) {
         self.fixes.fast_prejump_crouch = enabled;
+        self.sync_preset();
     }
 
     /// Set `standard_high_low_block`.
     pub fn set_standard_high_low_block(&mut self, enabled: bool) {
         self.fixes.standard_high_low_block = enabled;
+        self.sync_preset();
     }
 
     /// Set `balanced_roster`.
     pub fn set_balanced_roster(&mut self, enabled: bool) {
         self.fixes.balanced_roster = enabled;
+        self.sync_preset();
     }
 
     /// Builder: override `chip_death`.
@@ -379,41 +514,49 @@ impl MatchConfig {
     /// Set `chip_death`.
     pub fn set_chip_death(&mut self, enabled: bool) {
         self.fixes.chip_death = enabled;
+        self.sync_preset();
     }
 
     /// Set `disable_fireball_slowdown`.
     pub fn set_disable_fireball_slowdown(&mut self, enabled: bool) {
         self.fixes.disable_fireball_slowdown = enabled;
+        self.sync_preset();
     }
 
     /// Set `real_second_timer_and_draws`.
     pub fn set_real_second_timer_and_draws(&mut self, enabled: bool) {
         self.fixes.real_second_timer_and_draws = enabled;
+        self.sync_preset();
     }
 
     /// Set `fair_cpu_and_sagat_scaling`.
     pub fn set_fair_cpu_and_sagat_scaling(&mut self, enabled: bool) {
         self.fixes.fair_cpu_and_sagat_scaling = enabled;
+        self.sync_preset();
     }
 
     /// Set `cpu_reaction_delay` (`0..=30`).
     pub fn set_cpu_reaction_delay(&mut self, delay: u8) {
         self.fixes.cpu_reaction_delay = delay.min(30);
+        self.sync_preset();
     }
 
     /// Set `knockout_before_time_over`.
     pub fn set_knockout_before_time_over(&mut self, enabled: bool) {
         self.fixes.knockout_before_time_over = enabled;
+        self.sync_preset();
     }
 
     /// Set `aimed_shurikens`.
     pub fn set_aimed_shurikens(&mut self, enabled: bool) {
         self.fixes.aimed_shurikens = enabled;
+        self.sync_preset();
     }
 
     /// Set `bonus_blocks_pay_in_full`.
     pub fn set_bonus_blocks_pay_in_full(&mut self, enabled: bool) {
         self.fixes.bonus_blocks_pay_in_full = enabled;
+        self.sync_preset();
     }
 
     /// Set a named fix or parameter (`key = value`).
@@ -421,6 +564,10 @@ impl MatchConfig {
         let k = key.trim();
         let v = value.trim();
         let parse_bool = |s: &str| parse_switch(k, s);
+        if k == "preset" {
+            self.apply_preset(Preset::from_name(v.trim_matches('"'))?);
+            return Ok(());
+        }
         match k {
             "positive_edge_attacks" => self.fixes.positive_edge_attacks = parse_bool(v)?,
             "negative_edge_specials" => self.fixes.negative_edge_specials = parse_bool(v)?,
@@ -488,6 +635,7 @@ impl MatchConfig {
             "bonus_blocks_pay_in_full" => self.fixes.bonus_blocks_pay_in_full = parse_bool(v)?,
             _ => return Err(format!("unknown optional fix '{k}'")),
         }
+        self.sync_preset();
         Ok(())
     }
 
@@ -495,7 +643,8 @@ impl MatchConfig {
     pub fn to_toml(&self) -> String {
         let t = &self.fixes;
         format!(
-            "# sf1-decomp match configuration: the optional fixes (all off is the 1987 game)\n\
+            "# sf1-decomp match configuration: the preset, and the optional fixes (all off is the 1987 game)\n\
+             preset = \"{}\"\n\
              [fixes]\n\
              positive_edge_attacks = {}\n\
              negative_edge_specials = {}\n\
@@ -518,6 +667,7 @@ impl MatchConfig {
              aimed_shurikens = {}\n\
              bonus_blocks_pay_in_full = {}\n\
              ",
+            self.preset.key(),
             t.positive_edge_attacks,
             t.negative_edge_specials,
             t.recovery_input_buffer,
@@ -541,8 +691,10 @@ impl MatchConfig {
         )
     }
 
-    /// Parse a [`MatchConfig`] from TOML text: every fix starts off, and
-    /// the `[fixes]` keys (or keys before any section) set them.
+    /// Parse a [`MatchConfig`] from TOML text: every fix starts off, a
+    /// `preset` key before any fix starts them as that preset sets them
+    /// (Custom as Definitive Overhaul), and the `[fixes]` keys (or keys
+    /// before any section) set them.
     pub fn from_toml(text: &str) -> Result<Self, String> {
         let mut section: Option<String> = None;
         let mut seen_keys = BTreeMap::new();
@@ -577,6 +729,14 @@ impl MatchConfig {
                 return Err(format!(
                     "line {line_num}: duplicate key '{lhs}' (first defined on line {prev_line})"
                 ));
+            }
+            if lhs == "preset" {
+                if seen_keys.len() > 1 {
+                    return Err(format!("line {line_num}: the preset must come before the fixes"));
+                }
+                let preset = Preset::from_name(rhs.trim_matches('"')).map_err(|e| format!("line {line_num}: {e}"))?;
+                config = Self::from_preset(preset);
+                continue;
             }
             config
                 .set_field_by_name(lhs, rhs)
