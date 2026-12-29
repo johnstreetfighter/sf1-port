@@ -1,5 +1,5 @@
 ---
-status: accepted; Retsu built (CT5b, #500), the other nine to follow (CT5c to CT5e)
+status: accepted; Retsu built (CT5b, #500), Geki, Joe and Mike (CT5c, #501), the other six to follow (CT5d, CT5e)
 ---
 
 # The ten are built as the bank built them, and read as typed data
@@ -17,7 +17,7 @@ Decided under the maintainer's word to take the builder's recommendations on tec
   - A call into the bank reads its routine record as one of his own (ADR-0049): a spawn, a spawn by strength, a teleport, or a shift. The jump's apex record is the top of a jump, which runs his own jump attacks.
   - The apex record's strength tables and streams are his jump attacks.
   - The special slots' records are his commands, with the 1987 motions of the trackers they name. A charge is refused, since no 1987 handler has one.
-  - A bank template's handlers are his own rules: a hit that lands his damage entries, and break-ups into his own effects.
+  - A bank template's handlers are his own rules: a hit that lands his damage entries, the game's hit scoring as another entry (`OnTarget::Scores`), and break-ups into his own effects. A handler the bank did not write is the game's routine, so a template may have some of each, as Geki's stars do.
   - His reactions are the CPU's records of him, and he has no deeds.
 - **A shift is a new own call.** `OwnCall::Shift { down, sound }` moves his grid in the frame it runs, as the bank's pose-origin record did. The jumps' attacks need it to put a strike where its anchor says.
 - **His new poses come in as data.** `Poses` names each pose with its grid (first tile, cell size, rows and columns) and its anchor, as the art loader places them. The host is to give them from the art pack (CT5f). The lifted engine's own tests take a copy of them in `tests/fighters/<name>-poses.json`, since the decomp crates have no art. sf-sameness builds them from the shipped recipes and the art pack, and checks that the copy is the same.
@@ -28,16 +28,20 @@ Decided under the maintainer's word to take the builder's recommendations on tec
 - Retsu built, compared with the export's 1987 table in sf-sameness, passes on 29 of its 30 slots. The list of intended differences covers the rest:
   - Slot 46 is the Alpha counter, an era move the bank gives everyone and the 1987 style never starts.
   - Slots 25 and 27 are moves the bank leaves out, which hold his stance here.
-- He is no longer in the list's lines for the CPU's tables.
+- Geki, Joe and Mike built pass on the export's table too, apart from the Alpha counter and the one special slot each leaves out (Geki 25, Joe 26, Mike 27).
+- The four are no longer in the list's lines for the CPU's tables. The list's own tests use Lee's lines.
 - The check fails when his Kiai Shot's wind-up is a frame longer.
 - In the lifted engine, Retsu built on a person's side against the ROM's Ken lands the Kiai Shot from the Hadoken's command for its own damage. It fails with the damage changed by one.
 - His jump straight up starts his own jump punch and jump kick. That fails with the apex record ignored.
 - The test fighter's shift moves his grid and keeps it there, and fails with the shift off.
+- Built on a person's side, Geki's Shuriken throws a star that lands and scores as the Hadoken. It fails with the star's hit read as the game's alone, which scores nothing. Joe's Dynamite Straight, from 40 pixels in, and Mike's Bison Rush land.
 
 ## Not done
 
-- Only Retsu. Geki, Joe, Mike, Lee, Gen, Birdie, Eagle, Adon and Sagat follow in CT5c to CT5e, each with any bank record his builder writes that the loader does not know yet. The loader refuses an unknown record, and the build then fails.
-- Retsu's moves as played are not compared. The check compares his table, and the table's played moves through the export's frames, but not his jumps' attacks (slots 32 to 38), which only the export's play reaches, nor the Kiai Shot's blast and damage. Ryu's and Ken's moves are played again in the lifted engine and compared with the export's rows; for the ten that waits for the read model to name their moves, which the comparison reads. The tests here show his jump straight up starts his own punch and kick, and the blast lands the damage the builder gives it.
-- A template the bank wrote with some handlers of its own and some of the game's is refused at load, where the old port ran both. None of Retsu's mixes them.
+- Lee, Gen, Birdie, Eagle, Adon and Sagat follow in CT5d and CT5e, each with any bank record his builder writes that the loader does not know yet. The loader refuses an unknown record, and the build then fails.
+- The built fighters' moves as played are not compared. The check compares each one's table, and the table's played moves through the export's frames, but not their jumps' attacks (slots 32 to 38), which only the export's play reaches, nor their specials' damage and projectiles. Ryu's and Ken's moves are played again in the lifted engine and compared with the export's rows; for the ten that waits for the read model to name their moves, which the comparison reads. The tests here show Retsu's jump straight up starts his own punch and kick, and each built fighter's special lands.
+- Points are not compared, and the built fighters score each hit by its own damage entry, as every 1987 hit does. The old port scored a special that strikes for itself (Joe's and Mike's, Geki's Teleport Strike) by its slot's score entry, and may score a bank fighter's normals by Ryu's entries; that is not checked here. Geki's stars score by their record, as the old port's do.
+- A special slot's other two flags are not read. Lands by its own hit only names the move for the old port's fight reader and fair CPU. Guarded crouching in the air is set by none of the four.
+- Each test plays one special: Geki's Teleport Strike, Joe's Rolling Sobat and Mike's Iron Upper are built and load, but no test plays them.
 - The apex record's landing centre is not read. Only the old port's anytime jump attacks, a later fix, used it.
-- The lifted game does not yet seat a built fighter for a player, and does not draw his new poses (CT5f). So the content inventory's lines for Retsu's 1987 style stay open.
+- The lifted game does not yet seat a built fighter for a player, and does not draw his new poses (CT5f). So the content inventory's lines for their 1987 styles stay open.

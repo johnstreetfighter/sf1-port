@@ -34,7 +34,89 @@ fn rom() -> Option<Vec<u8>> {
 }
 
 fn retsu_s_poses() -> Poses {
-    serde_json::from_str(include_str!("fighters/retsu-poses.json")).expect("his poses read")
+    poses("retsu")
+}
+
+/// A fighter's copy of his poses, by his file's name.
+fn poses(name: &str) -> Poses {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("tests/fighters/{name}-poses.json"));
+    serde_json::from_str(&std::fs::read_to_string(path).expect("his poses")).expect("his poses read")
+}
+
+/// `fighter`, built, as P1 against the ROM's Ken.
+fn fight_with(rom: &[u8], fighter: TournamentFighter) -> PowerOnMachine {
+    let built = build_player(rom, fighter, &poses(&format!("{fighter:?}").to_lowercase())).unwrap_or_else(|why| panic!("{fighter:?} builds: {why}"));
+    let seats = [Some(Seat::Given(Box::new(built))), None];
+    PowerOnMachine::start_fight_with(rom.to_vec(), Io::idle(), MatchConfig::faithful(), &VERSUS, seats).expect("the fight begins")
+}
+
+/// P1 walks in until he is `reach` pixels from Ken, or for [`WALK_IN`]
+/// frames; the gap left.
+fn walk_in(m: &mut PowerOnMachine, reach: i16) -> i16 {
+    let gap = |m: &PowerOnMachine| {
+        let read = m.read();
+        let x = |who| read.player(who).expect("in the fight").x;
+        x(PlayerId::P2) - x(PlayerId::P1)
+    };
+    for _ in 0..WALK_IN {
+        if gap(m) <= reach {
+            break;
+        }
+        m.set_p1_direction(true, false, false, false);
+        m.step();
+    }
+    gap(m)
+}
+
+/// A special's motion, by a frame of its two seconds: the stick (forward, back,
+/// down, up) and a light punch. The button's attack starts as it is let
+/// go, so the stick stays on the command's last direction past it.
+type Motion = fn(u32) -> ([bool; 4], bool);
+
+/// Down, down-forward, forward and a punch: the Hadoken's.
+fn quarter_circle_forward(t: u32) -> ([bool; 4], bool) {
+    ([(2..16).contains(&t), false, t < 4, false], (4..6).contains(&t))
+}
+
+/// Forward, down, down-forward and a punch: the Shoryuken's.
+fn forward_down_down_forward(t: u32) -> ([bool; 4], bool) {
+    ([t < 2 || (4..16).contains(&t), false, (2..16).contains(&t), false], (4..6).contains(&t))
+}
+
+/// What came of P1 doing `motion` every two seconds for ten.
+#[derive(Debug)]
+struct Outcome {
+    /// The moves he was in, each as it began.
+    slots: Vec<u8>,
+    /// A projectile of his flew.
+    flew: bool,
+    /// The damage Ken took first, and the move P1 was in then.
+    first_hit: Option<(u16, u8)>,
+    /// P1's score as the first hit landed.
+    score: u32,
+}
+
+fn play(m: &mut PowerOnMachine, motion: Motion) -> Outcome {
+    let mut out = Outcome { slots: Vec::new(), flew: false, first_hit: None, score: 0 };
+    for f in 0..600 {
+        let ([forward, back, down, up], punch) = motion(f % 120);
+        m.set_p1_direction(forward, back, down, up);
+        m.set_p1_buttons([punch, false, false, false, false, false]);
+        m.step();
+        assert_eq!(m.unrecovered(), Vec::<u32>::new(), "frame {f}");
+        let read = m.read();
+        let me = read.player(PlayerId::P1).expect("P1");
+        if out.slots.last() != Some(&me.current_move.slot) {
+            out.slots.push(me.current_move.slot);
+        }
+        out.flew |= read.projectiles().any(|p| p.owner == PlayerId::P1);
+        let ken = read.player(PlayerId::P2).expect("Ken").health;
+        if out.first_hit.is_none() && ken < FULL_HEALTH {
+            out.first_hit = Some((FULL_HEALTH - ken, me.current_move.slot));
+            out.score = me.score;
+        }
+    }
+    out
 }
 
 /// Retsu, built, on a person's side against the ROM's Ken: his Kiai Shot,
@@ -42,43 +124,54 @@ fn retsu_s_poses() -> Poses {
 #[test]
 fn retsu_on_a_person_s_side_lands_the_kiai_shot() {
     let Some(rom) = rom() else { return };
-    let retsu = build_player(&rom, TournamentFighter::Retsu, &retsu_s_poses()).expect("Retsu builds");
-    let seats = [Some(Seat::Given(Box::new(retsu))), None];
-    let mut m = PowerOnMachine::start_fight_with(rom, Io::idle(), MatchConfig::faithful(), &VERSUS, seats).expect("the fight begins");
+    let mut m = fight_with(&rom, TournamentFighter::Retsu);
     // He first walks in to the blast's reach, which is short.
-    let gap = |m: &PowerOnMachine| {
-        let read = m.read();
-        let x = |who| read.player(who).expect("in the fight").x;
-        x(PlayerId::P2) - x(PlayerId::P1)
-    };
-    for _ in 0..WALK_IN {
-        if gap(&m) <= IN_REACH {
-            break;
-        }
-        m.set_p1_direction(true, false, false, false);
-        m.step();
-    }
-    let gap = gap(&m);
+    let gap = walk_in(&mut m, IN_REACH);
     assert!(gap <= IN_REACH, "he walks in: {gap} pixels apart");
-    let (mut first_hit, mut flew) = (None, false);
-    for f in 0..600 {
-        // Down, down-forward, forward with a punch as forward comes, every
-        // two seconds.
-        let t = f % 120;
-        let (down, forward, punch) = (t < 4, (2..16).contains(&t), (4..6).contains(&t));
-        m.set_p1_direction(forward, false, down, false);
-        m.set_p1_buttons([punch, false, false, false, false, false]);
-        m.step();
-        assert_eq!(m.unrecovered(), Vec::<u32>::new(), "frame {f}");
-        let read = m.read();
-        flew |= read.projectiles().any(|p| p.owner == PlayerId::P1);
-        let ken = read.player(PlayerId::P2).expect("Ken").health;
-        if first_hit.is_none() && ken < FULL_HEALTH {
-            first_hit = Some(ken);
-        }
-    }
-    assert!(flew, "his blast flies");
-    assert_eq!(first_hit, Some(FULL_HEALTH - KIAI_DAMAGE), "the Kiai Shot's own damage, {gap} pixels apart");
+    let out = play(&mut m, quarter_circle_forward);
+    assert!(out.flew, "his blast flies");
+    assert_eq!(out.first_hit.map(|(damage, _)| damage), Some(KIAI_DAMAGE), "the Kiai Shot's own damage, {gap} pixels apart: {out:?}");
+}
+
+/// How near a fighter walks for a special that strikes up close.
+const CLOSE: i16 = 40;
+
+/// His specials' slots: the Shoryuken's and the Hadoken's.
+const SHORYUKEN: u8 = 0x19;
+const HADOKEN: u8 = 0x1a;
+
+/// Geki, built, on a person's side: his Shuriken, on the Hadoken's
+/// command, throws a star that lands the game's star hit and, as the bank
+/// has it, scores, where the CPU's stars score nothing.
+#[test]
+fn geki_on_a_person_s_side_lands_the_shuriken() {
+    let Some(rom) = rom() else { return };
+    let mut m = fight_with(&rom, TournamentFighter::Geki);
+    let out = play(&mut m, quarter_circle_forward);
+    assert!(out.slots.contains(&HADOKEN) && out.flew, "his star flies: {out:?}");
+    assert!(out.first_hit.is_some() && out.score > 0, "it lands and scores: {out:?}");
+}
+
+/// Joe, built, on a person's side, close in: his Dynamite Straight, on
+/// the Shoryuken's command, lands.
+#[test]
+fn joe_on_a_person_s_side_lands_the_dynamite_straight() {
+    let Some(rom) = rom() else { return };
+    let mut m = fight_with(&rom, TournamentFighter::Joe);
+    walk_in(&mut m, CLOSE);
+    let out = play(&mut m, forward_down_down_forward);
+    assert_eq!(out.first_hit.map(|(_, slot)| slot), Some(SHORYUKEN), "{out:?}");
+}
+
+/// Mike, built, on a person's side: his rush, on the Hadoken's command,
+/// drives across to Ken and lands.
+#[test]
+fn mike_on_a_person_s_side_lands_his_rush() {
+    let Some(rom) = rom() else { return };
+    let mut m = fight_with(&rom, TournamentFighter::Mike);
+    walk_in(&mut m, IN_REACH);
+    let out = play(&mut m, quarter_circle_forward);
+    assert_eq!(out.first_hit.map(|(_, slot)| slot), Some(HADOKEN), "{out:?}");
 }
 
 /// His jump punch and jump kick as the bank builds them.
@@ -111,3 +204,4 @@ fn retsu_s_jump_tops_start_his_own_jump_attacks() {
         assert!(slots.contains(&attack), "his jump starts {attack:#04x}: {slots:x?}");
     }
 }
+

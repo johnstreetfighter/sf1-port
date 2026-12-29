@@ -1,0 +1,292 @@
+{
+  "claw_thrust": {
+    "code": 3750,
+    "large": true,
+    "rows": 2,
+    "cols": 2,
+    "anchor": [
+      -4,
+      -96
+    ]
+  },
+  "claw_wind": {
+    "code": 3744,
+    "large": true,
+    "rows": 2,
+    "cols": 2,
+    "anchor": [
+      -28,
+      -96
+    ]
+  },
+  "crouch": {
+    "code": 4039,
+    "large": false,
+    "rows": 3,
+    "cols": 2,
+    "anchor": [
+      -24,
+      -64
+    ]
+  },
+  "crouching_block": {
+    "code": 4036,
+    "large": false,
+    "rows": 3,
+    "cols": 2,
+    "anchor": [
+      -24,
+      -64
+    ]
+  },
+  "crouching_kick": {
+    "code": 18240,
+    "large": false,
+    "rows": 3,
+    "cols": 5,
+    "anchor": [
+      -23,
+      -64
+    ]
+  },
+  "grab": {
+    "code": 3744,
+    "large": true,
+    "rows": 2,
+    "cols": 2,
+    "anchor": [
+      -28,
+      -96
+    ]
+  },
+  "grabbed": {
+    "code": 3840,
+    "large": true,
+    "rows": 2,
+    "cols": 1,
+    "anchor": [
+      -32,
+      -96
+    ]
+  },
+  "jab_2": {
+    "code": 18048,
+    "large": true,
+    "rows": 2,
+    "cols": 2,
+    "anchor": [
+      -24,
+      -92
+    ]
+  },
+  "jump_kick": {
+    "code": 18560,
+    "large": true,
+    "rows": 2,
+    "cols": 3,
+    "anchor": [
+      -30,
+      -112
+    ]
+  },
+  "jump_kick_down": {
+    "code": 18752,
+    "large": true,
+    "rows": 3,
+    "cols": 2,
+    "anchor": [
+      -33,
+      -117
+    ]
+  },
+  "jump_kick_high": {
+    "code": 18656,
+    "large": true,
+    "rows": 2,
+    "cols": 2,
+    "anchor": [
+      -31,
+      -114
+    ]
+  },
+  "jump_punch": {
+    "code": 18496,
+    "large": false,
+    "rows": 3,
+    "cols": 4,
+    "anchor": [
+      -22,
+      -112
+    ]
+  },
+  "jump_top": {
+    "code": 4036,
+    "large": false,
+    "rows": 3,
+    "cols": 2,
+    "anchor": [
+      -24,
+      -112
+    ]
+  },
+  "light_kick": {
+    "code": 18144,
+    "large": true,
+    "rows": 2,
+    "cols": 3,
+    "anchor": [
+      -39,
+      -92
+    ]
+  },
+  "light_kick_chamber": {
+    "code": 3848,
+    "large": true,
+    "rows": 2,
+    "cols": 1,
+    "anchor": [
+      -32,
+      -96
+    ]
+  },
+  "lying": {
+    "code": 3942,
+    "large": true,
+    "rows": 0,
+    "cols": 2,
+    "anchor": [
+      -48,
+      -32
+    ]
+  },
+  "rising": {
+    "code": 3844,
+    "large": true,
+    "rows": 2,
+    "cols": 1,
+    "anchor": [
+      -24,
+      -96
+    ]
+  },
+  "stance": {
+    "code": 3584,
+    "large": true,
+    "rows": 2,
+    "cols": 1,
+    "anchor": [
+      -32,
+      -96
+    ]
+  },
+  "standing_block": {
+    "code": 17952,
+    "large": false,
+    "rows": 5,
+    "cols": 3,
+    "anchor": [
+      -24,
+      -92
+    ]
+  },
+  "sweep": {
+    "code": 18304,
+    "large": false,
+    "rows": 3,
+    "cols": 5,
+    "anchor": [
+      -36,
+      -58
+    ]
+  },
+  "teleport_smoke_1": {
+    "code": 4582,
+    "large": false,
+    "rows": 5,
+    "cols": 2,
+    "anchor": [
+      -24,
+      -96
+    ]
+  },
+  "teleport_smoke_2": {
+    "code": 4902,
+    "large": false,
+    "rows": 5,
+    "cols": 2,
+    "anchor": [
+      -24,
+      -96
+    ]
+  },
+  "teleport_smoke_3": {
+    "code": 4905,
+    "large": false,
+    "rows": 5,
+    "cols": 2,
+    "anchor": [
+      -24,
+      -96
+    ]
+  },
+  "teleport_smoke_4": {
+    "code": 4909,
+    "large": false,
+    "rows": 5,
+    "cols": 2,
+    "anchor": [
+      -24,
+      -96
+    ]
+  },
+  "throw_fall": {
+    "code": 3756,
+    "large": true,
+    "rows": 1,
+    "cols": 1,
+    "anchor": [
+      -32,
+      -64
+    ]
+  },
+  "throw_roll_1": {
+    "code": 1642,
+    "large": false,
+    "rows": 2,
+    "cols": 2,
+    "anchor": [
+      -24,
+      -48
+    ]
+  },
+  "throw_roll_2": {
+    "code": 1639,
+    "large": false,
+    "rows": 2,
+    "cols": 2,
+    "anchor": [
+      -24,
+      -46
+    ]
+  },
+  "thrown_1": {
+    "code": 18368,
+    "large": false,
+    "rows": 3,
+    "cols": 3,
+    "anchor": [
+      -32,
+      -96
+    ]
+  },
+  "thrown_2": {
+    "code": 18432,
+    "large": false,
+    "rows": 3,
+    "cols": 3,
+    "anchor": [
+      -32,
+      -112
+    ]
+  }
+}

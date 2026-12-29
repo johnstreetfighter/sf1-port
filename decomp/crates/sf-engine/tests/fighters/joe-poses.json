@@ -1,0 +1,292 @@
+{
+  "crouch": {
+    "code": 18880,
+    "large": false,
+    "rows": 4,
+    "cols": 3,
+    "anchor": [
+      -33,
+      -68
+    ]
+  },
+  "crouching_hit": {
+    "code": 18960,
+    "large": false,
+    "rows": 4,
+    "cols": 3,
+    "anchor": [
+      -33,
+      -80
+    ]
+  },
+  "crouching_kick": {
+    "code": 19040,
+    "large": true,
+    "rows": 2,
+    "cols": 2,
+    "anchor": [
+      -33,
+      -67
+    ]
+  },
+  "dynamite_dip": {
+    "code": 6084,
+    "large": true,
+    "rows": 2,
+    "cols": 1,
+    "anchor": [
+      -24,
+      -96
+    ]
+  },
+  "dynamite_land": {
+    "code": 5896,
+    "large": true,
+    "rows": 2,
+    "cols": 1,
+    "anchor": [
+      -32,
+      -96
+    ]
+  },
+  "dynamite_rise": {
+    "code": 6276,
+    "large": true,
+    "rows": 2,
+    "cols": 1,
+    "anchor": [
+      -32,
+      -104
+    ]
+  },
+  "dynamite_straight": {
+    "code": 20032,
+    "large": true,
+    "rows": 3,
+    "cols": 1,
+    "anchor": [
+      -20,
+      -105
+    ]
+  },
+  "grab": {
+    "code": 5992,
+    "large": true,
+    "rows": 2,
+    "cols": 1,
+    "anchor": [
+      -32,
+      -96
+    ]
+  },
+  "grabbed": {
+    "code": 6188,
+    "large": true,
+    "rows": 2,
+    "cols": 1,
+    "anchor": [
+      -32,
+      -96
+    ]
+  },
+  "jump_kick": {
+    "code": 6468,
+    "large": true,
+    "rows": 2,
+    "cols": 2,
+    "anchor": [
+      -32,
+      -120
+    ]
+  },
+  "jump_kick_high": {
+    "code": 19552,
+    "large": true,
+    "rows": 2,
+    "cols": 2,
+    "anchor": [
+      -21,
+      -120
+    ]
+  },
+  "jump_punch": {
+    "code": 19392,
+    "large": false,
+    "rows": 4,
+    "cols": 3,
+    "anchor": [
+      -19,
+      -120
+    ]
+  },
+  "jump_punch_down": {
+    "code": 19472,
+    "large": false,
+    "rows": 4,
+    "cols": 3,
+    "anchor": [
+      -19,
+      -120
+    ]
+  },
+  "jump_top": {
+    "code": 6792,
+    "large": true,
+    "rows": 2,
+    "cols": 1,
+    "anchor": [
+      -32,
+      -120
+    ]
+  },
+  "lying": {
+    "code": 6756,
+    "large": false,
+    "rows": 1,
+    "cols": 6,
+    "anchor": [
+      -56,
+      -32
+    ]
+  },
+  "rising": {
+    "code": 6792,
+    "large": true,
+    "rows": 2,
+    "cols": 1,
+    "anchor": [
+      -32,
+      -72
+    ]
+  },
+  "sobat_follow": {
+    "code": 19840,
+    "large": false,
+    "rows": 5,
+    "cols": 3,
+    "anchor": [
+      -16,
+      -108
+    ]
+  },
+  "sobat_kick": {
+    "code": 19744,
+    "large": true,
+    "rows": 2,
+    "cols": 2,
+    "anchor": [
+      -13,
+      -113
+    ]
+  },
+  "sobat_land": {
+    "code": 19936,
+    "large": false,
+    "rows": 5,
+    "cols": 3,
+    "anchor": [
+      -40,
+      -100
+    ]
+  },
+  "sobat_recover": {
+    "code": 6568,
+    "large": true,
+    "rows": 2,
+    "cols": 1,
+    "anchor": [
+      -32,
+      -96
+    ]
+  },
+  "sobat_step": {
+    "code": 6088,
+    "large": true,
+    "rows": 2,
+    "cols": 1,
+    "anchor": [
+      -32,
+      -96
+    ]
+  },
+  "sobat_turn": {
+    "code": 19648,
+    "large": false,
+    "rows": 5,
+    "cols": 2,
+    "anchor": [
+      -24,
+      -108
+    ]
+  },
+  "stance": {
+    "code": 5888,
+    "large": true,
+    "rows": 2,
+    "cols": 1,
+    "anchor": [
+      -32,
+      -96
+    ]
+  },
+  "sweep": {
+    "code": 19136,
+    "large": true,
+    "rows": 2,
+    "cols": 3,
+    "anchor": [
+      -50,
+      -68
+    ]
+  },
+  "throw_hurl": {
+    "code": 6656,
+    "large": true,
+    "rows": 2,
+    "cols": 2,
+    "anchor": [
+      -32,
+      -96
+    ]
+  },
+  "throw_recover": {
+    "code": 6084,
+    "large": true,
+    "rows": 2,
+    "cols": 1,
+    "anchor": [
+      -24,
+      -96
+    ]
+  },
+  "throw_turn": {
+    "code": 6474,
+    "large": true,
+    "rows": 2,
+    "cols": 2,
+    "anchor": [
+      -32,
+      -96
+    ]
+  },
+  "thrown_1": {
+    "code": 19232,
+    "large": false,
+    "rows": 3,
+    "cols": 5,
+    "anchor": [
+      -48,
+      -96
+    ]
+  },
+  "thrown_2": {
+    "code": 19296,
+    "large": false,
+    "rows": 5,
+    "cols": 3,
+    "anchor": [
+      -32,
+      -144
+    ]
+  }
+}

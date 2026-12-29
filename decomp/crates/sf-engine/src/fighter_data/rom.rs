@@ -390,6 +390,15 @@ fn fighter_of_table(rom: Rom<'_>, fighter: TournamentFighter, entries: &[u32], s
     let names = loader.templates.iter().filter_map(|&at| EffectName::of_address(at));
     let mut loaded_effects = super::rom_effects::of_names(rom, names.collect::<Vec<_>>(), &mut loader.own_templates)?;
     loader.damage_entries.extend(loaded_effects.lands.iter().flat_map(|&(_, hit, chip)| [hit, chip]));
+    for &(_, routine, score) in &loaded_effects.scores {
+        let reach = crate::hits::effect_reach(rom, routine);
+        // Its routine's streams would have to load with his own.
+        if !reach.streams.is_empty() {
+            return None;
+        }
+        loader.effect_routines.insert(routine);
+        loader.damage_entries.extend(reach.entries.iter().copied().chain([score]));
+    }
 
     let mut damage = Vec::new();
     for &entry in &loader.damage_entries {
@@ -431,6 +440,12 @@ fn fighter_of_table(rom: Rom<'_>, fighter: TournamentFighter, entries: &[u32], s
         let template = loaded_effects.templates.get_mut(&name)?;
         if let Some(OnTarget::Lands { hit: h, chip: c, .. }) = &mut template.on_target {
             (*h, *c) = (first(&hit)?, first(&chip)?);
+        }
+    }
+    for &(name, _, score) in &loaded_effects.scores {
+        let template = loaded_effects.templates.get_mut(&name)?;
+        if let Some(OnTarget::Scores { score: s, .. }) = &mut template.on_target {
+            *s = first(&score)?;
         }
     }
     loader.layout.sources.extend(loaded_effects.layout.sources.iter().cloned());

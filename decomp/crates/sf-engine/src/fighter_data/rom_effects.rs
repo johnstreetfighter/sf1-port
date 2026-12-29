@@ -9,7 +9,7 @@ use super::effects::{Animation, EffectEntry, EffectFrame, EffectName, EffectPlac
 use crate::display::effects::{CALL, CALL_BYTES, END, ENTRY_ADDRESS, FRAME_BYTES, HITS_TARGET, JUMP, MEETS_ATTACKS, MEETS_PROJECTILES};
 use crate::display::state::{template, TEMPLATE_SIZE};
 use crate::rom::Rom;
-use crate::routines::{AnimationRoutine, EffectRoutine, MeetingRoutine, Routine};
+use crate::routines::{AnimationRoutine, EffectRoutine, Routine};
 use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::ops::Range;
 
@@ -49,6 +49,9 @@ pub(crate) struct LoadedEffects {
     /// chip damage entries' addresses, which the loader puts in his
     /// damage and the template then names by place.
     pub(crate) lands: Vec<(EffectName, u32, u32)>,
+    /// Each of his own effects whose hit is the game's routine scoring as
+    /// another entry: the routine, and that entry.
+    pub(crate) scores: Vec<(EffectName, EffectRoutine, u32)>,
 }
 
 /// A template's routine for what it collides with: none for what it does
@@ -87,29 +90,34 @@ pub(crate) fn of_names(rom: Rom<'_>, names: impl IntoIterator<Item = EffectName>
         // A handler the bank wrote is a record of his own rule (ADR-0049).
         let in_bank = [(HITS_TARGET, bytes[0]), (MEETS_ATTACKS, bytes[1]), (MEETS_PROJECTILES, bytes[2])]
             .map(|(bit, at)| (collides & bit != 0 && crate::fighter_data::bank::holds(at)).then_some(at));
-        // A template has its own handlers or the game's, never both.
-        let of_rom = [(HITS_TARGET, bytes[0]), (MEETS_ATTACKS, bytes[1]), (MEETS_PROJECTILES, bytes[2])]
-            .iter()
-            .zip(&in_bank)
-            .any(|(&(bit, at), own)| own.is_none() && collides & bit != 0 && at != 0);
-        let (on_target, on_attack, on_projectile) = if in_bank.iter().any(Option::is_some) {
-            if of_rom {
-                return None;
-            }
-            let handlers = own_handlers(rom, own, in_bank)?;
-            if let (Some(OnTarget::Lands { .. }), Some(record)) = (&handlers.0, in_bank[0]) {
+        // Each handler is the game's routine, or one the bank's builder
+        // wrote; a template may have some of each.
+        let (own_target, own_attack, own_projectile) = own_handlers(rom, own, in_bank)?;
+        let on_target = match (own_target, in_bank[0]) {
+            (Some(OnTarget::Lands { .. }), Some(record)) => {
                 loaded.lands.push((name, rom.long(record + 4), rom.long(record + 8)));
+                own_target
             }
-            handlers
-        } else {
-            let on_target: Option<EffectRoutine> = routine(collides, HITS_TARGET, bytes[0]);
-            let on_attack: Option<EffectRoutine> = routine(collides, MEETS_ATTACKS, bytes[1]);
-            let on_projectile: Option<MeetingRoutine> = routine(collides, MEETS_PROJECTILES, bytes[2]);
-            // What it becomes when it lands.
-            names.extend(on_target.into_iter().chain(on_attack).filter_map(crate::hits::effect_becomes));
-            names.extend(on_projectile.map(|_| crate::hits::MEETING_BECOMES));
-            (on_target.map(OnTarget::Rom), on_attack.map(OnAttack::Rom), on_projectile.map(OnProjectile::Rom))
+            (Some(OnTarget::Scores { routine, .. }), Some(record)) => {
+                loaded.scores.push((name, routine, rom.long(record + 8)));
+                own_target
+            }
+            (Some(_), _) => own_target,
+            (None, _) => routine(collides, HITS_TARGET, bytes[0]).map(OnTarget::Rom),
         };
+        let on_attack = own_attack.or_else(|| routine(collides, MEETS_ATTACKS, bytes[1]).map(OnAttack::Rom));
+        let on_projectile = own_projectile.or_else(|| routine(collides, MEETS_PROJECTILES, bytes[2]).map(OnProjectile::Rom));
+        // What the game's routines become.
+        let rom_target = match on_target {
+            Some(OnTarget::Rom(r) | OnTarget::Scores { routine: r, .. }) => Some(r),
+            _ => None,
+        };
+        let rom_attack = match on_attack {
+            Some(OnAttack::Rom(r)) => Some(r),
+            _ => None,
+        };
+        names.extend(rom_target.into_iter().chain(rom_attack).filter_map(crate::hits::effect_becomes));
+        names.extend(matches!(on_projectile, Some(OnProjectile::Rom(_))).then_some(crate::hits::MEETING_BECOMES));
         let animation = loaded.animation(rom, long(template::STREAM))?;
         let digit = |offset: usize| rom.byte(at + offset as u32);
         let mut sprite_bytes = [0; 8];
@@ -147,7 +155,7 @@ pub(crate) fn of_names(rom: Rom<'_>, names: impl IntoIterator<Item = EffectName>
 /// the template the record names, one of his own. None for a record the
 /// loader does not know.
 fn own_handlers(rom: Rom<'_>, own: &mut Vec<u32>, [target, attack, projectile]: [Option<u32>; 3]) -> Option<(Option<OnTarget>, Option<OnAttack>, Option<OnProjectile>)> {
-    use crate::fighter_data::bank::{own_effect, ROUTINE_EFFECT_HIT, ROUTINE_EFFECT_VS_ATTACK, ROUTINE_EFFECT_VS_PROJECTILE};
+    use crate::fighter_data::bank::{own_effect, ROUTINE_EFFECT_HIT, ROUTINE_EFFECT_ROM_HIT, ROUTINE_EFFECT_VS_ATTACK, ROUTINE_EFFECT_VS_PROJECTILE};
     let on_target = match target {
         Some(at) if rom.byte(at) == ROUTINE_EFFECT_HIT => Some(OnTarget::Lands {
             hit: 0,
@@ -155,6 +163,10 @@ fn own_handlers(rom: Rom<'_>, own: &mut Vec<u32>, [target, attack, projectile]: 
             becomes: own_effect(own, rom.long(at + 12)),
             ends_hold: rom.byte(at + 1) & 1 != 0,
         }),
+        // The game's hit, scoring as the entry the record names.
+        Some(at) if rom.byte(at) == ROUTINE_EFFECT_ROM_HIT => {
+            Some(OnTarget::Scores { routine: EffectRoutine::of_address(rom.long(at + 4))?, score: 0 })
+        }
         Some(_) => return None,
         None => None,
     };

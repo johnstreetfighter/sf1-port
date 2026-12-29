@@ -7,6 +7,9 @@
 //! others use are kept for them.
 #![allow(dead_code)]
 
+mod geki;
+mod joe;
+mod mike;
 mod retsu;
 
 use super::controls::{Command, Fires};
@@ -20,6 +23,9 @@ use crate::rom::Rom;
 pub fn build_player(rom: &[u8], fighter: TournamentFighter, poses: &Poses) -> Result<FighterData, String> {
     let region = match fighter {
         TournamentFighter::Retsu => retsu::build(rom, poses)?,
+        TournamentFighter::Geki => geki::build(rom, poses)?,
+        TournamentFighter::Joe => joe::build(rom, poses)?,
+        TournamentFighter::Mike => mike::build(rom, poses)?,
         _ => return Err(format!("no builder for {fighter:?} yet")),
     };
     let (base, end) = (region.base as usize, region.here() as usize);

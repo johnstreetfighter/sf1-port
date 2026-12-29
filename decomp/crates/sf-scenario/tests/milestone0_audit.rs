@@ -91,6 +91,7 @@ const EXCEPTIONS: &[(&str, &str, &str)] = &[
     ("README.md", "announcer", "the 0.2.0 row says the copy left the announcer out"),
     ("crates/sf-engine/tests/damage_timer_and_ai_fixes.rs", "dramatic", "plain English: the slowdown's dramatic pause"),
     ("crates/sf-runner/src/window.rs", "shader", "wgpu's term for the program that draws the sharp picture; no looks"),
+    ("crates/sf-engine/src/fighter_data/bank/mike.rs", "bison", "Mike's own special, the Bison Rush, by its name in the export"),
 ];
 
 fn root() -> PathBuf {
