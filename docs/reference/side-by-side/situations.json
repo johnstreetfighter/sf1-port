@@ -3888,5 +3888,744 @@
         "event": "the round ends, won by P2"
       }
     ]
+  },
+  {
+    "name": "Ryu's jab, with attacks on the press",
+    "fighters": [
+      "Ryu",
+      "Ken"
+    ],
+    "style": "Arcade1987 / Standard",
+    "preset": "faithful_1987",
+    "fixes": {
+      "positive_edge_attacks": "on"
+    },
+    "frames": 160,
+    "presses": [
+      {
+        "side": "P1",
+        "from": 0,
+        "to": 90,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 100,
+        "to": 102,
+        "buttons": [
+          "LP"
+        ]
+      }
+    ],
+    "expect": [
+      {
+        "frame": 103,
+        "event": "P2 takes 2 damage"
+      },
+      {
+        "frame": 103,
+        "event": "P2 is hit (reaction 0x30)"
+      }
+    ]
+  },
+  {
+    "name": "Ryu's Hadoken on a held jab's release",
+    "fighters": [
+      "Ryu",
+      "Ken"
+    ],
+    "style": "Arcade1987 / Standard",
+    "preset": "faithful_1987",
+    "fixes": {},
+    "frames": 200,
+    "presses": [
+      {
+        "side": "P1",
+        "from": 5,
+        "to": 36,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 30,
+        "to": 34,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 32,
+        "to": 46,
+        "stick": [
+          "forward"
+        ]
+      }
+    ],
+    "expect": [
+      {
+        "frame": 59,
+        "event": "P2 takes 20 damage"
+      },
+      {
+        "frame": 59,
+        "event": "P2 is hit (reaction 0x35)"
+      }
+    ]
+  },
+  {
+    "name": "Ryu's Hadoken on a held jab's release, with attacks on the press, is not fired",
+    "fighters": [
+      "Ryu",
+      "Ken"
+    ],
+    "style": "Arcade1987 / Standard",
+    "preset": "faithful_1987",
+    "fixes": {
+      "positive_edge_attacks": "on"
+    },
+    "frames": 200,
+    "presses": [
+      {
+        "side": "P1",
+        "from": 5,
+        "to": 36,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 30,
+        "to": 34,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 32,
+        "to": 46,
+        "stick": [
+          "forward"
+        ]
+      }
+    ],
+    "expect": []
+  },
+  {
+    "name": "Ryu's Hadoken on a held jab's release, with specials on the release",
+    "fighters": [
+      "Ryu",
+      "Ken"
+    ],
+    "style": "Arcade1987 / Standard",
+    "preset": "faithful_1987",
+    "fixes": {
+      "positive_edge_attacks": "on",
+      "negative_edge_specials": "on"
+    },
+    "frames": 200,
+    "presses": [
+      {
+        "side": "P1",
+        "from": 5,
+        "to": 36,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 30,
+        "to": 34,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 32,
+        "to": 46,
+        "stick": [
+          "forward"
+        ]
+      }
+    ],
+    "expect": [
+      {
+        "frame": 59,
+        "event": "P2 takes 20 damage"
+      },
+      {
+        "frame": 59,
+        "event": "P2 is hit (reaction 0x35)"
+      }
+    ]
+  },
+  {
+    "name": "Ryu's slow Hadoken motion is not fired",
+    "fighters": [
+      "Ryu",
+      "Ken"
+    ],
+    "style": "Arcade1987 / Standard",
+    "preset": "faithful_1987",
+    "fixes": {},
+    "frames": 200,
+    "presses": [
+      {
+        "side": "P1",
+        "from": 10,
+        "to": 26,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 18,
+        "to": 38,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 28,
+        "to": 30,
+        "buttons": [
+          "LP"
+        ]
+      }
+    ],
+    "expect": []
+  },
+  {
+    "name": "Ryu's slow Hadoken motion, with lenient commands",
+    "fighters": [
+      "Ryu",
+      "Ken"
+    ],
+    "style": "Arcade1987 / Standard",
+    "preset": "faithful_1987",
+    "fixes": {
+      "lenient_command_trackers": "on"
+    },
+    "frames": 200,
+    "presses": [
+      {
+        "side": "P1",
+        "from": 10,
+        "to": 26,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 18,
+        "to": 38,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 28,
+        "to": 30,
+        "buttons": [
+          "LP"
+        ]
+      }
+    ],
+    "expect": [
+      {
+        "frame": 56,
+        "event": "P2 takes 20 damage"
+      },
+      {
+        "frame": 56,
+        "event": "P2 is hit (reaction 0x35)"
+      }
+    ]
+  },
+  {
+    "name": "Ryu's slow Hadoken motion, with lenient commands and a window of 18, is not fired",
+    "fighters": [
+      "Ryu",
+      "Ken"
+    ],
+    "style": "Arcade1987 / Standard",
+    "preset": "faithful_1987",
+    "fixes": {
+      "lenient_command_trackers": "on",
+      "command_tracker_window": "18"
+    },
+    "frames": 200,
+    "presses": [
+      {
+        "side": "P1",
+        "from": 10,
+        "to": 26,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 18,
+        "to": 38,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 28,
+        "to": 30,
+        "buttons": [
+          "LP"
+        ]
+      }
+    ],
+    "expect": []
+  },
+  {
+    "name": "Ryu's Hadoken let go as the stick leaves forward is not fired",
+    "fighters": [
+      "Ryu",
+      "Ken"
+    ],
+    "style": "Arcade1987 / Standard",
+    "preset": "faithful_1987",
+    "fixes": {},
+    "frames": 200,
+    "presses": [
+      {
+        "side": "P1",
+        "from": 10,
+        "to": 14,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 12,
+        "to": 16,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 14,
+        "to": 16,
+        "buttons": [
+          "LP"
+        ]
+      }
+    ],
+    "expect": []
+  },
+  {
+    "name": "Ryu's Hadoken let go as the stick leaves forward, with lenient commands",
+    "fighters": [
+      "Ryu",
+      "Ken"
+    ],
+    "style": "Arcade1987 / Standard",
+    "preset": "faithful_1987",
+    "fixes": {
+      "lenient_command_trackers": "on"
+    },
+    "frames": 200,
+    "presses": [
+      {
+        "side": "P1",
+        "from": 10,
+        "to": 14,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 12,
+        "to": 16,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 14,
+        "to": 16,
+        "buttons": [
+          "LP"
+        ]
+      }
+    ],
+    "expect": [
+      {
+        "frame": 39,
+        "event": "P2 takes 20 damage"
+      },
+      {
+        "frame": 39,
+        "event": "P2 is hit (reaction 0x35)"
+      }
+    ]
+  },
+  {
+    "name": "Ryu's Hadoken let go as the stick leaves forward, with lenient commands and no grace, is not fired",
+    "fighters": [
+      "Ryu",
+      "Ken"
+    ],
+    "style": "Arcade1987 / Standard",
+    "preset": "faithful_1987",
+    "fixes": {
+      "lenient_command_trackers": "on",
+      "command_release_grace": "0"
+    },
+    "frames": 200,
+    "presses": [
+      {
+        "side": "P1",
+        "from": 10,
+        "to": 14,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 12,
+        "to": 16,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 14,
+        "to": 16,
+        "buttons": [
+          "LP"
+        ]
+      }
+    ],
+    "expect": []
+  },
+  {
+    "name": "Ken's Shoryuken motion through down-back gives his jab",
+    "fighters": [
+      "Ryu",
+      "Ken"
+    ],
+    "style": "Arcade1987 / Standard",
+    "preset": "faithful_1987",
+    "frames": 220,
+    "presses": [
+      {
+        "side": "P1",
+        "from": 0,
+        "to": 90,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 110,
+        "to": 112,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 112,
+        "to": 118,
+        "stick": [
+          "down",
+          "back"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 115,
+        "to": 130,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 116,
+        "to": 118,
+        "buttons": [
+          "LP"
+        ]
+      }
+    ],
+    "expect": [
+      {
+        "frame": 121,
+        "event": "P1 takes 2 damage"
+      },
+      {
+        "frame": 121,
+        "event": "P1 is hit (reaction 0x30)"
+      }
+    ],
+    "fixes": {}
+  },
+  {
+    "name": "Ken's Shoryuken motion through down-back, with lenient commands",
+    "fighters": [
+      "Ryu",
+      "Ken"
+    ],
+    "style": "Arcade1987 / Standard",
+    "preset": "faithful_1987",
+    "frames": 220,
+    "presses": [
+      {
+        "side": "P1",
+        "from": 0,
+        "to": 90,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 110,
+        "to": 112,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 112,
+        "to": 118,
+        "stick": [
+          "down",
+          "back"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 115,
+        "to": 130,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 116,
+        "to": 118,
+        "buttons": [
+          "LP"
+        ]
+      }
+    ],
+    "expect": [
+      {
+        "frame": 122,
+        "event": "P1 takes 20 damage"
+      },
+      {
+        "frame": 122,
+        "event": "P1 is hit (reaction 0x35)"
+      }
+    ],
+    "fixes": {
+      "lenient_command_trackers": "on"
+    }
+  },
+  {
+    "name": "Ryu's Hadoken on a held jab's release, under Classic Competitive",
+    "fighters": [
+      "Ryu",
+      "Ken"
+    ],
+    "style": "Arcade1987 / Standard",
+    "preset": "classic_competitive",
+    "fixes": {},
+    "frames": 200,
+    "presses": [
+      {
+        "side": "P1",
+        "from": 5,
+        "to": 36,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 30,
+        "to": 34,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 32,
+        "to": 46,
+        "stick": [
+          "forward"
+        ]
+      }
+    ],
+    "expect": [
+      {
+        "frame": 59,
+        "event": "P2 takes 20 damage"
+      },
+      {
+        "frame": 59,
+        "event": "P2 is hit (reaction 0x35)"
+      }
+    ]
+  },
+  {
+    "name": "Ken's Shoryuken motion through down-back, under Classic Competitive",
+    "fighters": [
+      "Ryu",
+      "Ken"
+    ],
+    "style": "Arcade1987 / Standard",
+    "preset": "classic_competitive",
+    "frames": 220,
+    "presses": [
+      {
+        "side": "P1",
+        "from": 0,
+        "to": 90,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 110,
+        "to": 112,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 112,
+        "to": 118,
+        "stick": [
+          "down",
+          "back"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 115,
+        "to": 130,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 116,
+        "to": 118,
+        "buttons": [
+          "LP"
+        ]
+      }
+    ],
+    "expect": [
+      {
+        "frame": 122,
+        "event": "P1 takes 20 damage"
+      },
+      {
+        "frame": 122,
+        "event": "P1 is hit (reaction 0x35)"
+      }
+    ],
+    "fixes": {}
+  },
+  {
+    "name": "Ken's Shoryuken motion through down-back gives his jab under Pure Footsies",
+    "fighters": [
+      "Ryu",
+      "Ken"
+    ],
+    "style": "Arcade1987 / Standard",
+    "preset": "pure_footsies_1987_plus",
+    "frames": 220,
+    "presses": [
+      {
+        "side": "P1",
+        "from": 0,
+        "to": 90,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 110,
+        "to": 112,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 112,
+        "to": 118,
+        "stick": [
+          "down",
+          "back"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 115,
+        "to": 130,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 116,
+        "to": 118,
+        "buttons": [
+          "LP"
+        ]
+      }
+    ],
+    "expect": [
+      {
+        "frame": 121,
+        "event": "P1 takes 2 damage"
+      },
+      {
+        "frame": 121,
+        "event": "P1 is hit (reaction 0x30)"
+      }
+    ],
+    "fixes": {}
   }
 ]

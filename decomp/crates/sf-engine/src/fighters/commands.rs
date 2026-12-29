@@ -11,11 +11,20 @@ use crate::fighter_data::{Command, Controls, Fires, StrengthTable};
 use crate::fighters::player::{Button, PlayerId, Tracker};
 use crate::fighters::state::FighterSlot;
 use crate::fighters::values::Move;
+use super::input::pad;
 
 /// The stage of a command whose last direction is held.
-pub(super) const HELD: u8 = 3;
-/// The count a tracker is given up at. Kept deliberately (the fix is
-/// `lenient_command_trackers`): a slower motion is no command.
+pub(crate) const HELD: u8 = 3;
+
+/// The stick's directions: forward, back, down-forward and down-back,
+/// facing right and facing left.
+pub(crate) const STICK: [[u8; 4]; 2] = [
+    [pad::RIGHT, pad::LEFT, pad::DOWN_RIGHT, pad::DOWN_LEFT],
+    [pad::LEFT, pad::RIGHT, pad::DOWN_LEFT, pad::DOWN_RIGHT],
+];
+
+/// The count a tracker is given up at. Kept deliberately (the rule
+/// `lenient_command_trackers` gives its own window): a slower motion is no command.
 const TIME_LIMIT: u8 = 18;
 
 /// The stick's directions as the commands have them, forward and back in
@@ -53,7 +62,7 @@ impl<'a> Bus<'a> {
         commands.filter(|&(k, c)| c.fires == fires && self.command_done(id, k)).collect()
     }
 
-    pub(super) fn tracker(&self, id: PlayerId, k: usize) -> &Tracker {
+    pub(crate) fn tracker(&self, id: PlayerId, k: usize) -> &Tracker {
         &self.player(id).commands[k]
     }
 
@@ -75,9 +84,7 @@ impl<'a> Bus<'a> {
         };
         let direction = self.rb(directions + u32::from(held));
         for (k, command) in self.commands(id) {
-            if self.fixes.lenient_command_trackers {
-                self.track_leniently(id, k, &command, direction);
-            } else {
+            if !self.rules_tracks_command(id, k, &command, direction) {
                 self.track(id, k, &command, direction);
             }
         }
@@ -122,14 +129,13 @@ impl<'a> Bus<'a> {
         }
     }
 
-    pub(super) fn clear_command(&mut self, id: PlayerId, k: usize) {
+    pub(crate) fn clear_command(&mut self, id: PlayerId, k: usize) {
         *self.tracker_mut(id, k) = Tracker::default();
-        let slot = self.place_of(id);
-        self.fix_state.tracker_release_age[slot][k] = 0;
+        self.rules_command_ends(id, k);
     }
 
     /// End his commands that fire with the stick where one of `fires` says.
-    pub(super) fn clear_firing(&mut self, id: PlayerId, fires: &[Fires]) {
+    pub(crate) fn clear_firing(&mut self, id: PlayerId, fires: &[Fires]) {
         for (k, command) in self.commands(id) {
             if fires.contains(&command.fires) {
                 self.clear_command(id, k);

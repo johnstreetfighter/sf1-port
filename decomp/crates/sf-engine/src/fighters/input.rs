@@ -83,16 +83,16 @@ impl Bus<'_> {
             self.act_on_input(id, me, other, held);
         }
         // A turn is pending for one frame only. A button pressed in an attack
-        // is lost, kept deliberately (the fix is `recovery_input_buffer`); one
-        // pressed while the fighter is hit is not, and comes out after, but
-        // for the fix `positive_edge_attacks`.
+        // is lost, kept deliberately (the rule `recovery_input_buffer` keeps
+        // it); one pressed while the fighter is hit is not, and comes out
+        // after, but for the rule `positive_edge_attacks`.
         let facing = &mut self.fighter_mut(me).facing;
         *facing = facing.without(Facing::TURN);
         let action = self.fighter(me).action;
-        if (action.has(Action::BUSY) && action.has(Action::ATTACKING))
-            || (self.fixes.positive_edge_attacks && self.is_in_recovery_or_stun(me))
-        {
+        if action.has(Action::BUSY) && action.has(Action::ATTACKING) {
             self.clear_latches(id);
+        } else {
+            self.rules_input_done(id, me);
         }
     }
 
@@ -119,7 +119,7 @@ impl Bus<'_> {
         if !turns_by_stick {
             self.track_commands(id, me, held);
         }
-        self.filter_neg_edge_latches(id, me, held);
+        self.rules_commands_followed(id, me, held);
         let action = self.fighter(me).action;
         let free = !action.has(Action::BUSY.with(Action::ATTACKING))
             || matches!(self.fighter(me).mv, Move::ENTER | Move::VICTORY);
@@ -135,7 +135,6 @@ impl Bus<'_> {
             self.rules_cannot_act(id, me, held);
             return;
         }
-        self.filter_neg_edge_latches(id, me, held);
         match self.rules_can_act(id, me, held) {
             0 => self.stand(id, me),
             toward @ (pad::RIGHT | pad::LEFT) => self.walk(id, me, other, toward),
@@ -146,7 +145,7 @@ impl Bus<'_> {
             toward @ (pad::UP | pad::UP_RIGHT | pad::UP_LEFT) => self.jump(id, me, toward),
             _ => {} // No stick holds these.
         }
-        self.clear_neg_edge_latches_for_player(id);
+        self.rules_has_acted(id);
     }
 
     /// Whether this direction, right or left, is forward for the fighter.
@@ -249,7 +248,7 @@ impl Bus<'_> {
             let Some(mv) = self.pick_attack(id, button, tables.of(button), me) else {
                 continue;
             };
-            let special = self.lenient_special(id, me, button);
+            let special = self.rules_attack_picked(id, me, button);
             if special.is_some() {
                 self.clear_commands(id);
                 *self.player_mut(id).strength_mut(button.other()) = 0;
@@ -275,7 +274,7 @@ impl Bus<'_> {
         for button in Button::BOTH {
             if let Some(mv) = self.pick_attack(id, button, tables.of(button), me) {
                 let special = self
-                    .lenient_special(id, me, button)
+                    .rules_attack_picked(id, me, button)
                     .or_else(|| self.walking_special(id, me, button, toward));
                 self.start_from_walk(id, me, special.unwrap_or(mv));
                 return;
@@ -362,12 +361,10 @@ impl Bus<'_> {
 
     /// Kept deliberately: the tracker's stage stays, so the command is only
     /// begun again once the stick has left down-forward. That is a frame
-    /// later than it could be, as it begins with forward. (The fix
-    /// `lenient_command_trackers` clears it.)
+    /// later than it could be, as it begins with forward. (The rule
+    /// `lenient_command_trackers` ends it.)
     fn end_crouched_command(&mut self, id: PlayerId, k: usize) {
-        if self.fixes.lenient_command_trackers {
-            self.clear_command(id, k);
-        } else {
+        if !self.rules_crouched_command_ends(id, k) {
             let tracker = self.tracker_mut(id, k);
             tracker.frames = 0;
             tracker.done = false;
@@ -400,9 +397,7 @@ impl Bus<'_> {
     /// ROM: maincpu 0x406ac..0x406de (pass 2); maincpu 0x407d0..0x40802 (pass 2)
     fn start_from_walk(&mut self, id: PlayerId, me: FighterSlot, mv: Move) {
         self.clear_firing(id, &[Fires::Forward, Fires::Back]);
-        if self.fixes.lenient_command_trackers {
-            self.clear_firing(id, &[Fires::DownForward]);
-        }
+        self.rules_move_from_walk(id);
         for button in Button::BOTH {
             *self.player_mut(id).strength_mut(button) = 0;
         }
@@ -411,7 +406,7 @@ impl Bus<'_> {
 
     /// ROM: maincpu 0x40940..0x40976 (pass 2); maincpu 0x40a38..0x40a6e (pass 2)
     fn start_low_attack(&mut self, id: PlayerId, me: FighterSlot, button: Button, mv: Move) {
-        let special = self.lenient_special(id, me, button);
+        let special = self.rules_attack_picked(id, me, button);
         if special.is_some() {
             self.clear_commands(id);
         } else {

@@ -12,7 +12,7 @@ use crate::fighters::player::{Button, PlayerId};
 use crate::flow::state::{GameMode, Scene};
 
 /// The frame count at which a held latch stops: its release gives nothing.
-const HELD_TOO_LONG: u8 = 0xff;
+pub(crate) const HELD_TOO_LONG: u8 = 0xff;
 /// What the heavy button counts as.
 const HEAVY: u8 = 3;
 
@@ -22,8 +22,8 @@ const HEAVY: u8 = 3;
 pub(crate) struct ButtonLatch {
     latch: fn(&mut Latches) -> &mut Latch,
     /// Whose strength, and which.
-    player: PlayerId,
-    button: Button,
+    pub(crate) player: PlayerId,
+    pub(crate) button: Button,
     /// The strength table's address.
     table: u32,
     /// IN1's bit of the light button; the medium one's is next.
@@ -144,21 +144,21 @@ impl ButtonLatch {
     }
 
     /// Give the player the strength `button` stands for.
-    fn give(self, bus: &mut Bus, button: u8) {
+    pub(crate) fn give(self, bus: &mut Bus, button: u8) {
         let strength = bus.rom.byte(self.table + button.wrapping_sub(1) as u32);
         *bus.player_mut(self.player).strength_mut(self.button) = strength;
     }
 
     /// One frame of the latch with `button` held (0 for none).
     ///
-    /// Kept deliberately (the fix is `positive_edge_attacks`): the strength
-    /// is given when the button is let go, not when it is pressed, and a
-    /// button held for 255 frames gives none.
+    /// Kept deliberately (the rule `positive_edge_attacks` changes it): the
+    /// strength is given when the button is let go, not when it is
+    /// pressed, and a button held for 255 frames gives none.
     ///
     /// ROM: maincpu 0x3b3ee..0x3b464 (pass 2); maincpu 0x3b4a4..0x3b51a (pass 2)
     pub(crate) fn step(self, bus: &mut Bus, button: u8) -> LatchStep {
-        if bus.fixes.positive_edge_attacks {
-            return self.step_on_press(bus, button);
+        if let Some(step) = bus.rules_button_read(self, button) {
+            return step;
         }
         let latch = self.state(bus);
         if !latch.held {
@@ -186,52 +186,6 @@ impl ButtonLatch {
             self.give(bus, strongest);
         }
         LatchStep::Released { given }
-    }
-
-    /// The optional fix `positive_edge_attacks`: the strength is given on
-    /// the press, and again when a stronger button joins it. With
-    /// `negative_edge_specials` the release gives it too, marked so that
-    /// only a special move takes it.
-    fn step_on_press(self, bus: &mut Bus, button: u8) -> LatchStep {
-        let give_press = |bus: &mut Bus| {
-            self.state(bus).strongest = button;
-            self.give(bus, button);
-            bus.set_neg_edge_latch(self.player, self.button, false);
-        };
-        let latch = self.state(bus);
-        if !latch.held {
-            if button == 0 {
-                return LatchStep::Idle;
-            }
-            latch.held = true;
-            latch.frames = 0;
-            give_press(bus);
-            return LatchStep::Pressed;
-        }
-        let strongest = latch.strongest;
-        if button != 0 {
-            if latch.frames < HELD_TOO_LONG - 1 {
-                latch.frames += 1;
-            }
-            let stronger = button > strongest;
-            if stronger {
-                give_press(bus);
-            }
-            return LatchStep::Held {
-                counted: true,
-                stronger,
-            };
-        }
-        if bus.fixes.negative_edge_specials
-            && matches!(bus.game.play.scene, Scene::FIGHT | Scene::BONUS_FIGHT)
-            && bus.player(self.player).strength(self.button) == 0
-            && strongest != 0
-        {
-            self.give(bus, strongest);
-            bus.set_neg_edge_latch(self.player, self.button, true);
-        }
-        *self.state(bus) = Latch::default();
-        LatchStep::Released { given: true }
     }
 
     /// Read the latch's buttons and step it. Returns its cycles.

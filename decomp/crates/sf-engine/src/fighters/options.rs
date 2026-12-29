@@ -1,13 +1,14 @@
-//! What the engine's options change of the fighters' input: buttons on
-//! their press, specials on their release, a button kept through a move,
-//! easier commands, a walk left at once, and an attack at any point of a
-//! jump. None of it is the original's.
+//! What the engine's options change of the fighters' input: a walk left at
+//! once or for a guard, and an attack at any point of a jump. None of it is
+//! the original's. Attacks on the press, specials on the release, the
+//! recovery buffer and lenient commands are rules (`crate::rules`). Here
+//! too are the helpers they and the input handler share: forgetting a
+//! player's strengths and commands, and whether his fighter cannot act.
 
 use crate::fighter_data::TournamentFighter;
 use super::data::Step;
 use super::commands::*;
-use crate::fighter_data::{Command, Fires, MOST_COMMANDS};
-use super::input::pad;
+use crate::fighter_data::MOST_COMMANDS;
 use super::layout::*;
 use super::Resume;
 use crate::config::AirCorrection;
@@ -29,27 +30,12 @@ const LANDING_Y: i16 = 0xb0;
 const STILL_LOW: i16 = 0x90;
 const REST_OF_RISE: i16 = 24;
 
-/// The directions as the commands have them.
-mod toward {
-    pub(super) const FORWARD: u8 = 2;
-    pub(super) const DOWN: u8 = 5;
-    pub(super) const DOWN_FORWARD: u8 = 6;
-    pub(super) const DOWN_BACK: u8 = 7;
-}
-
-/// The stick's directions: forward, back, down-forward and down-back,
-/// facing right and facing left.
-const STICK: [[u8; 4]; 2] = [
-    [pad::RIGHT, pad::LEFT, pad::DOWN_RIGHT, pad::DOWN_LEFT],
-    [pad::LEFT, pad::RIGHT, pad::DOWN_LEFT, pad::DOWN_RIGHT],
-];
-
 impl Bus<'_> {
     pub(crate) fn clear_latches(&mut self, id: PlayerId) {
         for button in Button::BOTH {
             *self.player_mut(id).strength_mut(button) = 0;
         }
-        self.clear_neg_edge_latches_for_player(id);
+        self.rules_strengths_forgotten(id);
     }
 
     /// End every tracker of the player's: past his fighter's commands too,
@@ -57,126 +43,6 @@ impl Bus<'_> {
     pub(super) fn clear_commands(&mut self, id: PlayerId) {
         for k in 0..MOST_COMMANDS {
             self.clear_command(id, k);
-        }
-    }
-
-    /// Whether the button fires a special with the stick held `toward`: with
-    /// easier commands any it has done, with the stick anywhere but up;
-    /// otherwise one whose last direction is held.
-    pub(crate) fn special_ready_toward(
-        &self,
-        id: PlayerId,
-        me: FighterSlot,
-        toward: u8,
-        button: Button,
-    ) -> bool {
-        let [forward, back, down_forward, _] = STICK[usize::from(self.fighter(me).faces_left())];
-        self.commands(id).into_iter().any(|(k, command)| {
-            let last = match command.fires {
-                Fires::Back => back,
-                Fires::DownForward => down_forward,
-                Fires::Forward => forward,
-            };
-            command.button == button
-                && self.command_done(id, k)
-                && if self.fixes.lenient_command_trackers {
-                    toward <= pad::DOWN_LEFT
-                } else {
-                    toward == last
-                }
-        })
-    }
-
-    /// With easier commands, the special a button fires from any
-    /// direction: of two done, the one let go of last; if neither is, one
-    /// fired crouched forward (the Shoryuken) with the stick held
-    /// down-forward, else one fired walking forward (the Hadoken).
-    pub(super) fn lenient_special(
-        &self,
-        id: PlayerId,
-        me: FighterSlot,
-        button: Button,
-    ) -> Option<Move> {
-        if !self.fixes.lenient_command_trackers {
-            return None;
-        }
-        let slot = self.place_of(id);
-        let ages = self.fix_state.tracker_release_age[slot];
-        let [_, _, down_forward, _] = STICK[usize::from(self.fighter(me).faces_left())];
-        let held = self.pad_directions(id);
-        let first = if held == down_forward {
-            Fires::DownForward
-        } else {
-            Fires::Forward
-        };
-        self.commands(id)
-            .into_iter()
-            .filter(|&(k, c)| c.button == button && self.command_done(id, k))
-            .min_by_key(|&(k, c)| (ages[k], c.fires != first))
-            .map(|(_, c)| c.special)
-    }
-
-    /// Whether `direction` is the command's one for `stage`. The
-    /// Shoryuken's motion has more than one for each: down-forward for
-    /// forward, down-back for down, and forward for down-forward, unless
-    /// that ends a Hadoken's.
-    fn makes_leniently(&self, id: PlayerId, command: &Command, stage: u8, direction: u8) -> bool {
-        if command.directions != Command::SHORYUKEN_MOTION {
-            return direction == command.directions[usize::from(stage)].code();
-        }
-        match (stage, direction) {
-            (0, toward::FORWARD | toward::DOWN_FORWARD) => true,
-            (1, toward::DOWN | toward::DOWN_BACK) => true,
-            (2, toward::DOWN_FORWARD) => true,
-            (2, toward::FORWARD) => (self.commands(id).into_iter())
-                .filter(|(_, c)| c.directions == Command::HADOKEN_MOTION)
-                .all(|(k, _)| self.tracker(id, k).stage < 2),
-            _ => false,
-        }
-    }
-
-    pub(super) fn track_leniently(&mut self, id: PlayerId, k: usize, command: &Command, direction: u8) {
-        let tracker = *self.tracker(id, k);
-        let stage = tracker.stage;
-        let slot = self.place_of(id);
-        let window = self.fixes.command_tracker_window;
-        let count = tracker.frames;
-        match stage {
-            1 | 2 => {
-                if self.makes_leniently(id, command, stage, direction) {
-                    self.tracker_mut(id, k).stage = stage + 1;
-                    if stage + 1 == HELD {
-                        self.tracker_mut(id, k).done = true;
-                        self.fix_state.tracker_release_age[slot][k] = 0;
-                    }
-                }
-            }
-            HELD if count >= window => {}
-            HELD => {
-                let age = self.fix_state.tracker_release_age[slot][k];
-                let next = age.saturating_add(1);
-                if self.makes_leniently(id, command, HELD - 1, direction) {
-                    self.fix_state.tracker_release_age[slot][k] = 0;
-                } else if next > self.fixes.command_release_grace {
-                    self.clear_command(id, k);
-                    return;
-                } else {
-                    self.fix_state.tracker_release_age[slot][k] = next;
-                }
-            }
-            _ => {
-                if self.makes_leniently(id, command, 0, direction) {
-                    let tracker = self.tracker_mut(id, k);
-                    tracker.stage = stage.wrapping_add(1);
-                    tracker.frames = 0;
-                }
-                return;
-            }
-        }
-        if count >= window {
-            self.clear_command(id, k);
-        } else {
-            self.tracker_mut(id, k).frames = count.wrapping_add(1);
         }
     }
 
@@ -192,43 +58,6 @@ impl Bus<'_> {
             && self.fighter(me).mv.is_walk()
             && (self.fixes.interruptible_walk_cycle
                 || (self.fixes.standard_high_low_block && guards()))
-    }
-
-    /// The place of a button's mark among the four, or the six of a
-    /// line-up.
-    fn mark(&self, id: PlayerId, button: Button) -> usize {
-        2 * self.place_of(id) + button as usize
-    }
-
-    pub(crate) fn set_neg_edge_latch(&mut self, id: PlayerId, button: Button, neg_edge: bool) {
-        let mark = self.mark(id, button);
-        self.fix_state.neg_edge_latch[mark] = neg_edge;
-    }
-
-    fn is_neg_edge_latch(&self, id: PlayerId, button: Button) -> bool {
-        self.fix_state.neg_edge_latch[self.mark(id, button)]
-    }
-
-    pub(super) fn clear_neg_edge_latches_for_player(&mut self, id: PlayerId) {
-        for button in Button::BOTH {
-            self.set_neg_edge_latch(id, button, false);
-        }
-    }
-
-    /// Forget a strength that a release gave, unless it fires a special with
-    /// the stick as it is held.
-    pub(super) fn filter_neg_edge_latches(&mut self, id: PlayerId, me: FighterSlot, held: u8) {
-        if !self.fixes.positive_edge_attacks {
-            return;
-        }
-        for button in Button::BOTH {
-            if self.is_neg_edge_latch(id, button)
-                && !self.special_ready_toward(id, me, held, button)
-            {
-                *self.player_mut(id).strength_mut(button) = 0;
-                self.set_neg_edge_latch(id, button, false);
-            }
-        }
     }
 
     /// Whether the fighter is in an attack, hit, or held by what it guarded

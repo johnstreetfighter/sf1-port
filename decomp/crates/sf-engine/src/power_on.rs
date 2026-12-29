@@ -113,11 +113,13 @@ mod canonical_gameplay_tests {
         let mut machine = PowerOnMachine::new(Vec::new());
         let original = machine.save_snapshot();
         let expected = checksum(&machine);
-        let changes: [(&str, fn(&mut PowerOnSnapshot)); 9] = [
+        let changes: [(&str, fn(&mut PowerOnSnapshot)); 11] = [
             ("state in types", |s| s.game.inputs.credits.digits[3] ^= 1),
             ("numeric rules", |s| s.match_config.fixes.recovery_buffer_window += 1),
             ("fix state", |s| s.fix_state.dp_connected[0] = true),
             ("rules state", |s| s.rules.recovery_buffer[0] = Some(crate::rules::KeptButton { punch: 0x20, kick: 0, held: 0, commands_done: [false; crate::fighter_data::MOST_COMMANDS], age: 1 })),
+            ("a release mark", |s| s.rules.release_marks[0] = true),
+            ("a command's release age", |s| s.rules.tracker_release_age[0][2] = 1),
             ("typed fighters", |s| {
                 let mut book = crate::fighter_data::Book::default();
                 book.unloaded.push(0x1234);

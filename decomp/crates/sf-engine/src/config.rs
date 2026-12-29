@@ -195,12 +195,9 @@ impl crate::canonical::Canonical for MatchConfig {
 impl crate::canonical::Canonical for FixState {
     fn encode(&self, out: &mut crate::canonical::CanonicalHasher) {
         let Self {
-            neg_edge_latch, tracker_release_age, dp_connected,
-            human_attack_frames, air_corrections,
+            dp_connected, human_attack_frames, air_corrections,
         } = self;
-        out.tag("FixState.v3");
-        neg_edge_latch.encode(out);
-        tracker_release_age.encode(out);
+        out.tag("FixState.v4");
         dp_connected.encode(out);
         human_attack_frames.encode(out);
         air_corrections.encode(out);
@@ -796,13 +793,6 @@ impl AirCorrection {
 /// state. Each has a place for P1, P2 and the CPU's fighter.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct FixState {
-    /// Whether the strength pressed, a punch's and a kick's for each, came
-    /// from a button's release ([`OptionalFixes::negative_edge_specials`]).
-    pub neg_edge_latch: [bool; 6],
-    /// The frames since the last direction of a finished command was let
-    /// go, in the order of the trackers
-    /// ([`OptionalFixes::lenient_command_trackers`]).
-    pub tracker_release_age: [[u8; crate::fighter_data::MOST_COMMANDS]; 3],
     /// Whether the Shoryuken or the Tatsumaki the fighter is in has
     /// connected, guarded or not ([`OptionalFixes::balanced_roster`]).
     pub dp_connected: [bool; 3],
@@ -817,12 +807,6 @@ impl FixState {
     /// Forget what belongs to the fixes that are off.
     pub(crate) fn drop_unused(&mut self, fixes: &OptionalFixes) {
         let new = Self::default();
-        if !fixes.positive_edge_attacks {
-            self.neg_edge_latch = new.neg_edge_latch;
-        }
-        if !fixes.lenient_command_trackers {
-            self.tracker_release_age = new.tracker_release_age;
-        }
         if !fixes.anytime_jump_attacks {
             self.air_corrections = new.air_corrections;
         }

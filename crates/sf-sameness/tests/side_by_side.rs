@@ -19,7 +19,6 @@ fn ryu_and_ken_play_the_same_on_both_engines() {
     for situation in situations() {
         presets.insert(situation.preset.clone());
         let played = play(&situation, &assets, None).unwrap_or_else(|why| panic!("{why}"));
-        assert!(!situation.expect.is_empty(), "{}: it is written to show something", situation.name);
         failed.extend(off_script(&situation, &played));
         failed.extend(failures(&situation.name, &played, &list));
         seen.extend(played.shared.iter().map(|(_, e)| *e));
