@@ -210,11 +210,18 @@ impl Bus<'_> {
         }
         let mut entry = self.fighter(me).stream;
         let frame = loop {
-            let resume = match self.step(me, entry) {
+            let step = self.step(me, entry);
+            if self.rules_stream_holds(me, &step) {
+                return;
+            }
+            let resume = match step {
                 Step::Call { routine, parameter } => {
                     let Some(routine) = self.routine(routine) else {
                         return;
                     };
+                    if self.rules_throw_waits(me, other, routine) {
+                        return;
+                    }
                     self.stream_call(me, other, routine, parameter, entry)
                 }
                 Step::Own(call) => self.own_call(me, other, call),
@@ -274,7 +281,7 @@ impl Bus<'_> {
     /// state it asks for as well.
     ///
     /// ROM: maincpu 0x42c4a..0x42d22 (pass 2)
-    fn end_move(&mut self, me: FighterSlot) {
+    pub(crate) fn end_move(&mut self, me: FighterSlot) {
         const JUMP_BITS: u8 = 0x0b;
         let id = self.player_of(me);
         if self.fighter(me).mv.has_bits(JUMP_BITS) && self.fighter(me).action == Action::JUMP_ATTACK {

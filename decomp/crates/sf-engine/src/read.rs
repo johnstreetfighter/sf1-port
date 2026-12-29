@@ -23,6 +23,7 @@ use crate::fighters::calls::JumpAttacks;
 use crate::fighters::values::{FrameFlags, Move};
 use crate::flow::layout::{players as sides_of, FULL_CELLS, FULL_QUARTERS};
 use crate::flow::Flow;
+use crate::rules::RulesState;
 use crate::scheduler::state::Mode;
 use crate::state::GameState;
 use crate::tasks::Task;
@@ -101,6 +102,12 @@ pub struct PlayerReading {
     pub current_move: MoveReading,
     /// The boxes of the frame it shows.
     pub boxes: Boxes,
+    /// The frames left of the hitstun of a reaction that can be combo'd
+    /// (true combos; 0 without).
+    pub hitstun: u8,
+    /// The frames left of the blockstun his guard is held for (true combos;
+    /// 0 without).
+    pub blockstun: u8,
 }
 
 impl PlayerReading {
@@ -319,15 +326,15 @@ impl ReadModel {
         self.players.iter().flatten().find(|p| p.who == who)
     }
 
-    pub(crate) fn of(game: &GameState, flow_task: Option<Task>, rom: &[u8], book: &Book) -> Self {
+    pub(crate) fn of(game: &GameState, flow_task: Option<Task>, rom: &[u8], book: &Book, rules: &RulesState) -> Self {
         let play = &game.play;
         let digits = game.timers.time;
         ReadModel {
             place: place(game.system.mode, flow_task),
             players: match game.lineup {
-                Some(_) => PlayerId::ALL.map(|who| reading(game, rom, book, who)),
+                Some(_) => PlayerId::ALL.map(|who| reading(game, rom, book, rules, who)),
                 None => {
-                    let [one, other] = sides_of(play.mode).map(|who| reading(game, rom, book, who));
+                    let [one, other] = sides_of(play.mode).map(|who| reading(game, rom, book, rules, who));
                     [one, other, None]
                 }
             },
@@ -359,7 +366,7 @@ fn projectile(game: &GameState, s: usize) -> Option<ProjectileReading> {
     })
 }
 
-fn reading(game: &GameState, rom: &[u8], book: &Book, who: PlayerId) -> Option<PlayerReading> {
+fn reading(game: &GameState, rom: &[u8], book: &Book, rules: &RulesState, who: PlayerId) -> Option<PlayerReading> {
     let player = match who {
         PlayerId::P1 => &game.players.p1,
         PlayerId::P2 => &game.players.p2,
@@ -387,6 +394,7 @@ fn reading(game: &GameState, rom: &[u8], book: &Book, who: PlayerId) -> Option<P
     };
     let Reach { up, down, front, back } = fighter.reach;
     let slot = fighter.mv.0;
+    let place = crate::rules::true_combos::place(game, who);
     Some(PlayerReading {
         who,
         health: player.health.points(),
@@ -427,6 +435,8 @@ fn reading(game: &GameState, rom: &[u8], book: &Book, who: PlayerId) -> Option<P
             attack: fighter.flags.has(FrameFlags::CAN_HIT).then(|| body(fighter.attack)),
             invulnerable: fighter.flags.has(FrameFlags::SAFE),
         },
+        hitstun: rules.combo.hitstun[place],
+        blockstun: rules.combo.blockstun[place],
     })
 }
 

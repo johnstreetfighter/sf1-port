@@ -89,9 +89,9 @@ impl Bus<'_> {
     /// What the fixes change of a frame just loaded, before the fighter is
     /// turned to where it faces.
     pub(super) fn frame_loaded(&mut self, e: FighterSlot, frame: At) {
-        // The fixes key on the 1987 frames; a place is none of them.
-        let frame = frame.address();
         self.rules_frame_loads(e, frame);
+        // The fixes here key on the 1987 frames; a place is none of them.
+        let frame = frame.address();
         if self.fixes.balanced_roster {
             self.balance_frame(e, frame);
         }

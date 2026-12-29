@@ -113,7 +113,7 @@ mod canonical_gameplay_tests {
         let mut machine = PowerOnMachine::new(Vec::new());
         let original = machine.save_snapshot();
         let expected = checksum(&machine);
-        let changes: [(&str, fn(&mut PowerOnSnapshot)); 13] = [
+        let changes: [(&str, fn(&mut PowerOnSnapshot)); 15] = [
             ("state in types", |s| s.game.inputs.credits.digits[3] ^= 1),
             ("numeric rules", |s| s.match_config.fixes.recovery_buffer_window += 1),
             ("fix state", |s| s.fix_state.dp_connected[0] = true),
@@ -121,6 +121,8 @@ mod canonical_gameplay_tests {
             ("a release mark", |s| s.rules.release_marks[0] = true),
             ("a command's release age", |s| s.rules.tracker_release_age[0][2] = 1),
             ("an attack's frames", |s| s.rules.attack_frames[0] = 3),
+            ("a reaction's hitstun", |s| s.rules.combo.hitstun[1] = 9),
+            ("a guard's blockstun", |s| s.rules.combo.blockstun[0] = 3),
             ("a jump attack's way", |s| {
                 s.rules.air_corrections[0][0] = crate::config::AirCorrection { frames: 2, pixels: 8 };
             }),
@@ -438,6 +440,7 @@ impl PowerOnMachine {
             self.scheduler.tasks[1],
             &self.program.rom,
             &self.program.book,
+            &self.program.rules,
         )
     }
 

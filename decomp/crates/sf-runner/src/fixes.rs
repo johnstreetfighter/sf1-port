@@ -31,6 +31,7 @@ pub const SWITCHES: &[Switch] = &[
     Switch { name: "standard_high_low_block", needs: None, get: |t| t.standard_high_low_block },
     Switch { name: "balanced_roster", needs: None, get: |t| t.balanced_roster },
     Switch { name: "chip_death", needs: Some("balanced_roster"), get: |t| t.chip_death },
+    Switch { name: "true_combos", needs: None, get: |t| t.true_combos },
     Switch { name: "disable_fireball_slowdown", needs: None, get: |t| t.disable_fireball_slowdown },
     Switch { name: "real_second_timer_and_draws", needs: None, get: |t| t.real_second_timer_and_draws },
     Switch { name: "fair_cpu_and_sagat_scaling", needs: None, get: |t| t.fair_cpu_and_sagat_scaling },

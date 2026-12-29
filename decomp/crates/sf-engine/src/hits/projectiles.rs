@@ -11,6 +11,7 @@ use crate::fighter::Bus;
 use crate::fighters::player::PlayerId;
 use crate::fighters::state::FighterSlot;
 use crate::fighters::values::{Action, FrameFlags};
+use crate::rules::Struck;
 use crate::flow::numbers;
 use crate::flow::state::GameMode;
 use crate::rom::Rom;
@@ -184,7 +185,7 @@ impl Bus<'_> {
         numbers::check_top_score(self, self.player_of(me));
         let quarters = self.own_entry_damage(damage.damage, guarded);
         self.damage(me, quarters, guarded);
-        self.react_with(me, other, damage);
+        self.react_with(me, other, damage, Struck::projectile(guarded));
     }
 
     /// The damage entry at `place` in the typed data of the fighter at `me`.
@@ -333,7 +334,7 @@ impl Bus<'_> {
         }
         let damage = self.damage_entry(me, SHURIKEN_HIT).damage;
         self.damage(me, damage, false);
-        self.react(me, other, SHURIKEN_HIT);
+        self.react(me, other, SHURIKEN_HIT, Struck::Projectile);
     }
 
     /// An attack turns it back; it hits nothing more.
@@ -370,7 +371,7 @@ impl Bus<'_> {
         if !guarded {
             self.slow_down(me);
         }
-        self.react(me, other, entry);
+        self.react(me, other, entry, Struck::projectile(guarded));
     }
 
     /// An attack of the CPU's puts it out in the later countries.
@@ -413,7 +414,7 @@ impl Bus<'_> {
         if !guarded {
             self.slow_down(me);
         }
-        self.react(me, other, entry);
+        self.react(me, other, entry, Struck::projectile(guarded));
     }
 
     /// ROM: maincpu 0x434e4..0x4364a (pass 2)

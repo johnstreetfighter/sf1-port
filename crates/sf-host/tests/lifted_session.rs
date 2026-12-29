@@ -270,6 +270,8 @@ fn the_host_runs_the_lifted_game_under_the_match_s_chosen_rules() {
     let rules = lifted::rules_for(&custom);
     assert!(!rules.fixes.lenient_command_trackers && rules.fixes.positive_edge_attacks, "the changed fix comes through");
     assert_eq!(rules.preset, Preset::Custom, "a fix away from its preset makes the match Custom");
+    let combos = lifted::rules_for(&Chosen::from_preset(RulesetPreset::Faithful1987).with_true_combos(true));
+    assert!(combos.fixes.true_combos && combos.preset == Preset::Custom, "true combos come through");
     if !Path::new(ROMS).is_dir() {
         eprintln!("skipping: local ROM set not present");
         return;

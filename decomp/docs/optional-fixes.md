@@ -1,6 +1,6 @@
 # Optional fixes
 
-Ten of the optional fixes are sf1-port's core toggles (its tickets O3 to O6), copied with the engine; the last three below are this project's own (#63). Each one changes a **quirk** of the 1987 game: something the arcade game does that players today often call a bug or an unfair rule. All are off by default. With all of them off, the game is the faithful 1987 game, matching MAME 0.289.
+Ten of the optional fixes are sf1-port's core toggles (its tickets O3 to O6), copied with the engine; `true_combos` is another of them, brought in later (#509); the last three below are this project's own (#63). Each one changes a **quirk** of the 1987 game: something the arcade game does that players today often call a bug or an unfair rule. All are off by default. With all of them off, the game is the faithful 1987 game, matching MAME 0.289.
 
 A player switches fixes on in the `[fixes]` section of the runner's config file (`sf-runner.toml`), or for one run with `--fix`:
 
@@ -96,6 +96,14 @@ Tests: `blocking_and_shoto_symmetry_fixes`: `balanced_roster_symmetric_shotos_an
 **Fix:** no slow motion for a fireball that does not end the round; the winning knockout keeps it.
 
 Tests: `damage_timer_and_ai_fixes`: `disable_fireball_slowdown_paired_differential` (MAME).
+
+### `true_combos`
+
+**Quirk:** a hit reaction cannot be hit. It runs its whole stream, invulnerable, so no attack can follow while it lasts, and a guard has no blockstun: a guarded attack holds nobody.
+
+**Fix:** a hit reaction can be hit for the attack's hitstun, from each fighter's stun table, and then ends; a guarded attack holds a person's guard for its blockstun. Combos that follow a hit within its hitstun connect. This fix comes from sf1-port, not from the original.
+
+Tests: `true_combos` (on the engine), and sf1-port's side-by-side situations.
 
 ## Rounds and the CPU
 

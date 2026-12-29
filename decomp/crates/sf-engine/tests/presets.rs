@@ -18,6 +18,7 @@ fn on(fixes: &OptionalFixes) -> Vec<&'static str> {
         ("fast_prejump_crouch", f.fast_prejump_crouch),
         ("standard_high_low_block", f.standard_high_low_block),
         ("balanced_roster", f.balanced_roster),
+        ("true_combos", f.true_combos),
         ("chip_death", f.chip_death),
         ("disable_fireball_slowdown", f.disable_fireball_slowdown),
         ("real_second_timer_and_draws", f.real_second_timer_and_draws),
@@ -48,7 +49,7 @@ fn each_preset_sets_the_fixes_it_sets() {
     let classic: Vec<&str> = CONTROLS.iter().chain(&MODERN).copied().collect();
     let mut definitive = classic.clone();
     let after_guards = definitive.iter().position(|f| *f == "standard_high_low_block").expect("the guards") + 1;
-    definitive.insert(after_guards, "balanced_roster");
+    definitive.splice(after_guards..after_guards, ["balanced_roster", "true_combos"]);
     let footsies: Vec<&str> = classic.iter().copied().filter(|f| *f != "lenient_command_trackers").collect();
     for (preset, expected) in [
         (Preset::Faithful1987, Vec::new()),
@@ -127,5 +128,11 @@ fn a_file_names_its_preset_before_its_fixes() {
     assert!(late.contains("line 2") && late.contains("before"), "{late}");
     assert_eq!(MatchConfig::from_toml("").unwrap(), MatchConfig::faithful(), "a file naming none is the 1987 game");
     let custom = MatchConfig::from_toml("preset = \"custom\"\n").unwrap();
-    assert_eq!(custom, MatchConfig::from_preset(Preset::Custom), "a Custom file starts as Definitive Overhaul's fixes");
+    let mut definitive = MatchConfig::from_preset(Preset::Custom);
+    definitive.fixes.true_combos = false;
+    assert_eq!(custom, definitive, "a Custom file starts as Definitive Overhaul's fixes, but for true combos it does not name");
+    let combos = MatchConfig::from_toml("preset = \"custom\"\ntrue_combos = on\n").unwrap();
+    assert_eq!(combos, MatchConfig::from_preset(Preset::Custom), "true combos it names");
+    let changed = MatchConfig::from_toml("preset = \"definitive_overhaul\"\nchip_death = on\n").unwrap();
+    assert!(changed.preset == Preset::Custom && changed.fixes.true_combos, "a Definitive Overhaul file keeps them, though a fix makes it Custom");
 }

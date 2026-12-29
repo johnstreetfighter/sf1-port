@@ -6054,5 +6054,108 @@
     "frames": 2400,
     "presses": [],
     "expect": []
+  },
+  {
+    "name": "Ryu's second jab, ten frames after his first, combos with true combos",
+    "fighters": [
+      "Ryu",
+      "Ken"
+    ],
+    "style": "Arcade1987 / Standard",
+    "preset": "faithful_1987",
+    "fixes": {
+      "true_combos": "on"
+    },
+    "frames": 200,
+    "presses": [
+      {
+        "side": "P1",
+        "from": 0,
+        "to": 40,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 100,
+        "to": 102,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 110,
+        "to": 112,
+        "buttons": [
+          "LP"
+        ]
+      }
+    ],
+    "expect": [
+      {
+        "frame": 105,
+        "event": "P2 takes 2 damage"
+      },
+      {
+        "frame": 105,
+        "event": "P2 is hit (reaction 0x30)"
+      },
+      {
+        "frame": 115,
+        "event": "P2 takes 2 damage"
+      },
+      {
+        "frame": 115,
+        "event": "P2 is hit (reaction 0x30)"
+      }
+    ]
+  },
+  {
+    "name": "Ryu's second jab, ten frames after his first, misses Ken's reaction without true combos",
+    "fighters": [
+      "Ryu",
+      "Ken"
+    ],
+    "style": "Arcade1987 / Standard",
+    "preset": "faithful_1987",
+    "frames": 200,
+    "presses": [
+      {
+        "side": "P1",
+        "from": 0,
+        "to": 40,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 100,
+        "to": 102,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 110,
+        "to": 112,
+        "buttons": [
+          "LP"
+        ]
+      }
+    ],
+    "expect": [
+      {
+        "frame": 105,
+        "event": "P2 takes 2 damage"
+      },
+      {
+        "frame": 105,
+        "event": "P2 is hit (reaction 0x30)"
+      }
+    ]
   }
 ]

@@ -116,5 +116,7 @@ impl Bus<'_> {
         };
         fighter.scroll_request = fighter.x_step;
         fighter.shift_x(by);
+        let step = fighter.x_step;
+        self.rules_pushed_off_the_end(me, by as i16, step);
     }
 }

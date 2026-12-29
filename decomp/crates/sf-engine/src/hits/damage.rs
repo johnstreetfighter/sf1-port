@@ -10,6 +10,7 @@ use crate::fighters::values::{Action, Move, State};
 use crate::flow::layout::FULL_CELLS;
 use crate::flow::numbers;
 use crate::rom::Rom;
+use crate::rules::Struck;
 use crate::scheduler::state::Mode;
 use std::collections::BTreeSet;
 
@@ -69,7 +70,7 @@ impl Bus<'_> {
         self.score_hit(me, entry);
         let quarters = self.entry_damage(me, entry, guarded);
         self.damage(me, quarters, guarded);
-        self.react(me, other, entry);
+        self.react(me, other, entry, if guarded { Struck::Chip } else { Struck::Melee });
         numbers::check_top_score(self, self.player_of(me));
         self.spawn_effect(me, spark);
     }
@@ -109,7 +110,7 @@ impl Bus<'_> {
         let quarters = if guarded {
             self.rules_guarded_damage(target, quarters)
         } else {
-            quarters
+            self.rules_hit_damage(target, quarters)
         };
         self.player_mut(target).health.take(quarters);
         if self.on_the_hud(target) {
@@ -142,15 +143,19 @@ impl Bus<'_> {
     /// the move the damage entry has for its posture, or falls if it has
     /// no health left. What it was doing is cut short.
     ///
+    /// Kept deliberately, in the reaction streams (the fix is
+    /// `true_combos`): a reaction is safe from a hit and runs to its end, so
+    /// no attack can follow while it lasts.
+    ///
     /// ROM: maincpu 0x4451a..0x44860 (pass 2)
-    pub(super) fn react(&mut self, me: FighterSlot, other: FighterSlot, entry: u32) {
+    pub(super) fn react(&mut self, me: FighterSlot, other: FighterSlot, entry: u32, struck: Struck) {
         let damage = self.damage_entry(me, entry);
-        self.react_with(me, other, damage);
+        self.react_with(me, other, damage, struck);
     }
 
     /// The same with the damage entry itself, as a fighter's own
     /// projectile has it (ADR-0049).
-    pub(super) fn react_with(&mut self, me: FighterSlot, other: FighterSlot, damage: Damage) {
+    pub(super) fn react_with(&mut self, me: FighterSlot, other: FighterSlot, damage: Damage, struck: Struck) {
         self.turn_to(other, me);
         let hit = self.fighter(other);
         self.game.fighters.last_hit = LastHit {
@@ -179,6 +184,7 @@ impl Bus<'_> {
         }
         self.queue_sound(u16::from(sound));
         self.cut_short(other);
+        self.rules_hit_reacts(me, other, struck);
     }
 
     /// The stream, the action and the sound of the player's move `number`

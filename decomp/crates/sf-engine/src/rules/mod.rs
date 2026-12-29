@@ -42,7 +42,19 @@
 //!   whether the fight slows after a projectile's hit
 //!   ([`Bus::rules_fight_slows`]);
 //! - the round's timer steps ([`Bus::rules_time_step`]), and the match is
-//!   tied after its rounds ([`Bus::rules_match_tied`]).
+//!   tied after its rounds ([`Bus::rules_match_tied`]);
+//! - a frame of the fight's inputs begins ([`Bus::rules_inputs_begin`]),
+//!   and whether a player's fighter is held in his guard
+//!   ([`Bus::rules_holds_guard`]);
+//! - a fighter's stream comes to an entry that may hold it
+//!   ([`Bus::rules_stream_holds`]), and whether his fireball waits to be
+//!   thrown ([`Bus::rules_throw_waits`]);
+//! - a fighter's attack touches the other ([`Bus::rules_attack_connects`]),
+//!   the other guards it ([`Bus::rules_attack_guarded`]) or is struck and
+//!   goes into his reaction ([`Bus::rules_hit_reacts`]), and what a hit
+//!   takes of his health ([`Bus::rules_hit_damage`]);
+//! - the CPU begins a deed ([`Bus::rules_cpu_deed`]);
+//! - a fighter is moved off the stage's end ([`Bus::rules_pushed_off_the_end`]).
 //!
 //! A rule is a module here, its state a field of [`RulesState`]. It is
 //! switched on by the match's configuration.
@@ -56,11 +68,17 @@ mod jump_attacks;
 mod lenient_commands;
 mod real_second_timer;
 mod recovery_buffer;
+pub mod true_combos;
 mod walk_cancel;
 
 pub use recovery_buffer::KeptButton;
+pub use true_combos::Combo;
+pub(crate) use true_combos::Struck;
 
 use crate::config::{AirCorrection, OptionalFixes};
+use crate::fighter_data::At;
+use crate::fighters::data::Step;
+use crate::routines::StreamRoutine;
 use crate::fighter::Bus;
 use crate::fighter_data::{Command, MOST_COMMANDS};
 use crate::fighters::player::{Button, PlayerId};
@@ -92,10 +110,13 @@ pub struct RulesState {
     /// The frames the fighter has been in his attack, which the CPU waits
     /// for ([`OptionalFixes::fair_cpu_and_sagat_scaling`]).
     pub attack_frames: [u8; 3],
+    /// The stun, the hits and what connected of true combos
+    /// ([`OptionalFixes::true_combos`]).
+    pub combo: Combo,
 }
 
-crate::canonical::canonical_struct!(RulesState, "RulesState.v4", {
-    recovery_buffer, release_marks, tracker_release_age, air_corrections, attack_frames,
+crate::canonical::canonical_struct!(RulesState, "RulesState.v5", {
+    recovery_buffer, release_marks, tracker_release_age, air_corrections, attack_frames, combo,
 });
 
 impl RulesState {
@@ -116,6 +137,9 @@ impl RulesState {
         }
         if !fixes.fair_cpu_and_sagat_scaling {
             self.attack_frames = new.attack_frames;
+        }
+        if !fixes.true_combos {
+            self.combo = new.combo;
         }
     }
 }
@@ -224,11 +248,14 @@ impl Bus<'_> {
         self.walk_back_in_place(e, people, mv);
         self.guard_keeps_boxes(e, moves, mv);
         self.crouch_before_jump(e, people, mv);
+        self.combo_move_begins(e, mv);
     }
 
-    /// A frame of a move is loaded, by its place in the ROM.
-    pub(crate) fn rules_frame_loads(&mut self, e: FighterSlot, frame: u32) {
-        self.guard_frame_keeps_boxes(e, frame);
+    /// A frame of a move is loaded, at `frame`.
+    pub(crate) fn rules_frame_loads(&mut self, e: FighterSlot, frame: At) {
+        // The guards key on the 1987 frames; a place is none of them.
+        self.guard_frame_keeps_boxes(e, frame.address());
+        self.combo_frame_loads(e, frame);
     }
 
     /// A frame of the fighter's move runs: whether a rule ran it, in place
@@ -251,6 +278,7 @@ impl Bus<'_> {
     /// A fighter's move ends.
     pub(crate) fn rules_move_ends(&mut self, me: FighterSlot) {
         self.guard_ends_without_wait(me);
+        self.combo_move_ends(me);
     }
 
     /// Whether the fighter, in a frame of his walk the original holds him
@@ -333,6 +361,64 @@ impl Bus<'_> {
     /// the round given.
     pub(crate) fn rules_match_tied(&mut self, last_round: u8) -> bool {
         self.decides_tie(last_round)
+    }
+
+    /// A frame of the fight's inputs begins, before any player's.
+    pub(crate) fn rules_inputs_begin(&mut self) {
+        self.count_down_stun();
+    }
+
+    /// Whether the player's fighter is held in his guard this frame, his
+    /// stick and buttons not acted on, as a frame he cannot act in.
+    pub(crate) fn rules_holds_guard(&mut self, id: PlayerId, me: FighterSlot, held: u8) -> bool {
+        let holds = self.combo_holds_guard(id, me, held);
+        if holds {
+            self.rules_cannot_act(id, me, held);
+        }
+        holds
+    }
+
+    /// The fighter's stream has come to `step`: whether a rule holds it
+    /// there this frame.
+    pub(crate) fn rules_stream_holds(&self, me: FighterSlot, step: &Step) -> bool {
+        self.reaction_holds(me, step)
+    }
+
+    /// Whether the fighter's stream waits to call `routine`, which throws his
+    /// fireball: it stops there, to call it again the next frame.
+    pub(crate) fn rules_throw_waits(&mut self, me: FighterSlot, other: FighterSlot, routine: StreamRoutine) -> bool {
+        self.fixes.true_combos && self.fireball_waits(me, other, routine)
+    }
+
+    /// The fighter's attack has touched the other, guarded or not.
+    pub(crate) fn rules_attack_connects(&mut self, me: FighterSlot) {
+        self.combo_connects(me);
+    }
+
+    /// The other guards an attack of `me`'s.
+    pub(crate) fn rules_attack_guarded(&mut self, me: FighterSlot, other: FighterSlot) {
+        self.combo_guarded(me, other);
+    }
+
+    /// The other, struck by `me`, has gone into his reaction.
+    pub(crate) fn rules_hit_reacts(&mut self, me: FighterSlot, other: FighterSlot, struck: Struck) {
+        self.combo_reacts(me, other, struck);
+    }
+
+    /// What a hit that is not guarded takes of the player's health.
+    pub(crate) fn rules_hit_damage(&mut self, target: PlayerId, quarters: u8) -> u8 {
+        self.combo_damage(target, quarters)
+    }
+
+    /// The CPU's fighter begins a deed.
+    pub(crate) fn rules_cpu_deed(&mut self, me: FighterSlot) {
+        self.combo_deed_begins(me);
+    }
+
+    /// The fighter was moved `by` off the stage's end, his frame's step
+    /// being `step`.
+    pub(crate) fn rules_pushed_off_the_end(&mut self, me: FighterSlot, by: i16, step: i8) {
+        self.pushed_off_the_end(me, by, step);
     }
 
     /// A frame in which the player's fighter is knocked out.

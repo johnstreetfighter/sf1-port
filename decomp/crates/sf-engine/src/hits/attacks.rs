@@ -7,6 +7,7 @@ use super::{guarded_entries, HitReach, GUARD_SOUND};
 use crate::fighter::Bus;
 use crate::fighters::state::FighterSlot;
 use crate::fighters::values::{Action, FrameFlags, Move};
+use crate::rules::Struck;
 use crate::rom::Rom;
 use crate::routines::AttackRoutine;
 
@@ -320,6 +321,7 @@ impl Bus<'_> {
             } => {
                 if self.guards_against_cpu(me, other, guard) {
                     self.queue_sound(GUARD_SOUND);
+                    self.rules_attack_guarded(me, other);
                 } else {
                     let entry = entries + depth;
                     let damage = self.cpu_damage(me, routine, entry, depth == INNER_HIT);
@@ -329,6 +331,7 @@ impl Bus<'_> {
         }
         let flags = &mut self.fighter_mut(me).flags;
         *flags = flags.without(FrameFlags::CAN_HIT);
+        self.rules_attack_connects(me);
     }
 
     /// ROM: maincpu 0x45af0..0x45d16 (pass 2); maincpu 0x45d26..0x45eca (pass 2); maincpu 0x4602a..0x460a8 (pass 2); maincpu 0x460b8..0x46240 (pass 2); maincpu 0x46250..0x46462 (pass 2)
@@ -338,6 +341,7 @@ impl Bus<'_> {
                 self.fighter_mut(me).stream = self.picked_stream(me, stream);
             }
             self.queue_sound(GUARD_SOUND);
+            self.rules_attack_guarded(me, other);
             return;
         }
         let strength = self.fighter(me).strength;
@@ -360,6 +364,7 @@ impl Bus<'_> {
         self.special_connected(me);
         if self.guards_shoryuken(other) {
             self.queue_sound(GUARD_SOUND);
+            self.rules_attack_guarded(me, other);
         } else {
             self.land(me, other, spark, SHORYUKEN_HIT, false);
         }
@@ -397,7 +402,7 @@ impl Bus<'_> {
         damage: u8,
     ) {
         self.damage(me, damage, false);
-        self.react(me, other, entry);
+        self.react(me, other, entry, Struck::Melee);
         self.spawn_effect(me, spark);
     }
 }

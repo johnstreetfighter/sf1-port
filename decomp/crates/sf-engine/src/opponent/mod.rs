@@ -291,6 +291,7 @@ impl Bus<'_> {
     ///
     /// ROM: maincpu 0x45734..0x457fa (pass 2)
     fn do_deed(&mut self, me: FighterSlot, other: FighterSlot, deed: Deed) -> u32 {
+        self.rules_cpu_deed(me);
         let to_the_right = self.fighter(me).centre_x() < self.fighter(other).centre_x();
         let fighter = self.fighter_mut(me);
         fighter.facing = if to_the_right { Facing::RIGHT } else { Facing::LEFT };

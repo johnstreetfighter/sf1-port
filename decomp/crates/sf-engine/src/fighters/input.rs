@@ -44,6 +44,7 @@ impl Bus<'_> {
     /// A frame of the fight's inputs: each player's, or the player's and
     /// what the CPU decides.
     pub fn drive_fight_inputs(&mut self) {
+        self.rules_inputs_begin();
         if let Some(lineup) = self.game.lineup {
             return self.drive_lineup(lineup);
         }
@@ -120,6 +121,9 @@ impl Bus<'_> {
             self.track_commands(id, me, held);
         }
         self.rules_commands_followed(id, me, held);
+        if self.rules_holds_guard(id, me, held) {
+            return;
+        }
         let action = self.fighter(me).action;
         let free = !action.has(Action::BUSY.with(Action::ATTACKING))
             || matches!(self.fighter(me).mv, Move::ENTER | Move::VICTORY);

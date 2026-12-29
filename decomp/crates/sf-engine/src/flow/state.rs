@@ -253,6 +253,12 @@ impl Scene {
         Scene { kind, event: false }
     }
 
+    /// Whether a fight runs: a round's, or a bonus stage's while its time
+    /// does (the scene's top bit).
+    pub(crate) fn fights(self) -> bool {
+        matches!(self.kind, SceneKind::Fight | SceneKind::BonusFight)
+    }
+
     #[cfg(any(test, feature = "projection"))]
     fn load(byte: u8) -> Self {
         let kind = match byte & !Self::EVENT_BIT {

@@ -51,8 +51,8 @@ pub use lifted_engine::direct;
 /// The lifted engine's rules for a match the translation's configuration
 /// describes: its preset, and each fix both engines have as it sets it, set
 /// as a player would, so a fix away from the preset makes the match Custom.
-/// The translation's own (true combos, cancels, throws) the lifted engine
-/// has not, and the three only sf1-decomp has stay off.
+/// The translation's cancels and throws the lifted engine has not yet, and
+/// the three only sf1-decomp has stay off.
 pub fn rules_for(config: &sf_engine::config::MatchConfig) -> MatchConfig {
     use sf_engine::config::{CoreToggles, RulesetPreset};
     let preset = match config.preset {
@@ -75,7 +75,7 @@ pub fn rules_for(config: &sf_engine::config::MatchConfig) -> MatchConfig {
         fast_prejump_crouch,
         standard_high_low_block,
         balanced_roster,
-        true_combos: _,
+        true_combos,
         cancels: _,
         throws: _,
         chip_death,
@@ -97,6 +97,7 @@ pub fn rules_for(config: &sf_engine::config::MatchConfig) -> MatchConfig {
     rules.set_fast_prejump_crouch(fast_prejump_crouch);
     rules.set_standard_high_low_block(standard_high_low_block);
     rules.set_balanced_roster(balanced_roster);
+    rules.set_true_combos(true_combos);
     rules.set_chip_death(chip_death);
     rules.set_disable_fireball_slowdown(disable_fireball_slowdown);
     rules.set_real_second_timer_and_draws(real_second_timer_and_draws);
