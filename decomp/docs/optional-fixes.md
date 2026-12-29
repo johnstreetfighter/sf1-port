@@ -1,6 +1,6 @@
 # Optional fixes
 
-Ten of the optional fixes are sf1-port's core toggles (its tickets O3 to O6), copied with the engine; `true_combos` is another of them, brought in later (#509); the last three below are this project's own (#63). Each one changes a **quirk** of the 1987 game: something the arcade game does that players today often call a bug or an unfair rule. All are off by default. With all of them off, the game is the faithful 1987 game, matching MAME 0.289.
+Ten of the optional fixes are sf1-port's core toggles (its tickets O3 to O6), copied with the engine; `true_combos` and `cancels` are two more of them, brought in later (#509, #510); the last three below are this project's own (#63). Each one changes a **quirk** of the 1987 game: something the arcade game does that players today often call a bug or an unfair rule. All are off by default. With all of them off, the game is the faithful 1987 game, matching MAME 0.289.
 
 A player switches fixes on in the `[fixes]` section of the runner's config file (`sf-runner.toml`), or for one run with `--fix`:
 
@@ -104,6 +104,14 @@ Tests: `damage_timer_and_ai_fixes`: `disable_fireball_slowdown_paired_differenti
 **Fix:** a hit reaction can be hit for the attack's hitstun, from each fighter's stun table, and then ends; a guarded attack holds a person's guard for its blockstun. Combos that follow a hit within its hitstun connect. This fix comes from sf1-port, not from the original.
 
 Tests: `true_combos` (on the engine), and sf1-port's side-by-side situations.
+
+### `cancels`
+
+**Quirk:** a button pressed in an attack is lost, so nothing starts until the move ends, though the special's motion can be made during it.
+
+**Fix:** when a light normal, a standing medium punch or a crouching medium connects, hit or guarded, it opens a window of 12 frames in which a special's command cuts the normal short. A whiff opens nothing, and a normal never chains into a normal. The window of each move is in the fighter's data. This fix comes from sf1-port, not from the original.
+
+Tests: `cancels` (on the engine), and sf1-port's side-by-side situations.
 
 ## Rounds and the CPU
 

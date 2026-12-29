@@ -11,9 +11,11 @@ use crate::fighter_data::MOST_COMMANDS;
 use crate::fighters::input::pad;
 use crate::fighters::player::{Button, PlayerId};
 use crate::fighters::state::FighterSlot;
+use crate::rules::cancels::SpecialPress;
 
-/// A button is kept with a strength above this.
-const HELD_ABOVE: u8 = 0x10;
+/// A button is kept with a strength above this, the strength above which
+/// it picks a move.
+pub(super) const HELD_ABOVE: u8 = 0x10;
 
 /// A player's button pressed while the fighter could not act, kept until it
 /// can.
@@ -29,10 +31,13 @@ pub struct KeptButton {
     pub commands_done: [bool; MOST_COMMANDS],
     /// The frames it has been kept, from 1.
     pub age: u8,
+    /// With cancels, the stick and the commands done when it was pressed,
+    /// if it fired a special then.
+    pub special_press: Option<SpecialPress>,
 }
 
-crate::canonical::canonical_struct!(KeptButton, "KeptButton.v2", {
-    punch, kick, held, commands_done, age,
+crate::canonical::canonical_struct!(KeptButton, "KeptButton.v3", {
+    punch, kick, held, commands_done, age, special_press,
 });
 
 impl KeptButton {
@@ -91,12 +96,16 @@ impl Bus<'_> {
         self.rules.recovery_buffer[self.place_of(id)] = kept;
         let [punch, kick] = Button::BOTH.map(|button| self.player(id).strength(button));
         if punch > HELD_ABOVE || kick > HELD_ABOVE {
+            let fires = |button, strength| strength > HELD_ABOVE && self.special_ready_toward(id, me, held, button);
+            let special_press = (self.fixes.cancels && (fires(Button::Punch, punch) || fires(Button::Kick, kick)))
+                .then(|| SpecialPress { held, commands_done: self.commands_done(id) });
             self.rules.recovery_buffer[self.place_of(id)] = Some(KeptButton {
                 punch,
                 kick,
                 held,
                 commands_done: self.commands_done(id),
                 age: 1,
+                special_press,
             });
             self.clear_latches(id);
         }

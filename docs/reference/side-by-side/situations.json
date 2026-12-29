@@ -6157,5 +6157,267 @@
         "event": "P2 is hit (reaction 0x30)"
       }
     ]
+  },
+  {
+    "name": "Ryu's jab, cancelled into a Hadoken as it hits, combos with cancels and true combos",
+    "fighters": [
+      "Ryu",
+      "Ken"
+    ],
+    "style": "Arcade1987 / Standard",
+    "preset": "faithful_1987",
+    "frames": 200,
+    "fixes": {
+      "cancels": "on",
+      "true_combos": "on"
+    },
+    "presses": [
+      {
+        "side": "P1",
+        "from": 0,
+        "to": 58,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 60,
+        "to": 62,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 63,
+        "to": 65,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 64,
+        "to": 68,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 64,
+        "to": 66,
+        "buttons": [
+          "LP"
+        ]
+      }
+    ],
+    "expect": [
+      {
+        "frame": 65,
+        "event": "P2 takes 2 damage"
+      },
+      {
+        "frame": 65,
+        "event": "P2 is hit (reaction 0x30)"
+      },
+      {
+        "frame": 77,
+        "event": "P2 takes 20 damage"
+      },
+      {
+        "frame": 77,
+        "event": "P2 is hit (reaction 0x35)"
+      }
+    ]
+  },
+  {
+    "name": "Without cancels, the Hadoken's command made in Ryu's jab is lost",
+    "fighters": [
+      "Ryu",
+      "Ken"
+    ],
+    "style": "Arcade1987 / Standard",
+    "preset": "faithful_1987",
+    "frames": 200,
+    "fixes": {
+      "true_combos": "on"
+    },
+    "presses": [
+      {
+        "side": "P1",
+        "from": 0,
+        "to": 58,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 60,
+        "to": 62,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 63,
+        "to": 65,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 64,
+        "to": 68,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 64,
+        "to": 66,
+        "buttons": [
+          "LP"
+        ]
+      }
+    ],
+    "expect": [
+      {
+        "frame": 65,
+        "event": "P2 takes 2 damage"
+      },
+      {
+        "frame": 65,
+        "event": "P2 is hit (reaction 0x30)"
+      }
+    ]
+  },
+  {
+    "name": "Ryu's jab that misses opens no window, and the Hadoken's command in it is lost",
+    "fighters": [
+      "Ryu",
+      "Ken"
+    ],
+    "style": "Arcade1987 / Standard",
+    "preset": "faithful_1987",
+    "frames": 200,
+    "fixes": {
+      "cancels": "on",
+      "true_combos": "on"
+    },
+    "presses": [
+      {
+        "side": "P1",
+        "from": 0,
+        "to": 0,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 60,
+        "to": 62,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 63,
+        "to": 65,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 64,
+        "to": 68,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 64,
+        "to": 66,
+        "buttons": [
+          "LP"
+        ]
+      }
+    ],
+    "expect": []
+  },
+  {
+    "name": "Ryu's heavy punch opens no window, and the Hadoken's command made in it is lost with cancels",
+    "fighters": [
+      "Ryu",
+      "Ken"
+    ],
+    "style": "Arcade1987 / Standard",
+    "preset": "faithful_1987",
+    "frames": 200,
+    "fixes": {
+      "cancels": "on",
+      "true_combos": "on"
+    },
+    "presses": [
+      {
+        "side": "P1",
+        "from": 0,
+        "to": 58,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 60,
+        "to": 62,
+        "buttons": [
+          "HP"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 66,
+        "to": 68,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 67,
+        "to": 70,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 67,
+        "to": 69,
+        "buttons": [
+          "LP"
+        ]
+      }
+    ],
+    "expect": [
+      {
+        "frame": 81,
+        "event": "P2 takes 8 damage"
+      },
+      {
+        "frame": 81,
+        "event": "P2 is hit (reaction 0x33)"
+      }
+    ]
   }
 ]

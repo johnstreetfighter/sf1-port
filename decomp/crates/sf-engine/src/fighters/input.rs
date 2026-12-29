@@ -85,8 +85,9 @@ impl Bus<'_> {
         }
         // A turn is pending for one frame only. A button pressed in an attack
         // is lost, kept deliberately (the rule `recovery_input_buffer` keeps
-        // it); one pressed while the fighter is hit is not, and comes out
-        // after, but for the rule `positive_edge_attacks`.
+        // it, and with `cancels` a special's can cut a normal short); one
+        // pressed while the fighter is hit is not, and comes out after, but
+        // for the rule `positive_edge_attacks`.
         let facing = &mut self.fighter_mut(me).facing;
         *facing = facing.without(Facing::TURN);
         let action = self.fighter(me).action;
@@ -124,6 +125,9 @@ impl Bus<'_> {
         if self.rules_holds_guard(id, me, held) {
             return;
         }
+        if self.rules_input_before_acting(id, me, other, held) {
+            return;
+        }
         let action = self.fighter(me).action;
         let free = !action.has(Action::BUSY.with(Action::ATTACKING))
             || matches!(self.fighter(me).mv, Move::ENTER | Move::VICTORY);
@@ -139,7 +143,14 @@ impl Bus<'_> {
             self.rules_cannot_act(id, me, held);
             return;
         }
-        match self.rules_can_act(id, me, held) {
+        let toward = self.rules_can_act(id, me, held);
+        self.act_toward(id, me, other, toward);
+        self.rules_has_acted(id);
+    }
+
+    /// Begin what the stick's direction `toward` and the buttons begin.
+    pub(crate) fn act_toward(&mut self, id: PlayerId, me: FighterSlot, other: FighterSlot, toward: u8) {
+        match toward {
             0 => self.stand(id, me),
             toward @ (pad::RIGHT | pad::LEFT) => self.walk(id, me, other, toward),
             pad::DOWN => self.crouch(id, me),
@@ -149,7 +160,6 @@ impl Bus<'_> {
             toward @ (pad::UP | pad::UP_RIGHT | pad::UP_LEFT) => self.jump(id, me, toward),
             _ => {} // No stick holds these.
         }
-        self.rules_has_acted(id);
     }
 
     /// Whether this direction, right or left, is forward for the fighter.

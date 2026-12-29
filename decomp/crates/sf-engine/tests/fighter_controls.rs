@@ -11,7 +11,7 @@ use std::path::Path;
 use lifted_engine::config::MatchConfig;
 use lifted_engine::direct::{Country, DirectStart, Players, Seat};
 use lifted_engine::fighter::PlayerId;
-use lifted_engine::fighter_data::{Book, FighterData, Move, TournamentFighter};
+use lifted_engine::fighter_data::{Book, Controls, FighterData, Move, TournamentFighter};
 use lifted_engine::power_on::PowerOnMachine;
 use lifted_engine::tasks::Io;
 
@@ -29,14 +29,18 @@ fn rom() -> Option<Vec<u8>> {
 const VERSUS: DirectStart = DirectStart { players: Players::Versus, country: Country::Japan, random: None };
 
 /// Each of the twelve has the 1987 handler's controls as his own, loaded
-/// from where the handler has them.
+/// from where the handler has them. Ryu and Ken, on the players' tables,
+/// also have the normals cancels let a person cancel (ADR-0057).
 #[test]
 fn every_1987_fighter_has_the_handler_s_controls() {
     let Some(rom) = rom() else { return };
     let book = Book::from_rom(&rom);
     for fighter in TournamentFighter::ALL {
         let data = book.fighter(fighter).expect("loaded");
-        assert_eq!(data.controls, tester::controls_1987(), "{fighter:?}'s controls");
+        let players = matches!(fighter, TournamentFighter::Ryu | TournamentFighter::Ken);
+        assert_eq!(data.controls.cancels.is_empty(), !players, "{fighter:?}'s cancels");
+        let handler = Controls { cancels: Vec::new(), ..data.controls.clone() };
+        assert_eq!(handler, tester::controls_1987(), "{fighter:?}'s controls");
     }
     let sources = book.sources();
     for at in [0x4038e, 0x403a2, 0x403ba, 0x405b6, 0x405be, 0x40884, 0x4088c, 0x40976, 0x4097e] {

@@ -27,7 +27,7 @@ pub(crate) use rom_effects::{of_names as load_effects, LoadedEffects};
 mod file;
 pub(crate) mod rom;
 
-pub use controls::{Buttons, Command, Controls, Direction, Fires, StrengthTable, Strengths, MOST_COMMANDS};
+pub use controls::{Buttons, Cancel, Command, Controls, Direction, Fires, StrengthTable, Strengths, MOST_COMMANDS};
 pub use crate::fighters::player::Button;
 pub use digest::SharedBook;
 pub(crate) use effects::EffectAt;

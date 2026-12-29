@@ -294,3 +294,16 @@ fn a_pose_his_poses_lack_is_named_and_he_is_not_built() {
     let why = build_player(&rom, TournamentFighter::Retsu, &poses).expect_err("he is not built");
     assert!(why.contains("crouching_punch_1"), "{why}");
 }
+
+/// Each of the ten, built as a player's, can cancel the same normals as Ryu
+/// and Ken (ADR-0057).
+#[test]
+fn the_ten_built_as_a_player_s_have_ryu_s_cancels() {
+    let Some(rom) = rom() else { return };
+    let ryu = lifted_engine::fighter_data::Book::from_rom(&rom).fighter(TournamentFighter::Ryu).expect("Ryu").controls.cancels.clone();
+    assert!(!ryu.is_empty());
+    for fighter in TournamentFighter::ALL.into_iter().filter(|f| !matches!(f, TournamentFighter::Ryu | TournamentFighter::Ken)) {
+        let built = build_player(&rom, fighter, &poses(&format!("{fighter:?}").to_lowercase())).unwrap_or_else(|why| panic!("{fighter:?} builds: {why}"));
+        assert_eq!(built.controls.cancels, ryu, "{fighter:?}");
+    }
+}

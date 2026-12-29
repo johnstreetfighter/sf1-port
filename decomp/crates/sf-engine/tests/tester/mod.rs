@@ -161,6 +161,7 @@ pub fn controls_1987() -> Controls {
             low_punches_forward: table([0x12, 0x1d, 0x1d]),
             low_punches_back: table([0x13, 0x1e, 0x1e]),
         },
+        cancels: Vec::new(),
     }
 }
 

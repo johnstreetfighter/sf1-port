@@ -158,6 +158,17 @@ impl Strengths {
     const AT_1987: [u32; 6] = [0x405b6, 0x405be, 0x40884, 0x4088c, 0x40976, 0x4097e];
 }
 
+/// A normal a special's command can cancel (ADR-0057): the window it opens
+/// when it connects, in frames from the frame after, at each strength level
+/// from light to heavy, 0 at a level that cannot cancel.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Cancel {
+    #[serde(rename = "move")]
+    pub mv: Move,
+    pub windows: [u8; 3],
+}
+
 /// A fighter's controls.
 #[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -165,9 +176,20 @@ pub struct Controls {
     /// In the order the trackers follow them.
     pub commands: Vec<Command>,
     pub strengths: Strengths,
+    /// The normals a special's command can cancel; none for a fighter the
+    /// CPU plays from its own table, or in a file that names none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub cancels: Vec<Cancel>,
 }
 
 impl Controls {
+    /// The cancel window move `mv` opens at strength `level` (1 to 3): 0 if
+    /// it cannot cancel.
+    pub fn cancel_window(&self, mv: u8, level: u8) -> u8 {
+        let level = usize::from(level.clamp(1, 3)) - 1;
+        self.cancels.iter().find(|c| c.mv == Move(mv)).map_or(0, |c| c.windows[level])
+    }
+
     /// The 1987 player handler's, from the ROM, and the bytes they come
     /// from. None if a table is not one the handler can read.
     pub(crate) fn of_rom(rom: Rom<'_>) -> Option<(Controls, Vec<std::ops::Range<u32>>)> {
@@ -194,6 +216,6 @@ impl Controls {
             low_punches_forward,
             low_punches_back,
         };
-        Some((Controls { commands, strengths }, sources))
+        Some((Controls { commands, strengths, cancels: Vec::new() }, sources))
     }
 }

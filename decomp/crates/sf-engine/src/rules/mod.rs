@@ -54,12 +54,15 @@
 //!   goes into his reaction ([`Bus::rules_hit_reacts`]), and what a hit
 //!   takes of his health ([`Bus::rules_hit_damage`]);
 //! - the CPU begins a deed ([`Bus::rules_cpu_deed`]);
+//! - a player's input comes before whether his fighter can act
+//!   ([`Bus::rules_input_before_acting`]);
 //! - a fighter is moved off the stage's end ([`Bus::rules_pushed_off_the_end`]).
 //!
 //! A rule is a module here, its state a field of [`RulesState`]. It is
 //! switched on by the match's configuration.
 
 mod button_edges;
+pub(crate) mod cancels;
 mod chip_death;
 mod fair_cpu;
 mod fireball_slowdown;
@@ -73,6 +76,7 @@ mod walk_cancel;
 
 pub use recovery_buffer::KeptButton;
 pub use true_combos::Combo;
+pub use cancels::{CancelWindows, SpecialPress};
 pub(crate) use true_combos::Struck;
 
 use crate::config::{AirCorrection, OptionalFixes};
@@ -113,10 +117,12 @@ pub struct RulesState {
     /// The stun, the hits and what connected of true combos
     /// ([`OptionalFixes::true_combos`]).
     pub combo: Combo,
+    /// Each fighter's cancel window ([`OptionalFixes::cancels`]).
+    pub cancels: CancelWindows,
 }
 
-crate::canonical::canonical_struct!(RulesState, "RulesState.v5", {
-    recovery_buffer, release_marks, tracker_release_age, air_corrections, attack_frames, combo,
+crate::canonical::canonical_struct!(RulesState, "RulesState.v6", {
+    recovery_buffer, release_marks, tracker_release_age, air_corrections, attack_frames, combo, cancels,
 });
 
 impl RulesState {
@@ -140,6 +146,12 @@ impl RulesState {
         }
         if !fixes.true_combos {
             self.combo = new.combo;
+        }
+        if !fixes.cancels {
+            self.cancels = new.cancels;
+            for kept in self.recovery_buffer.iter_mut().flatten() {
+                kept.special_press = None;
+            }
         }
     }
 }
@@ -249,6 +261,7 @@ impl Bus<'_> {
         self.guard_keeps_boxes(e, moves, mv);
         self.crouch_before_jump(e, people, mv);
         self.combo_move_begins(e, mv);
+        self.cancel_closes(e);
     }
 
     /// A frame of a move is loaded, at `frame`.
@@ -279,6 +292,7 @@ impl Bus<'_> {
     pub(crate) fn rules_move_ends(&mut self, me: FighterSlot) {
         self.guard_ends_without_wait(me);
         self.combo_move_ends(me);
+        self.cancel_closes(me);
     }
 
     /// Whether the fighter, in a frame of his walk the original holds him
@@ -393,6 +407,7 @@ impl Bus<'_> {
     /// The fighter's attack has touched the other, guarded or not.
     pub(crate) fn rules_attack_connects(&mut self, me: FighterSlot) {
         self.combo_connects(me);
+        self.cancel_opens(me);
     }
 
     /// The other guards an attack of `me`'s.
@@ -403,6 +418,13 @@ impl Bus<'_> {
     /// The other, struck by `me`, has gone into his reaction.
     pub(crate) fn rules_hit_reacts(&mut self, me: FighterSlot, other: FighterSlot, struck: Struck) {
         self.combo_reacts(me, other, struck);
+        self.cancel_closes(other);
+    }
+
+    /// The player's input, before whether his fighter can act: whether a
+    /// rule cancels his move into a special, which is then begun.
+    pub(crate) fn rules_input_before_acting(&mut self, id: PlayerId, me: FighterSlot, other: FighterSlot, held: u8) -> bool {
+        self.cancel_taken(id, me, other, held)
     }
 
     /// What a hit that is not guarded takes of the player's health.

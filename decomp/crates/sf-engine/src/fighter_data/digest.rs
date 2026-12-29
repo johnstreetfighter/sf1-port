@@ -10,7 +10,8 @@ canonical_struct!(FighterData, "FighterData.v5", {
     name, fighter, moves, streams, jump_attacks, damage, reactions, knock_outs, attacks, effects,
     templates, animations, controls,
 });
-canonical_struct!(Controls, "Controls.v1", { commands, strengths });
+canonical_struct!(Controls, "Controls.v2", { commands, strengths, cancels });
+canonical_struct!(Cancel, "Cancel.v1", { mv, windows });
 canonical_struct!(Command, "Command.v1", { directions, button, fires, special });
 canonical_enum!(Direction, "Direction.v1";
     Neutral => 1, Forward => 2, Back => 3, Down => 5, DownForward => 6, DownBack => 7, Up => 9,

@@ -456,6 +456,11 @@ fn fighter_of_table(rom: Rom<'_>, fighter: TournamentFighter, entries: &[u32], s
     if let Source::Bank { at } = source {
         controls.commands = super::bank::commands(rom, at, &controls.commands)?;
     }
+    // A player's table has the normals cancels let a person cancel; the
+    // CPU's own tables have none (ADR-0057).
+    if person || matches!(source, Source::Bank { .. }) {
+        controls.cancels = crate::rules::cancels::player_cancels();
+    }
     loader.layout.sources.extend(control_sources);
     Some(Loaded {
         data: FighterData {

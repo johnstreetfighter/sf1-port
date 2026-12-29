@@ -30,7 +30,7 @@
 pub mod reaction_boxes;
 mod stun;
 
-pub use stun::{scaled, Class, Stun, PROJECTILE};
+pub use stun::{level, scaled, Class, Stun, PROJECTILE};
 
 use crate::fighter::Bus;
 use crate::fighter_data::At;
