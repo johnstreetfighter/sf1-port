@@ -16,6 +16,7 @@ mod difference;
 mod export;
 mod intended;
 pub mod played;
+pub mod side_by_side;
 mod table;
 
 pub use difference::{Difference, Field};
@@ -69,6 +70,17 @@ pub fn poses(fighter: &str) -> Option<Poses> {
         .find(|f| format!("{f:?}").to_lowercase() == fighter)
         .unwrap_or_else(|| panic!("{fighter} is one of the twelve"));
     Some(sf_host::lifted::poses(&art, fighter).unwrap_or_else(|why| panic!("{why}")))
+}
+
+/// The ROM set's regions as the old engine takes them, if this machine has
+/// the set.
+pub fn assets() -> Option<sf_video::romset::Assets> {
+    let roms = root().join(ROMS);
+    if !roms.is_dir() {
+        eprintln!("skipping: local ROM set not present");
+        return None;
+    }
+    Some(sf_video::romset::load_assets(&roms, root().join(MANIFEST)).expect("the local ROM set loads"))
 }
 
 /// The twelve as the lifted engine loads them from that ROM.

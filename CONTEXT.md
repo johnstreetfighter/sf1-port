@@ -84,6 +84,14 @@ _Avoid_: choice, lookup table
 A way a fighter on the lifted engine is meant to differ from the translation's export of him, written in the one list beside the export with its reason. The check of data against data fails on any difference the list does not cover (ADR-0046).
 _Avoid_: allowlist, exception, known failure
 
+**Situation**:
+A scripted bout the old engine and the lifted engine both play: its fighters, style and rules, and each side's presses by frame, from the round's own start. What happens is compared by event: damage, a guard, a hit, a knockout and the round's end (ADR-0051).
+_Avoid_: scenario (a MAME recording's), test case
+
+**Parting**:
+An event one engine shows on a frame of a situation and the other does not. An intended one is written in the side-by-side list with its reason; any other fails the run (ADR-0051).
+_Avoid_: mismatch, divergence
+
 **Controls**:
 A fighter's commands (three directions in turn, then a button with the stick where it fires the special) and his strength tables (what each button picks by how hard it is pressed, by where the stick is). The 1987 game has one player handler's for every fighter; each fighter now has his own (ADR-0048).
 _Avoid_: input table, move list
