@@ -89,6 +89,10 @@ impl LiftedRun {
 }
 
 impl Driver for LiftedRun {
+    fn frame_rate(&self) -> sf_host::pacing::FrameRate {
+        sf_host::pacing::BOARD_RATE
+    }
+
     fn step(&mut self, keyboard: &mut Keyboard, window: &WindowState) -> bool {
         self.report_pacing(window);
         let pad_frame = self.pads.poll();

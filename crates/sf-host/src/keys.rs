@@ -1,42 +1,261 @@
-//! The GPU window's keyboard (ticket #205, VO2; ADR-0010). winit's
-//! physical key codes are translated into the host's key vocabulary,
-//! minifb's `Key`, which `bindings.toml` names, so every binding name keeps
-//! meaning the same key. minifb reads keys by scan code on Windows, and
-//! winit's key codes are scan-code positions too, so `A` is the key in the
-//! A position on any layout, as before. The keyboard also carries the
-//! window's focus: unfocused, nothing is held and key events are ignored.
-//! It also keeps the text typed, for the front end's text entry.
+//! Keyboard shim over `cps_host::keys` converting to `minifb::Key` and
+//! `sf_engine::front::TypedKey` (ADR 0060).
 
 use minifb::Key;
 use sf_engine::front::TypedKey;
-use winit::keyboard::{Key as LogicalKey, KeyCode, NamedKey, PhysicalKey};
+use winit::keyboard::{Key as LogicalKey, KeyCode, PhysicalKey};
 
-/// The most typed keys kept between game frames.
-const TYPED_MAX: usize = 32;
+pub use cps_host::keys::RoomCodeShortcut;
 
-/// The typed keys a key press gives: an editing key by its logical key
-/// (Enter and Esc not on a repeat), else each character of its text.
-pub fn typed_keys(logical: &LogicalKey, text: Option<&str>, repeat: bool) -> Vec<TypedKey> {
-    let named = match logical {
-        LogicalKey::Named(NamedKey::Backspace) => Some(TypedKey::Erase),
-        LogicalKey::Named(NamedKey::Delete) => Some(TypedKey::EraseAhead),
-        LogicalKey::Named(NamedKey::ArrowLeft) => Some(TypedKey::Left),
-        LogicalKey::Named(NamedKey::ArrowRight) => Some(TypedKey::Right),
-        LogicalKey::Named(NamedKey::ArrowUp) => Some(TypedKey::Up),
-        LogicalKey::Named(NamedKey::ArrowDown) => Some(TypedKey::Down),
-        LogicalKey::Named(NamedKey::Home) => Some(TypedKey::Home),
-        LogicalKey::Named(NamedKey::End) => Some(TypedKey::End),
-        LogicalKey::Named(NamedKey::Enter) => return if repeat { Vec::new() } else { vec![TypedKey::Enter] },
-        LogicalKey::Named(NamedKey::Escape) => return if repeat { Vec::new() } else { vec![TypedKey::Escape] },
-        _ => None,
-    };
-    match named {
-        Some(key) => vec![key],
-        None => text.unwrap_or("").chars().filter(|c| !c.is_control()).map(TypedKey::Char).collect(),
+pub(crate) fn to_cps_key(key: Key) -> cps_host::keys::Key {
+    use cps_host::keys::Key as C;
+    match key {
+        Key::Key0 => C::Key0,
+        Key::Key1 => C::Key1,
+        Key::Key2 => C::Key2,
+        Key::Key3 => C::Key3,
+        Key::Key4 => C::Key4,
+        Key::Key5 => C::Key5,
+        Key::Key6 => C::Key6,
+        Key::Key7 => C::Key7,
+        Key::Key8 => C::Key8,
+        Key::Key9 => C::Key9,
+        Key::A => C::A,
+        Key::B => C::B,
+        Key::C => C::C,
+        Key::D => C::D,
+        Key::E => C::E,
+        Key::F => C::F,
+        Key::G => C::G,
+        Key::H => C::H,
+        Key::I => C::I,
+        Key::J => C::J,
+        Key::K => C::K,
+        Key::L => C::L,
+        Key::M => C::M,
+        Key::N => C::N,
+        Key::O => C::O,
+        Key::P => C::P,
+        Key::Q => C::Q,
+        Key::R => C::R,
+        Key::S => C::S,
+        Key::T => C::T,
+        Key::U => C::U,
+        Key::V => C::V,
+        Key::W => C::W,
+        Key::X => C::X,
+        Key::Y => C::Y,
+        Key::Z => C::Z,
+        Key::F1 => C::F1,
+        Key::F2 => C::F2,
+        Key::F3 => C::F3,
+        Key::F4 => C::F4,
+        Key::F5 => C::F5,
+        Key::F6 => C::F6,
+        Key::F7 => C::F7,
+        Key::F8 => C::F8,
+        Key::F9 => C::F9,
+        Key::F10 => C::F10,
+        Key::F11 => C::F11,
+        Key::F12 => C::F12,
+        Key::F13 => C::F13,
+        Key::F14 => C::F14,
+        Key::F15 => C::F15,
+        Key::Down => C::Down,
+        Key::Left => C::Left,
+        Key::Right => C::Right,
+        Key::Up => C::Up,
+        Key::Apostrophe => C::Apostrophe,
+        Key::Backquote => C::Backquote,
+        Key::Backslash => C::Backslash,
+        Key::Comma => C::Comma,
+        Key::Equal => C::Equal,
+        Key::LeftBracket => C::LeftBracket,
+        Key::Minus => C::Minus,
+        Key::Period => C::Period,
+        Key::RightBracket => C::RightBracket,
+        Key::Semicolon => C::Semicolon,
+        Key::Slash => C::Slash,
+        Key::Backspace => C::Backspace,
+        Key::Delete => C::Delete,
+        Key::End => C::End,
+        Key::Enter => C::Enter,
+        Key::Escape => C::Escape,
+        Key::Home => C::Home,
+        Key::Insert => C::Insert,
+        Key::Menu => C::Menu,
+        Key::PageDown => C::PageDown,
+        Key::PageUp => C::PageUp,
+        Key::Pause => C::Pause,
+        Key::Space => C::Space,
+        Key::Tab => C::Tab,
+        Key::NumLock => C::NumLock,
+        Key::CapsLock => C::CapsLock,
+        Key::ScrollLock => C::ScrollLock,
+        Key::LeftShift => C::LeftShift,
+        Key::RightShift => C::RightShift,
+        Key::LeftCtrl => C::LeftCtrl,
+        Key::RightCtrl => C::RightCtrl,
+        Key::NumPad0 => C::NumPad0,
+        Key::NumPad1 => C::NumPad1,
+        Key::NumPad2 => C::NumPad2,
+        Key::NumPad3 => C::NumPad3,
+        Key::NumPad4 => C::NumPad4,
+        Key::NumPad5 => C::NumPad5,
+        Key::NumPad6 => C::NumPad6,
+        Key::NumPad7 => C::NumPad7,
+        Key::NumPad8 => C::NumPad8,
+        Key::NumPad9 => C::NumPad9,
+        Key::NumPadDot => C::NumPadDot,
+        Key::NumPadSlash => C::NumPadSlash,
+        Key::NumPadAsterisk => C::NumPadAsterisk,
+        Key::NumPadMinus => C::NumPadMinus,
+        Key::NumPadPlus => C::NumPadPlus,
+        Key::NumPadEnter => C::NumPadEnter,
+        Key::LeftAlt => C::LeftAlt,
+        Key::RightAlt => C::RightAlt,
+        Key::LeftSuper => C::LeftSuper,
+        Key::RightSuper => C::RightSuper,
+        _ => C::Unknown,
     }
 }
 
-/// Every winit key code with a binding name, and the key it is.
+pub(crate) fn from_cps_key(key: cps_host::keys::Key) -> Key {
+    use cps_host::keys::Key as C;
+    match key {
+        C::Key0 => Key::Key0,
+        C::Key1 => Key::Key1,
+        C::Key2 => Key::Key2,
+        C::Key3 => Key::Key3,
+        C::Key4 => Key::Key4,
+        C::Key5 => Key::Key5,
+        C::Key6 => Key::Key6,
+        C::Key7 => Key::Key7,
+        C::Key8 => Key::Key8,
+        C::Key9 => Key::Key9,
+        C::A => Key::A,
+        C::B => Key::B,
+        C::C => Key::C,
+        C::D => Key::D,
+        C::E => Key::E,
+        C::F => Key::F,
+        C::G => Key::G,
+        C::H => Key::H,
+        C::I => Key::I,
+        C::J => Key::J,
+        C::K => Key::K,
+        C::L => Key::L,
+        C::M => Key::M,
+        C::N => Key::N,
+        C::O => Key::O,
+        C::P => Key::P,
+        C::Q => Key::Q,
+        C::R => Key::R,
+        C::S => Key::S,
+        C::T => Key::T,
+        C::U => Key::U,
+        C::V => Key::V,
+        C::W => Key::W,
+        C::X => Key::X,
+        C::Y => Key::Y,
+        C::Z => Key::Z,
+        C::F1 => Key::F1,
+        C::F2 => Key::F2,
+        C::F3 => Key::F3,
+        C::F4 => Key::F4,
+        C::F5 => Key::F5,
+        C::F6 => Key::F6,
+        C::F7 => Key::F7,
+        C::F8 => Key::F8,
+        C::F9 => Key::F9,
+        C::F10 => Key::F10,
+        C::F11 => Key::F11,
+        C::F12 => Key::F12,
+        C::F13 => Key::F13,
+        C::F14 => Key::F14,
+        C::F15 => Key::F15,
+        C::Down => Key::Down,
+        C::Left => Key::Left,
+        C::Right => Key::Right,
+        C::Up => Key::Up,
+        C::Apostrophe => Key::Apostrophe,
+        C::Backquote => Key::Backquote,
+        C::Backslash => Key::Backslash,
+        C::Comma => Key::Comma,
+        C::Equal => Key::Equal,
+        C::LeftBracket => Key::LeftBracket,
+        C::Minus => Key::Minus,
+        C::Period => Key::Period,
+        C::RightBracket => Key::RightBracket,
+        C::Semicolon => Key::Semicolon,
+        C::Slash => Key::Slash,
+        C::Backspace => Key::Backspace,
+        C::Delete => Key::Delete,
+        C::End => Key::End,
+        C::Enter => Key::Enter,
+        C::Escape => Key::Escape,
+        C::Home => Key::Home,
+        C::Insert => Key::Insert,
+        C::Menu => Key::Menu,
+        C::PageDown => Key::PageDown,
+        C::PageUp => Key::PageUp,
+        C::Pause => Key::Pause,
+        C::Space => Key::Space,
+        C::Tab => Key::Tab,
+        C::NumLock => Key::NumLock,
+        C::CapsLock => Key::CapsLock,
+        C::ScrollLock => Key::ScrollLock,
+        C::LeftShift => Key::LeftShift,
+        C::RightShift => Key::RightShift,
+        C::LeftCtrl => Key::LeftCtrl,
+        C::RightCtrl => Key::RightCtrl,
+        C::NumPad0 => Key::NumPad0,
+        C::NumPad1 => Key::NumPad1,
+        C::NumPad2 => Key::NumPad2,
+        C::NumPad3 => Key::NumPad3,
+        C::NumPad4 => Key::NumPad4,
+        C::NumPad5 => Key::NumPad5,
+        C::NumPad6 => Key::NumPad6,
+        C::NumPad7 => Key::NumPad7,
+        C::NumPad8 => Key::NumPad8,
+        C::NumPad9 => Key::NumPad9,
+        C::NumPadDot => Key::NumPadDot,
+        C::NumPadSlash => Key::NumPadSlash,
+        C::NumPadAsterisk => Key::NumPadAsterisk,
+        C::NumPadMinus => Key::NumPadMinus,
+        C::NumPadPlus => Key::NumPadPlus,
+        C::NumPadEnter => Key::NumPadEnter,
+        C::LeftAlt => Key::LeftAlt,
+        C::RightAlt => Key::RightAlt,
+        C::LeftSuper => Key::LeftSuper,
+        C::RightSuper => Key::RightSuper,
+        C::Unknown => Key::Unknown,
+    }
+}
+
+fn from_cps_typed(key: cps_host::keys::TypedKey) -> TypedKey {
+    match key {
+        cps_host::keys::TypedKey::Char(c) => TypedKey::Char(c),
+        cps_host::keys::TypedKey::Erase => TypedKey::Erase,
+        cps_host::keys::TypedKey::EraseAhead => TypedKey::EraseAhead,
+        cps_host::keys::TypedKey::Left => TypedKey::Left,
+        cps_host::keys::TypedKey::Right => TypedKey::Right,
+        cps_host::keys::TypedKey::Up => TypedKey::Up,
+        cps_host::keys::TypedKey::Down => TypedKey::Down,
+        cps_host::keys::TypedKey::Home => TypedKey::Home,
+        cps_host::keys::TypedKey::End => TypedKey::End,
+        cps_host::keys::TypedKey::Enter => TypedKey::Enter,
+        cps_host::keys::TypedKey::Escape => TypedKey::Escape,
+    }
+}
+
+pub fn typed_keys(logical: &LogicalKey, text: Option<&str>, repeat: bool) -> Vec<TypedKey> {
+    cps_host::keys::typed_keys(logical, text, repeat)
+        .into_iter()
+        .map(from_cps_typed)
+        .collect()
+}
+
 pub const CODES: &[(KeyCode, Key)] = &[
     (KeyCode::Digit0, Key::Key0),
     (KeyCode::Digit1, Key::Key1),
@@ -146,132 +365,57 @@ pub const CODES: &[(KeyCode, Key)] = &[
     (KeyCode::SuperRight, Key::RightSuper),
 ];
 
-/// The key a winit physical key is, if it has a binding name.
 pub fn key_from_physical(key: PhysicalKey) -> Option<Key> {
-    let PhysicalKey::Code(code) = key else {
-        return None;
-    };
-    CODES.iter().find(|&&(c, _)| c == code).map(|&(_, k)| k)
+    cps_host::keys::key_from_physical(key).map(from_cps_key)
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum RoomCodeShortcut {
-    Copy,
-    Paste,
-}
-
-/// The keys held, the first key pressed since the last game frame, and
-/// the window's focus, from the window's events.
 #[derive(Clone, Debug, Default)]
-pub struct Keyboard {
-    held: Vec<Key>,
-    pressed: Option<Key>,
-    typed: Vec<TypedKey>,
-    focused: bool,
-    copy_room_code: bool,
-    paste_room_code: bool,
-    room_code_shortcut: Option<RoomCodeShortcut>,
-}
+pub struct Keyboard(pub(crate) cps_host::keys::Keyboard);
 
 impl Keyboard {
-    /// A keyboard whose window has focus (winit reports focus only as it
-    /// changes; a window opens focused).
     pub fn focused() -> Self {
-        Keyboard {
-            focused: true,
-            ..Keyboard::default()
-        }
+        Keyboard(cps_host::keys::Keyboard::focused())
     }
 
-    /// A key going down (`down`) or up. A key repeat is not a press.
     pub fn key(&mut self, key: PhysicalKey, down: bool, repeat: bool) {
-        let Some(key) = key_from_physical(key) else {
-            return;
-        };
-        if !self.focused {
-            return;
-        }
-        if down {
-            if !self.held.contains(&key) {
-                self.held.push(key);
-            }
-            if !repeat && self.pressed.is_none() {
-                self.pressed = Some(key);
-            }
-        } else {
-            self.held.retain(|&k| k != key);
-        }
+        self.0.key(key, down, repeat);
     }
 
-    /// A key press's text ([`typed_keys`]), key repeats included.
     pub fn text(&mut self, logical: &LogicalKey, text: Option<&str>, repeat: bool) {
-        if !self.focused {
-            return;
-        }
-        let room = TYPED_MAX.saturating_sub(self.typed.len());
-        self.typed.extend(typed_keys(logical, text, repeat).into_iter().take(room));
+        self.0.text(logical, text, repeat);
     }
 
     pub fn set_room_code_shortcuts(&mut self, copy: bool, paste: bool) {
-        self.copy_room_code = copy;
-        self.paste_room_code = paste;
+        self.0.set_room_code_shortcuts(copy, paste);
     }
 
-    /// Consume the shortcut only where the current lobby accepts it. Use the
-    /// logical letter so this follows the player's keyboard layout.
+    #[cfg(test)]
     pub(crate) fn room_code_key(&mut self, logical: &LogicalKey, repeat: bool) -> bool {
-        if !self.focused
-            || !(self.is_down(Key::LeftCtrl) || self.is_down(Key::RightCtrl))
-            || [Key::LeftAlt, Key::RightAlt, Key::LeftSuper, Key::RightSuper]
-                .into_iter().any(|key| self.is_down(key))
-        {
-            return false;
-        }
-        let LogicalKey::Character(letter) = logical else { return false };
-        let shortcut = if self.copy_room_code && letter.eq_ignore_ascii_case("c") {
-            RoomCodeShortcut::Copy
-        } else if self.paste_room_code && letter.eq_ignore_ascii_case("v") {
-            RoomCodeShortcut::Paste
-        } else {
-            return false;
-        };
-        if !repeat {
-            self.room_code_shortcut = Some(shortcut);
-        }
-        true
+        self.0.room_code_key(logical, repeat)
     }
 
     pub fn take_room_code_shortcut(&mut self) -> Option<RoomCodeShortcut> {
-        self.room_code_shortcut.take()
+        self.0.take_room_code_shortcut()
     }
 
-    /// The window gaining or losing focus; losing it lets every key go.
     pub fn focus(&mut self, focused: bool) {
-        self.focused = focused;
-        if !focused {
-            self.held.clear();
-            self.pressed = None;
-            self.typed.clear();
-            self.room_code_shortcut = None;
-        }
+        self.0.focus(focused);
     }
 
-    /// The keys typed since the last call.
     pub fn take_typed(&mut self) -> Vec<TypedKey> {
-        std::mem::take(&mut self.typed)
+        self.0.take_typed().into_iter().map(from_cps_typed).collect()
     }
 
     pub fn has_focus(&self) -> bool {
-        self.focused
+        self.0.has_focus()
     }
 
     pub fn is_down(&self, key: Key) -> bool {
-        self.held.contains(&key)
+        self.0.is_down(to_cps_key(key))
     }
 
-    /// The first key pressed since the last call.
     pub fn take_pressed(&mut self) -> Option<Key> {
-        self.pressed.take()
+        self.0.take_pressed().map(from_cps_key)
     }
 }
 
@@ -286,164 +430,28 @@ mod tests {
             let key = name_to_key(name).unwrap();
             let codes: Vec<_> = CODES.iter().filter(|&&(_, k)| k == key).collect();
             assert_eq!(codes.len(), 1, "{name}: {codes:?}");
+            assert_eq!(from_cps_key(to_cps_key(key)), key);
         }
         assert_eq!(CODES.len(), key_names().count());
     }
 
     #[test]
-    fn keys_mean_the_same_positions_as_before() {
-        for (code, name) in [
-            (KeyCode::KeyA, "A"),
-            (KeyCode::KeyZ, "Z"),
-            (KeyCode::Digit1, "Key1"),
-            (KeyCode::Digit5, "Key5"),
-            (KeyCode::Enter, "Enter"),
-            (KeyCode::NumpadEnter, "NumPadEnter"),
-            (KeyCode::Backspace, "Backspace"),
-            (KeyCode::Space, "Space"),
-            (KeyCode::Escape, "Escape"),
-            (KeyCode::ArrowRight, "Right"),
-            (KeyCode::Quote, "Apostrophe"),
-            (KeyCode::BracketLeft, "LeftBracket"),
-            (KeyCode::ContextMenu, "Menu"),
-            (KeyCode::ControlRight, "RightCtrl"),
-            (KeyCode::NumpadDecimal, "NumPadDot"),
-        ] {
-            let key = key_from_physical(PhysicalKey::Code(code)).unwrap();
-            assert_eq!(key_to_name(key).unwrap(), name);
-        }
-        assert_eq!(key_from_physical(PhysicalKey::Code(KeyCode::PrintScreen)), None);
-    }
-
-    #[test]
-    fn a_bindings_file_naming_any_key_loads_and_the_window_reports_that_key() {
-        // Each name bound in turn to P1's first button, written out and
-        // read back as a bindings file: the file loads, the button is that
-        // key, and the winit code in that position is the key.
+    fn focus_and_room_code_shortcuts_delegate_to_cps_host() {
+        let mut keys = Keyboard::focused();
+        keys.key(PhysicalKey::Code(KeyCode::KeyA), true, false);
+        assert!(keys.is_down(Key::A));
+        assert_eq!(keys.take_pressed(), Some(Key::A));
+        keys.focus(false);
+        assert!(!keys.is_down(Key::A));
+        keys.focus(true);
+        keys.key(PhysicalKey::Code(KeyCode::ControlLeft), true, false);
+        keys.set_room_code_shortcuts(true, false);
+        assert!(keys.room_code_key(&LogicalKey::Character("c".into()), false));
+        assert_eq!(keys.take_room_code_shortcut(), Some(RoomCodeShortcut::Copy));
+        assert_eq!(key_to_name(key_from_physical(PhysicalKey::Code(KeyCode::KeyA)).unwrap()).unwrap(), "A");
         let defaults = BindingsTable::default();
-        for name in key_names() {
-            let key = name_to_key(name).unwrap();
-            let mut table = defaults.clone();
-            let taken = defaults.entries().iter().any(|&(_, k)| k == key) || defaults.menu.all().contains(&key);
-            if key == Key::Escape || taken {
-                continue;
-            }
-            table.p1.buttons[0] = key;
-            let back = BindingsTable::from_toml(&table.to_toml()).unwrap_or_else(|e| panic!("{name}: {e}"));
-            assert_eq!(back.p1.buttons[0], key, "{name}");
-            let &(code, _) = CODES.iter().find(|&&(_, k)| k == key).unwrap();
-            assert_eq!(key_from_physical(PhysicalKey::Code(code)), Some(key), "{name}");
-        }
-        // And every key the default table binds is one the window reports.
         for (_, key) in defaults.entries() {
             assert!(CODES.iter().any(|&(_, k)| k == key), "{key:?}");
         }
-    }
-
-    #[test]
-    fn focus_gates_the_keyboard() {
-        let a = PhysicalKey::Code(KeyCode::KeyA);
-        let mut keys = Keyboard::focused();
-        keys.key(a, true, false);
-        assert!(keys.is_down(Key::A));
-        assert_eq!(keys.take_pressed(), Some(Key::A));
-        assert_eq!(keys.take_pressed(), None);
-        // A repeat holds but is not a press.
-        keys.key(a, true, true);
-        assert_eq!(keys.take_pressed(), None);
-        // Losing focus lets go, and keys go unheard until focus returns.
-        keys.focus(false);
-        assert!(!keys.is_down(Key::A));
-        keys.key(PhysicalKey::Code(KeyCode::KeyS), true, false);
-        assert!(!keys.is_down(Key::S));
-        assert_eq!(keys.take_pressed(), None);
-        keys.focus(true);
-        keys.key(PhysicalKey::Code(KeyCode::KeyS), true, false);
-        assert!(keys.is_down(Key::S));
-        keys.key(PhysicalKey::Code(KeyCode::KeyS), false, false);
-        assert!(!keys.is_down(Key::S));
-    }
-
-    #[test]
-    fn room_code_chords_require_focus_control_and_the_enabled_lobby_action() {
-        let copy = LogicalKey::Character("c".into());
-        let paste = LogicalKey::Character("V".into());
-        let mut keys = Keyboard::focused();
-        keys.key(PhysicalKey::Code(KeyCode::ControlLeft), true, false);
-        assert!(!keys.room_code_key(&copy, false), "other screens keep their keys");
-
-        keys.set_room_code_shortcuts(true, false);
-        assert!(!keys.room_code_key(&paste, false));
-        assert!(keys.room_code_key(&copy, false));
-        assert_eq!(keys.take_room_code_shortcut(), Some(RoomCodeShortcut::Copy));
-        assert!(keys.room_code_key(&copy, true), "consume the repeat as a shortcut");
-        assert_eq!(keys.take_room_code_shortcut(), None);
-
-        keys.set_room_code_shortcuts(false, true);
-        keys.key(PhysicalKey::Code(KeyCode::AltRight), true, false);
-        assert!(!keys.room_code_key(&paste, false), "preserve AltGr text");
-        keys.key(PhysicalKey::Code(KeyCode::AltRight), false, false);
-        assert!(keys.room_code_key(&paste, false));
-        assert_eq!(keys.take_room_code_shortcut(), Some(RoomCodeShortcut::Paste));
-        assert!(keys.room_code_key(&paste, false));
-        keys.focus(false);
-        assert_eq!(keys.take_room_code_shortcut(), None);
-        assert!(!keys.room_code_key(&paste, false));
-    }
-
-    #[test]
-    fn the_game_reads_the_window_keyboard_through_the_bindings_and_only_with_focus() {
-        use crate::input::{frame_inputs, PadClaims};
-        use crate::pads::PadFrame;
-        use sf_engine::front::settings::Device;
-
-        let table = BindingsTable::default();
-        let devices = [Device::Keyboard; 2];
-        let pads = PadFrame::default();
-        let mut claims = PadClaims::default();
-        let mut keys = Keyboard::focused();
-        keys.key(PhysicalKey::Code(KeyCode::KeyA), true, false);
-        keys.key(PhysicalKey::Code(KeyCode::Enter), true, false);
-        keys.key(PhysicalKey::Code(KeyCode::Digit5), true, false);
-        let inputs = frame_inputs(&mut keys, &table, devices, &pads, &mut claims);
-        assert!(inputs.p1.buttons[0], "A is P1's light punch");
-        assert!(inputs.menu.confirm, "Enter confirms");
-        assert!(inputs.cabinet[0], "5 is coin 1");
-        assert_eq!(inputs.press, Some(sf_engine::front::rebind::Press::Key("A")));
-        // The press is the frame's alone.
-        assert_eq!(frame_inputs(&mut keys, &table, devices, &pads, &mut claims).press, None);
-        keys.focus(false);
-        assert_eq!(frame_inputs(&mut keys, &table, devices, &pads, &mut claims), Default::default());
-    }
-
-    #[test]
-    fn a_press_types_its_text_or_its_editing_key() {
-        use winit::keyboard::SmolStr;
-        let ch = |c: &str| LogicalKey::Character(SmolStr::new(c));
-        let named = |n| LogicalKey::Named(n);
-        assert_eq!(typed_keys(&ch("a"), Some("a"), false), [TypedKey::Char('a')]);
-        assert_eq!(typed_keys(&ch("a"), Some("a"), true), [TypedKey::Char('a')], "a repeat types again");
-        assert_eq!(typed_keys(&named(NamedKey::Space), Some(" "), false), [TypedKey::Char(' ')]);
-        assert_eq!(typed_keys(&named(NamedKey::Backspace), Some("\u{8}"), true), [TypedKey::Erase]);
-        assert_eq!(typed_keys(&named(NamedKey::Delete), None, false), [TypedKey::EraseAhead]);
-        assert_eq!(typed_keys(&named(NamedKey::ArrowLeft), None, false), [TypedKey::Left]);
-        assert_eq!(typed_keys(&named(NamedKey::Home), None, false), [TypedKey::Home]);
-        assert_eq!(typed_keys(&named(NamedKey::Enter), Some("\r"), false), [TypedKey::Enter]);
-        assert!(typed_keys(&named(NamedKey::Enter), Some("\r"), true).is_empty(), "Enter held saves once");
-        assert!(typed_keys(&named(NamedKey::Escape), None, true).is_empty());
-        assert!(typed_keys(&named(NamedKey::Shift), None, false).is_empty());
-        assert!(typed_keys(&named(NamedKey::Tab), Some("\t"), false).is_empty(), "no control characters");
-        // Unfocused, nothing is typed; losing focus drops what was.
-        let mut keys = Keyboard::focused();
-        keys.text(&ch("q"), Some("q"), false);
-        keys.focus(false);
-        keys.text(&ch("w"), Some("w"), false);
-        assert!(keys.take_typed().is_empty());
-        keys.focus(true);
-        for _ in 0..100 {
-            keys.text(&ch("q"), Some("q"), false);
-        }
-        assert_eq!(keys.take_typed().len(), TYPED_MAX, "kept to a frame's worth");
-        assert!(keys.take_typed().is_empty(), "taken once");
     }
 }

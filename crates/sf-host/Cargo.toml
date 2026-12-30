@@ -13,6 +13,8 @@ default = ["tracker"]
 tracker = ["dep:sf-openmpt"]
 
 [dependencies]
+cps-audio = { git = "https://github.com/johnstreetfighter/cps-platform.git", rev = "04d76d103315425a8e71e4354e6cf0d854d1dc70" }
+cps-host = { git = "https://github.com/johnstreetfighter/cps-platform.git", rev = "04d76d103315425a8e71e4354e6cf0d854d1dc70" }
 sf-openmpt = { path = "../sf-openmpt", optional = true }
 sf-engine = { path = "../sf-engine" }
 sf-video = { path = "../sf-video" }

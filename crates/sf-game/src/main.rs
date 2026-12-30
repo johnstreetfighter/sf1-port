@@ -646,6 +646,10 @@ impl Game {
 }
 
 impl Driver for Game {
+    fn frame_rate(&self) -> sf_host::pacing::FrameRate {
+        sf_host::pacing::FrameRate::from_hz(sf_audio::FRAME_HZ)
+    }
+
     fn step(&mut self, keyboard: &mut Keyboard, window: &WindowState) -> bool {
         let pad_frame = self.pads.poll();
         let typed = keyboard.take_typed();
@@ -1279,6 +1283,10 @@ impl SmokeWindow {
 }
 
 impl Driver for SmokeWindow {
+    fn frame_rate(&self) -> sf_host::pacing::FrameRate {
+        sf_host::pacing::FrameRate::from_hz(sf_audio::FRAME_HZ)
+    }
+
     fn step(&mut self, _keyboard: &mut Keyboard, window: &WindowState) -> bool {
         self.frames += 1;
         match &mut self.session {

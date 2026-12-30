@@ -87,60 +87,42 @@ pub fn latch_write_time(frame: u32, cycles: u32, latency: u32) -> f64 {
 
 /// The sound latch over time: (seconds, value) writes in order.
 #[derive(Debug, Clone, Default)]
-pub struct LatchTimeline {
-    events: Vec<(f64, u8)>,
-    cursor: usize,
-    current: u8,
-}
+pub struct LatchTimeline(cps_audio::LatchTimeline);
 
 impl LatchTimeline {
-    pub fn new(mut events: Vec<(f64, u8)>) -> Self {
-        events.sort_by(|a, b| a.0.total_cmp(&b.0));
-        LatchTimeline {
-            events,
-            cursor: 0,
-            current: 0,
-        }
+    pub fn new(events: Vec<(f64, u8)>) -> Self {
+        LatchTimeline(cps_audio::LatchTimeline::new(events))
     }
 
     /// Append one native frame's latch write: `cycles` is the vblank
     /// handler's cycles to the write (`MachineState::latch_cycles`),
     /// `latency` the interrupt latency assumed ([`IRQ_LATENCY_CYCLES`]).
     pub fn push_frame(&mut self, frame: u32, value: u8, cycles: u32, latency: u32) {
-        self.events
-            .push((latch_write_time(frame, cycles, latency), value));
+        self.0
+            .push_at(latch_write_time(frame, cycles, latency), value);
     }
 
     /// The writes, in order.
     pub fn into_events(self) -> Vec<(f64, u8)> {
-        self.events
+        self.0.into_events()
     }
 
     /// The latch value at exactly `t` (latest write at or before it).
     /// Calls must use non-decreasing t.
     pub fn read_at(&mut self, t: f64) -> u8 {
-        while self.cursor < self.events.len() && self.events[self.cursor].0 <= t {
-            self.current = self.events[self.cursor].1;
-            self.cursor += 1;
-        }
-        self.current
+        self.0.read_at(t)
     }
 
     /// Drop the writes already read past (a reader that runs indefinitely:
     /// reads use non-decreasing times, so they never look back).
     pub fn forget_read(&mut self) {
-        self.events.drain(..self.cursor);
-        self.cursor = 0;
+        self.0.forget_read();
     }
 
     /// The latch value just before `t` (latest write strictly before it).
     /// Calls must use non-decreasing t.
     pub fn read_before(&mut self, t: f64) -> u8 {
-        while self.cursor < self.events.len() && self.events[self.cursor].0 < t {
-            self.current = self.events[self.cursor].1;
-            self.cursor += 1;
-        }
-        self.current
+        self.0.read_before(t)
     }
 }
 
