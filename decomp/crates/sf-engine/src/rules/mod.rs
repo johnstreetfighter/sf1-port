@@ -57,7 +57,13 @@
 //! - the CPU begins a deed ([`Bus::rules_cpu_deed`]);
 //! - a player's input comes before whether his fighter can act
 //!   ([`Bus::rules_input_before_acting`]);
-//! - a fighter is moved off the stage's end ([`Bus::rules_pushed_off_the_end`]).
+//! - a fighter is moved off the stage's end ([`Bus::rules_pushed_off_the_end`]);
+//! - he walks forward or back, before his buttons pick his attack: whether a
+//!   rule begins a move in its place ([`Bus::rules_walk_attack`]);
+//! - a fighter's stream calls one of his own ([`Bus::rules_own_call`]), and
+//!   whether a frame is drawn the other way ([`Bus::rules_frame_mirrored`]);
+//! - whether two fighters pass through each other's bodies
+//!   ([`Bus::rules_bodies_pass`]).
 //!
 //! A rule is a module here, its state a field of [`RulesState`]. It is
 //! switched on by the match's configuration.
@@ -72,12 +78,14 @@ mod jump_attacks;
 mod lenient_commands;
 mod real_second_timer;
 mod recovery_buffer;
+mod throws;
 pub mod true_combos;
 mod walk_cancel;
 
 pub use recovery_buffer::KeptButton;
 pub use true_combos::Combo;
 pub use cancels::{CancelWindows, SpecialPress};
+pub use throws::ThrowState;
 pub(crate) use true_combos::Struck;
 
 use crate::config::{AirCorrection, OptionalFixes};
@@ -120,10 +128,12 @@ pub struct RulesState {
     pub combo: Combo,
     /// Each fighter's cancel window ([`OptionalFixes::cancels`]).
     pub cancels: CancelWindows,
+    /// Each fighter's throw ([`OptionalFixes::throws`]).
+    pub throws: ThrowState,
 }
 
-crate::canonical::canonical_struct!(RulesState, "RulesState.v6", {
-    recovery_buffer, release_marks, tracker_release_age, air_corrections, attack_frames, combo, cancels,
+crate::canonical::canonical_struct!(RulesState, "RulesState.v7", {
+    recovery_buffer, release_marks, tracker_release_age, air_corrections, attack_frames, combo, cancels, throws,
 });
 
 impl RulesState {
@@ -147,6 +157,9 @@ impl RulesState {
         }
         if !fixes.true_combos {
             self.combo = new.combo;
+        }
+        if !fixes.throws {
+            self.throws = new.throws;
         }
         if !fixes.cancels {
             self.cancels = new.cancels;
@@ -269,6 +282,7 @@ impl Bus<'_> {
     pub(crate) fn rules_frame_loads(&mut self, e: FighterSlot, frame: At) {
         // The guards key on the 1987 frames; a place is none of them.
         self.guard_frame_keeps_boxes(e, frame.address());
+        self.throw_frame_loads(e);
     }
 
     /// The frame loaded at `frame` is about to show, with all that the
@@ -300,6 +314,7 @@ impl Bus<'_> {
         self.guard_ends_without_wait(me);
         self.combo_move_ends(me);
         self.cancel_closes(me);
+        self.throw_move_ends(me);
     }
 
     /// Whether the fighter, in a frame of his walk the original holds him
@@ -387,6 +402,7 @@ impl Bus<'_> {
     /// A frame of the fight's inputs begins, before any player's.
     pub(crate) fn rules_inputs_begin(&mut self) {
         self.count_down_stun();
+        self.count_down_throws();
     }
 
     /// Whether the player's fighter is held in his guard this frame, his
@@ -428,10 +444,11 @@ impl Bus<'_> {
         self.cancel_closes(other);
     }
 
-    /// The player's input, before whether his fighter can act: whether a
-    /// rule cancels his move into a special, which is then begun.
+    /// The player's input, before whether his fighter can act: whether he
+    /// techs a throw, or a rule cancels his move into a special, which is
+    /// then begun.
     pub(crate) fn rules_input_before_acting(&mut self, id: PlayerId, me: FighterSlot, other: FighterSlot, held: u8) -> bool {
-        self.cancel_taken(id, me, other, held)
+        self.throw_teched(id, me, other, held) || self.cancel_taken(id, me, other, held)
     }
 
     /// What a hit that is not guarded takes of the player's health.
@@ -448,6 +465,31 @@ impl Bus<'_> {
     /// being `step`.
     pub(crate) fn rules_pushed_off_the_end(&mut self, me: FighterSlot, by: i16, step: i8) {
         self.pushed_off_the_end(me, by, step);
+    }
+
+    /// The player walks forward or back, `toward`, before his buttons pick
+    /// his attack, each button's special `ready` or not: whether a rule
+    /// begins a move in its place, a throw.
+    pub(crate) fn rules_walk_attack(&mut self, id: PlayerId, me: FighterSlot, other: FighterSlot, toward: u8, ready: [bool; 2]) -> bool {
+        self.walk_throws(id, me, other, toward, ready)
+    }
+
+    /// The fighter's stream calls `call`, one of his own: how his move goes
+    /// on, where a rule does the call.
+    pub(crate) fn rules_own_call(&mut self, me: FighterSlot, other: FighterSlot, call: crate::fighter_data::OwnCall) -> Option<crate::fighters::Resume> {
+        self.throw_call(me, other, call)
+    }
+
+    /// Whether the frame at `frame` is drawn the other way from the
+    /// fighter's facing: a throw's drawn turned away.
+    pub(crate) fn rules_frame_mirrored(&self, e: FighterSlot, frame: At) -> bool {
+        self.shows_turned_away(e, frame)
+    }
+
+    /// Whether the two pass through each other's bodies, one carried over
+    /// the other by a throw.
+    pub(crate) fn rules_bodies_pass(&self, me: FighterSlot, other: FighterSlot) -> bool {
+        self.carried_over(me, other)
     }
 
     /// A frame in which the player's fighter is knocked out.

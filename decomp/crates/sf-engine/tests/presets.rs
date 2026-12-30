@@ -20,6 +20,7 @@ fn on(fixes: &OptionalFixes) -> Vec<&'static str> {
         ("balanced_roster", f.balanced_roster),
         ("true_combos", f.true_combos),
         ("cancels", f.cancels),
+        ("throws", f.throws),
         ("chip_death", f.chip_death),
         ("disable_fireball_slowdown", f.disable_fireball_slowdown),
         ("real_second_timer_and_draws", f.real_second_timer_and_draws),
@@ -50,7 +51,7 @@ fn each_preset_sets_the_fixes_it_sets() {
     let classic: Vec<&str> = CONTROLS.iter().chain(&MODERN).copied().collect();
     let mut definitive = classic.clone();
     let after_guards = definitive.iter().position(|f| *f == "standard_high_low_block").expect("the guards") + 1;
-    definitive.splice(after_guards..after_guards, ["balanced_roster", "true_combos", "cancels"]);
+    definitive.splice(after_guards..after_guards, ["balanced_roster", "true_combos", "cancels", "throws"]);
     let footsies: Vec<&str> = classic.iter().copied().filter(|f| *f != "lenient_command_trackers").collect();
     for (preset, expected) in [
         (Preset::Faithful1987, Vec::new()),
@@ -132,11 +133,12 @@ fn a_file_names_its_preset_before_its_fixes() {
     let mut definitive = MatchConfig::from_preset(Preset::Custom);
     definitive.fixes.true_combos = false;
     definitive.fixes.cancels = false;
-    assert_eq!(custom, definitive, "a Custom file starts as Definitive Overhaul's fixes, but for true combos and cancels it does not name");
-    let named = MatchConfig::from_toml("preset = \"custom\"\ntrue_combos = on\ncancels = on\n").unwrap();
-    assert_eq!(named, MatchConfig::from_preset(Preset::Custom), "true combos and cancels it names");
+    definitive.fixes.throws = false;
+    assert_eq!(custom, definitive, "a Custom file starts as Definitive Overhaul's fixes, but for true combos, cancels and throws it does not name");
+    let named = MatchConfig::from_toml("preset = \"custom\"\ntrue_combos = on\ncancels = on\nthrows = on\n").unwrap();
+    assert_eq!(named, MatchConfig::from_preset(Preset::Custom), "true combos, cancels and throws it names");
     let one = MatchConfig::from_toml("preset = \"custom\"\ncancels = on\n").unwrap();
     assert!(one.fixes.cancels && !one.fixes.true_combos, "each it does not name stays off");
     let changed = MatchConfig::from_toml("preset = \"definitive_overhaul\"\nchip_death = on\n").unwrap();
-    assert!(changed.preset == Preset::Custom && changed.fixes.true_combos && changed.fixes.cancels, "a Definitive Overhaul file keeps them, though a fix makes it Custom");
+    assert!(changed.preset == Preset::Custom && changed.fixes.true_combos && changed.fixes.cancels && changed.fixes.throws, "a Definitive Overhaul file keeps them, though a fix makes it Custom");
 }

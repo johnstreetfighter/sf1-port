@@ -274,6 +274,8 @@ fn the_host_runs_the_lifted_game_under_the_match_s_chosen_rules() {
     assert!(combos.fixes.true_combos && combos.preset == Preset::Custom, "true combos come through");
     let cancels = lifted::rules_for(&Chosen::from_preset(RulesetPreset::Faithful1987).with_cancels(true));
     assert!(cancels.fixes.cancels && cancels.preset == Preset::Custom, "cancels come through");
+    let throws = lifted::rules_for(&Chosen::from_preset(RulesetPreset::Faithful1987).with_throws(true));
+    assert!(throws.fixes.throws && throws.preset == Preset::Custom, "throws come through");
     if !Path::new(ROMS).is_dir() {
         eprintln!("skipping: local ROM set not present");
         return;

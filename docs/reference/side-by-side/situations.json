@@ -6555,5 +6555,352 @@
         "event": "P2 takes 9 damage"
       }
     ]
+  },
+  {
+    "name": "With throws, Ryu walks into Ken and throws him with forward and a heavy punch: the slam takes 6",
+    "fighters": [
+      "Ryu",
+      "Ken"
+    ],
+    "style": "Arcade1987 / Standard",
+    "preset": "faithful_1987",
+    "fixes": {
+      "throws": "true"
+    },
+    "frames": 140,
+    "presses": [
+      {
+        "side": "P1",
+        "from": 0,
+        "to": 66,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 60,
+        "to": 62,
+        "buttons": [
+          "HP"
+        ]
+      }
+    ],
+    "expect": [
+      {
+        "frame": 62,
+        "event": "P2 is hit (reaction 0x3e)"
+      },
+      {
+        "frame": 86,
+        "event": "P2 takes 6 damage"
+      }
+    ]
+  },
+  {
+    "name": "With throws, forward and a heavy kick close throws as well",
+    "fighters": [
+      "Ryu",
+      "Ken"
+    ],
+    "style": "Arcade1987 / Standard",
+    "preset": "faithful_1987",
+    "fixes": {
+      "throws": "true"
+    },
+    "frames": 140,
+    "presses": [
+      {
+        "side": "P1",
+        "from": 0,
+        "to": 66,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 60,
+        "to": 62,
+        "buttons": [
+          "HK"
+        ]
+      }
+    ],
+    "expect": [
+      {
+        "frame": 62,
+        "event": "P2 is hit (reaction 0x3e)"
+      },
+      {
+        "frame": 86,
+        "event": "P2 takes 6 damage"
+      }
+    ]
+  },
+  {
+    "name": "With throws, Ken techs Ryu's throw with back and a heavy punch in its window, unhurt",
+    "fighters": [
+      "Ryu",
+      "Ken"
+    ],
+    "style": "Arcade1987 / Standard",
+    "preset": "faithful_1987",
+    "fixes": {
+      "throws": "true"
+    },
+    "frames": 140,
+    "presses": [
+      {
+        "side": "P1",
+        "from": 0,
+        "to": 66,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 60,
+        "to": 62,
+        "buttons": [
+          "HP"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 62,
+        "to": 66,
+        "stick": [
+          "back"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 63,
+        "to": 65,
+        "buttons": [
+          "HP"
+        ]
+      }
+    ],
+    "expect": [
+      {
+        "frame": 62,
+        "event": "P2 is hit (reaction 0x3e)"
+      }
+    ]
+  },
+  {
+    "name": "With throws, Ken's tech after the window is too late, and he is slammed",
+    "fighters": [
+      "Ryu",
+      "Ken"
+    ],
+    "style": "Arcade1987 / Standard",
+    "preset": "faithful_1987",
+    "fixes": {
+      "throws": "true"
+    },
+    "frames": 140,
+    "presses": [
+      {
+        "side": "P1",
+        "from": 0,
+        "to": 66,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 60,
+        "to": 62,
+        "buttons": [
+          "HP"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 62,
+        "to": 80,
+        "stick": [
+          "back"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 72,
+        "to": 74,
+        "buttons": [
+          "HP"
+        ]
+      }
+    ],
+    "expect": [
+      {
+        "frame": 62,
+        "event": "P2 is hit (reaction 0x3e)"
+      },
+      {
+        "frame": 86,
+        "event": "P2 takes 6 damage"
+      }
+    ]
+  },
+  {
+    "name": "With throws, Ryu's forward and heavy punch out of the throw's range is the 1987 heavy punch",
+    "fighters": [
+      "Ryu",
+      "Ken"
+    ],
+    "style": "Arcade1987 / Standard",
+    "preset": "faithful_1987",
+    "fixes": {
+      "throws": "true"
+    },
+    "frames": 100,
+    "presses": [
+      {
+        "side": "P1",
+        "from": 0,
+        "to": 36,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 30,
+        "to": 32,
+        "buttons": [
+          "HP"
+        ]
+      }
+    ],
+    "expect": [
+      {
+        "frame": 51,
+        "event": "P2 takes 8 damage"
+      },
+      {
+        "frame": 51,
+        "event": "P2 is hit (reaction 0x33)"
+      }
+    ]
+  },
+  {
+    "name": "Without throws, forward and a heavy punch close is the heavy punch",
+    "fighters": [
+      "Ryu",
+      "Ken"
+    ],
+    "style": "Arcade1987 / Standard",
+    "preset": "faithful_1987",
+    "frames": 140,
+    "presses": [
+      {
+        "side": "P1",
+        "from": 0,
+        "to": 66,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 60,
+        "to": 62,
+        "buttons": [
+          "HP"
+        ]
+      }
+    ],
+    "expect": [
+      {
+        "frame": 81,
+        "event": "P2 takes 8 damage"
+      },
+      {
+        "frame": 81,
+        "event": "P2 is hit (reaction 0x33)"
+      }
+    ]
+  },
+  {
+    "name": "Under Definitive Overhaul, Ryu throws Ken",
+    "fighters": [
+      "Ryu",
+      "Ken"
+    ],
+    "style": "Arcade1987 / Standard",
+    "preset": "definitive_overhaul",
+    "frames": 140,
+    "presses": [
+      {
+        "side": "P1",
+        "from": 0,
+        "to": 58,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 50,
+        "to": 52,
+        "buttons": [
+          "HP"
+        ]
+      }
+    ],
+    "expect": [
+      {
+        "frame": 50,
+        "event": "P2 is hit (reaction 0x3e)"
+      },
+      {
+        "frame": 74,
+        "event": "P2 takes 6 damage"
+      }
+    ]
+  },
+  {
+    "name": "Under Classic Competitive, the same press is the heavy punch",
+    "fighters": [
+      "Ryu",
+      "Ken"
+    ],
+    "style": "Arcade1987 / Standard",
+    "preset": "classic_competitive",
+    "frames": 140,
+    "presses": [
+      {
+        "side": "P1",
+        "from": 0,
+        "to": 58,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 50,
+        "to": 52,
+        "buttons": [
+          "HP"
+        ]
+      }
+    ],
+    "expect": [
+      {
+        "frame": 69,
+        "event": "P2 takes 8 damage"
+      },
+      {
+        "frame": 69,
+        "event": "P2 is hit (reaction 0x33)"
+      }
+    ]
   }
 ]

@@ -29,6 +29,7 @@ use lifted_engine::power_on::PowerOnMachine as Lifted;
 use lifted_engine::read::Place;
 use serde::Deserialize;
 use sf_engine::config::{MatchConfig, RulesetPreset};
+use sf_engine::data_bank::DataBank;
 use sf_engine::fair_cpu::FIGHT_LOOP;
 use sf_engine::front::cabinet::{flow_position, Players};
 use sf_engine::front::fight::{Fight, FightDips, FightKind, FightSetup};
@@ -255,7 +256,10 @@ impl<'a> OldFight<'a> {
     fn start(assets: &'a Assets, mut config: MatchConfig) -> Result<Self, String> {
         config.roster.mode = PlayMode::Versus;
         let setup = FightSetup { kind: FightKind::Local, players: Players::Two, config, dsw1: FightDips::DSW1, dsw2: FightDips::default().dsw2() };
-        let fight = Fight::start(&assets.maincpu, setup, Some(0), None).map_err(|e| format!("the old engine's fight did not start: {e:?}"))?;
+        // Its throws are in its data bank: Ryu's and Ken's from their ROM
+        // poses alone, as the lifted engine's ROM gives them (ADR-0059).
+        let bank = config.toggles.throws.then(|| std::sync::Arc::new(DataBank::build(&assets.maincpu, &[])));
+        let fight = Fight::start_banked(&assets.maincpu, setup, Some(0), None, bank).map_err(|e| format!("the old engine's fight did not start: {e:?}"))?;
         let mut old = OldFight { fight, assets };
         for _ in 0..REACH {
             if old.look().fighting && old.fight.fight_read().fighters[0].move_id == STANCE {

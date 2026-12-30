@@ -1,6 +1,6 @@
 # Optional fixes
 
-Ten of the optional fixes are sf1-port's core toggles (its tickets O3 to O6), copied with the engine; `true_combos` and `cancels` are two more of them, brought in later (#509, #510); the last three below are this project's own (#63). Each one changes a **quirk** of the 1987 game: something the arcade game does that players today often call a bug or an unfair rule. All are off by default. With all of them off, the game is the faithful 1987 game, matching MAME 0.289.
+Ten of the optional fixes are sf1-port's core toggles (its tickets O3 to O6), copied with the engine; `true_combos`, `cancels` and `throws` are three more of them, brought in later (#509, #510, #513); the last three below are this project's own (#63). Each one changes a **quirk** of the 1987 game: something the arcade game does that players today often call a bug or an unfair rule. All are off by default. With all of them off, the game is the faithful 1987 game, matching MAME 0.289.
 
 A player switches fixes on in the `[fixes]` section of the runner's config file (`sf-runner.toml`), or for one run with `--fix`:
 
@@ -112,6 +112,14 @@ Tests: `true_combos` (on the engine), and sf1-port's side-by-side situations.
 **Fix:** when a light normal, a standing medium punch or a crouching medium connects, hit or guarded, it opens a window of 12 frames in which a special's command cuts the normal short. A whiff opens nothing, and a normal never chains into a normal. The window of each move is in the fighter's data. This fix comes from sf1-port, not from the original.
 
 Tests: `cancels` (on the engine), and sf1-port's side-by-side situations.
+
+### `throws`
+
+**Quirk:** the 1987 game has no throws: forward or back with a heavy punch or kick is the heavy attack, however close the opponent is.
+
+**Fix:** forward or back with a heavy punch or kick within 48 pixels of an opponent who can be thrown throws him. In the first 7 frames he can tech it with the same press, and both are pushed apart unhurt. Otherwise he is slammed down for 6, which can end the round, and for 13 frames after he gets up he cannot be thrown. Each fighter's throw is in his data. Out of range, the heavy attack comes out as in 1987. This fix comes from sf1-port, not from the original.
+
+Tests: `throws` (on the engine), and sf1-port's side-by-side situations.
 
 ## Rounds and the CPU
 

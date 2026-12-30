@@ -161,7 +161,7 @@ fn every_optional_fix_is_named_where_its_quirk_is_kept() {
         .lines()
         .filter_map(|line| line.strip_prefix("### `")?.strip_suffix('`'))
         .collect();
-    assert_eq!(fixes.len(), 15);
+    assert_eq!(fixes.len(), 16);
     let mut sources = Vec::new();
     files(&root.join("crates/sf-engine/src"), "rs", &mut sources);
     let kept: Vec<String> = sources

@@ -113,12 +113,13 @@ mod canonical_gameplay_tests {
         let mut machine = PowerOnMachine::new(Vec::new());
         let original = machine.save_snapshot();
         let expected = checksum(&machine);
-        let changes: [(&str, fn(&mut PowerOnSnapshot)); 16] = [
+        let changes: [(&str, fn(&mut PowerOnSnapshot)); 17] = [
             ("state in types", |s| s.game.inputs.credits.digits[3] ^= 1),
             ("numeric rules", |s| s.match_config.fixes.recovery_buffer_window += 1),
             ("fix state", |s| s.fix_state.dp_connected[0] = true),
             ("rules state", |s| s.rules.recovery_buffer[0] = Some(crate::rules::KeptButton { punch: 0x20, kick: 0, held: 0, commands_done: [false; crate::fighter_data::MOST_COMMANDS], age: 1, special_press: None })),
             ("a cancel window", |s| s.rules.cancels.left[0] = 4),
+            ("a throw's tech window", |s| s.rules.throws.tech_window[0] = 4),
             ("a release mark", |s| s.rules.release_marks[0] = true),
             ("a command's release age", |s| s.rules.tracker_release_age[0][2] = 1),
             ("an attack's frames", |s| s.rules.attack_frames[0] = 3),
@@ -492,7 +493,7 @@ impl PowerOnMachine {
         config: crate::config::MatchConfig,
         start: &crate::direct::DirectStart,
     ) -> Option<Self> {
-        Self::start(program_rom, io, config, start, [None, None, None], None)
+        Self::start(program_rom, io, config, start, [None, None, None], None, None)
     }
 
     /// The same, with the people's sides seated as `seats` says, P1's and
@@ -513,7 +514,27 @@ impl PowerOnMachine {
             "one player has no P2 to seat"
         );
         let [p1, p2] = seats;
-        Self::start(program_rom, io, config, start, [p1, p2, None], None)
+        Self::start(program_rom, io, config, start, [p1, p2, None], None, None)
+    }
+
+    /// The same, with Ryu's and Ken's throws drawn as `drawn` gives them,
+    /// each one's poses and throw moves (ADR-0059); one it does not give,
+    /// or whose throw does not build, keeps the throw the ROM's poses make.
+    pub fn start_fight_drawn(
+        program_rom: Vec<u8>,
+        io: crate::tasks::Io,
+        config: crate::config::MatchConfig,
+        start: &crate::direct::DirectStart,
+        seats: [Option<crate::direct::Seat>; 2],
+        drawn: &[(crate::fighter_data::TournamentFighter, &crate::fighter_data::Poses, &crate::fighter_data::ThrowMoves)],
+    ) -> Option<Self> {
+        assert!(
+            start.players == crate::direct::Players::Versus || seats[1].is_none(),
+            "one player has no P2 to seat"
+        );
+        let book = crate::fighter_data::Book::from_rom_with_art(&program_rom, drawn);
+        let [p1, p2] = seats;
+        Self::start(program_rom, io, config, start, [p1, p2, None], None, Some(book))
     }
 
     /// A fight of three (ADR-0043), started directly as [`Self::start_fight`]
@@ -542,7 +563,7 @@ impl PowerOnMachine {
             ranges: Default::default(),
         };
         let seats = entrants.map(|e| Some(e.seat));
-        Self::start(program_rom, io, config, start, seats, Some(lineup))
+        Self::start(program_rom, io, config, start, seats, Some(lineup), None)
     }
 
     fn start(
@@ -552,9 +573,13 @@ impl PowerOnMachine {
         start: &crate::direct::DirectStart,
         seats: [Option<crate::direct::Seat>; 3],
         lineup: Option<crate::lineup::Lineup>,
+        book: Option<crate::fighter_data::Book>,
     ) -> Option<Self> {
         use crate::direct::{ready, FIGHT_BY, READY_BY};
         let mut machine = Self::with_io(program_rom, io).with_match_config(config);
+        if let Some(book) = book {
+            machine.program.book = crate::fighter_data::SharedBook::new(book);
+        }
         while !ready(&machine.program.game, &machine.scheduler.tasks) {
             if machine.state.frame == READY_BY {
                 return None;

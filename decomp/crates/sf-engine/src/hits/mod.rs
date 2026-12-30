@@ -13,7 +13,7 @@ mod options;
 pub(crate) mod projectiles;
 
 pub(crate) use attacks::reach as attack_reach;
-pub(crate) use damage::{
+pub(crate) use damage::{FIRST_KNOCK_OUT, 
     read_damage, reaction_numbers, reaction_streams, record, records_of,
     ENTRY_SIZE as DAMAGE_ENTRY_SIZE,
 };

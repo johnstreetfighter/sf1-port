@@ -160,6 +160,9 @@ pub struct OptionalFixes {
     /// Cancels: in the window a cancelable normal opens when it connects,
     /// hit or guarded, a special's command cuts the normal short.
     pub cancels: bool,
+    /// Throws: forward or back with a heavy button, close to an opponent who
+    /// can be thrown, throws him, unless he techs it in its first frames.
+    pub throws: bool,
     /// Sub-fix for `balanced_roster`: allow chip damage to KO at 1 HP
     /// (default `false`).
     pub chip_death: bool,
@@ -187,14 +190,15 @@ pub struct OptionalFixes {
 /// The fixes that came from sf1-port after a Custom file could be saved,
 /// by their file keys: Custom starts from Definitive Overhaul, which has
 /// them on, so a file that names none of them keeps them off.
-const LATER_FIXES: [(&str, fn(&mut OptionalFixes) -> &mut bool); 2] = [
+const LATER_FIXES: [(&str, fn(&mut OptionalFixes) -> &mut bool); 3] = [
     ("true_combos", |f| &mut f.true_combos),
     ("cancels", |f| &mut f.cancels),
+    ("throws", |f| &mut f.throws),
 ];
 
 // Canonical gameplay schema: explicit tags and exhaustive fields.
-crate::canonical::canonical_struct!(OptionalFixes, "OptionalFixes.v6", {
-    positive_edge_attacks, negative_edge_specials, recovery_input_buffer, recovery_buffer_window, lenient_command_trackers, command_tracker_window, command_release_grace, interruptible_walk_cycle, anytime_jump_attacks, fast_prejump_crouch, standard_high_low_block, balanced_roster, true_combos, cancels, chip_death, disable_fireball_slowdown, real_second_timer_and_draws, fair_cpu_and_sagat_scaling, cpu_reaction_delay, knockout_before_time_over, aimed_shurikens, bonus_blocks_pay_in_full,
+crate::canonical::canonical_struct!(OptionalFixes, "OptionalFixes.v7", {
+    positive_edge_attacks, negative_edge_specials, recovery_input_buffer, recovery_buffer_window, lenient_command_trackers, command_tracker_window, command_release_grace, interruptible_walk_cycle, anytime_jump_attacks, fast_prejump_crouch, standard_high_low_block, balanced_roster, true_combos, cancels, throws, chip_death, disable_fireball_slowdown, real_second_timer_and_draws, fair_cpu_and_sagat_scaling, cpu_reaction_delay, knockout_before_time_over, aimed_shurikens, bonus_blocks_pay_in_full,
 });
 
 crate::canonical::canonical_struct!(AirCorrection, "AirCorrection.v1", { frames, pixels });
@@ -235,6 +239,7 @@ impl OptionalFixes {
             balanced_roster: false,
             true_combos: false,
             cancels: false,
+            throws: false,
             chip_death: false,
             disable_fireball_slowdown: false,
             real_second_timer_and_draws: false,
@@ -253,8 +258,8 @@ impl OptionalFixes {
     /// walk left at once, jump attacks at any point, the fast pre-jump and
     /// standard guards) are on in all but Faithful 1987, lenient commands
     /// but in Pure Footsies; so are no fireball slowdown, the real second
-    /// timer and the fair CPU. Balanced Roster, true combos and cancels are on in
-    /// Definitive Overhaul and Custom. The windows are the defaults in each.
+    /// timer and the fair CPU. Balanced Roster, true combos, cancels and throws
+    /// are on in Definitive Overhaul and Custom. The windows are the defaults in each.
     pub const fn for_preset(preset: Preset) -> Self {
         let off = Self::faithful();
         let (controls, lenient, balanced) = match preset {
@@ -275,6 +280,7 @@ impl OptionalFixes {
             balanced_roster: balanced,
             true_combos: balanced,
             cancels: balanced,
+            throws: balanced,
             disable_fireball_slowdown: controls,
             real_second_timer_and_draws: controls,
             fair_cpu_and_sagat_scaling: controls,
@@ -489,6 +495,18 @@ impl MatchConfig {
         self.sync_preset();
     }
 
+    /// Builder: override `throws`.
+    pub fn with_throws(mut self, enabled: bool) -> Self {
+        self.set_throws(enabled);
+        self
+    }
+
+    /// Set `throws`.
+    pub fn set_throws(&mut self, enabled: bool) {
+        self.fixes.throws = enabled;
+        self.sync_preset();
+    }
+
     /// Builder: override `cancels`.
     pub fn with_cancels(mut self, enabled: bool) -> Self {
         self.set_cancels(enabled);
@@ -651,6 +669,7 @@ impl MatchConfig {
             "balanced_roster" => self.fixes.balanced_roster = parse_bool(v)?,
             "true_combos" => self.fixes.true_combos = parse_bool(v)?,
             "cancels" => self.fixes.cancels = parse_bool(v)?,
+            "throws" => self.fixes.throws = parse_bool(v)?,
             "chip_death" => self.fixes.chip_death = parse_bool(v)?,
             "disable_fireball_slowdown" => self.fixes.disable_fireball_slowdown = parse_bool(v)?,
             "real_second_timer_and_draws" => {
@@ -700,6 +719,7 @@ impl MatchConfig {
              balanced_roster = {}\n\
              true_combos = {}\n\
              cancels = {}\n\
+             throws = {}\n\
              chip_death = {}\n\
              disable_fireball_slowdown = {}\n\
              real_second_timer_and_draws = {}\n\
@@ -724,6 +744,7 @@ impl MatchConfig {
             t.balanced_roster,
             t.true_combos,
             t.cancels,
+            t.throws,
             t.chip_death,
             t.disable_fireball_slowdown,
             t.real_second_timer_and_draws,
@@ -804,7 +825,7 @@ impl MatchConfig {
     pub fn summary(&self) -> String {
         let t = &self.fixes;
         format!(
-            "positive_edge={} neg_edge_specials={} recovery_buffer={}({}f) lenient_cmd={}({}f/{}f) walk_cancel={} air_atk={}(fast_jump={}) std_block={} balanced_roster={}(chip_ko={}) true_combos={} cancels={} no_fb_slow={} real_timer={} fair_cpu={}({}f) ko_first={} aimed_shurikens={} blocks_pay={}",
+            "positive_edge={} neg_edge_specials={} recovery_buffer={}({}f) lenient_cmd={}({}f/{}f) walk_cancel={} air_atk={}(fast_jump={}) std_block={} balanced_roster={}(chip_ko={}) true_combos={} cancels={} throws={} no_fb_slow={} real_timer={} fair_cpu={}({}f) ko_first={} aimed_shurikens={} blocks_pay={}",
             t.positive_edge_attacks,
             t.negative_edge_specials,
             t.recovery_input_buffer,
@@ -820,6 +841,7 @@ impl MatchConfig {
             t.chip_death,
             t.true_combos,
             t.cancels,
+            t.throws,
             t.disable_fireball_slowdown,
             t.real_second_timer_and_draws,
             t.fair_cpu_and_sagat_scaling,

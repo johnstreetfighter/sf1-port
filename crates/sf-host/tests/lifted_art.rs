@@ -208,3 +208,35 @@ fn a_fighter_the_art_has_no_poses_for_is_refused_by_name() {
     let why = lifted::load_fight_seated(Path::new(ROMS), &VERSUS, [Some(RETSU), None], &art, MatchConfig::faithful()).err().expect("he is refused");
     assert!(why.contains("Retsu"), "{why}");
 }
+
+/// Forward held on P1 to walk into P2, a heavy punch pressed on frame 60.
+fn walk_in_and_throw(t: u32) -> FrameInputs {
+    let mut inputs = FrameInputs::default();
+    inputs.p1.directions = [t < 66, false, false, false];
+    inputs.p1.buttons[2] = (60..62).contains(&t);
+    inputs
+}
+
+/// Under throws, Ryu throws Ken with his art's throw: its own poses show,
+/// where the throw of the ROM's poses alone shows none of them.
+#[test]
+fn ryu_throws_with_his_art_s_throw() {
+    let Some((_, art)) = art() else { return };
+    let throws = MatchConfig::faithful().with_throws(true);
+    let poses = lifted::poses(&art, TournamentFighter::Ryu).expect("his poses");
+    let moves = lifted::throw_moves(&art, TournamentFighter::Ryu).expect("his throw");
+    // The poses of his throw that are the art's own, not the ROM's.
+    let names: Vec<&str> = moves.throw.iter().map(|(name, _)| name.as_str())
+        .filter(|name| poses[*name].code as usize >= sf_video::sprite_bank::ROM_SPRITE_TILES).collect();
+    assert!(!names.is_empty(), "his throw has poses of the art's own");
+    let shows = |game: &mut LiftedGame| {
+        (0..160).any(|t| {
+            game.step(&walk_in_and_throw(t));
+            names.iter().any(|name| !in_pose(game, &poses[*name]).is_empty())
+        })
+    };
+    let (mut drawn, _) = lifted::load_fight_seated(Path::new(ROMS), &VERSUS, [None, None], &art, throws).expect("the fight begins");
+    assert!(shows(&mut drawn), "one of {names:?} shows");
+    let (mut plain, _) = lifted::load_fight(Path::new(ROMS), &VERSUS, throws).expect("the fight begins");
+    assert!(!shows(&mut plain), "the ROM's throw shows none of the art's poses");
+}

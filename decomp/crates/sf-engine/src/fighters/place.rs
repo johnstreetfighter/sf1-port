@@ -27,6 +27,9 @@ impl Bus<'_> {
     ///
     /// ROM: maincpu 0x43d7c..0x43e82 (pass 2)
     pub(crate) fn push_apart(&mut self, me: FighterSlot, other: FighterSlot) {
+        if self.rules_bodies_pass(me, other) {
+            return;
+        }
         let (mine, theirs) = (self.fighter(me), self.fighter(other));
         let (my_y, other_y) = (mine.centre_y(), theirs.centre_y());
         let (upper, lower) = if other_y >= my_y {

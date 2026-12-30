@@ -381,6 +381,14 @@ impl At {
         }
     }
 
+    /// The entry before this one, which is `size` bytes long in the ROM.
+    pub(crate) fn before(self, size: u32) -> At {
+        match self {
+            At::Rom(address) => At::Rom(address.wrapping_sub(size)),
+            At::Place(place) => At::Place(Place { entry: place.entry.wrapping_sub(1), ..place }),
+        }
+    }
+
     /// The address the original's bytes have: a place has none.
     pub(crate) fn address(self) -> u32 {
         match self {

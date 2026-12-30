@@ -255,7 +255,7 @@ fn every_optional_fix_is_off_by_default() {
     assert_eq!(MatchConfig::default(), MatchConfig::faithful());
     let toml = MatchConfig::default().to_toml();
     let switches: Vec<&str> = toml.lines().filter(|l| l.ends_with("= true") || l.ends_with("= false")).collect();
-    assert_eq!(switches.len(), 18, "the optional fixes' switches:\n{toml}");
+    assert_eq!(switches.len(), 19, "the optional fixes' switches:\n{toml}");
     let on: Vec<&&str> = switches.iter().filter(|l| l.ends_with("= true")).collect();
     assert!(on.is_empty(), "fixes on by default: {on:?}");
 }

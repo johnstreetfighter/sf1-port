@@ -41,7 +41,7 @@ const TEXT: u32 = 0x80_0000;
 /// The moves a hit starts, from these numbers on, and their records: the
 /// stream's low word, the action, the sound.
 pub(super) const FIRST_REACTION: Move = Move(0x30);
-const FIRST_KNOCK_OUT: Move = Move(0x40);
+pub(crate) const FIRST_KNOCK_OUT: Move = Move(0x40);
 const RECORD_SIZE: i32 = 4;
 const RECORD_ACTION: u32 = 2;
 const RECORD_SOUND: u32 = 3;
@@ -81,7 +81,7 @@ impl Bus<'_> {
     }
 
     /// Score the points at `points` in the table, and draw the score.
-    pub(super) fn score_points(&mut self, me: FighterSlot, points: u8) {
+    pub(crate) fn score_points(&mut self, me: FighterSlot, points: u8) {
         self.add_score(me, points);
         hud::draw_player_score(self, self.player_of(me));
     }
@@ -103,7 +103,7 @@ impl Bus<'_> {
     /// down to none, and draw what is left.
     ///
     /// ROM: maincpu 0x3c034..0x3c0a6 (pass 2)
-    pub(super) fn damage(&mut self, me: FighterSlot, quarters: u8, guarded: bool) {
+    pub(crate) fn damage(&mut self, me: FighterSlot, quarters: u8, guarded: bool) {
         let target = self.opponent_of(me);
         // What a guarded special takes: the original's can knock out, kept
         // deliberately (the fix is `balanced_roster`, without `chip_death`).

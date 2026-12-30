@@ -112,7 +112,7 @@ fn a_situation_both_engines_cannot_play_is_refused() {
     };
     refused(&|s| s.fighters = ["Ryu".into(), "Sagat".into()], "Sagat");
     refused(&|s| s.preset = "turbo".into(), "turbo");
-    refused(&|s| _ = s.fixes.insert("throws".into(), "on".into()), "the lifted engine: unknown optional fix 'throws'");
+    refused(&|s| _ = s.fixes.insert("modern_control_damage_penalty".into(), "true".into()), "the lifted engine: unknown optional fix 'modern_control_damage_penalty'");
 }
 
 /// A situation's written events are all it may show: one it is not

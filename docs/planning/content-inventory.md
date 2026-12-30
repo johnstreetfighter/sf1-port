@@ -105,8 +105,8 @@ Conventions: the six plain normals are written `LP MP HP LK MK HK` (standing, cr
 
 #### Rules common to these fighters
 
-- [ ] Close-range throw: Forward/Back + HP or HK within 48 px; the generic throw of every non-1987 style when `throws` is on — `crates/sf-engine/src/fighter.rs:10477` (`try_throw`), `crates/sf-engine/src/combo/throw.rs:56` (`RANGE`), `crates/sf-engine/src/config.rs:401` (`throws: true`)
-- [ ] Throw tech: 7-frame window on a generic throw — `crates/sf-engine/src/combo/throw.rs:84` (`TECH_WINDOW`)
+- [x] Close-range throw: Forward/Back + HP or HK within 48 px; the generic throw of every non-1987 style when `throws` is on — `crates/sf-engine/src/fighter.rs:10477` (`try_throw`), `crates/sf-engine/src/combo/throw.rs:56` (`RANGE`), `crates/sf-engine/src/config.rs:401` (`throws: true`) *(lifted: both fighters need a throw in their data; Ryu, Ken and the ten built as a player's have one, the CPU's ten as the ROM has them none yet, ADR-0060)*
+- [x] Throw tech: 7-frame window on a generic throw — `crates/sf-engine/src/combo/throw.rs:84` (`TECH_WINDOW`)
 
 #### Ryu
 
@@ -679,7 +679,7 @@ Default is Definitive Overhaul's value.
 - [ ] BALANCED ROSTER: roster tuning (damage, chip, frame data, blockable single-hit Shoryuken, symmetric shotos) (`balanced_roster`, on) — `crates/sf-engine/src/config.rs:196`
 - [x] TRUE COMBOS: modern hitstun/blockstun combo rule (`true_combos`, on) — `crates/sf-engine/src/config.rs:201`
 - [x] CANCELS: normals cancel into specials (`cancels`, on) — `crates/sf-engine/src/config.rs:206`
-- [ ] THROWS: modern throws and throw tech (`throws`, on) — `crates/sf-engine/src/config.rs:211`
+- [x] THROWS: modern throws and throw tech (`throws`, on) — `crates/sf-engine/src/config.rs:211`
 - [ ] CHIP DEATH: chip damage can KO (`chip_death`, default OFF); with Balanced Roster on and this off, chip cannot KO — `crates/sf-engine/src/config.rs:213`, `crates/sf-engine/src/fighter.rs:3886`
 - [ ] NO FIREBALL SLOWDOWN: removes the 1987 slowdown on projectile hits, except on a KO (`disable_fireball_slowdown`, on) — `crates/sf-engine/src/config.rs:215`, `crates/sf-engine/src/fighter.rs:5421`
 - [ ] REAL SECOND TIMER: a timer unit is 60 frames instead of 19, and a tied match goes to a sudden-death round (`real_second_timer_and_draws`, on) — `crates/sf-engine/src/config.rs:217`, `crates/sf-engine/src/tasks.rs:3515`, `crates/sf-engine/src/tasks.rs:6468`

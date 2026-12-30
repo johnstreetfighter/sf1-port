@@ -63,12 +63,29 @@ impl Bus<'_> {
     /// begins 16 pixels back (the fix is `interruptible_walk_cycle`), and
     /// Lee, Birdie and Adon lose part of their boxes in their guard (the fix
     /// is `standard_high_low_block`).
+    pub fn start_move_at(&mut self, e: FighterSlot, id: PlayerId, mv: Move, middle: u16) {
+        let (header, hit_function, stream) = self.header_of(id, mv);
+        self.start_header_at(e, id, mv, &header, hit_function, stream, middle);
+    }
+
+    /// Begin the move `mv` from `header`, its stream at `stream`, with
+    /// the middle at `middle`, or for 0 where the header says: also a move
+    /// the fighter's table of them does not hold, as a throw's.
     ///
     /// ROM: maincpu 0x441c4..0x442e2 (pass 2)
-    pub fn start_move_at(&mut self, e: FighterSlot, id: PlayerId, mv: Move, middle: u16) {
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn start_header_at(
+        &mut self,
+        e: FighterSlot,
+        id: PlayerId,
+        mv: Move,
+        header: &crate::fighter_data::Header,
+        hit_function: crate::routines::Handler<crate::routines::AttackRoutine>,
+        stream: At,
+        middle: u16,
+    ) {
         let moves = self.player(id).moves;
-        let (header, hit_function, stream) = self.header_of(id, mv);
-        self.fighter_mut(e).take_header(&header, hit_function, stream);
+        self.fighter_mut(e).take_header(header, hit_function, stream);
         self.move_started(e, id, moves, mv);
         let fighter = self.fighter_mut(e);
         let step = fighter.cells[0].x;
@@ -263,9 +280,10 @@ impl Bus<'_> {
         fighter.take_frame(&frame, hit_function);
         self.frame_loaded(e, from);
         let code = frame.code;
+        let turned_away = self.rules_frame_mirrored(e, from);
         let fighter = self.fighter_mut(e);
         fighter.stream = from.after(frame::SIZE);
-        let left = fighter.faces_left();
+        let left = fighter.faces_left() != turned_away;
         if left {
             fighter.mirror_measures();
         }

@@ -278,9 +278,10 @@ impl Bus<'_> {
                 self.fighter_mut(me).shift_y(down as u16);
                 return Resume::Control;
             }
-            // Only a fighter being thrown calls these, and nothing throws
-            // him yet: the rule that throws gives them their work.
-            OwnCall::ThrowArc | OwnCall::ThrowSlam | OwnCall::ThrowGetUp => {}
+            // Only a fighter being thrown calls these, and a rule does them.
+            OwnCall::ThrowArc | OwnCall::ThrowSlam | OwnCall::ThrowGetUp => {
+                return self.rules_own_call(me, other, call).unwrap_or(Resume::Load);
+            }
         }
         Resume::Load
     }

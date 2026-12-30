@@ -18,7 +18,7 @@ impl Bus<'_> {
 
     /// End every tracker of the player's: past his fighter's commands too,
     /// so a fighter he changes to finds none done.
-    pub(super) fn clear_commands(&mut self, id: PlayerId) {
+    pub(crate) fn clear_commands(&mut self, id: PlayerId) {
         for k in 0..MOST_COMMANDS {
             self.clear_command(id, k);
         }

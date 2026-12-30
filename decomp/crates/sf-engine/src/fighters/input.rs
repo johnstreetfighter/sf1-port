@@ -277,6 +277,9 @@ impl Bus<'_> {
 
     /// Right or left: an attack or its special, a walk, or the guard.
     ///
+    /// Kept deliberately (the fix is `throws`): the stick held either way
+    /// with a heavy button is the heavy attack, however close the other is.
+    ///
     /// Kept deliberately (the fix is `standard_high_low_block`): only the
     /// guard with the stick to the left ends the commands and the pressed
     /// buttons, as an attack does. So a Tatsumaki's command survives the
@@ -285,6 +288,11 @@ impl Bus<'_> {
     /// ROM: maincpu 0x405c6..0x406ac (pass 2); maincpu 0x406ee..0x407d0 (pass 2)
     fn walk(&mut self, id: PlayerId, me: FighterSlot, other: FighterSlot, toward: u8) {
         let tables = self.controls(id).strengths.standing;
+        let special = |b| self.rules_attack_picked(id, me, b).or_else(|| self.walking_special(id, me, b, toward));
+        let ready = Button::BOTH.map(|b| special(b).is_some());
+        if self.rules_walk_attack(id, me, other, toward, ready) {
+            return;
+        }
         for button in Button::BOTH {
             if let Some(mv) = self.pick_attack(id, button, tables.of(button), me) {
                 let special = self

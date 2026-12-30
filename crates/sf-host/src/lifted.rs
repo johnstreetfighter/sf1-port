@@ -51,8 +51,7 @@ pub use lifted_engine::direct;
 /// The lifted engine's rules for a match the translation's configuration
 /// describes: its preset, and each fix both engines have as it sets it, set
 /// as a player would, so a fix away from the preset makes the match Custom.
-/// The translation's throws the lifted engine has not yet, and the three
-/// only sf1-decomp has stay off.
+/// The three only sf1-decomp has stay off.
 pub fn rules_for(config: &sf_engine::config::MatchConfig) -> MatchConfig {
     use sf_engine::config::{CoreToggles, RulesetPreset};
     let preset = match config.preset {
@@ -77,7 +76,7 @@ pub fn rules_for(config: &sf_engine::config::MatchConfig) -> MatchConfig {
         balanced_roster,
         true_combos,
         cancels,
-        throws: _,
+        throws,
         chip_death,
         disable_fireball_slowdown,
         real_second_timer_and_draws,
@@ -99,6 +98,7 @@ pub fn rules_for(config: &sf_engine::config::MatchConfig) -> MatchConfig {
     rules.set_balanced_roster(balanced_roster);
     rules.set_true_combos(true_combos);
     rules.set_cancels(cancels);
+    rules.set_throws(throws);
     rules.set_chip_death(chip_death);
     rules.set_disable_fireball_slowdown(disable_fireball_slowdown);
     rules.set_real_second_timer_and_draws(real_second_timer_and_draws);
@@ -151,7 +151,14 @@ pub fn load_fight_seated(
             *seat = Some(direct::Seat::Given(Box::new(built)));
         }
     }
-    let machine = PowerOnMachine::start_fight_with(assets.maincpu.clone(), Io::idle(), rules, start, given)
+    // Ryu and Ken throw as the art draws them, where it does; else as
+    // their ROM poses alone make the throw.
+    let drawings: Vec<_> = [TournamentFighter::Ryu, TournamentFighter::Ken]
+        .into_iter()
+        .filter_map(|f| Some((f, poses(art, f).ok()?, throw_moves(art, f).ok()?)))
+        .collect();
+    let drawn: Vec<_> = drawings.iter().map(|(f, poses, moves)| (*f, poses, moves)).collect();
+    let machine = PowerOnMachine::start_fight_drawn(assets.maincpu.clone(), Io::idle(), rules, start, given, &drawn)
         .ok_or_else(|| "The lifted engine did not reach the fight it was asked to start.".to_owned())?;
     Ok((LiftedGame { machine, assets: with_art(assets, art) }, sound))
 }
