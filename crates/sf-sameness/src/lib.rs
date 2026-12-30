@@ -23,7 +23,7 @@ pub use difference::{Difference, Field};
 pub use export::Export;
 pub use intended::{Entry, Intended};
 
-use lifted_engine::fighter_data::{Book, FighterData, Poses, TournamentFighter};
+use lifted_engine::fighter_data::{Book, FighterData, Poses, ThrowMoves, TournamentFighter};
 use std::path::PathBuf;
 
 /// The export's 1987 style, by its name.
@@ -56,6 +56,21 @@ pub fn rom() -> Option<Vec<u8>> {
 /// as the lifted engine takes them (ADR-0050), if this machine has the ROM
 /// set the art is built from.
 pub fn poses(fighter: &str) -> Option<Poses> {
+    let art = art()?;
+    Some(sf_host::lifted::poses(&art, named(fighter)).unwrap_or_else(|why| panic!("{why}")))
+}
+
+/// The moves of `fighter`'s throw (his recipe's name), as the shipped
+/// host's art gives them to the lifted engine (ADR-0059), if this machine
+/// has the ROM set the art is built from.
+pub fn throw_moves(fighter: &str) -> Option<ThrowMoves> {
+    let art = art()?;
+    Some(sf_host::lifted::throw_moves(&art, named(fighter)).unwrap_or_else(|why| panic!("{why}")))
+}
+
+/// The shipped host's art, if this machine has the ROM set it is built
+/// from.
+pub fn art() -> Option<sf_video::art::Art> {
     let roms = root().join(ROMS);
     if !roms.is_dir() {
         eprintln!("skipping: local ROM set not present");
@@ -64,12 +79,15 @@ pub fn poses(fighter: &str) -> Option<Poses> {
     let assets = sf_video::romset::load_assets(&roms, &root().join(MANIFEST)).expect("the local ROM set loads");
     let pack = sf_video::art_pack::ArtPack::open(&root().join(PACK)).expect("the art pack opens");
     let sources = sf_video::art::ArtSources { recipes: &sf_host::art::RECIPES, reviews: Some(&sf_host::art::REVIEWS), pack: Ok(&pack) };
-    let art = sf_video::art::load_art_from(&assets, &sources).expect("the art loads");
-    let fighter = TournamentFighter::ALL
+    Some(sf_video::art::load_art_from(&assets, &sources).expect("the art loads"))
+}
+
+/// One of the twelve, by his recipe's name.
+fn named(fighter: &str) -> TournamentFighter {
+    TournamentFighter::ALL
         .into_iter()
         .find(|f| format!("{f:?}").to_lowercase() == fighter)
-        .unwrap_or_else(|| panic!("{fighter} is one of the twelve"));
-    Some(sf_host::lifted::poses(&art, fighter).unwrap_or_else(|why| panic!("{why}")))
+        .unwrap_or_else(|| panic!("{fighter} is one of the twelve"))
 }
 
 /// The ROM set's regions as the old engine takes them, if this machine has

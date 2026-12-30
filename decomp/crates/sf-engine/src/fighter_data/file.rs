@@ -96,8 +96,10 @@ impl FighterData {
                 Err(FileError::Missing(format!("{}: damage {entry}", record())))
             }
         };
-        for (n, header) in self.moves.iter().enumerate() {
-            let record = || format!("move {n}");
+        let throws = self.throws.iter().flat_map(|t| [("his throw", t.throw), ("his being thrown", t.thrown)]);
+        let moves = self.moves.iter().enumerate().map(|(n, &header)| (format!("move {n}"), header));
+        for (name, header) in moves.chain(throws.map(|(name, header)| (name.to_owned(), header))) {
+            let record = || name.clone();
             if let Some(stream) = header.stream {
                 place(stream, &record)?;
             }
@@ -119,7 +121,11 @@ impl FighterData {
                         let named: &[EffectName] = match call {
                             OwnCall::Spawn { effect, .. } => std::slice::from_ref(effect),
                             OwnCall::SpawnByStrength { effects, .. } => effects,
-                            OwnCall::Teleport { .. } | OwnCall::Shift { .. } => &[],
+                            OwnCall::Teleport { .. }
+                            | OwnCall::Shift { .. }
+                            | OwnCall::ThrowArc
+                            | OwnCall::ThrowSlam
+                            | OwnCall::ThrowGetUp => &[],
                         };
                         self.has_effects(named.iter().copied(), &record)?;
                     }

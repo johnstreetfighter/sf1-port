@@ -1,0 +1,56 @@
+{
+  "throw": [
+    [
+      "grab",
+      8
+    ],
+    [
+      "throw_step",
+      10
+    ],
+    [
+      "throw_flip",
+      16
+    ]
+  ],
+  "thrown": [
+    [
+      "grabbed",
+      8
+    ],
+    [
+      "thrown_1",
+      8
+    ],
+    [
+      "thrown_2",
+      8
+    ],
+    [
+      "lying",
+      30
+    ]
+  ],
+  "get_up": [
+    [
+      "lying",
+      60
+    ],
+    [
+      "sitting_up",
+      12
+    ],
+    [
+      "crouch",
+      10
+    ],
+    [
+      "rising",
+      6
+    ],
+    [
+      "stance",
+      60
+    ]
+  ]
+}

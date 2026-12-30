@@ -18,7 +18,7 @@
 //! ROM ([`Book::give`]) has his place, and the ROM has nothing of his.
 
 mod bank;
-pub use bank::{build_player, Pose, Poses};
+pub use bank::{build_player, Pose, Poses, ThrowMoves, THROWN_MOVE, THROW_MOVE};
 pub(crate) mod controls;
 mod digest;
 mod effects;
@@ -33,7 +33,7 @@ pub use digest::SharedBook;
 pub(crate) use effects::EffectAt;
 pub use effects::{Animation, EffectEntry, EffectFrame, EffectName, EffectPlace, EffectTemplate, OnAttack, OnProjectile, OnTarget};
 pub use file::{FileError, FORMAT};
-pub use rom::Book;
+pub use rom::{with_throw_at, Book};
 
 pub use crate::fighters::values::Move;
 pub use crate::read::TournamentFighter;
@@ -76,6 +76,23 @@ pub struct FighterData {
     pub animations: Vec<Animation>,
     /// His commands and strength tables (ADR-0048).
     pub controls: Controls,
+    /// His throw, where he has one. The 1987 game has no throws, and
+    /// nothing starts his but the rule that throws (ADR-0059).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub throws: Option<Throws>,
+}
+
+/// A fighter's throw: the move he throws with, and the move he plays when
+/// he is thrown, which ends with his getting up.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Throws {
+    pub throw: Header,
+    pub thrown: Header,
+    /// The throw's frames whose drawings already turn away from the one
+    /// thrown, by their order in its stream after the first (bit 0 the
+    /// second frame): they are drawn facing the other way.
+    pub back_turned: u64,
 }
 
 /// What a behaviour picks, in the order the behaviour names them: its
@@ -256,6 +273,9 @@ pub enum StreamName {
     /// Where a call or a jump goes on, or an attack guarded goes back to,
     /// in no stream begun before it: by its order among those.
     GoesOn(u16),
+    /// His throw's, and his being thrown's, from their headers.
+    Throw,
+    Thrown,
 }
 
 /// Where an entry is.
@@ -311,6 +331,16 @@ pub enum OwnCall {
     /// the sound (0 for none) first, and go on in the same frame: the
     /// next pose then keeps his centre from there.
     Shift { down: i16, sound: u8 },
+    /// In his being thrown, once the window to break the throw has
+    /// passed: turn the two for a throw that carries him over to the
+    /// thrower's other side, the steps after carrying him there.
+    ThrowArc,
+    /// In his being thrown, as he lands: the slam's sound, score and
+    /// damage, and a knock-out where it takes his last health.
+    ThrowSlam,
+    /// In his being thrown, after he has lain on the mat: stay down on a
+    /// knock-out, or go on into getting up.
+    ThrowGetUp,
 }
 
 /// The attack a jump's top starts with a button: by the button's

@@ -1,0 +1,56 @@
+{
+  "throw": [
+    [
+      "jab",
+      8
+    ],
+    [
+      "jab_windup",
+      10
+    ],
+    [
+      "smash_windup",
+      14
+    ],
+    [
+      "stance",
+      10
+    ]
+  ],
+  "thrown": [
+    [
+      "grabbed",
+      8
+    ],
+    [
+      "thrown_1",
+      8
+    ],
+    [
+      "thrown_2",
+      8
+    ],
+    [
+      "lying",
+      30
+    ]
+  ],
+  "get_up": [
+    [
+      "lying",
+      60
+    ],
+    [
+      "rising",
+      12
+    ],
+    [
+      "crouch",
+      10
+    ],
+    [
+      "stance",
+      60
+    ]
+  ]
+}

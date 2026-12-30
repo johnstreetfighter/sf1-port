@@ -6,10 +6,11 @@
 use super::*;
 use crate::canonical::{canonical_enum, canonical_struct, Canonical, CanonicalHasher};
 
-canonical_struct!(FighterData, "FighterData.v5", {
+canonical_struct!(FighterData, "FighterData.v6", {
     name, fighter, moves, streams, jump_attacks, damage, reactions, knock_outs, attacks, effects,
-    templates, animations, controls,
+    templates, animations, controls, throws,
 });
+canonical_struct!(Throws, "Throws.v1", { throw, thrown, back_turned });
 canonical_struct!(Controls, "Controls.v2", { commands, strengths, cancels });
 canonical_struct!(Cancel, "Cancel.v1", { mv, windows });
 canonical_struct!(Command, "Command.v1", { directions, button, fires, special });
@@ -33,11 +34,14 @@ canonical_enum!(OnTarget, "OnTarget.v1";
 );
 canonical_enum!(OnAttack, "OnAttack.v1"; Rom(routine) => 0, BreaksUp(becomes) => 1);
 canonical_enum!(OnProjectile, "OnProjectile.v1"; Rom(routine) => 0, BreaksUp(becomes) => 1);
-canonical_enum!(OwnCall, "OwnCall.v2";
+canonical_enum!(OwnCall, "OwnCall.v3";
     Spawn { effect, sound } => 0,
     SpawnByStrength { effects, sound } => 1,
     Teleport { gap } => 2,
     Shift { down, sound } => 3,
+    ThrowArc => 4,
+    ThrowSlam => 5,
+    ThrowGetUp => 6,
 );
 canonical_struct!(EffectTemplate, "EffectTemplate.v2", {
     sprite, frames, y_step, x_step, half_height, half_width, collides, sound, animation, on_target,
@@ -63,12 +67,14 @@ canonical_struct!(Frame, "Frame.v1", {
 });
 canonical_struct!(Body, "Body.v1", { reach, inner, outer, attack });
 canonical_struct!(Stream, "Stream.v1", { name, entries });
-canonical_enum!(StreamName, "StreamName.v1";
+canonical_enum!(StreamName, "StreamName.v2";
     Move(mv) => 0,
     JumpAttack { jump, button, strength } => 1,
     Reaction(mv) => 2,
     KnockOut(mv) => 3,
     GoesOn(order) => 4,
+    Throw => 5,
+    Thrown => 6,
 );
 canonical_enum!(Entry, "Entry.v2";
     Frame(frame) => 0,

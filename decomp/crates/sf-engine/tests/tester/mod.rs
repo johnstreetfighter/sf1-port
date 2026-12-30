@@ -288,6 +288,7 @@ pub fn with_moves(count: u8) -> FighterData {
             commands: [controls_1987().commands, vec![OWN_COMMAND]].concat(),
             ..controls_1987()
         },
+        throws: None,
     }
 }
 

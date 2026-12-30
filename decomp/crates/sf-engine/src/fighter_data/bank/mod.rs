@@ -18,6 +18,9 @@ mod lee;
 mod mike;
 mod retsu;
 mod sagat;
+mod throws;
+
+pub use throws::{ThrowMoves, THROWN_MOVE, THROW_MOVE};
 
 use super::controls::{Command, Fires};
 use super::{EffectName, FighterData, Move, TournamentFighter};
@@ -26,9 +29,9 @@ use crate::rom::Rom;
 /// One of the CPU's ten as the bank builds him for a player's side, typed
 /// (ADR-0050): his table written into a scratch beside `rom`, read by the
 /// loader that reads the ROM's, and the scratch dropped. `poses` are his
-/// own drawings, by name.
-pub fn build_player(rom: &[u8], fighter: TournamentFighter, poses: &Poses) -> Result<FighterData, String> {
-    let region = match fighter {
+/// own drawings, by name, and `throw` his throw's moves (ADR-0059).
+pub fn build_player(rom: &[u8], fighter: TournamentFighter, poses: &Poses, throw: &ThrowMoves) -> Result<FighterData, String> {
+    let mut region = match fighter {
         TournamentFighter::Retsu => retsu::build(rom, poses)?,
         TournamentFighter::Geki => geki::build(rom, poses)?,
         TournamentFighter::Joe => joe::build(rom, poses)?,
@@ -41,14 +44,36 @@ pub fn build_player(rom: &[u8], fighter: TournamentFighter, poses: &Poses) -> Re
         TournamentFighter::Sagat => sagat::build(rom, poses)?,
         _ => return Err(format!("no builder for {fighter:?} yet")),
     };
+    let throw = throws::from_art(rom, &mut region, fighter, poses, throw).map_err(|why| format!("{fighter:?}'s throw: {why}"))?;
+    let region = fits(region)?;
+    let image = with_region(rom, &region);
+    let entries: Vec<u32> = crate::known::damage_entries(rom).into_iter().collect();
+    super::rom::fighter_of_bank(Rom(&image), fighter, region.base, &entries, Some(throw))
+        .map(|loaded| loaded.data)
+        .ok_or_else(|| format!("{fighter:?}'s table, as the bank wrote it, does not load"))
+}
+
+/// The ROM with a region of the bank written beside it.
+fn with_region(rom: &[u8], region: &Region) -> Vec<u8> {
     let (base, end) = (region.base as usize, region.here() as usize);
     let mut image = rom.to_vec();
     image.resize(image.len().max(end), 0);
     image[base..end].copy_from_slice(&region.bytes);
-    let entries: Vec<u32> = crate::known::damage_entries(rom).into_iter().collect();
-    super::rom::fighter_of_bank(Rom(&image), fighter, region.base, &entries)
-        .map(|loaded| loaded.data)
-        .ok_or_else(|| format!("{fighter:?}'s table, as the bank wrote it, does not load"))
+    image
+}
+
+/// Ryu or Ken as the ROM has him, with his throw (ADR-0059): from his
+/// art where it is given, else from the ROM's poses alone, as the
+/// translation builds it. The throw is written in his slot of the bank,
+/// beside the ROM, and the fight keeps him at the ROM's addresses.
+pub(crate) fn with_throw(rom: &[u8], fighter: TournamentFighter, art: Option<(&Poses, &ThrowMoves)>, entries: &[u32]) -> Result<super::rom::Loaded, String> {
+    let mut region = Region::new(table_address(fighter));
+    let throw = match art {
+        Some((poses, moves)) => throws::from_art(rom, &mut region, fighter, poses, moves)?,
+        None => throws::from_rom(rom, &mut region, fighter),
+    };
+    let image = with_region(rom, &fits(region)?);
+    super::rom::fighter_with_throw(Rom(&image), fighter, entries, throw).ok_or_else(|| format!("{fighter:?} with his throw does not load"))
 }
 
 /// A fighter's slot at his table's address, with room for his table, the
@@ -206,6 +231,15 @@ pub const ROUTINE_TELEPORT: u8 = 7;
 /// A bank copy of a ROM projectile's hit handler that scores (see the
 /// module docs).
 pub const ROUTINE_EFFECT_ROM_HIT: u8 = 8;
+/// A routine record in a fighter's being thrown, just before he lands
+/// on the mat: the slam ([`super::OwnCall::ThrowSlam`]).
+pub const ROUTINE_THROW_SLAM: u8 = 9;
+/// A routine record in a fighter's being thrown, after he has lain on
+/// the mat: his getting up ([`super::OwnCall::ThrowGetUp`]).
+pub const ROUTINE_THROW_GET_UP: u8 = 10;
+/// A routine record in a fighter's being thrown, just after he is
+/// seized: the arc ([`super::OwnCall::ThrowArc`]).
+pub const ROUTINE_THROW_ARC: u8 = 11;
 /// What a special slot is (see the module docs): the command that fires it,
 /// whether it is melee, whether it is guarded crouching in the air, and the
 /// damage entry it scores with.

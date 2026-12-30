@@ -70,7 +70,8 @@ fn the_ten_as_the_bank_builds_them_pass_the_check() {
     for fighter in BUILT {
         assert_eq!(table_from(fighter), ["player table"], "{fighter:?}: the export read the bank's table");
         let poses = sf_sameness::poses(&recipe(fighter)).expect("the ROM set is here");
-        let data = build_player(&rom, fighter, &poses).unwrap_or_else(|why| panic!("{fighter:?}: {why}"));
+        let throw = sf_sameness::throw_moves(&recipe(fighter)).expect("the ROM set is here");
+        let data = build_player(&rom, fighter, &poses, &throw).unwrap_or_else(|why| panic!("{fighter:?}: {why}"));
         let report = check(fighter, STYLE, &data, None);
         for d in report.unlisted() {
             eprintln!("{d}");
@@ -101,22 +102,29 @@ fn the_ten_as_the_bank_builds_them_pass_the_check() {
     assert!(failed.is_empty(), "{failed:#?}");
 }
 
-/// The lifted engine's own tests build the ten from a copy of their poses,
-/// since its crates have no art. Each copy is the shipped art's; with
-/// `UPDATE_FIGHTER_FILES` set it is written again.
+/// The lifted engine's own tests build the ten from a copy of their poses
+/// and their throws' moves, since its crates have no art. Each copy is the
+/// shipped art's; with `UPDATE_FIGHTER_FILES` set it is written again.
 #[test]
 fn the_lifted_engine_s_copies_of_their_poses_are_the_art_s() {
     for fighter in BUILT {
         let Some(poses) = sf_sameness::poses(&recipe(fighter)) else { return };
-        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("../../decomp/crates/sf-engine/tests/fighters")
-            .join(format!("{}-poses.json", recipe(fighter)));
-        let text = serde_json::to_string_pretty(&poses).expect("poses write") + "\n";
-        if std::env::var_os("UPDATE_FIGHTER_FILES").is_some() {
-            std::fs::write(&path, &text).expect("the copy writes");
+        let throw = sf_sameness::throw_moves(&recipe(fighter)).expect("the ROM set is here");
+        let copies = [
+            ("poses", serde_json::to_string_pretty(&poses).expect("poses write")),
+            ("throw", serde_json::to_string_pretty(&throw).expect("the throw writes")),
+        ];
+        for (kind, text) in copies {
+            let text = text + "\n";
+            let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+                .join("../../decomp/crates/sf-engine/tests/fighters")
+                .join(format!("{}-{kind}.json", recipe(fighter)));
+            if std::env::var_os("UPDATE_FIGHTER_FILES").is_some() {
+                std::fs::write(&path, &text).expect("the copy writes");
+            }
+            let copy = std::fs::read_to_string(&path).unwrap_or_default().replace("\r\n", "\n");
+            assert!(copy == text, "{fighter:?}: {} is not the art's {kind} (UPDATE_FIGHTER_FILES=1 writes it)", path.display());
         }
-        let copy = std::fs::read_to_string(&path).unwrap_or_default().replace("\r\n", "\n");
-        assert!(copy == text, "{fighter:?}: {} is not the art's poses (UPDATE_FIGHTER_FILES=1 writes it)", path.display());
     }
 }
 

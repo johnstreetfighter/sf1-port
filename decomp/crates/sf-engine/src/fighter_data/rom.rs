@@ -149,7 +149,16 @@ impl Book {
         self.unloaded.encode(out);
     }
 
+    /// The twelve as the ROM has them; Ryu and Ken with the throw the
+    /// ROM's poses alone make (ADR-0059).
     pub fn from_rom(rom: &[u8]) -> Book {
+        Book::from_rom_with_art(rom, &[])
+    }
+
+    /// The twelve as the ROM has them, Ryu and Ken with their throws:
+    /// drawn by `art`'s poses and throw moves where it gives a fighter
+    /// them, else by the ROM's poses alone.
+    pub fn from_rom_with_art(rom: &[u8], art: &[(TournamentFighter, &Poses, &super::ThrowMoves)]) -> Book {
         // Short of the program region, as some unit tests give, it reads
         // 0xff past its end, which leads nowhere.
         if rom.len() < PROGRAM_SIZE {
@@ -158,7 +167,12 @@ impl Book {
         let entries: Vec<u32> = crate::known::damage_entries(rom).into_iter().collect();
         let mut book = Book::default();
         for fighter in TournamentFighter::ALL {
-            match fighter_of(Rom(rom), fighter, &entries) {
+            // A throw that does not build leaves him as the ROM has him,
+            // without one, as the translation leaves him.
+            let drawn = art.iter().find(|(f, ..)| *f == fighter).map(|&(_, poses, moves)| (poses, moves));
+            let thrower = fighter.is_players().then(|| super::bank::with_throw(rom, fighter, drawn, &entries).ok()).flatten();
+            let loaded = thrower.or_else(|| fighter_of(Rom(rom), fighter, &entries));
+            match loaded {
                 Some(loaded) => book.fighters.push(loaded),
                 None => book.unloaded.push(fighter.moves()),
             }
@@ -257,16 +271,51 @@ enum Source {
 /// whose reaction numbers say which of this fighter's reactions a hit can
 /// start.
 fn fighter_of(rom: Rom<'_>, fighter: TournamentFighter, entries: &[u32]) -> Option<Loaded> {
-    fighter_of_table(rom, fighter, entries, Source::Rom)
+    fighter_of_table(rom, fighter, entries, Source::Rom, None)
+}
+
+/// A fighter from the ROM, with the throw the bank's builder wrote in
+/// `image`, the ROM with the scratch beside it (ADR-0059). The fight
+/// keeps his throw at the scratch's addresses, as it keeps his moves at
+/// the ROM's; the ROM's bytes he was read from leave the scratch out.
+pub(crate) fn fighter_with_throw(image: Rom<'_>, fighter: TournamentFighter, entries: &[u32], throw: ThrowAt) -> Option<Loaded> {
+    let mut loaded = fighter_of_table(image, fighter, entries, Source::Rom, Some(throw))?;
+    loaded.layout.sources.retain(|bytes| !super::bank::holds(bytes.start));
+    Some(loaded)
 }
 
 /// One of the CPU's fighters as a player's, from the table the bank's
 /// builder wrote at `table` in `image`: the ROM with the scratch beside it.
-pub(crate) fn fighter_of_bank(image: Rom<'_>, fighter: TournamentFighter, table: u32, entries: &[u32]) -> Option<Loaded> {
-    fighter_of_table(image, fighter, entries, Source::Bank { at: table })
+pub(crate) fn fighter_of_bank(
+    image: Rom<'_>,
+    fighter: TournamentFighter,
+    table: u32,
+    entries: &[u32],
+    throw: Option<ThrowAt>,
+) -> Option<Loaded> {
+    fighter_of_table(image, fighter, entries, Source::Bank { at: table }, throw)
 }
 
-fn fighter_of_table(rom: Rom<'_>, fighter: TournamentFighter, entries: &[u32], source: Source) -> Option<Loaded> {
+/// `fighter` as the ROM has him, with the throw whose headers are at
+/// `throw` and `thrown` in `image`, the ROM with a scratch beside it, and
+/// whose frames `back_turned` names are drawn turned away: for holding a
+/// throw another builder wrote against the bank's (ADR-0059).
+pub fn with_throw_at(image: &[u8], fighter: TournamentFighter, throw: u32, thrown: u32, back_turned: u64) -> Option<FighterData> {
+    let entries: Vec<u32> = crate::known::damage_entries(image).into_iter().collect();
+    fighter_with_throw(Rom(image), fighter, &entries, ThrowAt { throw, thrown, back_turned }).map(|loaded| loaded.data)
+}
+
+/// Where the bank's builder wrote a fighter's throw: the headers of his
+/// throw and of his being thrown, and the throw's frames drawn turned
+/// away ([`super::Throws::back_turned`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct ThrowAt {
+    pub throw: u32,
+    pub thrown: u32,
+    pub back_turned: u64,
+}
+
+fn fighter_of_table(rom: Rom<'_>, fighter: TournamentFighter, entries: &[u32], source: Source, throw: Option<ThrowAt>) -> Option<Loaded> {
     let table = fighter.moves();
     let person = fighter.is_players();
     let mut loader = Loader::new(rom);
@@ -326,6 +375,7 @@ fn fighter_of_table(rom: Rom<'_>, fighter: TournamentFighter, entries: &[u32], s
         .starts
         .extend(jump_tables.iter().flatten().flatten().flat_map(|(_, streams)| *streams));
     loader.starts.extend(records.iter().map(|record| record.stream));
+    loader.starts.extend(throw.iter().flat_map(|t| [t.throw, t.thrown]).map(|header| rom.long(header + HEADER_STREAM)));
     loader.starts.remove(&0);
     loader.pending.extend(deeds);
 
@@ -382,6 +432,18 @@ fn fighter_of_table(rom: Rom<'_>, fighter: TournamentFighter, entries: &[u32], s
         let stream = loader.stream(name, record.stream)?;
         let reaction = Reaction { stream, action: record.action, sound: record.sound };
         kept.insert(record.number, reaction);
+    }
+    // His throw, after his moves, jumps and reactions, so that it leaves
+    // their places where they were.
+    let mut throws = None;
+    if let Some(at) = throw {
+        let mut header = |name, header: u32| {
+            let place = loader.stream(name, rom.long(header + HEADER_STREAM))?;
+            Some(read_header(rom, header, Some(place)).0)
+        };
+        let throw = header(StreamName::Throw, at.throw)?;
+        let thrown = header(StreamName::Thrown, at.thrown)?;
+        throws = Some(super::Throws { throw, thrown, back_turned: at.back_turned });
     }
     loader.go_on()?;
 
@@ -477,6 +539,7 @@ fn fighter_of_table(rom: Rom<'_>, fighter: TournamentFighter, entries: &[u32], s
             templates: loaded_effects.templates,
             animations: loaded_effects.animations,
             controls,
+            throws,
         },
         layout: loader.layout,
         given: false,
@@ -638,6 +701,9 @@ impl<'a> Loader<'a> {
             ROUTINE_PROJECTILE_BY_STRENGTH => OwnCall::SpawnByStrength { effects: [0, 1, 2].map(|n| effect(self, n)), sound },
             ROUTINE_TELEPORT => OwnCall::Teleport { gap: rom.word(record + 2) },
             ROUTINE_POSE_ORIGIN => OwnCall::Shift { down: rom.word(record + 2) as i16, sound },
+            ROUTINE_THROW_ARC => OwnCall::ThrowArc,
+            ROUTINE_THROW_SLAM => OwnCall::ThrowSlam,
+            ROUTINE_THROW_GET_UP => OwnCall::ThrowGetUp,
             // Either fighter's top of a jump runs a given fighter's own
             // jump attacks.
             ROUTINE_JUMP_APEX => return Some(Entry::Call { routine: StreamRoutine::RyuJumpTop, parameter }),

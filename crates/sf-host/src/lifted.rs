@@ -15,7 +15,7 @@ use std::path::Path;
 use lifted_audio::live::LatchFrame;
 use lifted_engine::config::{MatchConfig, Preset};
 use lifted_engine::fighter::PlayerId;
-use lifted_engine::fighter_data::{build_player, Pose, Poses, TournamentFighter};
+use lifted_engine::fighter_data::{build_player, Pose, Poses, ThrowMoves, TournamentFighter};
 use lifted_engine::power_on::PowerOnMachine;
 use lifted_engine::read::{Place, ReadModel};
 use lifted_engine::tasks::Io;
@@ -146,7 +146,7 @@ pub fn load_fight_seated(
     let mut given = [None, None];
     for (seat, fighter) in given.iter_mut().zip(seats) {
         if let Some(fighter) = fighter {
-            let built = build_player(&assets.maincpu, fighter, &poses(art, fighter)?)
+            let built = build_player(&assets.maincpu, fighter, &poses(art, fighter)?, &throw_moves(art, fighter)?)
                 .map_err(|why| format!("{fighter:?} cannot be built from the art: {why}."))?;
             *seat = Some(direct::Seat::Given(Box::new(built)));
         }
@@ -169,6 +169,21 @@ pub fn poses(art: &Art, fighter: TournamentFighter) -> Result<Poses, String> {
         .iter()
         .map(|p| (p.name.clone(), Pose { code: p.grid.code, large: p.grid.large, rows: p.grid.rows, cols: p.grid.cols, anchor: p.anchor }))
         .collect())
+}
+
+/// The moves of `fighter`'s throw as `art` gives them, as the lifted
+/// engine takes them (ADR-0059): his throw's, his being thrown's and his
+/// getting up's poses, each with the frames it shows for.
+pub fn throw_moves(art: &Art, fighter: TournamentFighter) -> Result<ThrowMoves, String> {
+    let name = format!("{fighter:?}").to_lowercase();
+    let catalogue = art.catalogue(&name).ok_or_else(|| format!("{fighter:?} cannot be seated: his art has no poses."))?;
+    let shown = |move_name: &str| {
+        let found = catalogue.moves.iter().find(|m| m.name == move_name);
+        let m = found.ok_or_else(|| format!("{fighter:?} cannot be seated: his art has no {move_name} move."))?;
+        let frames = m.timing.iter().map(|&t| u8::try_from(t).map_err(|_| format!("{fighter:?}'s {move_name} holds a pose {t} frames")));
+        m.poses.iter().cloned().zip(frames).map(|(pose, frames)| Ok((pose, frames?))).collect::<Result<Vec<_>, String>>()
+    };
+    Ok(ThrowMoves { throw: shown("throw")?, thrown: shown("thrown")?, get_up: shown("get-up")? })
 }
 
 /// The ROM's graphics with the art's tiles above its sprite tiles, laid out
