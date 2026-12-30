@@ -29,7 +29,6 @@
 
 use std::sync::{Arc, Mutex};
 
-use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use sf_audio::mix::{GameSound, ImpactAccent};
 use sf_audio::score::NativeScore;
 use sf_audio::{LatchTimeline, FRAME_HZ, IRQ_LATENCY_MID};
@@ -180,33 +179,16 @@ impl Audio {
             started: t,
             peak: 0.0,
         }));
-        let host = cpal::default_host();
-        let device = host.default_output_device()?;
-        let config = device.default_output_config().ok()?;
-        let rate = config.sample_rate().0 as f64;
-        let channels = config.channels() as usize;
         let cb_shared = shared.clone();
-        let err = |e| eprintln!("audio stream error: {e}");
-        let stream = match config.sample_format() {
-            cpal::SampleFormat::F32 => device.build_output_stream(
-                &config.into(),
-                move |data: &mut [f32], _| fill(&cb_shared, data, channels, rate),
-                err,
-                None,
-            ),
-            other => {
-                eprintln!("audio: unsupported output sample format {other:?}; running silent");
-                return None;
-            }
-        };
-        let stream = match stream {
+        let stream = match cps_host::sound::open_f32_output(move |data, channels, rate| {
+            fill(&cb_shared, data, channels, rate);
+        }) {
             Ok(s) => s,
             Err(e) => {
-                eprintln!("audio: cannot open the output stream ({e}); running silent");
+                eprintln!("{e}; running silent");
                 return None;
             }
         };
-        stream.play().ok()?;
         Some(Audio {
             shared,
             _stream: stream,
@@ -370,12 +352,12 @@ impl Gains {
 
     /// From the 0..=10 volume rows.
     pub fn from_volumes(master: u8, fm: u8, samples: u8, announcer: u8) -> Self {
-        let g = |v: u8| v.min(10) as f32 / 10.0;
+        let g = cps_audio::mix::Gains::from_volumes(master, fm, samples, announcer);
         Gains {
-            master: g(master),
-            fm: g(fm),
-            samples: g(samples),
-            announcer: g(announcer),
+            master: g.master,
+            fm: g.fm,
+            samples: g.samples,
+            announcer: g.announcer,
         }
     }
 
@@ -429,51 +411,4 @@ fn fill(shared: &Arc<Mutex<Shared>>, data: &mut [f32], channels: usize, rate: f6
     }
 }
 
-/// A looping player for a pre-rendered mono buffer (ticket #11's phrase
-/// demonstration); dropping it stops the stream.
-pub struct Player {
-    _stream: cpal::Stream,
-}
-
-impl Player {
-    /// Play `pcm` (at `rate` Hz) in a loop on the default output device,
-    /// with linear interpolation to the device's rate.
-    pub fn looping(pcm: Vec<f32>, rate: u32) -> Option<Player> {
-        let host = cpal::default_host();
-        let device = host.default_output_device()?;
-        let config = device.default_output_config().ok()?;
-        if config.sample_format() != cpal::SampleFormat::F32 {
-            eprintln!("audio: unsupported output sample format; not playing");
-            return None;
-        }
-        let out_rate = config.sample_rate().0 as f64;
-        let channels = config.channels() as usize;
-        let step = rate as f64 / out_rate;
-        let mut pos = 0.0f64;
-        let stream = device
-            .build_output_stream(
-                &config.into(),
-                move |data: &mut [f32], _| {
-                    for frame in data.chunks_mut(channels) {
-                        let k = pos.floor() as usize;
-                        let f = (pos - pos.floor()) as f32;
-                        let a = pcm[k % pcm.len()];
-                        let b = pcm[(k + 1) % pcm.len()];
-                        let v = a + (b - a) * f;
-                        for out in frame.iter_mut() {
-                            *out = v;
-                        }
-                        pos += step;
-                        if pos >= pcm.len() as f64 {
-                            pos -= pcm.len() as f64;
-                        }
-                    }
-                },
-                |e| eprintln!("audio stream error: {e}"),
-                None,
-            )
-            .ok()?;
-        stream.play().ok()?;
-        Some(Player { _stream: stream })
-    }
-}
+pub use cps_host::sound::Player;

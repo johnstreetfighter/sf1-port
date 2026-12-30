@@ -7,8 +7,7 @@ license = "MIT"
 
 [dependencies]
 hound = "3.5"
-ymfm-sys = "0.2.0"
-cxx = "1"
+cps-audio = { git = "https://github.com/johnstreetfighter/cps-platform.git", rev = "04d76d103315425a8e71e4354e6cf0d854d1dc70" }
 clap = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
