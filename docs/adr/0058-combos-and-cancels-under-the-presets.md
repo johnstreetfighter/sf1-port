@@ -26,7 +26,7 @@ Decided under the maintainer's word to take the builder's recommendations on tec
   - Ryu's jab is cancelled into a Hadoken.
   - His crouching jab cancelled into a Hadoken combos.
   - Probes of 121 cases parted nowhere: one jab or two, gaps of 8 to 12 frames, the command and the press at several timings, crouching jabs.
-- The copied proof: 776 of 777 passed, with the one ruled data skip. Its power-on dip-switch test timed out on a machine out of memory. It passed alone in 630 s on these sources before the review's renames, and is to be run again after a reboot.
+- The copied proof: 776 of 777 passed, with the one ruled data skip. Its power-on dip-switch test timed out on a machine out of memory. After a reboot it passed alone in 518 s, so all 777 pass.
 
 ## Not done
 
