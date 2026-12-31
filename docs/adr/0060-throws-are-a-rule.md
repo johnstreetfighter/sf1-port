@@ -58,6 +58,20 @@ Decided under the maintainer's word to take the builder's recommendations on tec
 
 - **A person cannot throw the CPU's ten yet.** The ten as the ROM has them carry no throw (ADR-0059), so against them the press is the heavy attack. The translation throws them through its bank. Giving their CPU tables a throw is a later ticket's.
 - **The CPU never throws,** as in the translation's 1987 style. Its later styles' CPU throws come with them.
-- **The line-up's single target is CT9c's.**
 - Throws of the later styles, Super Turbo's and the partnered throws, come with those styles.
 - The gameplay hash and digest change again (the versions moved).
+
+## Amendment (CT9c, #514): one target in a line-up
+
+In a line-up (ADR-0043) each fighter's opponent is the nearest one standing on the other side, chosen each frame. A throw carries the one thrown past the thrower, and so could bring someone else nearer to either of them partway through. The slam would then score for him, and the arc would turn him.
+
+- **A throw holds its two to each other.** At the grab, in a line-up, each becomes the other's opponent. While a fighter is in his own throw's move, throwing or thrown, his opponent is not chosen again (`rules_opponent_held`, a new point, asked by a line-up's choice of opponents), and a projectile of his that lands on someone else leaves it his. The tech, the arc, the slam and its points therefore go to the pair alone.
+- **The one carried over passes through every body,** as in a fight of two, so the arc pushes no one standing by.
+- A throw's frames cannot hit (ADR-0059's bank gives them no hit), so the throw hits no one in the line-up's tries.
+- Nothing is saved for it: the hold is read from the moves and the opponents the state already keeps.
+
+Shown by a lifted test of two fights of three (`tests/throws.rs`). In one, a fighter on the thrower's side stands where the one thrown lands. In the other, two stand on the other side and Ryu throws the nearer. In both, only the one grabbed is slammed, for 6, every slam scores for the thrower, and the other fighter is never in the throw nor hurt while it lasts. Run without the hold, the first fight fails: its slam scores for the fighter standing by.
+
+The copied proof: 792 of 792 passed, with the one ruled data skip.
+
+Not shown by a test: a projectile landing on someone else while its owner is held. That path, through `effect_against_any`, is checked only by reading the code.

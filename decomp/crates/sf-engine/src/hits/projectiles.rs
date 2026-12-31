@@ -203,14 +203,21 @@ impl Bus<'_> {
 
     /// In a line-up an effect hits the first fighter on the other side it
     /// touches, the nearest to its owner first: he becomes its target, and
-    /// its owner's opponent (ADR-0043).
+    /// its owner's opponent (ADR-0043), unless a rule holds the owner to the
+    /// one he has, who is his again once it lands.
     fn effect_against_any(&mut self, s: usize) {
-        let owner = self.fighter_of(self.effect_owner(s));
+        let id = self.effect_owner(s);
+        let owner = self.fighter_of(id);
+        let held = self.rules_opponent_held(owner).then(|| self.player(id).other_fighter).flatten();
         for target in self.opponents(owner) {
             if self.touches(s, target) {
                 self.effect_mut(s).target = Some(self.player_of(target));
                 self.aim(owner, target);
-                return self.effect_lands(s);
+                self.effect_lands(s);
+                if let Some(held) = held {
+                    self.aim(owner, held);
+                }
+                return;
             }
         }
     }

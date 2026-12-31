@@ -20,6 +20,11 @@
 //! - **The slam, and getting up.** Otherwise he is slammed down for
 //!   [`DAMAGE`], which can knock him out. If it does not, he gets up, and
 //!   for [`WAKEUP_INVULN`] frames after he cannot be thrown.
+//! - **In a line-up** (ADR-0043), a throw takes one target, the opponent
+//!   it grabbed. From the grab until each is out of his throw's move, the
+//!   two are each other's opponents, whoever else is nearer, even when a
+//!   projectile lands. The one carried over passes through every body,
+//!   pushing no one, and a throw's frames hit no one.
 //!
 //! The translation pushes a thrower back out of the corner only under the
 //! later styles, so the 1987 style has no corner push.
@@ -214,6 +219,12 @@ impl Bus<'_> {
         let (my_facing, their_facing) = if to_right { (Facing::RIGHT, Facing::LEFT) } else { (Facing::LEFT, Facing::RIGHT) };
         self.fighter_mut(me).facing = my_facing;
         self.fighter_mut(other).facing = their_facing;
+        if self.game.lineup.is_some() {
+            // Each is the other's opponent until the throw is over, whoever
+            // else is nearer (ADR-0043). In a fight of two they already are.
+            self.aim(me, other);
+            self.aim(other, me);
+        }
         self.start_header_at(me, id, throw.mv, &throw, Handler::NeverCalled(0), throw_at, mine);
         self.start_header_at(other, them, thrown.mv, &thrown, Handler::NeverCalled(0), thrown_at, theirs);
         let s = self.throw_place(other);
@@ -374,10 +385,16 @@ impl Bus<'_> {
     }
 
     /// Whether the two pass through each other's bodies: one is thrown
-    /// over the other.
+    /// over, and in a line-up passes through every body, pushing no one.
     pub(super) fn carried_over(&self, me: FighterSlot, other: FighterSlot) -> bool {
         self.fixes.throws
             && [me, other].into_iter().any(|e| self.fighter(e).mv == THROWN_MOVE && self.rules.throws.crosses[self.throw_place(e)])
+    }
+
+    /// Whether `me` is in a throw, throwing or thrown: he keeps the
+    /// opponent it holds him to.
+    pub(super) fn held_in_throw(&self, me: FighterSlot) -> bool {
+        self.fixes.throws && [THROW_MOVE, THROWN_MOVE].contains(&self.fighter(me).mv)
     }
 
     /// A move of `me`'s ends: his getting up's leaves him safe from a throw

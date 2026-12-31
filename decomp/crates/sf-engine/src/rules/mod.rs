@@ -63,7 +63,9 @@
 //! - a fighter's stream calls one of his own ([`Bus::rules_own_call`]), and
 //!   whether a frame is drawn the other way ([`Bus::rules_frame_mirrored`]);
 //! - whether two fighters pass through each other's bodies
-//!   ([`Bus::rules_bodies_pass`]).
+//!   ([`Bus::rules_bodies_pass`]);
+//! - in a line-up, whether a fighter keeps his opponent, whoever else is
+//!   nearer ([`Bus::rules_opponent_held`]).
 //!
 //! A rule is a module here, its state a field of [`RulesState`]. It is
 //! switched on by the match's configuration.
@@ -484,6 +486,12 @@ impl Bus<'_> {
     /// fighter's facing: a throw's drawn turned away.
     pub(crate) fn rules_frame_mirrored(&self, e: FighterSlot, frame: At) -> bool {
         self.shows_turned_away(e, frame)
+    }
+
+    /// Whether the fighter keeps the opponent he has, whoever else on the
+    /// other side is nearer: one held in a throw.
+    pub(crate) fn rules_opponent_held(&self, me: FighterSlot) -> bool {
+        self.held_in_throw(me)
     }
 
     /// Whether the two pass through each other's bodies, one carried over

@@ -123,10 +123,14 @@ impl crate::fighter::Bus<'_> {
     }
 
     /// Each fighter's opponent is the nearest on the other side still
-    /// standing. With none standing he keeps the last.
+    /// standing, unless a rule holds him to the one he has. With none
+    /// standing he keeps the last.
     fn choose_opponents(&mut self) {
         for id in PlayerId::ALL {
             let me = self.fighter_of(id);
+            if self.rules_opponent_held(me) {
+                continue;
+            }
             if let Some(&other) = self.standing_opponents(me).first() {
                 self.aim(me, other);
             }
