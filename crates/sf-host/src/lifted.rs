@@ -51,7 +51,8 @@ pub use lifted_engine::direct;
 /// The lifted engine's rules for a match the translation's configuration
 /// describes: its preset, and each fix both engines have as it sets it, set
 /// as a player would, so a fix away from the preset makes the match Custom.
-/// The three only sf1-decomp has stay off.
+/// The three only sf1-decomp has stay off. Its SF1+ rules come as they are,
+/// and leave the preset as it is.
 pub fn rules_for(config: &sf_engine::config::MatchConfig) -> MatchConfig {
     use sf_engine::config::{CoreToggles, RulesetPreset};
     let preset = match config.preset {
@@ -83,6 +84,12 @@ pub fn rules_for(config: &sf_engine::config::MatchConfig) -> MatchConfig {
         fair_cpu_and_sagat_scaling,
         cpu_reaction_delay,
     } = config.toggles;
+    let sf_engine::sf1plus::Sf1PlusRules {
+        classic_1987_special_damage,
+        disable_freeze_input_lockout,
+        untechable_sf2_throws,
+        allow_corner_throw_loops,
+    } = config.sf1plus;
     let mut rules = MatchConfig::from_preset(preset);
     rules.set_positive_edge_attacks(positive_edge_attacks);
     rules.set_negative_edge_specials(negative_edge_specials);
@@ -104,6 +111,12 @@ pub fn rules_for(config: &sf_engine::config::MatchConfig) -> MatchConfig {
     rules.set_real_second_timer_and_draws(real_second_timer_and_draws);
     rules.set_fair_cpu_and_sagat_scaling(fair_cpu_and_sagat_scaling);
     rules.set_cpu_reaction_delay(cpu_reaction_delay);
+    rules.sf1plus = lifted_engine::sf1plus::Sf1PlusRules {
+        classic_1987_special_damage,
+        disable_freeze_input_lockout,
+        untechable_sf2_throws,
+        allow_corner_throw_loops,
+    };
     rules
 }
 

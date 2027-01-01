@@ -4,7 +4,9 @@
 //! toggles. Every one is off by default ([`MatchConfig::faithful`],
 //! [`MatchConfig::default`]): then execution is bit-for-bit the 1987 arcade
 //! ROM's, as the MAME 0.289 comparisons check. The ruleset presets
-//! ([`Preset`]) bundle them, as sf1-port's did.
+//! ([`Preset`]) bundle them, as sf1-port's did. Beside them a match keeps
+//! the SF1+ rules ([`crate::sf1plus::Sf1PlusRules`]), which act on a fighter
+//! seated in a style alone.
 
 use std::collections::BTreeMap;
 
@@ -205,9 +207,10 @@ crate::canonical::canonical_struct!(AirCorrection, "AirCorrection.v1", { frames,
 
 impl crate::canonical::Canonical for MatchConfig {
     fn encode(&self, out: &mut crate::canonical::CanonicalHasher) {
-        let Self { preset: _, fixes } = self;
-        out.tag("MatchConfig.v5");
+        let Self { preset: _, fixes, sf1plus } = self;
+        out.tag("MatchConfig.v6");
         fixes.encode(out);
+        sf1plus.encode(out);
     }
 }
 
@@ -285,14 +288,17 @@ impl Default for OptionalFixes {
     }
 }
 
-/// Session-level match configuration: the [`OptionalFixes`].
+/// Session-level match configuration: the [`OptionalFixes`] and the SF1+
+/// rules.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct MatchConfig {
     /// The preset the match's fixes were chosen by, or Custom. It names
     /// them and changes nothing of the game itself: the hash takes the
-    /// fixes alone.
+    /// fixes and the SF1+ rules alone.
     pub preset: Preset,
     pub fixes: OptionalFixes,
+    /// The SF1+ rules, which act on a fighter seated in a style alone.
+    pub sf1plus: crate::sf1plus::Sf1PlusRules,
 }
 
 impl Default for MatchConfig {
@@ -303,22 +309,24 @@ impl Default for MatchConfig {
 }
 
 impl MatchConfig {
-    /// The 1987 game: every fix `false`.
+    /// The 1987 game: every fix `false`, and the SF1+ rules Faithful
+    /// 1987's.
     pub const fn faithful() -> Self {
         Self::from_preset(Preset::Faithful1987)
     }
 
     /// The match `preset` sets.
     pub const fn from_preset(preset: Preset) -> Self {
-        Self { preset, fixes: OptionalFixes::for_preset(preset) }
+        Self { preset, fixes: OptionalFixes::for_preset(preset), sf1plus: crate::sf1plus::Sf1PlusRules::for_preset(preset) }
     }
 
-    /// Choose `preset`: its fixes are set, but Custom's, which keeps the
-    /// fixes as they are.
+    /// Choose `preset`: its fixes and SF1+ rules are set, but Custom's,
+    /// which keeps them as they are.
     pub fn apply_preset(&mut self, preset: Preset) {
         self.preset = preset;
         if preset != Preset::Custom {
             self.fixes = OptionalFixes::for_preset(preset);
+            self.sf1plus = crate::sf1plus::Sf1PlusRules::for_preset(preset);
         }
     }
 
@@ -691,8 +699,14 @@ impl MatchConfig {
     /// Serialize this [`MatchConfig`] to TOML text.
     pub fn to_toml(&self) -> String {
         let t = &self.fixes;
+        let crate::sf1plus::Sf1PlusRules {
+            classic_1987_special_damage,
+            disable_freeze_input_lockout,
+            untechable_sf2_throws,
+            allow_corner_throw_loops,
+        } = self.sf1plus;
         format!(
-            "# sf1-decomp match configuration: the preset, and the optional fixes (all off is the 1987 game)\n\
+            "# sf1-decomp match configuration: the preset, the optional fixes (all off is the 1987 game) and the SF1+ rules\n\
              preset = \"{}\"\n\
              [fixes]\n\
              positive_edge_attacks = {}\n\
@@ -718,6 +732,11 @@ impl MatchConfig {
              knockout_before_time_over = {}\n\
              aimed_shurikens = {}\n\
              bonus_blocks_pay_in_full = {}\n\
+             [sf1plus]\n\
+             classic_1987_special_damage = {}\n\
+             disable_freeze_input_lockout = {}\n\
+             untechable_sf2_throws = {}\n\
+             allow_corner_throw_loops = {}\n\
              ",
             self.preset.key(),
             t.positive_edge_attacks,
@@ -743,13 +762,18 @@ impl MatchConfig {
             t.knockout_before_time_over,
             t.aimed_shurikens,
             t.bonus_blocks_pay_in_full,
+            classic_1987_special_damage,
+            disable_freeze_input_lockout,
+            untechable_sf2_throws,
+            allow_corner_throw_loops,
         )
     }
 
-    /// Parse a [`MatchConfig`] from TOML text: every fix starts off, a
-    /// `preset` key before any fix starts them as that preset sets them
-    /// (Custom as Definitive Overhaul), and the `[fixes]` keys (or keys
-    /// before any section) set them.
+    /// Parse a [`MatchConfig`] from TOML text: every fix starts off and the
+    /// SF1+ rules as Faithful 1987's, a `preset` key before any other starts
+    /// them as that preset sets them (Custom as Definitive Overhaul), the
+    /// `[fixes]` keys (or keys before any section) set the fixes, and the
+    /// `[sf1plus]` keys the SF1+ rules, of which the preset is not one.
     pub fn from_toml(text: &str) -> Result<Self, String> {
         let mut section: Option<String> = None;
         let mut seen_keys = BTreeMap::new();
@@ -767,7 +791,7 @@ impl MatchConfig {
             }
             if line.starts_with('[') && line.ends_with(']') {
                 let sec = line[1..line.len() - 1].trim().to_string();
-                if sec != "fixes" {
+                if sec != "fixes" && sec != "sf1plus" {
                     return Err(format!("line {line_num}: unknown section '[{sec}]'"));
                 }
                 section = Some(sec);
@@ -786,18 +810,18 @@ impl MatchConfig {
                     "line {line_num}: duplicate key '{lhs}' (first defined on line {prev_line})"
                 ));
             }
-            if lhs == "preset" {
+            if section.as_deref() == Some("sf1plus") {
+                config.set_sf1plus_rule(lhs, rhs).map_err(|e| format!("line {line_num}: {e}"))?;
+            } else if lhs == "preset" {
                 if seen_keys.len() > 1 {
-                    return Err(format!("line {line_num}: the preset must come before the fixes"));
+                    return Err(format!("line {line_num}: the preset must come before every other key"));
                 }
                 let preset = Preset::from_name(rhs.trim_matches('"')).map_err(|e| format!("line {line_num}: {e}"))?;
                 config = Self::from_preset(preset);
                 named = preset;
-                continue;
+            } else {
+                config.set_field_by_name(lhs, rhs).map_err(|e| format!("line {line_num}: {e}"))?;
             }
-            config
-                .set_field_by_name(lhs, rhs)
-                .map_err(|e| format!("line {line_num}: {e}"))?;
         }
         // A Custom file saved before a fix came from sf1-port does not name
         // it, and must not gain it.
@@ -809,6 +833,21 @@ impl MatchConfig {
             }
         }
         Ok(config)
+    }
+
+    /// Set the SF1+ rule named `key` from the file. Not a fix, it leaves the
+    /// preset as it is.
+    fn set_sf1plus_rule(&mut self, key: &str, value: &str) -> Result<(), String> {
+        let rules = &mut self.sf1plus;
+        let rule = match key {
+            "classic_1987_special_damage" => &mut rules.classic_1987_special_damage,
+            "disable_freeze_input_lockout" => &mut rules.disable_freeze_input_lockout,
+            "untechable_sf2_throws" => &mut rules.untechable_sf2_throws,
+            "allow_corner_throw_loops" => &mut rules.allow_corner_throw_loops,
+            _ => return Err(format!("unknown SF1+ rule '{key}'")),
+        };
+        *rule = parse_switch(key, value)?;
+        Ok(())
     }
 
     /// Compact single-line summary of the fixes.

@@ -250,8 +250,9 @@ fn a_fight_started_directly_through_the_host_begins_at_the_fight_and_plays_on_it
 /// The game's lifted runs, from reset and started directly, play the
 /// match's chosen rules: each preset the translation's configuration names
 /// is the lifted engine's same preset, a fix changed away from it comes
-/// through, and the three fixes only sf1-decomp has stay off, as nothing
-/// the host gives shows them to players.
+/// through and makes the match Custom, an SF1+ rule changed away from it
+/// comes through and leaves the preset as it is, and the three fixes only
+/// sf1-decomp has stay off, as nothing the host gives shows them to players.
 #[test]
 fn the_host_runs_the_lifted_game_under_the_match_s_chosen_rules() {
     use lifted_engine::config::Preset;
@@ -267,8 +268,11 @@ fn the_host_runs_the_lifted_game_under_the_match_s_chosen_rules() {
     }
     let mut custom = Chosen::from_preset(RulesetPreset::ClassicCompetitive);
     custom.set_field_by_name("lenient_command_trackers", "off").expect("a fix both engines have");
+    // And an SF1+ rule no preset sets, which the games loaded below carry.
+    custom.sf1plus.allow_corner_throw_loops = true;
     let rules = lifted::rules_for(&custom);
     assert!(!rules.fixes.lenient_command_trackers && rules.fixes.positive_edge_attacks, "the changed fix comes through");
+    assert!(rules.sf1plus.allow_corner_throw_loops, "and the changed SF1+ rule");
     assert_eq!(rules.preset, Preset::Custom, "a fix away from its preset makes the match Custom");
     let combos = lifted::rules_for(&Chosen::from_preset(RulesetPreset::Faithful1987).with_true_combos(true));
     assert!(combos.fixes.true_combos && combos.preset == Preset::Custom, "true combos come through");
@@ -276,18 +280,35 @@ fn the_host_runs_the_lifted_game_under_the_match_s_chosen_rules() {
     assert!(cancels.fixes.cancels && cancels.preset == Preset::Custom, "cancels come through");
     let throws = lifted::rules_for(&Chosen::from_preset(RulesetPreset::Faithful1987).with_throws(true));
     assert!(throws.fixes.throws && throws.preset == Preset::Custom, "throws come through");
+    let mut changed = Chosen::from_preset(RulesetPreset::DefinitiveOverhaul);
+    changed.sf1plus.untechable_sf2_throws = true;
+    changed.sf1plus.classic_1987_special_damage = true;
+    let sf1plus = lifted::rules_for(&changed);
+    let expected = lifted_engine::sf1plus::Sf1PlusRules {
+        classic_1987_special_damage: true,
+        disable_freeze_input_lockout: true,
+        untechable_sf2_throws: true,
+        allow_corner_throw_loops: false,
+    };
+    assert_eq!(sf1plus.sf1plus, expected, "the SF1+ rules come through");
+    assert_eq!(sf1plus.preset, Preset::DefinitiveOverhaul, "and leave the preset as it is");
     if !Path::new(ROMS).is_dir() {
         eprintln!("skipping: local ROM set not present");
         return;
     }
     let start = DirectStart { players: Players::Versus, country: Country::Japan, random: None };
-    let games = [
-        lifted::load(Path::new(ROMS), rules).expect("the ROM set").0,
-        lifted::load_fight(Path::new(ROMS), &start, rules).expect("the fight starts").0,
-    ];
-    for game in games {
-        let fixes = game.machine().match_config().fixes;
-        assert_eq!(fixes, rules.fixes, "the match's chosen rules");
-        assert!(!fixes.knockout_before_time_over && !fixes.aimed_shurikens && !fixes.bonus_blocks_pay_in_full);
+    // A Custom match, and a named preset's with SF1+ rules away from it,
+    // which keeps its preset: each game keeps the rules as they were chosen.
+    for chosen in [rules, sf1plus] {
+        let games = [
+            lifted::load(Path::new(ROMS), chosen).expect("the ROM set").0,
+            lifted::load_fight(Path::new(ROMS), &start, chosen).expect("the fight starts").0,
+        ];
+        for game in games {
+            let config = *game.machine().match_config();
+            assert_eq!(config, chosen, "the match's chosen rules, its preset and SF1+ rules among them");
+            let fixes = config.fixes;
+            assert!(!fixes.knockout_before_time_over && !fixes.aimed_shurikens && !fixes.bonus_blocks_pay_in_full);
+        }
     }
 }

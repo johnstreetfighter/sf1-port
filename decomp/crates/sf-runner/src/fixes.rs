@@ -106,9 +106,11 @@ mod tests {
         }
         assert_eq!(describe(&config), "");
         // The engine's text form names exactly these fields, after the
-        // preset, which names a bundle of them and is not one.
+        // preset, which names a bundle of them and is not one, and before
+        // the SF1+ rules, which are not fixes of the 1987 game.
         let text = config.to_toml();
-        let keys: Vec<&str> = text
+        let (fixes, _) = text.split_once("[sf1plus]").expect("the SF1+ rules follow the fixes");
+        let keys: Vec<&str> = fixes
             .lines()
             .filter_map(|l| l.split_once(" = ").map(|(k, _)| k.trim()))
             .filter(|k| *k != "preset")

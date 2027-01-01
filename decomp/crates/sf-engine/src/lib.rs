@@ -23,7 +23,8 @@
 //!   original kept each part in its RAM.
 //! - [`fighter`]: what the parts work on: that state, the program's ROM, and
 //!   the machine's text layer and registers.
-//! - [`config`]: the optional fixes, all off by default.
+//! - [`config`]: the optional fixes, all off by default, and beside them
+//!   the SF1+ rules ([`sf1plus`]).
 //! - [`read`]: the read model, what the rest of sf1-port is told about a
 //!   fight, by name (sf1-port's ADR-0038).
 //!
@@ -65,6 +66,7 @@ mod scheduler;
 #[cfg(feature = "seam")]
 pub mod seam;
 mod service;
+pub mod sf1plus;
 pub mod state;
 pub mod tasks;
 #[cfg(any(test, feature = "projection"))]

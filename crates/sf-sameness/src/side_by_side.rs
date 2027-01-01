@@ -37,7 +37,10 @@ use sf_engine::front::PlayerInputs;
 use sf_engine::roster::PlayMode;
 use sf_video::romset::Assets;
 
-/// The style both engines play a situation in.
+/// The one style a situation can name: the 1987 game's. The lifted engine
+/// seats no style. The old engine seats each fighter in the SF1+ style under
+/// Definitive Overhaul, and under Custom with the balanced roster, and none
+/// under the other presets (ADR-0063).
 pub const STYLE: &str = "Arcade1987 / Standard";
 /// The guard sound's command (the 1987 hit code's, on a guarded contact).
 const GUARD_SOUND: u8 = 0x08;
@@ -156,7 +159,8 @@ impl Situation {
     }
 
     /// Why both engines cannot play it, if they cannot: the lifted engine's
-    /// versus start seats Ryu against Ken in the 1987 style.
+    /// versus start plays Ryu against Ken alone, and a situation can name no
+    /// style but [`STYLE`].
     fn refusal(&self) -> Option<String> {
         if self.fighters != ["Ryu", "Ken"] {
             return Some(format!("{}: only Ryu against Ken plays on both engines, not {:?}", self.name, self.fighters));

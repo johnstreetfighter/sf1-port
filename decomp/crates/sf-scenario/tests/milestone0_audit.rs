@@ -254,8 +254,14 @@ fn the_game_library_has_no_file_or_os_code() {
 fn every_optional_fix_is_off_by_default() {
     assert_eq!(MatchConfig::default(), MatchConfig::faithful());
     let toml = MatchConfig::default().to_toml();
-    let switches: Vec<&str> = toml.lines().filter(|l| l.ends_with("= true") || l.ends_with("= false")).collect();
+    // The SF1+ rules follow the fixes. They are not fixes of the 1987 game:
+    // they act on a fighter seated in a style alone, and by default are
+    // Faithful 1987's, which keeps the 1987 damage.
+    let (fixes, sf1plus) = toml.split_once("[sf1plus]\n").expect("the SF1+ rules' section");
+    let switches: Vec<&str> = fixes.lines().filter(|l| l.ends_with("= true") || l.ends_with("= false")).collect();
     assert_eq!(switches.len(), 19, "the optional fixes' switches:\n{toml}");
     let on: Vec<&&str> = switches.iter().filter(|l| l.ends_with("= true")).collect();
     assert!(on.is_empty(), "fixes on by default: {on:?}");
+    let kept: Vec<&str> = sf1plus.lines().filter(|l| l.ends_with("= true")).collect();
+    assert_eq!(kept, ["classic_1987_special_damage = true"], "the SF1+ rules Faithful 1987 sets:\n{toml}");
 }

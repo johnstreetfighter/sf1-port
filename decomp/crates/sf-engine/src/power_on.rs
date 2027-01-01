@@ -110,9 +110,10 @@ mod canonical_gameplay_tests {
         let mut machine = PowerOnMachine::new(Vec::new());
         let original = machine.save_snapshot();
         let expected = checksum(&machine);
-        let changes: [(&str, fn(&mut PowerOnSnapshot)); 17] = [
+        let changes: [(&str, fn(&mut PowerOnSnapshot)); 18] = [
             ("state in types", |s| s.game.inputs.credits.digits[3] ^= 1),
             ("numeric rules", |s| s.match_config.fixes.recovery_buffer_window += 1),
+            ("an SF1+ rule", |s| s.match_config.sf1plus.untechable_sf2_throws = true),
             ("a connected rising special", |s| s.rules.rising_special_connected[0] = true),
             ("rules state", |s| s.rules.recovery_buffer[0] = Some(crate::rules::KeptButton { punch: 0x20, kick: 0, held: 0, commands_done: [false; crate::fighter_data::MOST_COMMANDS], age: 1, special_press: None })),
             ("a cancel window", |s| s.rules.cancels.left[0] = 4),
