@@ -183,7 +183,7 @@ impl Bus<'_> {
         }
         self.score_points(me, damage.points);
         numbers::check_top_score(self, self.player_of(me));
-        let quarters = self.own_entry_damage(damage.damage, guarded);
+        let quarters = self.rules_own_projectile_damage(guarded, damage.damage);
         self.damage(me, quarters, guarded);
         self.react_with(me, other, damage, Struck::projectile(guarded));
     }

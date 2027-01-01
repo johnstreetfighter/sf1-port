@@ -417,6 +417,10 @@ pub(crate) fn cpu_damage(routine: AttackRoutine) -> Option<(u8, u8)> {
 /// The cap every other CPU hit (specials, air attacks) takes.
 pub const CPU_DAMAGE_CAP: u8 = 12;
 
+/// The health a guarded special takes: 1, 1/48 of it, the same in every
+/// country.
+pub const GUARDED_SPECIAL_DAMAGE: u8 = 1;
+
 /// The damage entries of Ryu's and Ken's light attacks, a hit's in the
 /// outer box and in the inner one.
 const STANDING_PUNCH: [u32; 2] = [0x45b6e, 0x45b76];

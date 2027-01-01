@@ -1,5 +1,5 @@
 ---
-status: accepted; seam 5 of the ruled order of phase 2, in docs/design/2026-12-25-decomp-foundation-design.md (SM11, #465); attacks on the press, specials on the release and lenient commands join the layer (CT7b, #506, ADR-0053); walk cancel, anytime jump attacks, the fast crouch and the high and low block join it (CT7c, #507, ADR-0054); the hit, round and CPU toggles join it, and the host passes the match's rules (CT7d, #508, ADR-0055)
+status: accepted; seam 5 of the ruled order of phase 2, in docs/design/2026-12-25-decomp-foundation-design.md (SM11, #465); attacks on the press, specials on the release and lenient commands join the layer (CT7b, #506, ADR-0053); walk cancel, anytime jump attacks, the fast crouch and the high and low block join it (CT7c, #507, ADR-0054); the hit, round and CPU toggles join it, and the host passes the match's rules (CT7d, #508, ADR-0055); the balanced roster joins it, and `FixState` is gone (CT10b, #517, ADR-0062)
 ---
 
 # Our rules are a layer the engine calls at named points

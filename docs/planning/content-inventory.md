@@ -676,11 +676,11 @@ Default is Definitive Overhaul's value.
 - [ ] ANYTIME JUMP ATTACKS: jump attacks can be pressed any time in the jump, up to 4 frames before landing (`anytime_jump_attacks`, on) — `crates/sf-engine/src/config.rs:183`, `crates/sf-engine/src/fighter.rs:9660`
 - [ ] FAST PRE-JUMP: pre-jump crouch 4 frames instead of 9 (`fast_prejump_crouch`, on) — `crates/sf-engine/src/config.rs:186`, `crates/sf-engine/src/fighter.rs:1020`
 - [ ] HIGH LOW BLOCK: back / down-back guard, lows and jump attacks must be guarded correctly, same for P1 and P2 (`standard_high_low_block`, on) — `crates/sf-engine/src/config.rs:188`, `crates/sf-engine/src/fighter.rs:3430`
-- [ ] BALANCED ROSTER: roster tuning (damage, chip, frame data, blockable single-hit Shoryuken, symmetric shotos) (`balanced_roster`, on) — `crates/sf-engine/src/config.rs:196`
+- [x] BALANCED ROSTER: roster tuning (damage, chip, frame data, blockable single-hit Shoryuken, symmetric shotos) (`balanced_roster`, on) — `crates/sf-engine/src/config.rs:196` *(lifted: each fighter's data and a rule, ADR-0061 and ADR-0062; the SF1+ style the translation seats with it under Custom, and that style's 1987 special damage, wait on CT10d and CT11)*
 - [x] TRUE COMBOS: modern hitstun/blockstun combo rule (`true_combos`, on) — `crates/sf-engine/src/config.rs:201`
 - [x] CANCELS: normals cancel into specials (`cancels`, on) — `crates/sf-engine/src/config.rs:206`
 - [x] THROWS: modern throws and throw tech (`throws`, on) — `crates/sf-engine/src/config.rs:211`
-- [ ] CHIP DEATH: chip damage can KO (`chip_death`, default OFF); with Balanced Roster on and this off, chip cannot KO — `crates/sf-engine/src/config.rs:213`, `crates/sf-engine/src/fighter.rs:3886`
+- [x] CHIP DEATH: chip damage can KO (`chip_death`, default OFF); with Balanced Roster on and this off, chip cannot KO — `crates/sf-engine/src/config.rs:213`, `crates/sf-engine/src/fighter.rs:3886`
 - [ ] NO FIREBALL SLOWDOWN: removes the 1987 slowdown on projectile hits, except on a KO (`disable_fireball_slowdown`, on) — `crates/sf-engine/src/config.rs:215`, `crates/sf-engine/src/fighter.rs:5421`
 - [ ] REAL SECOND TIMER: a timer unit is 60 frames instead of 19, and a tied match goes to a sudden-death round (`real_second_timer_and_draws`, on) — `crates/sf-engine/src/config.rs:217`, `crates/sf-engine/src/tasks.rs:3515`, `crates/sf-engine/src/tasks.rs:6468`
 - [ ] FAIR CPU: CPU reaction delay, Retsu kick block fix, Sagat/Adon AI scaling (`fair_cpu_and_sagat_scaling`, on) — `crates/sf-engine/src/config.rs:219`, `crates/sf-engine/src/fighter.rs:9804`, `crates/sf-engine/src/fighter.rs:11124`

@@ -51,8 +51,6 @@ pub struct Program {
     pub effect_stream_calls: BTreeSet<u32>,
     /// The optional fixes.
     pub match_config: crate::config::MatchConfig,
-    /// Per-session runtime state for the optional fixes.
-    pub fix_state: crate::config::FixState,
     /// What our rules keep ([`crate::rules`]).
     pub rules: crate::rules::RulesState,
 }
@@ -68,7 +66,6 @@ impl Program {
             game: GameState::default(),
             effect_stream_calls: BTreeSet::new(),
             match_config: crate::config::MatchConfig::faithful(),
-            fix_state: crate::config::FixState::default(),
             rules: crate::rules::RulesState::default(),
         }
     }
@@ -86,7 +83,6 @@ impl Program {
             game: GameState::load(ram),
             effect_stream_calls: BTreeSet::new(),
             match_config: crate::config::MatchConfig::faithful(),
-            fix_state: crate::config::FixState::default(),
             rules: crate::rules::RulesState::default(),
         })
     }
@@ -115,7 +111,6 @@ impl Program {
             unrecovered: &mut self.unrecovered,
             effect_stream_calls: &mut self.effect_stream_calls,
             fixes: self.match_config.fixes,
-            fix_state: &mut self.fix_state,
             rules: &mut self.rules,
         }
     }
@@ -165,8 +160,6 @@ pub struct Bus<'a> {
     pub effect_stream_calls: &'a mut BTreeSet<u32>,
     /// The active optional fixes.
     pub fixes: crate::config::OptionalFixes,
-    /// Per-session runtime state for the optional fixes.
-    pub fix_state: &'a mut crate::config::FixState,
     /// What our rules keep ([`crate::rules`]).
     pub rules: &'a mut crate::rules::RulesState,
 }
@@ -306,7 +299,6 @@ mod tests {
         unrec: BTreeSet<u32>,
         calls: BTreeSet<u32>,
         fixes: crate::config::OptionalFixes,
-        fix_state: crate::config::FixState,
         rules: crate::rules::RulesState,
     }
 
@@ -326,7 +318,6 @@ mod tests {
                 unrec: BTreeSet::new(),
                 calls: BTreeSet::new(),
                 fixes: crate::config::OptionalFixes::faithful(),
-                fix_state: crate::config::FixState::default(),
                 rules: crate::rules::RulesState::default(),
             }
         }
@@ -346,7 +337,6 @@ mod tests {
                 unrecovered: &mut self.unrec,
                 effect_stream_calls: &mut self.calls,
                 fixes: self.fixes,
-                fix_state: &mut self.fix_state,
                 rules: &mut self.rules,
             }
         }
@@ -377,15 +367,15 @@ mod tests {
         bus.fighter_mut(e).player = Some(PlayerId::Cpu);
         bus.player_mut(PlayerId::Cpu).moves = moves;
         let place = crate::rules::true_combos::place(&bus.game, PlayerId::Cpu);
-        bus.frame_loaded(e, At::Place(frame));
+        bus.rules_frame_loads(e, At::Place(frame));
         assert!(bus.fighter(e).flags.has(FrameFlags::CAN_HIT), "the frame is made live");
         bus.rules.combo.connected[place] = true;
-        bus.frame_loaded(e, At::Place(frame));
+        bus.rules_frame_loads(e, At::Place(frame));
         assert!(!bus.fighter(e).flags.has(FrameFlags::CAN_HIT), "and is spent once it connects");
         bus.rules.combo.connected[place] = false;
         bus.fixes.balanced_roster = false;
         bus.fighter_mut(e).flags = FrameFlags::NONE;
-        bus.frame_loaded(e, At::Place(frame));
+        bus.rules_frame_loads(e, At::Place(frame));
         assert!(!bus.fighter(e).flags.has(FrameFlags::CAN_HIT), "without the fix it is not made live");
     }
 

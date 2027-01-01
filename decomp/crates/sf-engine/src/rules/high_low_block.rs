@@ -1,7 +1,7 @@
 //! The standard high and low block (`OptionalFixes::standard_high_low_block`):
-//! the stick back guards high and down-back low, for P1 and P2 alike; a low
-//! attack must be guarded low and a jump's high; the guard can be held from
-//! a walk; Lee's, Birdie's and Adon's guards keep their standing boxes; and
+//! the stick back guards high and down-back low, whichever way the fighter
+//! faces; a low attack must be guarded low and a jump's high; the guard can
+//! be held from a walk; Lee's, Birdie's and Adon's guards keep their standing boxes; and
 //! a shuriken can be guarded.
 
 use crate::fighter::Bus;
@@ -95,8 +95,8 @@ impl Bus<'_> {
         )
     }
 
-    /// Whether a guard begun from a walk keeps the commands and buttons,
-    /// for P1 as for P2.
+    /// Whether a guard begun from the walk with the stick to the left keeps
+    /// the commands and buttons, as one with the stick to the right does.
     pub(super) fn keeps_commands_in_guard(&self) -> bool {
         self.fixes.standard_high_low_block
     }

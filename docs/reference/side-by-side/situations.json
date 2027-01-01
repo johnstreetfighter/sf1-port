@@ -6902,5 +6902,1368 @@
         "event": "P2 is hit (reaction 0x33)"
       }
     ]
+  },
+  {
+    "name": "Under Definitive Overhaul, Ryu's Hadoken takes the balanced roster's 9",
+    "fighters": [
+      "Ryu",
+      "Ken"
+    ],
+    "style": "Arcade1987 / Standard",
+    "preset": "definitive_overhaul",
+    "frames": 150,
+    "presses": [
+      {
+        "side": "P1",
+        "from": 10,
+        "to": 14,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 12,
+        "to": 26,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 14,
+        "to": 16,
+        "buttons": [
+          "LP"
+        ]
+      }
+    ],
+    "expect": [
+      {
+        "frame": 39,
+        "event": "P2 takes 9 damage"
+      },
+      {
+        "frame": 39,
+        "event": "P2 is hit (reaction 0x35)"
+      }
+    ]
+  },
+  {
+    "name": "Under Definitive Overhaul without the balanced roster, Ryu's Hadoken takes its 20",
+    "fighters": [
+      "Ryu",
+      "Ken"
+    ],
+    "style": "Arcade1987 / Standard",
+    "preset": "definitive_overhaul",
+    "fixes": {
+      "balanced_roster": "off"
+    },
+    "frames": 150,
+    "presses": [
+      {
+        "side": "P1",
+        "from": 10,
+        "to": 14,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 12,
+        "to": 26,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 14,
+        "to": 16,
+        "buttons": [
+          "LP"
+        ]
+      }
+    ],
+    "expect": [
+      {
+        "frame": 39,
+        "event": "P2 takes 20 damage"
+      },
+      {
+        "frame": 39,
+        "event": "P2 is hit (reaction 0x35)"
+      }
+    ]
+  },
+  {
+    "name": "Under Definitive Overhaul, Ken guarding Ryu's Hadoken takes 1",
+    "fighters": [
+      "Ryu",
+      "Ken"
+    ],
+    "style": "Arcade1987 / Standard",
+    "preset": "definitive_overhaul",
+    "frames": 300,
+    "presses": [
+      {
+        "side": "P1",
+        "from": 0,
+        "to": 90,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 200,
+        "to": 204,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 202,
+        "to": 216,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 204,
+        "to": 206,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 0,
+        "to": 300,
+        "stick": [
+          "back"
+        ]
+      }
+    ],
+    "expect": [
+      {
+        "frame": 225,
+        "event": "P2 takes 1 damage"
+      },
+      {
+        "frame": 225,
+        "event": "P2 is hit (reaction 0x30)"
+      }
+    ]
+  },
+  {
+    "name": "Under Definitive Overhaul without the balanced roster, Ken guarding Ryu's Hadoken takes 8",
+    "fighters": [
+      "Ryu",
+      "Ken"
+    ],
+    "style": "Arcade1987 / Standard",
+    "preset": "definitive_overhaul",
+    "fixes": {
+      "balanced_roster": "off"
+    },
+    "frames": 300,
+    "presses": [
+      {
+        "side": "P1",
+        "from": 0,
+        "to": 90,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 200,
+        "to": 204,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 202,
+        "to": 216,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 204,
+        "to": 206,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 0,
+        "to": 300,
+        "stick": [
+          "back"
+        ]
+      }
+    ],
+    "expect": [
+      {
+        "frame": 225,
+        "event": "P2 takes 8 damage"
+      },
+      {
+        "frame": 225,
+        "event": "P2 is hit (reaction 0x30)"
+      }
+    ]
+  },
+  {
+    "name": "Under Definitive Overhaul, Ryu guards Ken's Shoryuken",
+    "fighters": [
+      "Ryu",
+      "Ken"
+    ],
+    "style": "Arcade1987 / Standard",
+    "preset": "definitive_overhaul",
+    "frames": 260,
+    "presses": [
+      {
+        "side": "P1",
+        "from": 0,
+        "to": 90,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 110,
+        "to": 112,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 112,
+        "to": 118,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 115,
+        "to": 130,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 116,
+        "to": 118,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 116,
+        "to": 260,
+        "stick": [
+          "back"
+        ]
+      }
+    ],
+    "expect": [
+      {
+        "frame": 141,
+        "event": "P1 guards"
+      }
+    ]
+  },
+  {
+    "name": "Under Definitive Overhaul without the balanced roster, Ken's Shoryuken cannot be guarded",
+    "fighters": [
+      "Ryu",
+      "Ken"
+    ],
+    "style": "Arcade1987 / Standard",
+    "preset": "definitive_overhaul",
+    "fixes": {
+      "balanced_roster": "off"
+    },
+    "frames": 260,
+    "presses": [
+      {
+        "side": "P1",
+        "from": 0,
+        "to": 90,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 110,
+        "to": 112,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 112,
+        "to": 118,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 115,
+        "to": 130,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 116,
+        "to": 118,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 116,
+        "to": 260,
+        "stick": [
+          "back"
+        ]
+      }
+    ],
+    "expect": [
+      {
+        "frame": 140,
+        "event": "P1 takes 20 damage"
+      },
+      {
+        "frame": 140,
+        "event": "P1 is hit (reaction 0x35)"
+      }
+    ]
+  },
+  {
+    "name": "Under Definitive Overhaul, Ken's Shoryuken hits Ryu for 10",
+    "fighters": [
+      "Ryu",
+      "Ken"
+    ],
+    "style": "Arcade1987 / Standard",
+    "preset": "definitive_overhaul",
+    "frames": 260,
+    "presses": [
+      {
+        "side": "P1",
+        "from": 0,
+        "to": 90,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 110,
+        "to": 112,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 112,
+        "to": 118,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 115,
+        "to": 130,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 116,
+        "to": 118,
+        "buttons": [
+          "LP"
+        ]
+      }
+    ],
+    "expect": [
+      {
+        "frame": 120,
+        "event": "P1 takes 10 damage"
+      },
+      {
+        "frame": 120,
+        "event": "P1 is hit (reaction 0x35)"
+      }
+    ]
+  },
+  {
+    "name": "Under Definitive Overhaul without the balanced roster, Ken's Shoryuken hits Ryu for 20",
+    "fighters": [
+      "Ryu",
+      "Ken"
+    ],
+    "style": "Arcade1987 / Standard",
+    "preset": "definitive_overhaul",
+    "fixes": {
+      "balanced_roster": "off"
+    },
+    "frames": 260,
+    "presses": [
+      {
+        "side": "P1",
+        "from": 0,
+        "to": 90,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 110,
+        "to": 112,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 112,
+        "to": 118,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 115,
+        "to": 130,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 116,
+        "to": 118,
+        "buttons": [
+          "LP"
+        ]
+      }
+    ],
+    "expect": [
+      {
+        "frame": 120,
+        "event": "P1 takes 20 damage"
+      },
+      {
+        "frame": 120,
+        "event": "P1 is hit (reaction 0x35)"
+      }
+    ]
+  },
+  {
+    "name": "Under Definitive Overhaul without true combos, Ryu in the corner guards Ken's Shoryuken once",
+    "fighters": [
+      "Ryu",
+      "Ken"
+    ],
+    "style": "Arcade1987 / Standard",
+    "preset": "definitive_overhaul",
+    "fixes": {
+      "true_combos": "off"
+    },
+    "frames": 360,
+    "presses": [
+      {
+        "side": "P1",
+        "from": 0,
+        "to": 360,
+        "stick": [
+          "back"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 0,
+        "to": 290,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 300,
+        "to": 302,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 302,
+        "to": 308,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 305,
+        "to": 320,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 306,
+        "to": 308,
+        "buttons": [
+          "LP"
+        ]
+      }
+    ],
+    "expect": [
+      {
+        "frame": 311,
+        "event": "P1 guards"
+      }
+    ]
+  },
+  {
+    "name": "Under Definitive Overhaul without true combos, Ryu's Tatsumaki against Ken's guard chips him once",
+    "fighters": [
+      "Ryu",
+      "Ken"
+    ],
+    "style": "Arcade1987 / Standard",
+    "preset": "definitive_overhaul",
+    "frames": 300,
+    "presses": [
+      {
+        "side": "P1",
+        "from": 0,
+        "to": 90,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 110,
+        "to": 116,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 113,
+        "to": 120,
+        "stick": [
+          "back"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 116,
+        "to": 118,
+        "buttons": [
+          "LK"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 112,
+        "to": 300,
+        "stick": [
+          "back"
+        ]
+      }
+    ],
+    "expect": [
+      {
+        "frame": 148,
+        "event": "P2 takes 1 damage"
+      },
+      {
+        "frame": 148,
+        "event": "P2 is hit (reaction 0x30)"
+      }
+    ],
+    "fixes": {
+      "true_combos": "off"
+    }
+  },
+  {
+    "name": "Under Definitive Overhaul without true combos or the balanced roster, Ryu's Tatsumaki chips Ken's guard twice",
+    "fighters": [
+      "Ryu",
+      "Ken"
+    ],
+    "style": "Arcade1987 / Standard",
+    "preset": "definitive_overhaul",
+    "fixes": {
+      "true_combos": "off",
+      "balanced_roster": "off"
+    },
+    "frames": 300,
+    "presses": [
+      {
+        "side": "P1",
+        "from": 0,
+        "to": 90,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 110,
+        "to": 116,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 113,
+        "to": 120,
+        "stick": [
+          "back"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 116,
+        "to": 118,
+        "buttons": [
+          "LK"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 112,
+        "to": 300,
+        "stick": [
+          "back"
+        ]
+      }
+    ],
+    "expect": [
+      {
+        "frame": 148,
+        "event": "P2 takes 8 damage"
+      },
+      {
+        "frame": 148,
+        "event": "P2 is hit (reaction 0x30)"
+      },
+      {
+        "frame": 184,
+        "event": "P2 takes 8 damage"
+      },
+      {
+        "frame": 184,
+        "event": "P2 is hit (reaction 0x30)"
+      }
+    ]
+  },
+  {
+    "name": "Under Definitive Overhaul, Ken guarding Ryu's Hadokens at 1 health takes no more",
+    "fighters": [
+      "Ryu",
+      "Ken"
+    ],
+    "style": "Arcade1987 / Standard",
+    "preset": "definitive_overhaul",
+    "frames": 1000,
+    "presses": [
+      {
+        "side": "P1",
+        "from": 10,
+        "to": 14,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 12,
+        "to": 26,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 14,
+        "to": 16,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 90,
+        "to": 94,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 92,
+        "to": 106,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 94,
+        "to": 96,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 170,
+        "to": 174,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 172,
+        "to": 186,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 174,
+        "to": 176,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 250,
+        "to": 254,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 252,
+        "to": 266,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 254,
+        "to": 256,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 330,
+        "to": 334,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 332,
+        "to": 346,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 334,
+        "to": 336,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 410,
+        "to": 414,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 412,
+        "to": 426,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 414,
+        "to": 416,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 490,
+        "to": 494,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 492,
+        "to": 506,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 494,
+        "to": 496,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 570,
+        "to": 574,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 572,
+        "to": 586,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 574,
+        "to": 576,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 650,
+        "to": 654,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 652,
+        "to": 666,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 654,
+        "to": 656,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 730,
+        "to": 734,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 732,
+        "to": 746,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 734,
+        "to": 736,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 395,
+        "to": 1000,
+        "stick": [
+          "back"
+        ]
+      }
+    ],
+    "expect": [
+      {
+        "frame": 39,
+        "event": "P2 takes 9 damage"
+      },
+      {
+        "frame": 39,
+        "event": "P2 is hit (reaction 0x35)"
+      },
+      {
+        "frame": 153,
+        "event": "P2 takes 9 damage"
+      },
+      {
+        "frame": 153,
+        "event": "P2 is hit (reaction 0x35)"
+      },
+      {
+        "frame": 237,
+        "event": "P2 takes 9 damage"
+      },
+      {
+        "frame": 237,
+        "event": "P2 is hit (reaction 0x35)"
+      },
+      {
+        "frame": 313,
+        "event": "P2 takes 9 damage"
+      },
+      {
+        "frame": 313,
+        "event": "P2 is hit (reaction 0x35)"
+      },
+      {
+        "frame": 389,
+        "event": "P2 takes 9 damage"
+      },
+      {
+        "frame": 389,
+        "event": "P2 is hit (reaction 0x35)"
+      },
+      {
+        "frame": 463,
+        "event": "P2 takes 1 damage"
+      },
+      {
+        "frame": 463,
+        "event": "P2 is hit (reaction 0x30)"
+      },
+      {
+        "frame": 539,
+        "event": "P2 takes 1 damage"
+      },
+      {
+        "frame": 539,
+        "event": "P2 is hit (reaction 0x30)"
+      },
+      {
+        "frame": 615,
+        "event": "P2 is hit (reaction 0x30)"
+      },
+      {
+        "frame": 691,
+        "event": "P2 is hit (reaction 0x30)"
+      },
+      {
+        "frame": 767,
+        "event": "P2 is hit (reaction 0x30)"
+      }
+    ]
+  },
+  {
+    "name": "Under Definitive Overhaul with chip death, Ryu's Hadoken against Ken's guard at 1 health knocks him out",
+    "fighters": [
+      "Ryu",
+      "Ken"
+    ],
+    "style": "Arcade1987 / Standard",
+    "preset": "definitive_overhaul",
+    "fixes": {
+      "chip_death": "on"
+    },
+    "frames": 1000,
+    "presses": [
+      {
+        "side": "P1",
+        "from": 10,
+        "to": 14,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 12,
+        "to": 26,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 14,
+        "to": 16,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 90,
+        "to": 94,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 92,
+        "to": 106,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 94,
+        "to": 96,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 170,
+        "to": 174,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 172,
+        "to": 186,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 174,
+        "to": 176,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 250,
+        "to": 254,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 252,
+        "to": 266,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 254,
+        "to": 256,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 330,
+        "to": 334,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 332,
+        "to": 346,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 334,
+        "to": 336,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 410,
+        "to": 414,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 412,
+        "to": 426,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 414,
+        "to": 416,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 490,
+        "to": 494,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 492,
+        "to": 506,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 494,
+        "to": 496,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 570,
+        "to": 574,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 572,
+        "to": 586,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 574,
+        "to": 576,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 650,
+        "to": 654,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 652,
+        "to": 666,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 654,
+        "to": 656,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 730,
+        "to": 734,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 732,
+        "to": 746,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 734,
+        "to": 736,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 395,
+        "to": 1000,
+        "stick": [
+          "back"
+        ]
+      }
+    ],
+    "expect": [
+      {
+        "frame": 39,
+        "event": "P2 takes 9 damage"
+      },
+      {
+        "frame": 39,
+        "event": "P2 is hit (reaction 0x35)"
+      },
+      {
+        "frame": 153,
+        "event": "P2 takes 9 damage"
+      },
+      {
+        "frame": 153,
+        "event": "P2 is hit (reaction 0x35)"
+      },
+      {
+        "frame": 237,
+        "event": "P2 takes 9 damage"
+      },
+      {
+        "frame": 237,
+        "event": "P2 is hit (reaction 0x35)"
+      },
+      {
+        "frame": 313,
+        "event": "P2 takes 9 damage"
+      },
+      {
+        "frame": 313,
+        "event": "P2 is hit (reaction 0x35)"
+      },
+      {
+        "frame": 389,
+        "event": "P2 takes 9 damage"
+      },
+      {
+        "frame": 389,
+        "event": "P2 is hit (reaction 0x35)"
+      },
+      {
+        "frame": 463,
+        "event": "P2 takes 1 damage"
+      },
+      {
+        "frame": 463,
+        "event": "P2 is hit (reaction 0x30)"
+      },
+      {
+        "frame": 539,
+        "event": "P2 takes 1 damage"
+      },
+      {
+        "frame": 539,
+        "event": "P2 is hit (reaction 0x30)"
+      },
+      {
+        "frame": 615,
+        "event": "P2 takes 1 damage"
+      },
+      {
+        "frame": 615,
+        "event": "P2 is hit (reaction 0x40)"
+      },
+      {
+        "frame": 615,
+        "event": "P2 is knocked out"
+      },
+      {
+        "frame": 617,
+        "event": "the round ends, won by P1"
+      }
+    ]
   }
 ]

@@ -23,8 +23,7 @@
 //! - his frame's input is done ([`Bus::rules_input_done`]);
 //! - a frame in which he is knocked out ([`Bus::rules_knocked_out`]);
 //! - a fighter's move begins ([`Bus::rules_move_begins`]), a frame of it is
-//!   loaded ([`Bus::rules_frame_loads`]) and about to show
-//!   ([`Bus::rules_frame_shows`]), a frame of it runs
+//!   loaded ([`Bus::rules_frame_loads`]), a frame of it runs
 //!   ([`Bus::rules_move_runs`]), and it ends ([`Bus::rules_move_ends`]);
 //! - he has moved for the frame ([`Bus::rules_fighter_moved`]);
 //! - his way through the air ends ([`Bus::rules_flight_ends`]);
@@ -65,11 +64,22 @@
 //! - whether two fighters pass through each other's bodies
 //!   ([`Bus::rules_bodies_pass`]);
 //! - in a line-up, whether a fighter keeps his opponent, whoever else is
-//!   nearer ([`Bus::rules_opponent_held`]).
+//!   nearer ([`Bus::rules_opponent_held`]);
+//! - whether the other guards a Shoryuken ([`Bus::rules_guards_shoryuken`]),
+//!   and a Shoryuken or a Tatsumaki connects
+//!   ([`Bus::rules_rising_special_connects`]);
+//! - what a hit takes from a damage entry ([`Bus::rules_entry_damage`]), a
+//!   fighter's own projectile ([`Bus::rules_own_projectile_damage`]) and an
+//!   attack of the CPU's ([`Bus::rules_cpu_damage`]), and whether a guarded
+//!   special chips the same in every country ([`Bus::rules_chips_alike`]);
+//! - a button in the walk with the stick to the left: whether a special
+//!   fired back, its command done too, takes over the button's own
+//!   ([`Bus::rules_back_special_takes_over`]).
 //!
 //! A rule is a module here, its state a field of [`RulesState`]. It is
 //! switched on by the match's configuration.
 
+mod balance;
 mod button_edges;
 pub(crate) mod cancels;
 mod chip_death;
@@ -132,10 +142,14 @@ pub struct RulesState {
     pub cancels: CancelWindows,
     /// Each fighter's throw ([`OptionalFixes::throws`]).
     pub throws: ThrowState,
+    /// Whether the Shoryuken or the Tatsumaki the fighter is in has
+    /// connected, guarded or not, so that it hits no more
+    /// ([`OptionalFixes::balanced_roster`]).
+    pub rising_special_connected: [bool; 3],
 }
 
-crate::canonical::canonical_struct!(RulesState, "RulesState.v7", {
-    recovery_buffer, release_marks, tracker_release_age, air_corrections, attack_frames, combo, cancels, throws,
+crate::canonical::canonical_struct!(RulesState, "RulesState.v8", {
+    recovery_buffer, release_marks, tracker_release_age, air_corrections, attack_frames, combo, cancels, throws, rising_special_connected,
 });
 
 impl RulesState {
@@ -162,6 +176,9 @@ impl RulesState {
         }
         if !fixes.throws {
             self.throws = new.throws;
+        }
+        if !fixes.balanced_roster {
+            self.rising_special_connected = new.rising_special_connected;
         }
         if !fixes.cancels {
             self.cancels = new.cancels;
@@ -278,20 +295,19 @@ impl Bus<'_> {
         self.crouch_before_jump(e, people, mv);
         self.combo_move_begins(e, mv);
         self.cancel_closes(e);
+        self.balance_move_begins(e, id, mv);
     }
 
-    /// A frame of a move is loaded, at `frame`.
+    /// A frame of a move is loaded, at `frame`, before the fighter is
+    /// turned to where he faces. The balanced roster's boxes, holds and
+    /// flags stand over what the guards and the throws made of it, and what
+    /// true combos make of it over all of that, as in the translation.
     pub(crate) fn rules_frame_loads(&mut self, e: FighterSlot, frame: At) {
         // The guards key on the 1987 frames; a place is none of them.
         self.guard_frame_keeps_boxes(e, frame.address());
         self.throw_frame_loads(e);
-    }
-
-    /// The frame loaded at `frame` is about to show, with all that the
-    /// balanced roster made of it. What a rule makes of it now stands over
-    /// the balanced roster's boxes, holds and flags, as in the translation.
-    pub(crate) fn rules_frame_shows(&mut self, e: FighterSlot, frame: At) {
-        self.combo_frame_shows(e, frame);
+        self.balance_frame(e, frame);
+        self.combo_frame_loads(e, frame);
     }
 
     /// A frame of the fighter's move runs: whether a rule ran it, in place
@@ -328,7 +344,7 @@ impl Bus<'_> {
     /// The fighter guards from his walk: whether his commands and buttons
     /// are kept, as a rule keeps them.
     pub(crate) fn rules_guard_from_walk(&self) -> bool {
-        self.keeps_commands_in_guard()
+        self.keeps_commands_in_guard() || self.left_guard_keeps_commands()
     }
 
     /// Whether the other's attack is one to guard from, standing or low, as
@@ -503,5 +519,50 @@ impl Bus<'_> {
     /// A frame in which the player's fighter is knocked out.
     pub(crate) fn rules_knocked_out(&mut self, id: PlayerId) {
         self.clear_recovery_buffer(id);
+    }
+
+    /// Whether the other guards a Shoryuken, which the original's cannot be.
+    pub(crate) fn rules_guards_shoryuken(&self, other: FighterSlot) -> bool {
+        self.guards_a_shoryuken(other)
+    }
+
+    /// A Shoryuken or a Tatsumaki of the fighter's connects, guarded or not.
+    /// It is apart from his attack's touching the other
+    /// ([`Bus::rules_attack_connects`]): a Tatsumaki that passes through a
+    /// fighter already struck touches him without connecting, as in the
+    /// translation.
+    pub(crate) fn rules_rising_special_connects(&mut self, me: FighterSlot) {
+        self.rising_special_connects(me);
+    }
+
+    /// What a hit from the damage entry at `entry` of the fighter at `me`'s
+    /// takes, guarded or not: `quarters`, the entry's, as a rule has it.
+    pub(crate) fn rules_entry_damage(&self, me: FighterSlot, entry: u32, guarded: bool, quarters: u8) -> u8 {
+        self.balanced_entry_damage(me, entry, guarded, quarters)
+    }
+
+    /// What a hit of a fighter's own projectile takes, guarded or not:
+    /// `quarters`, its entry's, as a rule has it.
+    pub(crate) fn rules_own_projectile_damage(&self, guarded: bool, quarters: u8) -> u8 {
+        self.balanced_own_projectile_damage(guarded, quarters)
+    }
+
+    /// What a hit of the CPU's attack with the behaviour `routine` takes,
+    /// in the inner box or not: `quarters`, its entry's, as a rule has it.
+    pub(crate) fn rules_cpu_damage(&self, me: FighterSlot, routine: crate::routines::AttackRoutine, inner: bool, quarters: u8) -> u8 {
+        self.balanced_cpu_damage(me, routine, inner, quarters)
+    }
+
+    /// Whether a guarded special chips the same in every country, as the
+    /// original's does between two players.
+    pub(crate) fn rules_chips_alike(&self) -> bool {
+        self.chips_alike()
+    }
+
+    /// A button in the walk with the stick to the left: whether a special
+    /// fired back, its command done too, takes over the button's own, as
+    /// the original's does.
+    pub(crate) fn rules_back_special_takes_over(&self) -> bool {
+        !self.left_walk_keeps_its_special()
     }
 }

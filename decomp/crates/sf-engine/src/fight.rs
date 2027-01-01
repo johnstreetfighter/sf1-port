@@ -33,7 +33,6 @@ pub struct FightSnapshot {
     pub unrecovered: std::collections::BTreeSet<u32>,
     pub effect_stream_calls: std::collections::BTreeSet<u32>,
     pub match_config: crate::config::MatchConfig,
-    pub fix_state: crate::config::FixState,
     pub rules: crate::rules::RulesState,
     /// The fighters the fight reads, shared with the machine saved.
     pub book: crate::fighter_data::SharedBook,
@@ -324,7 +323,6 @@ impl FightMachine {
     /// Replace the active [`crate::config::MatchConfig`].
     pub fn set_match_config(&mut self, config: crate::config::MatchConfig) {
         self.program.match_config = config;
-        self.program.fix_state.drop_unused(&config.fixes);
         self.program.rules.drop_unused(&config.fixes);
     }
 
@@ -349,7 +347,6 @@ impl FightMachine {
             unrecovered: self.program.unrecovered.clone(),
             effect_stream_calls: self.program.effect_stream_calls.clone(),
             match_config: self.program.match_config,
-            fix_state: self.program.fix_state,
             rules: self.program.rules,
             book: self.program.book.clone(),
             scheduler: self.scheduler,
@@ -377,7 +374,6 @@ impl FightMachine {
             .effect_stream_calls
             .clone_from(&snapshot.effect_stream_calls);
         self.program.match_config = snapshot.match_config;
-        self.program.fix_state = snapshot.fix_state;
         self.program.rules = snapshot.rules;
         self.program.book.clone_from(&snapshot.book);
         self.scheduler = snapshot.scheduler;

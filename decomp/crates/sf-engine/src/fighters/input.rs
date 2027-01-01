@@ -306,10 +306,7 @@ impl Bus<'_> {
             self.walk_on(id, me, Move::WALK_FORWARD);
         } else if !self.attacked_from(other, false) {
             self.walk_on(id, me, Move::WALK_BACK);
-        } else if toward == pad::RIGHT
-            || self.rules_guard_from_walk()
-            || self.fixes.balanced_roster
-        {
+        } else if toward == pad::RIGHT || self.rules_guard_from_walk() {
             self.start_unless_current(id, me, Move::GUARD);
         } else if self.fighter(me).mv != Move::GUARD {
             self.start_from_walk(id, me, Move::GUARD);
@@ -321,9 +318,8 @@ impl Bus<'_> {
     /// Tatsumaki).
     ///
     /// Kept deliberately (the fix is `balanced_roster`): with the stick to
-    /// the left, a Hadoken becomes the
-    /// Tatsumaki if the command for that is done too: the first done of
-    /// those fired back, whatever its button.
+    /// the left, a Hadoken becomes the Tatsumaki if the command for that is
+    /// done too: the first done of those fired back, whatever its button.
     fn walking_special(
         &self,
         id: PlayerId,
@@ -338,7 +334,7 @@ impl Bus<'_> {
         };
         let done = self.done_firing(id, fires);
         let (_, command) = done.into_iter().find(|(_, c)| c.button == button)?;
-        if toward == pad::LEFT && !self.fixes.balanced_roster {
+        if toward == pad::LEFT && self.rules_back_special_takes_over() {
             if let Some((_, back)) = self.done_firing(id, Fires::Back).first() {
                 return Some(back.special);
             }

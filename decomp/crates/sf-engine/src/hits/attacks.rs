@@ -361,8 +361,8 @@ impl Bus<'_> {
 
     /// ROM: maincpu 0x45efa..0x45f52 (pass 2)
     fn land_shoryuken(&mut self, me: FighterSlot, other: FighterSlot, spark: u32) {
-        self.special_connected(me);
-        if self.guards_shoryuken(other) {
+        self.rules_rising_special_connects(me);
+        if self.rules_guards_shoryuken(other) {
             self.queue_sound(GUARD_SOUND);
             self.rules_attack_guarded(me, other);
         } else {
@@ -379,14 +379,14 @@ impl Bus<'_> {
         {
             Action::HIT => {}
             Action::GUARDING => {
-                self.special_connected(me);
+                self.rules_rising_special_connects(me);
                 match self.guarded_entry(TATSUMAKI_CHIPS, TATSUMAKI_HIT) {
                     Some(entry) => self.land(me, other, spark, entry, true),
                     None => self.queue_sound(GUARD_SOUND),
                 }
             }
             _ => {
-                self.special_connected(me);
+                self.rules_rising_special_connects(me);
                 self.land(me, other, spark, TATSUMAKI_HIT, false);
             }
         }

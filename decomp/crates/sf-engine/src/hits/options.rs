@@ -1,9 +1,11 @@
-//! What the optional fixes change of the hits. None of it is the
-//! original's but the cases with no fix on, and what they answer then is
-//! the original's rule.
+//! What the hits ask of the rules: whether a fighter guards a player's
+//! attack or the CPU's, whether a guarded special does the same in every
+//! country, the health a hit takes, and whether the fight slows. With no
+//! rule on, each answer is the original's. The helpers the rules share are
+//! here too: whether a fighter is guarding or held in his guard, and
+//! whether his projectile is on its way.
 
 use super::attacks::Height;
-use crate::balanced_roster;
 use crate::routines::AttackRoutine;
 use crate::display::effects::HITS_TARGET;
 use crate::fighter::Bus;
@@ -65,18 +67,12 @@ impl Bus<'_> {
         self.fighter(fighter).action.has(Action::GUARDING) || self.fighter(fighter).mv.is_guard()
     }
 
-    /// The original's Shoryuken cannot be guarded, kept deliberately (the
-    /// fix is `balanced_roster`).
-    pub(super) fn guards_shoryuken(&self, other: FighterSlot) -> bool {
-        self.fixes.balanced_roster && self.holds_guard(other)
-    }
-
     // ---- the damage -----------------------------------------------------------
 
     /// Whether a guarded special does the same in every country, as it
     /// does between two players.
     pub(super) fn chips_are_alike(&self) -> bool {
-        self.fixes.balanced_roster || self.game.play.mode == GameMode::Versus
+        self.rules_chips_alike() || self.game.play.mode == GameMode::Versus
     }
 
     /// The health a player's hit takes, or Sagat's Tiger Shot. The ROM's
@@ -84,37 +80,13 @@ impl Bus<'_> {
     /// kept deliberately (the fix is `balanced_roster`).
     pub(super) fn entry_damage(&mut self, me: FighterSlot, entry: u32, guarded: bool) -> u8 {
         let original = self.damage_entry(me, entry).damage;
-        if !self.fixes.balanced_roster {
-            return original;
-        }
-        if guarded {
-            // The same everywhere, Thailand too: 1/48 of the health.
-            return 1;
-        }
-        let index = self.damage_index(me, entry);
-        index.and_then(|index| self.balanced(me).entry_damage(index)).unwrap_or(original)
-    }
-
-    /// The health a fighter's own projectile takes (ADR-0049): its entry's,
-    /// or guarded under `balanced_roster` 1/48, as every guarded special.
-    pub(super) fn own_entry_damage(&self, quarters: u8, guarded: bool) -> u8 {
-        if guarded && self.fixes.balanced_roster {
-            return 1;
-        }
-        quarters
+        self.rules_entry_damage(me, entry, guarded, original)
     }
 
     /// The health an attack of the CPU's takes.
     pub(super) fn cpu_damage(&mut self, me: FighterSlot, routine: AttackRoutine, entry: u32, inner: bool) -> u8 {
         let original = self.damage_entry(me, entry).damage;
-        if !self.fixes.balanced_roster {
-            return original;
-        }
-        match self.balanced(me).cpu_hit(routine) {
-            Some((damage, _)) if inner => damage,
-            Some((_, damage)) => damage,
-            None => original.min(balanced_roster::CPU_DAMAGE_CAP),
-        }
+        self.rules_cpu_damage(me, routine, inner, original)
     }
 
     /// The fight slows down after a projectile's hit, whether it ends the
@@ -124,14 +96,6 @@ impl Bus<'_> {
         if self.rules_fight_slows(me) {
             self.game.play.scene.event = true;
             self.game.play.event = Event::SlowMotion;
-        }
-    }
-
-    /// The balanced roster lets a Shoryuken and a Tatsumaki hit once.
-    pub(super) fn special_connected(&mut self, me: FighterSlot) {
-        if self.fixes.balanced_roster {
-            let slot = self.place_of(self.player_of(me));
-            self.fix_state.dp_connected[slot] = true;
         }
     }
 }

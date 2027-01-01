@@ -86,7 +86,9 @@ impl Bus<'_> {
     ) {
         let moves = self.player(id).moves;
         self.fighter_mut(e).take_header(header, hit_function, stream);
-        self.move_started(e, id, moves, mv);
+        // The rules key on the 1987 tables; a fighter given from outside
+        // the ROM has none of them.
+        self.rules_move_begins(e, id, moves.rom().unwrap_or(0), mv);
         let fighter = self.fighter_mut(e);
         let step = fighter.cells[0].x;
         if middle != 0 {
@@ -278,7 +280,7 @@ impl Bus<'_> {
         let fighter = self.fighter_mut(e);
         (fighter.cells[0].x, fighter.cells[0].y) = (fighter.middle(), fighter.centre_y());
         fighter.take_frame(&frame, hit_function);
-        self.frame_loaded(e, from);
+        self.rules_frame_loads(e, from);
         let code = frame.code;
         let turned_away = self.rules_frame_mirrored(e, from);
         let fighter = self.fighter_mut(e);

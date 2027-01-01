@@ -157,7 +157,7 @@ impl Bus<'_> {
         let fighter = loaded.and_then(|loaded| loaded.data.fighter);
         let f = self.fighter(me);
         let at = loaded.and_then(|loaded| loaded.place_of(f.stream));
-        let second = self.balanced(me).second_strike_at(f.mv, at).filter(|_| self.fixes.balanced_roster);
+        let second = self.balanced_second_strike(me, at);
         match second {
             Some(s) => Stun { hit: s.hit, block: s.block },
             None => stun(fighter, f.mv.0, f.strength),
@@ -245,12 +245,11 @@ impl Bus<'_> {
         ends && self.game.play.scene.fights() && self.combo_reacting(me)
     }
 
-    /// A frame of the fighter's move, loaded at `at`, is about to show. In
-    /// a reaction that can be combo'd its frames can be hit, with their own
-    /// hurtboxes, and its first is held longer if the stream is shorter than
-    /// the hitstun.
+    /// A frame of the fighter's move is loaded, at `at`. In a reaction that
+    /// can be combo'd its frames can be hit, with their own hurtboxes, and
+    /// its first is held longer if the stream is shorter than the hitstun.
     /// A move that has connected hits no more.
-    pub(super) fn combo_frame_shows(&mut self, e: FighterSlot, at: At) {
+    pub(super) fn combo_frame_loads(&mut self, e: FighterSlot, at: At) {
         if !self.fixes.true_combos {
             return;
         }

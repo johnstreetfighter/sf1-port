@@ -1,10 +1,10 @@
 //! The optional fixes: which are on ([`OptionalFixes`], in the
-//! [`MatchConfig`] a game is given), and what they keep from frame to frame
-//! ([`FixState`]). Most were sf1-port's core toggles. Every one is
-//! off by default ([`MatchConfig::faithful`], [`MatchConfig::default`]): then
-//! execution is bit-for-bit the 1987 arcade ROM's, as the MAME 0.289
-//! comparisons check. The ruleset presets ([`Preset`]) bundle them, as
-//! sf1-port's did.
+//! [`MatchConfig`] a game is given). What they keep from frame to frame is
+//! the rules' ([`crate::rules::RulesState`]). Most were sf1-port's core
+//! toggles. Every one is off by default ([`MatchConfig::faithful`],
+//! [`MatchConfig::default`]): then execution is bit-for-bit the 1987 arcade
+//! ROM's, as the MAME 0.289 comparisons check. The ruleset presets
+//! ([`Preset`]) bundle them, as sf1-port's did.
 
 use std::collections::BTreeMap;
 
@@ -145,13 +145,13 @@ pub struct OptionalFixes {
     /// Unconditional back/down-back guard, low-block vs jump attacks, and the
     /// same guard with the stick to either side.
     pub standard_high_low_block: bool,
-    /// Balanced roster: the tuning layer that evens out
-    /// the 1987 fighters with numbers only. Its first content is the two rebalance
-    /// switches it absorbed, so the game never rebalances twice: symmetric P1/P2
-    /// forward-punch priority and shoto frames with a blockable single-hit
-    /// Shoryuken, and rebalanced special damage, multi-hit
-    /// knockdown scaling and normalized stage chip damage. Off, the
-    /// ROM's own numbers.
+    /// Balanced roster: the tuning layer that evens out the 1987 fighters
+    /// with numbers only. Its first content is the two rebalance switches it
+    /// absorbed, so the game never rebalances twice: the walk's guard and
+    /// its specials alike with the stick to either side, and shoto frames
+    /// with a blockable single-hit Shoryuken; then rebalanced special
+    /// damage, multi-hit knockdown scaling and normalized stage chip damage.
+    /// Off, the ROM's own numbers.
     pub balanced_roster: bool,
     /// True combos: a fighter in a ground hit reaction can be hit again, for
     /// the hitstun the attacking move gives, and a guarded attack holds a
@@ -208,16 +208,6 @@ impl crate::canonical::Canonical for MatchConfig {
         let Self { preset: _, fixes } = self;
         out.tag("MatchConfig.v5");
         fixes.encode(out);
-    }
-}
-
-impl crate::canonical::Canonical for FixState {
-    fn encode(&self, out: &mut crate::canonical::CanonicalHasher) {
-        let Self {
-            dp_connected,
-        } = self;
-        out.tag("FixState.v6");
-        dp_connected.encode(out);
     }
 }
 
@@ -868,24 +858,5 @@ impl AirCorrection {
         self.pixels -= step;
         self.frames -= 1;
         step
-    }
-}
-
-/// What the optional fixes keep from frame to frame, saved with the game's
-/// state. Each has a place for P1, P2 and the CPU's fighter.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub struct FixState {
-    /// Whether the Shoryuken or the Tatsumaki the fighter is in has
-    /// connected, guarded or not ([`OptionalFixes::balanced_roster`]).
-    pub dp_connected: [bool; 3],
-}
-
-impl FixState {
-    /// Forget what belongs to the fixes that are off.
-    pub(crate) fn drop_unused(&mut self, fixes: &OptionalFixes) {
-        let new = Self::default();
-        if !fixes.balanced_roster {
-            self.dp_connected = new.dp_connected;
-        }
     }
 }

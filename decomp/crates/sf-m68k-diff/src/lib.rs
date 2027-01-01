@@ -46,7 +46,7 @@
 use std::collections::BTreeSet;
 
 use m68k::{AddressBus, CpuCore, CpuType, HleHandler, StepResult};
-use sf_engine::config::{FixState, MatchConfig};
+use sf_engine::config::MatchConfig;
 use sf_engine::fighter;
 use sf_engine::rom::Rom;
 use sf_engine::seam;
@@ -833,7 +833,6 @@ where
     let mut coin_ctrl = state.outputs[0];
     let mut unrecovered = BTreeSet::new();
     let mut effect_stream_calls = BTreeSet::new();
-    let mut fix_state = FixState::default();
     let no_fighters = sf_engine::fighter_data::Book::default();
     let mut regs = start.regs;
     let mut outputs = start.outputs;
@@ -855,7 +854,6 @@ where
             unrecovered: &mut unrecovered,
             effect_stream_calls: &mut effect_stream_calls,
             fixes: MatchConfig::faithful().fixes,
-            fix_state: &mut fix_state,
             rules: &mut Default::default(),
         };
         f(&mut Translation {

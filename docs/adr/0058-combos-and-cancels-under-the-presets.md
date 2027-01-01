@@ -1,5 +1,5 @@
 ---
-status: accepted (CT8c, #511)
+status: accepted (CT8c, #511); the frame-loads point is one again since ADR-0062
 ---
 
 # Combos and cancels under the presets
