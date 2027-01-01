@@ -29,6 +29,9 @@ use std::path::PathBuf;
 /// The export's 1987 style, by its name.
 pub const STYLE: &str = "Arcade1987 / Standard";
 
+/// The export's SF1+ style, by its name.
+pub const SF1PLUS: &str = "Sf1Plus / Standard";
+
 /// The shipped host's ROM set, from the repository's root.
 const ROMS: &str = "tools/reference/local/roms/sf";
 /// What the ROM set is made of, and the art pack.

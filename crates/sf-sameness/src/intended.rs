@@ -6,8 +6,9 @@ use lifted_engine::fighter_data::TournamentFighter;
 /// Where the list is kept, from the repository's root: beside the export.
 const INTENDED: &str = "docs/reference/fighter-export/intended-differences.json";
 
-/// One intended difference: which fighters, style, slots and field it
-/// covers, and why it is intended. Fighters left out cover every one.
+/// One intended difference: which fighters, styles, slots and field it
+/// covers, and why it is intended. Fighters left out cover every one; the
+/// styles are named by their names in the export, one or more.
 /// Slots are named one by one, each of which must differ (`slots`); or as
 /// a set (`any_of`) or from one on (`slots_from`), of which any may and
 /// one must; left out, any slot.
@@ -16,7 +17,8 @@ const INTENDED: &str = "docs/reference/fighter-export/intended-differences.json"
 pub struct Entry {
     #[serde(default)]
     pub fighters: Option<Vec<TournamentFighter>>,
-    pub style: String,
+    #[serde(deserialize_with = "one_or_more")]
+    pub styles: Vec<String>,
     #[serde(default)]
     pub slots: Option<Vec<u8>>,
     #[serde(default)]
@@ -27,10 +29,19 @@ pub struct Entry {
     pub reason: String,
 }
 
+/// An entry's styles, of which it names one or more.
+fn one_or_more<'de, D: serde::Deserializer<'de>>(styles: D) -> Result<Vec<String>, D::Error> {
+    let styles: Vec<String> = serde::Deserialize::deserialize(styles)?;
+    if styles.is_empty() {
+        return Err(serde::de::Error::custom("an entry names no style"));
+    }
+    Ok(styles)
+}
+
 impl Entry {
     /// Whether the entry is about `fighter` in `style`.
     fn names(&self, fighter: TournamentFighter, style: &str) -> bool {
-        self.style == style && self.fighters.as_ref().is_none_or(|f| f.contains(&fighter))
+        self.styles.iter().any(|s| s == style) && self.fighters.as_ref().is_none_or(|f| f.contains(&fighter))
     }
 
     fn covers(&self, d: &Difference) -> bool {

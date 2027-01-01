@@ -110,10 +110,14 @@ fn parting(ours: &[Value], theirs: &[Value]) -> (usize, String, String) {
     (n, format!("{} frames", ours.len()), format!("{} frames", theirs.len()))
 }
 
-/// A table move the export found played names the move and strength that
-/// showed it, one of whose runs of frames is the table's: the same boxes and
-/// ticks, the last shown a tick longer.
-fn as_played(export: &Export, played: &str, ours: &[Value]) -> bool {
+/// A table move the export found played has a `same_as_played`. It names
+/// a play by the play's name in the export: `LP s1`, or `LP s1 (3)`
+/// where different plays took the name first. The play is the style's
+/// first of that move's name and strength, whichever of them showed the
+/// frames. Whether one of the style's plays of that name and strength
+/// shows the table's frames: the same boxes and ticks, the last shown a
+/// tick longer.
+fn as_played(export: &Export, exported_style: &Value, played: &str, ours: &[Value]) -> bool {
     let shown = |run: &str| {
         let Some(theirs) = export.frames(run).as_array() else { return false };
         let mut theirs = theirs.clone();
@@ -127,9 +131,10 @@ fn as_played(export: &Export, played: &str, ours: &[Value]) -> bool {
         last["ticks"] = json!(last["ticks"].as_u64().unwrap_or(1) - 1);
         theirs == ours
     };
+    let named = export.played(played);
     export
-        .all_played()
-        .filter(|m| format!("{} s{}", m["name"].as_str().unwrap_or(""), m["strength"]) == played)
+        .plays(exported_style)
+        .filter(|m| m["name"] == named["name"] && m["strength"] == named["strength"])
         .filter_map(|m| m["frames"].as_str())
         .any(shown)
 }
@@ -163,7 +168,7 @@ pub(crate) fn compare(fighter: TournamentFighter, style: &str, data: &FighterDat
                 }
             }
             (None, Some(played)) => {
-                if !as_played(export, played, &ours) {
+                if !as_played(export, exported_style, played, &ours) {
                     differences.push(this.differs(Field::Frames, None, format!("{} frames", ours.len()), format!("as {played} played")));
                 }
             }

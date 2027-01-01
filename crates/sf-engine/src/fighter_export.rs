@@ -375,8 +375,10 @@ pub struct MoveFile {
     pub cancels_into: Vec<String>,
 }
 
-/// A table move in the file: its frames by name, or the played move that
-/// shows them.
+/// A table move in the file: its frames by name, or, in `same_as_played`,
+/// a play by its name in the file's moves: the style's first play of the
+/// name and strength of the play that showed the frames, which need not be
+/// that play itself.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TableFile {
     pub name: String,

@@ -1,5 +1,5 @@
 ---
-status: accepted; the second of phase 3's first list, in docs/design/2026-12-25-decomp-foundation-design.md (CT2, #470)
+status: accepted; the second of phase 3's first list, in docs/design/2026-12-25-decomp-foundation-design.md (CT2, #470); an entry names one or more styles, and the SF1+ style is checked, since ADR-0064 (CT10c, #518)
 ---
 
 # Data against data is one check, with a written list of intended differences
@@ -17,7 +17,7 @@ It returns a `Report`: how many moves it compared, every `Difference`, each with
 
 ## The list
 
-The intended differences are one written list, `docs/reference/fighter-export/intended-differences.json`, kept beside the export. Each entry names a style and a field, and may name fighters (left out, every one), with its reason. It names its slots one of three ways: one by one (`slots`), each of which must differ; as a set (`any_of`) or from one on (`slots_from`), any of which may differ and one must; or not at all, any slot, one of which must. A listed difference the check does not find is stale, and fails it, so the list says no more than differs, as the CPU test's exact slot lists did. The list is read strictly: an entry with a field it does not have is refused. It starts with the differences the three tests allowed in code, each with the reason their comments gave:
+The intended differences are one written list, `docs/reference/fighter-export/intended-differences.json`, kept beside the export. Each entry names a style (one or more, since ADR-0064) and a field, and may name fighters (left out, every one), with its reason. It names its slots one of three ways: one by one (`slots`), each of which must differ; as a set (`any_of`) or from one on (`slots_from`), any of which may differ and one must; or not at all, any slot, one of which must. A listed difference the check does not find is stale, and fails it, so the list says no more than differs, as the CPU test's exact slot lists did. The list is read strictly: an entry with a field it does not have is refused. It starts with the differences the three tests allowed in code, each with the reason their comments gave:
 
 - Ryu's and Ken's moves in the air land a frame sooner than the translation's (SM2).
 - The CPU's ten's export tables are the old port's data bank's: slots 4 to 8 its own (Sagat's 4 to 11), 9 to 11 ending at the CPU's follow-up, Geki's slot 12 past his teleport, and the bank's slots from 13 on (SM8).
@@ -28,7 +28,7 @@ The intended differences are one written list, `docs/reference/fighter-export/in
 - **Its own crate, `crates/sf-sameness`.** The check reads the translation's export and plays through the shipped host's loader, and its played moves use the translation's presses and its Definitive Overhaul rules. None of that belongs in the copied engine, so it is not in `decomp/`. When the translation goes at cut-over, the export stays as the record, and the presses and rules move with it.
 - **The list is JSON, beside the export**, as fighter files are (ADR-0045): data a ticket adds to, not code.
 - **The old tests moved, not wrapped.** `crates/sf-host/tests/lifted_moves.rs` is gone; its two tests are the crate's `the_check` (under the export's rules) and `the_1987_game` (every fix off, and the fixes that make each changed move the export's). The engine's `ryu_and_ken_agree_with_the_fighter_export` and `the_cpu_s_ten_agree_with_the_fighter_export` are gone from `fighter_data.rs`; the CPU's ten pass the check on their tables, and the tests still hold that the export read the ROM's table for Ryu and Ken and the bank's for the ten.
-- **`the_1987_game` allows what the list allows, and names its fixes itself.** Its `changed_by` is not a difference between fighters' data: it says which of our fixes turn the 1987 game into the export's rules, so it stays the test's.
+- **`the_1987_game` allows what the list allows, and names its fixes itself.** Its `changed_by` is not a difference between fighters' data: it says which of our fixes, turned on in the 1987 game, make each changed move the export's, so it stays the test's. Positive edge is among them, though the export's 1987 seat plays without its attacks on the press (ADR-0064).
 - **Two negative controls:** Ryu's standing frame with its tight hurtbox moved a pixel fails the check at slot 0, frame 1, `tight`; and Ryu's moves played in the 1987 game, which the export did not play, fail it at the first that differs (20 of his 54 differ, the first his cr.HK's attack box at game frame 10).
 
 ## Proof
@@ -37,6 +37,6 @@ The intended differences are one written list, `docs/reference/fighter-export/in
 
 ## Not done
 
-- Only the 1987 style is checked; the export's other styles have no fighter on the lifted engine yet. Each content ticket checks its fighter in its style.
-- The CPU's ten are checked on their tables only: the export played none of their moves.
+- The 1987 and SF1+ styles are checked, the SF1+ one against the lifted engine with no style seated (ADR-0064); the lifted engine plays none of the export's other styles yet. Each content ticket checks its fighter in its style.
+- The CPU's ten are checked on their tables only. The export played their moves, but the read model names none of their own (ADR-0050, ADR-0064).
 - The export's projectiles and cancels in its played frames are not compared (SM2 left them out too); projectiles are CT3's.

@@ -1,18 +1,22 @@
 //! Ryu's and Ken's moves as played on the lifted engine, read through its
 //! read model alone, against the export's play of them (SM2).
 //!
-//! The export played each press in the translation's Arcade 1987 style,
-//! under Definitive Overhaul, against a standing Ryu, from a far place. Here
-//! the same presses are played in a versus fight, Ryu as P1 and Ken as P2,
-//! each from the export's far place, and each move is compared game frame by
-//! game frame: the push box, the two hurtboxes, the attack box while it is
-//! live, and invulnerability. The read model must name the move and count
-//! its frames from 1 on every frame.
+//! The export played each press in each of the translation's styles, the
+//! Arcade 1987 style and the SF1+ one among them, under Definitive
+//! Overhaul, against a standing Ryu, from a far place. Here the same
+//! presses are played in a versus fight, Ryu as P1 and Ken as P2, under the
+//! rules the style was played under ([`arcade1987_style_rules`] for the
+//! 1987 style, [`sf1plus_style_rules`] for the SF1+ one), each from the
+//! export's far place. Each move is compared game frame by game frame:
+//! the push box, the two hurtboxes, the attack box while it is live, and
+//! invulnerability. The read model must name the move and count its
+//! frames from 1 on every frame.
 //!
 //! The close place is not compared: there every move hits a Ryu here played
 //! by Ken. Where the export's far move hit (the fireballs, the hurricane
-//! kicks and the forward jump kicks), the hit spends the attack at a frame
-//! that hangs on where the defender stands, and [`agree`] allows that.
+//! kicks and the forward jump kicks, of which the SF1+ style's hit only
+//! where a motion enters them), the hit spends the attack at a frame that
+//! hangs on where the defender stands, and [`agree`] allows that.
 
 use crate::difference::{Difference, Field, Named};
 use crate::export::Export;
@@ -217,31 +221,28 @@ fn play(base: &PowerOnMachine, who: PlayerId, action: &Action, mv: &FarMove) -> 
     played
 }
 
-/// The fixes the export's fights were played under: Definitive Overhaul's,
-/// as many of them as the lifted engine carries. Its true combos, cancels
-/// and throws are the translation's own and have no fix here.
-pub fn export_rules() -> MatchConfig {
-    let t = sf_engine::config::CoreToggles::definitive();
-    let mut rules = MatchConfig::faithful();
-    let f = &mut rules.fixes;
-    f.positive_edge_attacks = t.positive_edge_attacks;
-    f.negative_edge_specials = t.negative_edge_specials;
-    f.recovery_input_buffer = t.recovery_input_buffer;
-    f.recovery_buffer_window = t.recovery_buffer_window;
-    f.lenient_command_trackers = t.lenient_command_trackers;
-    f.command_tracker_window = t.command_tracker_window;
-    f.command_release_grace = t.command_release_grace;
-    f.interruptible_walk_cycle = t.interruptible_walk_cycle;
-    f.anytime_jump_attacks = t.anytime_jump_attacks;
-    f.fast_prejump_crouch = t.fast_prejump_crouch;
-    f.standard_high_low_block = t.standard_high_low_block;
-    f.balanced_roster = t.balanced_roster;
-    f.chip_death = t.chip_death;
-    f.disable_fireball_slowdown = t.disable_fireball_slowdown;
-    f.real_second_timer_and_draws = t.real_second_timer_and_draws;
-    f.fair_cpu_and_sagat_scaling = t.fair_cpu_and_sagat_scaling;
-    f.cpu_reaction_delay = t.cpu_reaction_delay;
+/// The rules the export's 1987 style was played under: the SF1+ style's
+/// ([`sf1plus_style_rules`]) less what the translation's 1987 seat turns
+/// off: true combos, cancels, throws and positive edge's attacks on the
+/// press. That seat leaves positive edge's other half, the strengths
+/// forgotten in recovery or stun, to the configuration; the lifted engine
+/// has one switch for both, off here (either way passes, ADR-0064).
+pub fn arcade1987_style_rules() -> MatchConfig {
+    let mut rules = sf1plus_style_rules();
+    rules.set_positive_edge_attacks(false);
+    rules.set_true_combos(false);
+    rules.set_cancels(false);
+    rules.set_throws(false);
     rules
+}
+
+/// The rules the export's SF1+ style was played under: Definitive
+/// Overhaul's, each fix of it the lifted engine has, as the host passes
+/// them. The SF1+ seat plays true combos, cancels, throws and positive edge
+/// as configured, where the 1987 seat turns off the first three and
+/// positive edge's attacks on the press ([`arcade1987_style_rules`]).
+pub fn sf1plus_style_rules() -> MatchConfig {
+    sf_host::lifted::rules_for(&sf_engine::config::MatchConfig::definitive())
 }
 
 /// A versus fight, Ryu as P1 and Ken as P2, under `rules`, as it stands a
@@ -329,8 +330,7 @@ pub fn far(base: &PowerOnMachine, fighter: TournamentFighter) -> PowerOnMachine 
     m
 }
 
-/// A move of a fighter's 1987 style that the export played from its far
-/// place.
+/// A move of a fighter's style that the export played from its far place.
 pub struct FarMove {
     /// The export's press, by name.
     pub press: String,
@@ -358,8 +358,7 @@ pub fn far_moves(fighter: TournamentFighter, style: &str) -> Vec<FarMove> {
     let export = Export::of(fighter);
     let style = export.style(style).unwrap_or_else(|| panic!("{fighter:?}: the export has no style {style}"));
     let mut out = Vec::new();
-    for played in style["played"].as_array().expect("played") {
-        let mv = export.played(played.as_str().expect("a name"));
+    for mv in export.plays(style) {
         let Some(far) = mv["inputs"].as_array().expect("inputs").iter().filter_map(Value::as_str).find_map(|i| i.strip_suffix(" (far)")) else {
             continue;
         };

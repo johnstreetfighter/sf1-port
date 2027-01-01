@@ -37,8 +37,10 @@ impl Export {
         &self.json["moves"][name]
     }
 
-    /// Every move the export played, in every style.
-    pub fn all_played(&self) -> impl Iterator<Item = &Value> {
-        self.json["moves"].as_object().into_iter().flat_map(|m| m.values())
+    /// The moves the export played in `style`, as [`Export::style`] gives
+    /// it, in the order its `played` list names them: by slot, strength and
+    /// inputs.
+    pub fn plays<'a>(&'a self, style: &'a Value) -> impl Iterator<Item = &'a Value> {
+        style["played"].as_array().expect("a style's plays").iter().map(|name| self.played(name.as_str().expect("a play's name")))
     }
 }

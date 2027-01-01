@@ -61,7 +61,9 @@ Two sources, compared (the maintainer's ruling on DF8):
   - `inputs`: the plainest press that brought it out from each place.
   - When two different moves would share a name, the later ones are
     numbered: `LP s1 (2)` is the light punch as it played another time,
-    usually close where `LP s1` was far, or hitting where it whiffed.
+    usually far where `LP s1` was close, or whiffing where it hit. A
+    style's numbered play may be an earlier style's: a play the same as one
+    already named keeps that name.
 - `frames`: every distinct run of frames, written once, named after the
   first move that showed it (`(table)` for runs only the table walk found).
   Each run has its `timings`:
@@ -105,7 +107,9 @@ Two sources, compared (the maintainer's ruling on DF8):
   that need a state the run did not reach.
 - `frames differ`: the played move's boxes or ticks are not the table's. The
   detail gives the first frame whose boxes differ and the ticks of both
-  sides. A table move a played one shows is marked `same_as_played` instead.
+  sides. A table move a played one shows is marked `same_as_played` instead:
+  it names the style's first play of that move's name and strength,
+  whichever of its plays showed the frames.
   Two differences are allowed, not reported:
   - The game shows a stream's last frame one tick longer than its time,
     because the frame on which it reads the end still shows the last frame.

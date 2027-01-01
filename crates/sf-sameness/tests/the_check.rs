@@ -1,13 +1,14 @@
 //! The one check of data against data (CT2, ADR-0046): Ryu and Ken in the
-//! 1987 style pass it, their tables and their moves as played; the CPU's
-//! ten, built as the bank built them, pass it on their tables; and a frame changed on purpose fails it,
-//! named by fighter, style, move, frame and field. Those need the ROM set,
-//! and skip without it. The list's own tests need nothing.
+//! 1987 style and in the SF1+ style pass it, their tables and their moves
+//! as played; the CPU's ten, built as the bank built them, pass it on their
+//! tables in both styles; and a frame changed on purpose fails it, named by
+//! fighter, style, move, frame and field. Those need the ROM set, and skip
+//! without it. The list's own tests need nothing.
 
-use lifted_engine::fighter_data::{build_player, TournamentFighter};
+use lifted_engine::fighter_data::{build_player, FighterData, TournamentFighter};
 use sf_sameness::played;
 use std::path::PathBuf;
-use sf_sameness::{check, Difference, Export, Field, Intended, STYLE};
+use sf_sameness::{check, Difference, Export, Field, Intended, Report, SF1PLUS, STYLE};
 
 /// Where the export's table of `fighter` in the 1987 style came from.
 fn table_from(fighter: TournamentFighter) -> Vec<String> {
@@ -19,22 +20,49 @@ fn table_from(fighter: TournamentFighter) -> Vec<String> {
     from
 }
 
+/// What a check found that fails it: each difference no intended one
+/// covers, and each listed one it did not find.
+fn show(report: &Report) {
+    for d in report.unlisted() {
+        eprintln!("{d}");
+    }
+    for u in &report.unmet {
+        eprintln!("{u}");
+    }
+}
+
 /// Ryu and Ken, their tables and the export's 54 far moves of each,
-/// played under the fixes the export played them under.
+/// played under the rules the export played the 1987 style under.
 #[test]
 fn ryu_and_ken_in_1987_pass_the_check() {
     let Some(book) = sf_sameness::book() else { return };
-    let Some(base) = played::versus(played::export_rules()) else { return };
+    let Some(base) = played::versus(played::arcade1987_style_rules()) else { return };
     for fighter in [TournamentFighter::Ryu, TournamentFighter::Ken] {
         assert_eq!(table_from(fighter), ["ROM table"], "{fighter:?}: the export read the ROM's table");
         let moves = played::compare_far(&base, fighter, STYLE);
         let report = check(fighter, STYLE, book.fighter(fighter).expect("loaded"), Some(&moves));
-        for d in report.unlisted() {
-            eprintln!("{d}");
-        }
+        show(&report);
         assert_eq!(report.failure(), None, "{fighter:?}");
         assert_eq!(report.table, 31, "{fighter:?}: every table move is compared");
         assert_eq!(report.played, 54, "{fighter:?}: every far move is played");
+    }
+}
+
+/// Ryu and Ken in the SF1+ style, their tables and the export's 57 far
+/// moves of each, played under the rules the export played that style
+/// under: Definitive Overhaul's, whose true combos, cancels, throws and
+/// positive edge the SF1+ style keeps.
+#[test]
+fn ryu_and_ken_in_sf1plus_pass_the_check() {
+    let Some(book) = sf_sameness::book() else { return };
+    let Some(base) = played::versus(played::sf1plus_style_rules()) else { return };
+    for fighter in [TournamentFighter::Ryu, TournamentFighter::Ken] {
+        let moves = played::compare_far(&base, fighter, SF1PLUS);
+        let report = check(fighter, SF1PLUS, book.fighter(fighter).expect("loaded"), Some(&moves));
+        show(&report);
+        assert_eq!(report.failure(), None, "{fighter:?}");
+        assert_eq!(report.table, 31, "{fighter:?}: every table move is compared");
+        assert_eq!(report.played, 57, "{fighter:?}: every far move is played");
     }
 }
 
@@ -58,6 +86,14 @@ fn recipe(fighter: TournamentFighter) -> String {
     format!("{fighter:?}").to_lowercase()
 }
 
+/// One of the ten, built as the bank builds him from the shipped art's
+/// poses and his throw's moves.
+fn built(rom: &[u8], fighter: TournamentFighter) -> FighterData {
+    let poses = sf_sameness::poses(&recipe(fighter)).expect("the ROM set is here");
+    let throw = sf_sameness::throw_moves(&recipe(fighter)).expect("the ROM set is here");
+    build_player(rom, fighter, &poses, &throw).unwrap_or_else(|why| panic!("{fighter:?}: {why}"))
+}
+
 /// Each of the ten the lifted engine builds as the bank built him, from
 /// the shipped art's poses, passes the check on the export's whole table
 /// of him; the moves of later eras the bank gives every fighter are not
@@ -69,16 +105,8 @@ fn the_ten_as_the_bank_builds_them_pass_the_check() {
     let mut failed = Vec::new();
     for fighter in BUILT {
         assert_eq!(table_from(fighter), ["player table"], "{fighter:?}: the export read the bank's table");
-        let poses = sf_sameness::poses(&recipe(fighter)).expect("the ROM set is here");
-        let throw = sf_sameness::throw_moves(&recipe(fighter)).expect("the ROM set is here");
-        let data = build_player(&rom, fighter, &poses, &throw).unwrap_or_else(|why| panic!("{fighter:?}: {why}"));
-        let report = check(fighter, STYLE, &data, None);
-        for d in report.unlisted() {
-            eprintln!("{d}");
-        }
-        for u in &report.unmet {
-            eprintln!("{u}");
-        }
+        let report = check(fighter, STYLE, &built(&rom, fighter), None);
+        show(&report);
         failed.extend(report.failure());
         // Every move of the export's table is compared but the later eras',
         // which the list names.
@@ -98,6 +126,26 @@ fn the_ten_as_the_bank_builds_them_pass_the_check() {
         };
         assert_eq!(later, listed, "{fighter:?}: the later eras' moves the list names");
         assert_eq!(report.table, exported.len() - later, "{fighter:?}: every move but the later eras' is compared");
+    }
+    assert!(failed.is_empty(), "{failed:#?}");
+}
+
+/// Each of the twelve passes the check on the export's table of him in
+/// the SF1+ style, the style the translation seats with the balanced
+/// roster: Ryu and Ken as the ROM has them, the ten as the bank builds
+/// them. It is the table of his 1987 style, and the check compares as many
+/// of its moves.
+#[test]
+fn the_twelve_in_sf1plus_pass_the_check_on_their_tables() {
+    let Some(book) = sf_sameness::book() else { return };
+    let Some(rom) = sf_sameness::rom() else { return };
+    let mut failed = Vec::new();
+    for fighter in TournamentFighter::ALL {
+        let data = if BUILT.contains(&fighter) { built(&rom, fighter) } else { book.fighter(fighter).expect("loaded").clone() };
+        let report = check(fighter, SF1PLUS, &data, None);
+        show(&report);
+        failed.extend(report.failure());
+        assert_eq!(report.table, check(fighter, STYLE, &data, None).table, "{fighter:?}: as many moves as in the 1987 style");
     }
     assert!(failed.is_empty(), "{failed:#?}");
 }
@@ -144,6 +192,36 @@ fn a_changed_frame_fails_the_check_by_name() {
     assert_eq!(report.unlisted().len(), 1, "only the changed move differs");
 }
 
+/// A negative control for a table move the export found played: Ryu's jab
+/// with its tight hurtbox moved a pixel shows none of the style's plays of
+/// the jab, in either style, and the check names the play its
+/// `same_as_played` names.
+#[test]
+fn a_changed_move_the_export_found_played_fails_the_check() {
+    let Some(book) = sf_sameness::book() else { return };
+    let mut ryu = book.fighter(TournamentFighter::Ryu).expect("loaded").clone();
+    ryu.moves[13].body.inner[2] += 1;
+    for (style, named) in [(STYLE, "as LP s1 played"), (SF1PLUS, "as LP s1 (3) played")] {
+        let report = check(TournamentFighter::Ryu, style, &ryu, None);
+        let unlisted = report.unlisted();
+        assert_eq!(unlisted.len(), 1, "{style}: only the changed move differs: {unlisted:?}");
+        let jab = unlisted[0];
+        assert_eq!((jab.slot, &jab.field, jab.theirs.as_str()), (13, &Field::Frames, named), "{style}");
+    }
+}
+
+/// A table move the export found played is matched in its own style's
+/// plays alone. Ryu's jab in the Super Turbo style names a jab of that
+/// style that shows other frames, so his jab as the ROM has it differs
+/// there, though the 1987 style's jab shows it.
+#[test]
+fn a_move_the_export_found_played_is_matched_in_its_own_style_s_plays() {
+    let Some(book) = sf_sameness::book() else { return };
+    let report = check(TournamentFighter::Ryu, "St / Standard", book.fighter(TournamentFighter::Ryu).expect("loaded"), None);
+    let jab = report.found.iter().map(|f| &f.difference).find(|d| d.slot == 13).expect("the jab differs in the Super Turbo style");
+    assert_eq!((&jab.field, jab.theirs.as_str()), (&Field::Frames, "as LP s1 (10) played"));
+}
+
 /// A negative control for the moves as played: Ryu's, played in the 1987
 /// game with every fix off, are not the export's, which was played under
 /// Definitive Overhaul, and the check names the first that differs.
@@ -165,7 +243,7 @@ fn difference(fighter: TournamentFighter, style: &str, slot: u8, field: Field) -
     Difference { fighter, style: style.into(), slot, name: None, field, frame: None, ours: String::new(), theirs: String::new() }
 }
 
-/// A listed difference covers only its own fighters, style, slots and
+/// A listed difference covers only its own fighters, styles, slots and
 /// field.
 #[test]
 fn the_list_covers_only_what_it_names() {
@@ -173,7 +251,8 @@ fn the_list_covers_only_what_it_names() {
     let gen = TournamentFighter::Gen;
     assert!(list.covering(&difference(gen, STYLE, 31, Field::NoSuchMove)).is_some(), "listed");
     assert!(list.covering(&difference(TournamentFighter::Ryu, STYLE, 31, Field::NoSuchMove)).is_none(), "another fighter");
-    assert!(list.covering(&difference(gen, "Sf1Plus / Standard", 31, Field::NoSuchMove)).is_none(), "another style");
+    assert!(list.covering(&difference(gen, SF1PLUS, 31, Field::NoSuchMove)).is_some(), "the other style it names");
+    assert!(list.covering(&difference(gen, "Ww / Standard", 31, Field::NoSuchMove)).is_none(), "another style");
     assert!(list.covering(&difference(gen, STYLE, 32, Field::NoSuchMove)).is_none(), "another slot");
     assert!(list.covering(&difference(gen, STYLE, 31, Field::Frames)).is_none(), "another field");
 }
@@ -192,4 +271,14 @@ fn a_listed_difference_not_found_is_named() {
     assert!(unmet[0].contains("NoSuchMove") && unmet[0].contains("[31]"), "{unmet:?}");
     found.push(difference(gen, STYLE, 31, Field::NoSuchMove));
     assert!(list.unmet(gen, STYLE, &Field::TABLE, &found).is_empty(), "with slot 31 found");
+}
+
+/// The list is read strictly: an entry names the styles it is about, one
+/// or more, and one naming none is refused.
+#[test]
+fn an_entry_that_names_no_style_is_refused() {
+    let list = |styles: &str| format!(r#"{{"differences": [{{"styles": {styles}, "field": "frames", "reason": "why"}}]}}"#);
+    assert!(serde_json::from_str::<Intended>(&list(r#"["Sf1Plus / Standard"]"#)).is_ok(), "an entry naming a style");
+    let refused = serde_json::from_str::<Intended>(&list("[]")).map(|_| ()).expect_err("an entry naming no style");
+    assert!(refused.to_string().contains("no style"), "{refused}");
 }
