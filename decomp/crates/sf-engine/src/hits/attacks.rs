@@ -13,8 +13,8 @@ use crate::routines::AttackRoutine;
 
 /// The Shoryuken's and the Tatsumaki's damage entries, and how much further
 /// on the guarded Tatsumaki's is in each country.
-pub(super) const SHORYUKEN_HIT: u32 = 0x45f52;
-pub(super) const TATSUMAKI_HIT: u32 = 0x46012;
+pub(crate) const SHORYUKEN_HIT: u32 = 0x45f52;
+pub(crate) const TATSUMAKI_HIT: u32 = 0x46012;
 const TATSUMAKI_CHIPS: u32 = 0x45fa8;
 
 /// Of the jump's attacks: the punch straight up.

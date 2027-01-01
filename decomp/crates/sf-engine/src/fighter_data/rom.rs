@@ -94,9 +94,9 @@ impl Loaded {
             .expect("a place the ROM has")
     }
 
-    pub(crate) fn damage(&self, address: u32) -> Option<&Damage> {
-        let index = *self.layout.damage.get(&address)?;
-        Some(&self.data.damage[usize::from(index)])
+    /// The index among his damage entries of the one at `address`.
+    pub(crate) fn damage_index(&self, address: u32) -> Option<u16> {
+        self.layout.damage.get(&address).copied()
     }
 
     /// The bytes the frame at `address` has where it names no routine.
@@ -192,6 +192,19 @@ impl Book {
     /// A fighter's typed data, if the ROM gave it.
     pub fn fighter(&self, fighter: TournamentFighter) -> Option<&FighterData> {
         self.loaded(fighter).map(|loaded| &loaded.data)
+    }
+
+    /// Where the ROM has a place of a fighter's, if the ROM gave him and
+    /// has it.
+    pub fn rom_address(&self, fighter: TournamentFighter, place: Place) -> Option<u32> {
+        let layout = &self.loaded(fighter)?.layout;
+        *layout.addresses.get(usize::from(place.stream))?.get(usize::from(place.entry))?
+    }
+
+    /// Where the ROM has a fighter's damage entry, by its index among his.
+    pub fn damage_address(&self, fighter: TournamentFighter, index: u16) -> Option<u32> {
+        let layout = &self.loaded(fighter)?.layout;
+        layout.damage.iter().find(|&(_, &i)| i == index).map(|(&address, _)| address)
     }
 
     pub(crate) fn loaded(&self, fighter: TournamentFighter) -> Option<&Loaded> {
@@ -492,7 +505,7 @@ fn fighter_of_table(rom: Rom<'_>, fighter: TournamentFighter, entries: &[u32], s
             streams: reach.streams.iter().map(place).collect::<Option<_>>()?,
         })
     };
-    let attacks = (loader.attack_routines.iter())
+    let attacks: BTreeMap<AttackRoutine, Picks> = (loader.attack_routines.iter())
         .map(|&r| Some((r, picks(crate::hits::attack_reach(rom, r))?)))
         .collect::<Option<_>>()?;
     let effects = (loader.effect_routines.iter())
@@ -524,6 +537,18 @@ fn fighter_of_table(rom: Rom<'_>, fighter: TournamentFighter, entries: &[u32], s
         controls.cancels = crate::rules::cancels::player_cancels();
     }
     loader.layout.sources.extend(control_sources);
+    let frames = loader.layout.places.iter().filter_map(|(&address, &place)| {
+        let entry = loader.streams.get(usize::from(place.stream))?.entries.get(usize::from(place.entry))?;
+        matches!(entry, Entry::Frame(_)).then_some((address, place))
+    });
+    let balanced = super::Balanced::of(
+        fighter,
+        matches!(source, Source::Rom),
+        frames,
+        |address| loader.layout.places.get(&address).copied(),
+        |address| loader.layout.damage.get(&address).copied(),
+        attacks.keys().copied(),
+    );
     Some(Loaded {
         data: FighterData {
             name: format!("{fighter:?}"),
@@ -540,6 +565,7 @@ fn fighter_of_table(rom: Rom<'_>, fighter: TournamentFighter, entries: &[u32], s
             animations: loaded_effects.animations,
             controls,
             throws,
+            balanced,
         },
         layout: loader.layout,
         given: false,

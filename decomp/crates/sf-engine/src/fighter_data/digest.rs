@@ -6,10 +6,18 @@
 use super::*;
 use crate::canonical::{canonical_enum, canonical_struct, Canonical, CanonicalHasher};
 
-canonical_struct!(FighterData, "FighterData.v6", {
+canonical_struct!(FighterData, "FighterData.v7", {
     name, fighter, moves, streams, jump_attacks, damage, reactions, knock_outs, attacks, effects,
-    templates, animations, controls, throws,
+    templates, animations, controls, throws, balanced,
 });
+canonical_struct!(Balanced, "Balanced.v1", { starts, frames, damage, cpu_hits, second_strike });
+canonical_struct!(MoveStart, "MoveStart.v1", { mv, hold, safe, inner, outer });
+canonical_struct!(FrameChange, "FrameChange.v1", {
+    frame, inner, outer, attack, body_front, hold, adds_flags, hittable, in_air,
+});
+canonical_struct!(EntryDamage, "EntryDamage.v1", { entry, damage });
+canonical_struct!(CpuHit, "CpuHit.v1", { routine, inner, outer });
+canonical_struct!(SecondStrike, "SecondStrike.v1", { mv, after, hit, block });
 canonical_struct!(Throws, "Throws.v1", { throw, thrown, back_turned });
 canonical_struct!(Controls, "Controls.v2", { commands, strengths, cancels });
 canonical_struct!(Cancel, "Cancel.v1", { mv, windows });

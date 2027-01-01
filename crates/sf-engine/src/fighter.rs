@@ -1004,11 +1004,12 @@ impl Bus<'_> {
             self.apply_standard_block_hurtbox(e, table);
         }
         if self.toggles.balanced_roster && table == 0x1662c {
-            if mv == 0x15 {
-                // Ken Standing MK initial frame duration 12 -> 13 to match Ryu (#96, O5).
-                self.set_eb(e, 0xe, 13);
-            } else if mv == 0x19 {
-                // Ken Shoryuken initial startup invulnerability bit 0x08 to match Ryu (#96, O5).
+            // Ken's standing MK and Shoryuken start as Ryu's (#96, O5).
+            let (hold, safe) = crate::balanced_roster::ken_move_start(mv);
+            if let Some(hold) = hold {
+                self.set_eb(e, 0xe, hold);
+            }
+            if safe {
                 self.set_eb(e, 0xf, self.eb(e, 0xf) | 0x08);
             }
         }
@@ -11013,17 +11014,7 @@ impl Bus<'_> {
 
     fn apply_shoto_frame_symmetry(&mut self, e: u16, a1: u32) {
         // 1. Synchronize Ken's stream frame durations (+0xe and +0x33) with Ryu's (#96, O5).
-        let dur_override = match a1 {
-            0x02f40 => Some(2u8), // Ken Standing MK step 0 (8 -> 2, matching Ryu 0x00e62)
-            0x034a6 => Some(4),   // Ken Hadoken recovery step 4 (16 -> 4, matching Ryu 0x013c8)
-            0x03620 => Some(9),   // Ken Tatsumaki landing step 14 (3 -> 9, matching Ryu 0x01542)
-            0x03640 => Some(0),   // Ken Tatsumaki landing step 15 (2 -> 0, matching Ryu 0x01562)
-            0x03a8e => Some(9), // Ken Neutral Jump HK landing step 7 (3 -> 9, matching Ryu 0x019b0)
-            0x03aae => Some(0), // Ken Neutral Jump HK landing step 8 (2 -> 0, matching Ryu 0x019d0)
-            0x03b30 => Some(3), // Ken Forward Jump Kick step 3 (2 -> 3, matching Ryu 0x01a52)
-            _ => None,
-        };
-        if let Some(dur) = dur_override {
+        if let Some(dur) = crate::balanced_roster::ken_even_hold(a1) {
             self.set_eb(e, 0xe, dur);
             self.set_eb(e, 0x33, dur);
         }
@@ -11032,7 +11023,7 @@ impl Bus<'_> {
         //    Clear invulnerability bit 0x08 on Ryu's (0x012c0..=0x01340) and Ken's
         //    (0x0339e..=0x0341e) descending and landing recovery frames so whiffed
         //    or blocked uppercuts can be punished.
-        if matches!(a1, 0x012c0..=0x01340 | 0x0339e..=0x0341e) {
+        if crate::balanced_roster::shoryuken_fall(a1) {
             self.set_eb(e, 0xf, self.eb(e, 0xf) & !0x08);
         }
 
@@ -11063,14 +11054,11 @@ impl Bus<'_> {
             // to 1/48 HP (~2.1% life) (#97, O6).
             return 1;
         }
-        match entry {
-            0x4345e => 9,  // Unblocked Hadoken: 9/48 HP (18.75% life, down from 20/48 = 41.7%)
-            0x45f52 => 10, // Unblocked Shoryuken: 10/48 HP (20.8% life, down from 20/48 per frame)
-            0x46012 => 9,  // Unblocked Tatsumaki: 9/48 HP (18.75% life, down from 20/48 per hit)
-            0x436a8 => 10, // Unblocked Sagat Tiger Shot: 10/48 HP (20.8% life, down from 30/48 = 62.5%)
-            // Ryu/Ken's light normals into the research's light band (#268, SP20).
-            _ => crate::balanced_roster::shoto_entry_damage(entry).unwrap_or_else(|| self.rb(entry + 1)),
-        }
+        // The unblocked specials, and Ryu/Ken's light normals into the
+        // research's light band (#268, SP20).
+        crate::balanced_roster::special_damage(entry)
+            .or_else(|| crate::balanced_roster::shoto_entry_damage(entry))
+            .unwrap_or_else(|| self.rb(entry + 1))
     }
 
     /// Balanced roster's frame patches (#268, SP20): the boxes, duration and
@@ -11111,7 +11099,7 @@ impl Bus<'_> {
         let geki = table == 0x16bfc || table == table_address(TournamentFighter::Geki);
         let boxes: &[(u32, [i8; 4])] = match mv {
             4 if joe => &[(0x1a, JOE_STANDING_TIGHT), (0x1e, JOE_STANDING_LOOSE)],
-            2 if geki => &[(0x1a, [16, 8, 8, 8])],
+            2 if geki => &[(0x1a, crate::balanced_roster::GEKI_WALK_TIGHT)],
             _ => &[],
         };
         for &(off, b) in boxes {

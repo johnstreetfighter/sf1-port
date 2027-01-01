@@ -2,8 +2,7 @@
 //! original's but the cases with no fix on, and what they answer then is
 //! the original's rule.
 
-use super::attacks::{Height, SHORYUKEN_HIT, TATSUMAKI_HIT};
-use super::projectiles::{HADOKEN_HIT, TIGER_SHOT_HIT};
+use super::attacks::Height;
 use crate::balanced_roster;
 use crate::routines::AttackRoutine;
 use crate::display::effects::HITS_TARGET;
@@ -92,13 +91,8 @@ impl Bus<'_> {
             // The same everywhere, Thailand too: 1/48 of the health.
             return 1;
         }
-        match entry {
-            HADOKEN_HIT => 9,     // 20 in the original
-            SHORYUKEN_HIT => 10,  // 20 a frame
-            TATSUMAKI_HIT => 9,   // 20 a hit
-            TIGER_SHOT_HIT => 10, // 30
-            _ => balanced_roster::shoto_entry_damage(entry).unwrap_or(original),
-        }
+        let index = self.damage_index(me, entry);
+        index.and_then(|index| self.balanced(me).entry_damage(index)).unwrap_or(original)
     }
 
     /// The health a fighter's own projectile takes (ADR-0049): its entry's,
@@ -116,7 +110,7 @@ impl Bus<'_> {
         if !self.fixes.balanced_roster {
             return original;
         }
-        match balanced_roster::cpu_damage(routine) {
+        match self.balanced(me).cpu_hit(routine) {
             Some((damage, _)) if inner => damage,
             Some((_, damage)) => damage,
             None => original.min(balanced_roster::CPU_DAMAGE_CAP),

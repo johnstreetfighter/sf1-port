@@ -48,7 +48,7 @@ impl Loaded {
     }
 
     /// The place `at` names, if this fighter has it.
-    fn place_of(&self, at: At) -> Option<Place> {
+    pub(crate) fn place_of(&self, at: At) -> Option<Place> {
         match at {
             At::Rom(address) if !self.given => self.place(address),
             At::Place(place) if self.given => self.has(place).then_some(place),
@@ -266,20 +266,41 @@ impl<'a> Bus<'a> {
     /// entry the behaviour picks, or, with none, the one his frame names.
     pub(crate) fn damage_entry(&mut self, me: FighterSlot, entry: u32) -> Damage {
         if let Some(loaded) = self.loaded(me) {
-            let damage = if loaded.given {
-                let running = self.fighter(me).hit_function.named();
-                let picked =
-                    loaded.picked(self.rom, entry, running, |r| &r.entries, |p| &p.damage);
-                let named = picked.or(self.fighter(me).damage);
-                named.and_then(|index| loaded.data.damage.get(usize::from(index)))
-            } else {
-                loaded.damage(entry)
-            };
+            let damage = self.damage_index(me, entry).and_then(|index| loaded.data.damage.get(usize::from(index)));
             match damage {
                 Some(damage) => return *damage,
                 None => self.note(entry),
             }
         }
         crate::hits::read_damage(self.rom, entry)
+    }
+
+    /// The index of the damage entry at `entry` among the entries of the
+    /// attacker at `me`, if his typed data has it.
+    pub(crate) fn damage_index(&self, me: FighterSlot, entry: u32) -> Option<u16> {
+        let loaded = self.loaded(me)?;
+        if loaded.given {
+            let running = self.fighter(me).hit_function.named();
+            let picked = loaded.picked(self.rom, entry, running, |r| &r.entries, |p| &p.damage);
+            picked.or(self.fighter(me).damage)
+        } else {
+            loaded.damage_index(entry)
+        }
+    }
+
+    /// What the balanced roster changes of the fighter at `me`: his typed
+    /// data's, or with none, nothing.
+    pub(crate) fn balanced(&self, me: FighterSlot) -> &'a crate::fighter_data::Balanced {
+        static NONE: crate::fighter_data::Balanced = crate::fighter_data::Balanced {
+            starts: Vec::new(),
+            frames: Vec::new(),
+            damage: Vec::new(),
+            cpu_hits: Vec::new(),
+            second_strike: None,
+        };
+        match self.loaded(me) {
+            Some(loaded) => &loaded.data.balanced,
+            None => &NONE,
+        }
     }
 }

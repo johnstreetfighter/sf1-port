@@ -358,21 +358,35 @@ mod tests {
     #[test]
     fn an_attack_the_balanced_roster_makes_live_is_spent_once_it_connects() {
         use crate::config::OptionalFixes;
-        use crate::fighter_data::At;
+        use crate::fighter_data::{At, Entry, FighterData, FrameChange, Place};
         use crate::fighters::values::FrameFlags;
-        for frame in crate::balanced_roster::frames_made_to_hit() {
-            let mut ram = Ram::new();
-            ram.fixes = OptionalFixes { balanced_roster: true, true_combos: true, ..OptionalFixes::faithful() };
-            let mut bus = ram.bus();
-            let e = FighterSlot::Second;
-            bus.fighter_mut(e).player = Some(PlayerId::Cpu);
-            let place = crate::rules::true_combos::place(&bus.game, PlayerId::Cpu);
-            bus.frame_loaded(e, At::Rom(frame));
-            assert!(bus.fighter(e).flags.has(FrameFlags::CAN_HIT), "{frame:#x} is made live");
-            bus.rules.combo.connected[place] = true;
-            bus.frame_loaded(e, At::Rom(frame));
-            assert!(!bus.fighter(e).flags.has(FrameFlags::CAN_HIT), "{frame:#x} is spent once it connects");
-        }
+        // The test fighter, one of whose frames his data makes live.
+        let mut data = FighterData::from_file(include_str!("../tests/fighters/tester.json")).expect("the test fighter");
+        let frame = (data.streams.iter().enumerate())
+            .find_map(|(s, stream)| {
+                let e = stream.entries.iter().position(|entry| matches!(entry, Entry::Frame(f) if f.flags & FrameFlags::CAN_HIT.0 == 0))?;
+                Some(Place { stream: s as u16, entry: e as u16 })
+            })
+            .expect("a frame that cannot hit");
+        data.balanced.frames.push(FrameChange { frame, adds_flags: FrameFlags::CAN_HIT.0, ..Default::default() });
+        let mut ram = Ram::new();
+        let moves = ram.book.give(data);
+        ram.fixes = OptionalFixes { balanced_roster: true, true_combos: true, ..OptionalFixes::faithful() };
+        let mut bus = ram.bus();
+        let e = FighterSlot::Second;
+        bus.fighter_mut(e).player = Some(PlayerId::Cpu);
+        bus.player_mut(PlayerId::Cpu).moves = moves;
+        let place = crate::rules::true_combos::place(&bus.game, PlayerId::Cpu);
+        bus.frame_loaded(e, At::Place(frame));
+        assert!(bus.fighter(e).flags.has(FrameFlags::CAN_HIT), "the frame is made live");
+        bus.rules.combo.connected[place] = true;
+        bus.frame_loaded(e, At::Place(frame));
+        assert!(!bus.fighter(e).flags.has(FrameFlags::CAN_HIT), "and is spent once it connects");
+        bus.rules.combo.connected[place] = false;
+        bus.fixes.balanced_roster = false;
+        bus.fighter_mut(e).flags = FrameFlags::NONE;
+        bus.frame_loaded(e, At::Place(frame));
+        assert!(!bus.fighter(e).flags.has(FrameFlags::CAN_HIT), "without the fix it is not made live");
     }
 
     #[test]

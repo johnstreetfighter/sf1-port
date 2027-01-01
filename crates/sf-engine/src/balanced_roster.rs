@@ -92,6 +92,56 @@ pub const JOE_STANDING_TIGHT: Box4 = [36, 8, -4, 8];
 /// See [`JOE_STANDING_TIGHT`].
 pub const JOE_STANDING_LOOSE: Box4 = [0, 40, -8, 16];
 
+/// Geki's forward-walk header's tight box: the 64 px critical box cut to
+/// the size of the one he stands with.
+pub const GEKI_WALK_TIGHT: Box4 = [16, 8, 8, 8];
+
+/// Ken's frame durations synchronised with Ryu's (#96, O5): the duration
+/// the frame at `frame` takes, if Ken's differs.
+pub fn ken_even_hold(frame: u32) -> Option<u8> {
+    match frame {
+        0x02f40 => Some(2), // Ken Standing MK step 0 (8 -> 2, matching Ryu 0x00e62)
+        0x034a6 => Some(4), // Ken Hadoken recovery step 4 (16 -> 4, matching Ryu 0x013c8)
+        0x03620 => Some(9), // Ken Tatsumaki landing step 14 (3 -> 9, matching Ryu 0x01542)
+        0x03640 => Some(0), // Ken Tatsumaki landing step 15 (2 -> 0, matching Ryu 0x01562)
+        0x03a8e => Some(9), // Ken Neutral Jump HK landing step 7 (3 -> 9, matching Ryu 0x019b0)
+        0x03aae => Some(0), // Ken Neutral Jump HK landing step 8 (2 -> 0, matching Ryu 0x019d0)
+        0x03b30 => Some(3), // Ken Forward Jump Kick step 3 (2 -> 3, matching Ryu 0x01a52)
+        _ => None,
+    }
+}
+
+/// Whether the frame at `frame` is of Ryu's (0x012c0..=0x01340) or Ken's
+/// (0x0339e..=0x0341e) Shoryuken descent and landing, which loses its
+/// invulnerability so a whiffed or blocked uppercut can be punished (#96, O5).
+pub fn shoryuken_fall(frame: u32) -> bool {
+    matches!(frame, 0x012c0..=0x01340 | 0x0339e..=0x0341e)
+}
+
+/// Ken's move `mv` as it starts from his ROM table, as Ryu's (#96, O5):
+/// the first frame's duration, and whether it gains invulnerability bit 0x08.
+/// Standing MK 12 -> 13; the Shoryuken invulnerable from its first frame.
+pub fn ken_move_start(mv: u8) -> (Option<u8>, bool) {
+    match mv {
+        0x15 => (Some(13), false),
+        0x19 => (None, true),
+        _ => (None, false),
+    }
+}
+
+/// The unblocked specials' damage (out of 48): the Hadoken 9 (from 20), the
+/// Shoryuken 10 (20 a frame), the Tatsumaki 9 (20 a hit) and Sagat's Tiger
+/// Shot 10 (30), by the damage entry.
+pub fn special_damage(entry: u32) -> Option<u8> {
+    match entry {
+        0x4345e => Some(9),
+        0x45f52 => Some(10),
+        0x46012 => Some(9),
+        0x436a8 => Some(10),
+        _ => None,
+    }
+}
+
 const SHOTO_JUMP_BACK: &str = "audit: critical box outside the hurtbox (jump back): the tight box's dx brought inside the hurtbox";
 const SHOTO_TATSU: &str = "audit: hurtbox 27 px past the drawing (Tatsumaki / jump HK): trimmed to the drawn body";
 const LEE_AIR: &str = "audit: point hurtbox mid-move (Lee's jumping attacks): his standing hurtbox restored";

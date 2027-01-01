@@ -153,11 +153,13 @@ impl Bus<'_> {
 
     /// The stun of the move the fighter is in.
     fn move_stun_of(&self, me: FighterSlot) -> Stun {
-        let fighter = self.loaded(me).and_then(|loaded| loaded.data.fighter);
+        let loaded = self.loaded(me);
+        let fighter = loaded.and_then(|loaded| loaded.data.fighter);
         let f = self.fighter(me);
-        let second_hit = || crate::balanced_roster::second_hit_stun_at(fighter, f.mv.0, f.stream);
-        match self.fixes.balanced_roster.then(second_hit).flatten() {
-            Some(stun) => stun,
+        let at = loaded.and_then(|loaded| loaded.place_of(f.stream));
+        let second = self.balanced(me).second_strike_at(f.mv, at).filter(|_| self.fixes.balanced_roster);
+        match second {
+            Some(s) => Stun { hit: s.hit, block: s.block },
             None => stun(fighter, f.mv.0, f.strength),
         }
     }

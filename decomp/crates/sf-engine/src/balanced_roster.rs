@@ -1,10 +1,13 @@
 //! Balanced roster tuning.
 //!
 //! The per-fighter and per-move adjustments the Balanced roster switch
-//! applies on top of the 1987 data, as plain tables the engine reads at
-//! two points: when a stream frame loads ([`frame_patch`]), when a hit
-//! lands ([`cpu_damage`], [`shoto_entry_damage`]). With the switch off
-//! none of these are read, so every value is the ROM's.
+//! applies on top of the 1987 data, as plain tables: the 1987 frames and
+//! damage entries by where the ROM has them, the CPU's attacks by their
+//! behaviour, and the moves by fighter and move. The loader
+//! gives each fighter his own part of them as his typed data
+//! ([`crate::fighter_data::Balanced`]), which the fight reads as a move
+//! begins, a frame loads and a hit lands. With the switch off none of it is
+//! read, so every value is the ROM's.
 //!
 //! Every row names its reason. "audit" is sf1-port's audit of the ROM's
 //! boxes: boxes over nothing, boxes past the drawing, point hurtboxes
@@ -13,8 +16,7 @@
 //! mediums 6–8, heavies 8–11, specials 9–12. Animations and which moves exist are
 //! never touched: only boxes, steps, durations, flags and damage.
 
-use crate::fighters::values::FrameFlags;
-use crate::fighter_data::At;
+use crate::fighters::values::{FrameFlags, Move};
 use crate::read::TournamentFighter;
 use crate::routines::AttackRoutine;
 use crate::rules::true_combos::Stun;
@@ -193,6 +195,132 @@ pub const FRAME_PATCHES: &[FramePatch] = &[
         .duration(9),
 ];
 
+/// Ken's frames that last longer or shorter than Ryu's, which the
+/// original's do: each with Ryu's hold. Kept deliberately (the fix is
+/// `balanced_roster`): with the fix off each keeps the ROM's.
+const KEN_HOLDS: [(u32, u8); 7] = {
+    const MEDIUM_KICK_START: u32 = 0x02f40;
+    const HADOKEN_RECOVERY: u32 = 0x034a6;
+    const TATSUMAKI_LANDING: [u32; 2] = [0x03620, 0x03640];
+    const HEAVY_JUMP_KICK_LANDING: [u32; 2] = [0x03a8e, 0x03aae];
+    [
+        (MEDIUM_KICK_START, 2),          // 8
+        (HADOKEN_RECOVERY, 4),           // 16
+        (TATSUMAKI_LANDING[0], 9),       // 3
+        (TATSUMAKI_LANDING[1], 0),       // 2
+        (HEAVY_JUMP_KICK_LANDING[0], 9), // 3
+        (HEAVY_JUMP_KICK_LANDING[1], 0), // 2
+        (KEN_JUMP_KICK, 3),              // 2
+    ]
+};
+
+/// The fourth frame of Ken's forward jump's kick, whose hold a jump's
+/// time in the air takes.
+const KEN_JUMP_KICK: u32 = 0x03b30;
+
+/// The first and the last frame of a Shoryuken's fall and landing, which
+/// can be hit.
+const SHORYUKEN_FALLS: [[u32; 2]; 2] = [[0x012c0, 0x01340], [0x0339e, 0x0341e]];
+
+/// What the balanced roster changes of a 1987 frame as it loads, by where
+/// the ROM has it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct FrameRow {
+    pub inner: Option<Box4>,
+    pub outer: Option<Box4>,
+    pub attack: Option<Box4>,
+    pub body_front: Option<u8>,
+    pub hold: Option<u8>,
+    pub adds_flags: u8,
+    pub hittable: bool,
+    pub in_air: bool,
+}
+
+/// What the balanced roster changes of the 1987 frame at `frame` as it
+/// loads, if anything: a patch's, Ken's hold, a Shoryuken's fall.
+pub(crate) fn frame_row(frame: u32) -> Option<FrameRow> {
+    let patch = frame_patch(frame);
+    let even = KEN_HOLDS.into_iter().find(|&(ken, _)| ken == frame).map(|(_, hold)| hold);
+    let hittable = SHORYUKEN_FALLS.iter().any(|&[first, last]| (first..=last).contains(&frame));
+    (patch.is_some() || even.is_some() || hittable).then(|| FrameRow {
+        inner: patch.and_then(|p| p.tight),
+        outer: patch.and_then(|p| p.loose),
+        attack: patch.and_then(|p| p.attack),
+        body_front: patch.and_then(|p| p.body_front),
+        hold: patch.and_then(|p| p.duration).or(even),
+        adds_flags: patch.map_or(0, |p| p.flags_or.0),
+        hittable,
+        in_air: frame == KEN_JUMP_KICK,
+    })
+}
+
+/// What the balanced roster changes of a move as it begins.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct StartRow {
+    pub mv: Move,
+    pub hold: Option<u8>,
+    pub safe: bool,
+    pub inner: Option<Box4>,
+    pub outer: Option<Box4>,
+}
+
+/// The fighter's moves the balanced roster changes as they begin: Ken's,
+/// to be Ryu's, on the ROM's table, and Joe's guard and Geki's walk, on
+/// the ROM's table or his built one, as the translation's.
+pub(crate) fn move_starts(fighter: TournamentFighter, from_rom: bool) -> impl Iterator<Item = StartRow> {
+    use TournamentFighter::*;
+    let rows: &[StartRow] = match fighter {
+        // Ken's standing medium kick a frame less than Ryu's; his
+        // Shoryuken safe as it starts, as Ryu's.
+        Ken if from_rom => &[
+            StartRow { mv: Move(0x15), hold: Some(13), safe: false, inner: None, outer: None },
+            StartRow { mv: Move::SHORYUKEN, hold: None, safe: true, inner: None, outer: None },
+        ],
+        // His guard takes his standing boxes, as its frame does.
+        Joe => &[StartRow { mv: Move::GUARD, hold: None, safe: false, inner: Some(JOE_STANDING_TIGHT), outer: Some(JOE_STANDING_LOOSE) }],
+        // His walk forward's inner box, the size of the one he stands with.
+        Geki => &[StartRow { mv: Move::WALK_FORWARD, hold: None, safe: false, inner: Some([16, 8, 8, 8]), outer: None }],
+        _ => &[],
+    };
+    rows.iter().copied()
+}
+
+/// The health the balanced roster gives a 1987 damage entry's hit, by
+/// where the ROM has the entry: the specials' and the Tiger Shot's, and
+/// Ryu's and Ken's light attacks'.
+pub(crate) fn entry_damage() -> impl Iterator<Item = (u32, u8)> {
+    use crate::hits::attacks::{SHORYUKEN_HIT, TATSUMAKI_HIT};
+    use crate::hits::projectiles::{HADOKEN_HIT, TIGER_SHOT_HIT};
+    let specials = [
+        (HADOKEN_HIT, 9),     // 20 in the original
+        (SHORYUKEN_HIT, 10),  // 20 a frame
+        (TATSUMAKI_HIT, 9),   // 20 a hit
+        (TIGER_SHOT_HIT, 10), // 30
+    ];
+    let lights = [STANDING_PUNCH[0], STANDING_PUNCH[1], CROUCHING_PUNCH, CROUCHING_KICK[0], CROUCHING_KICK[1], JUMPING_PUNCH]
+        .into_iter()
+        .map(|entry| (entry, shoto_entry_damage(entry).expect("a light attack's")));
+    specials.into_iter().chain(lights)
+}
+
+/// A move's second strike and its stun, by where the ROM has its first
+/// strike's last frame.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct SecondStrikeRow {
+    pub mv: Move,
+    pub after: u32,
+    pub stun: Stun,
+}
+
+/// The fighter's move whose second strike has its own stun: Joe's.
+pub(crate) fn second_strike(fighter: TournamentFighter) -> Option<SecondStrikeRow> {
+    (fighter == TournamentFighter::Joe).then_some(SecondStrikeRow {
+        mv: Move(JOE_KICK_INTO_STRAIGHT),
+        after: JOE_SECOND_STRIKE_AFTER,
+        stun: JOE_SECOND_STRIKE_STUN,
+    })
+}
+
 /// The patch for the frame at `frame`, if Balanced roster changes it.
 pub fn frame_patch(frame: u32) -> Option<&'static FramePatch> {
     FRAME_PATCHES.iter().find(|p| p.frame == frame)
@@ -316,25 +444,16 @@ pub fn shoto_entry_damage(entry: u32) -> Option<u8> {
 /// gives the second strike (frames past `0x0e76c`) its own.
 pub fn second_hit_stun(fighter: Option<TournamentFighter>, mv: u8, stream: u32) -> Option<Stun> {
     (fighter == Some(TournamentFighter::Joe) && mv == JOE_KICK_INTO_STRAIGHT && stream > JOE_SECOND_STRIKE_AFTER)
-        .then_some(Stun { hit: 19, block: 14 })
+        .then_some(JOE_SECOND_STRIKE_STUN)
 }
+
+/// The stun of the second strike of Joe's low kick into a straight.
+const JOE_SECOND_STRIKE_STUN: Stun = Stun { hit: 19, block: 14 };
 
 /// Joe's low kick into a straight, by its move.
 const JOE_KICK_INTO_STRAIGHT: u8 = 0x15;
 /// The last frame of its first strike, on the ROM's stream.
 const JOE_SECOND_STRIKE_AFTER: u32 = 0x0e76c;
-
-/// [`second_hit_stun`] where the fighter's stream is. A Joe given from
-/// outside the ROM takes it on every frame of the move, as in the
-/// translation, which keeps his stream above the ROM's, past the first
-/// strike's last frame.
-pub(crate) fn second_hit_stun_at(fighter: Option<TournamentFighter>, mv: u8, stream: At) -> Option<Stun> {
-    let stream = match stream {
-        At::Rom(address) => address,
-        At::Place(_) => u32::MAX,
-    };
-    second_hit_stun(fighter, mv, stream)
-}
 
 #[cfg(test)]
 mod tests {

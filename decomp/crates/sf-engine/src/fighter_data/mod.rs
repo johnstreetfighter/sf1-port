@@ -17,6 +17,8 @@
 //! `routines.rs` gives a routine's name. A fighter given from outside the
 //! ROM ([`Book::give`]) has his place, and the ROM has nothing of his.
 
+mod balanced;
+pub use balanced::{Balanced, CpuHit, EntryDamage, FrameChange, MoveStart, SecondStrike};
 mod bank;
 pub use bank::{build_player, Pose, Poses, ThrowMoves, THROWN_MOVE, THROW_MOVE};
 pub(crate) mod controls;
@@ -80,6 +82,10 @@ pub struct FighterData {
     /// nothing starts his but the rule that throws (ADR-0059).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub throws: Option<Throws>,
+    /// What the balanced roster changes of him (the fix
+    /// `balanced_roster`).
+    #[serde(default, skip_serializing_if = "Balanced::changes_nothing")]
+    pub balanced: Balanced,
 }
 
 /// A fighter's throw: the move he throws with, and the move he plays when

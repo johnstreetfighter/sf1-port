@@ -110,6 +110,13 @@ impl<R: Routine> Canonical for Handler<R> {
     }
 }
 
+impl AttackRoutine {
+    /// Where the ROM has the behaviour.
+    pub fn rom_address(self) -> u32 {
+        self.address()
+    }
+}
+
 /// A typed frame's behaviours, by the address the original has them at,
 /// as the state's records are hashed.
 impl Canonical for AttackRoutine {

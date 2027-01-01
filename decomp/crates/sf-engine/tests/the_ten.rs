@@ -378,32 +378,39 @@ fn the_ten_built_as_a_player_s_have_ryu_s_cancels() {
     }
 }
 
-/// Ken's hitstun as Joe's low kick into a straight first hits him, Joe
-/// built as P1 and walked in close, with true combos.
-fn joe_s_kick_stun(rom: &[u8], balanced_roster: bool) -> Option<u8> {
+/// Ken's hitstun as each strike of Joe's low kick into a straight hits him,
+/// Joe built as P1 and walked in to `reach`, with true combos.
+fn joe_s_kick_stuns(rom: &[u8], balanced_roster: bool, reach: i16) -> Vec<u8> {
     let config = MatchConfig::faithful().with_true_combos(true).with_balanced_roster(balanced_roster);
     let built = built(rom, TournamentFighter::Joe, &poses("joe")).expect("Joe builds");
     let seats = [Some(Seat::Given(Box::new(built))), None];
     let mut m = PowerOnMachine::start_fight_with(rom.to_vec(), Io::idle(), config, &VERSUS, seats).expect("the fight begins");
-    walk_in(&mut m, 56);
+    walk_in(&mut m, reach);
     m.set_p1_direction(false, false, false, false);
-    let health = m.read().player(PlayerId::P2).expect("Ken").health;
+    let mut health = m.read().player(PlayerId::P2).expect("Ken").health;
+    let mut stuns = Vec::new();
     for frame in 0..60 {
         m.set_p1_buttons([false, false, false, false, frame < 2, false]);
         m.step();
         let ken = m.read().player(PlayerId::P2).expect("Ken").clone();
         if ken.health < health {
-            return Some(ken.hitstun);
+            stuns.push(ken.hitstun);
         }
+        health = ken.health;
     }
-    None
+    stuns
 }
 
-/// A Joe built from the bank takes the balanced roster's own stun for his
-/// low kick into a straight on every strike, as the translation's does.
+/// A Joe built from the bank runs his low kick into a straight on the ROM's
+/// stream, as the translation's does, and takes the balanced roster's
+/// changes of it: close in, its first strike keeps its own stun, not the
+/// second's; from far, the straight's reach is trimmed (104 px to 92).
 #[test]
-fn a_built_joe_s_low_kick_into_a_straight_takes_the_balanced_roster_s_stun() {
+fn a_built_joe_s_low_kick_into_a_straight_takes_the_balanced_roster_s_changes() {
     let Some(rom) = rom() else { return };
-    assert_eq!(joe_s_kick_stun(&rom, true), Some(19));
-    assert_ne!(joe_s_kick_stun(&rom, false), Some(19));
+    let close = joe_s_kick_stuns(&rom, true, 56);
+    assert_eq!(close, joe_s_kick_stuns(&rom, false, 56), "the first strike keeps its own");
+    assert!(!close.is_empty() && !close.contains(&19), "{close:?}");
+    assert!(!joe_s_kick_stuns(&rom, false, 108).is_empty(), "the 1987 straight reaches");
+    assert!(joe_s_kick_stuns(&rom, true, 108).is_empty(), "the trimmed one does not");
 }

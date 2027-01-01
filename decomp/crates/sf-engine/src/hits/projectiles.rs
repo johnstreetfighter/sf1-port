@@ -21,9 +21,9 @@ use crate::routines::{EffectRoutine, Handler, MeetingRoutine};
 /// on the guarded one's is in each country; the Tiger Shot's, unguarded
 /// and guarded.
 const SHURIKEN_HIT: u32 = 0x4338e;
-pub(super) const HADOKEN_HIT: u32 = 0x4345e;
+pub(crate) const HADOKEN_HIT: u32 = 0x4345e;
 const HADOKEN_CHIPS: u32 = 0x4340a;
-pub(super) const TIGER_SHOT_HIT: u32 = 0x436a8;
+pub(crate) const TIGER_SHOT_HIT: u32 = 0x436a8;
 const TIGER_SHOT_GUARDED: u32 = 0x436b0;
 
 /// The countries where an attack of the CPU's puts out a Hadoken: a byte

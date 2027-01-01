@@ -187,10 +187,14 @@ fn balanced_roster_damage_and_chip_paired_differential() {
         (20, 20, 20, 30, 15),
         "Faithful 1987: Hadoken/DP/Tatsu deal 20 HP (41.7%), Tiger Shot deals 30 HP (62.5%), and Tiger Knee deals 15-30 HP"
     );
+    // A hit takes its balanced damage from the attacker's own data: Ryu's
+    // has no Tiger Shot, so the one he is made to fire here keeps the 1987
+    // damage. Sagat's own takes 10, which sf-sameness's balanced roster
+    // check shows, as the ROM has him and as he is built for a player's side.
     assert_eq!(
         measure_special_damages(true),
-        (9, 10, 9, 10, 12),
-        "balanced_roster: Hadoken/Tatsu = 9 HP, DP/Tiger Shot = 10 HP, CPU melee capped at 12 HP"
+        (9, 10, 9, 30, 12),
+        "balanced_roster: Hadoken/Tatsu = 9 HP, DP = 10 HP, CPU melee capped at 12 HP"
     );
 
     // 2. Stage Chip Damage Normalization Across All Countries (including Stage 4 Thailand):
