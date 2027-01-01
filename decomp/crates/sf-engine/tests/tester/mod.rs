@@ -290,6 +290,7 @@ pub fn with_moves(count: u8) -> FighterData {
             ..controls_1987()
         },
         throws: None,
+        command_normals: Default::default(),
         balanced: Default::default(),
     }
 }

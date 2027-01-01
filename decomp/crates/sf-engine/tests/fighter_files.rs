@@ -10,8 +10,8 @@ use std::path::Path;
 use lifted_engine::config::MatchConfig;
 use lifted_engine::direct::{Country, DirectStart, Players, Seat};
 use lifted_engine::fighter_data::{
-    MOST_COMMANDS, AnimationRoutine, Book, EffectEntry, EffectName, EffectPlace, Entry, FighterData, Picks, Place, SharedBook,
-    TournamentFighter,
+    MOST_COMMANDS, AirNormal, AnimationRoutine, Book, Button, EffectEntry, EffectName, EffectPlace, Entry, FighterData, GroundNormal,
+    Header, Held, Move, Picks, Place, SharedBook, TournamentFighter, Way,
 };
 use lifted_engine::power_on::PowerOnMachine;
 use lifted_engine::tasks::Io;
@@ -194,6 +194,28 @@ fn a_bad_file_is_refused_naming_the_record() {
     overpaid.damage.truncate(2);
     let message = refused(&overpaid.to_file());
     assert!(message.contains("Own(0)") && message.contains("damage 2"), "{message}");
+    // His command normals (ADR-0064): a ground one whose header's stream
+    // or damage he does not have, and an air one whose stream for a jump
+    // he does not have, are refused.
+    let mut grounded = tester();
+    let past = grounded.streams[0].entries.len() as u16;
+    let header = Header { stream: Some(Place { stream: 0, entry: past }), ..grounded.moves[0] };
+    grounded.command_normals.ground.push(GroundNormal { mv: Move(0), strength: 3, header });
+    let message = refused(&grounded.to_file());
+    assert!(message.contains("ground command normal 0") && message.contains(&format!("entry {past}")), "{message}");
+    let mut unpaid = tester();
+    let past = unpaid.damage.len() as u16;
+    let header = Header { damage: Some(past), ..unpaid.moves[0] };
+    unpaid.command_normals.ground.push(GroundNormal { mv: Move(0), strength: 3, header });
+    let message = refused(&unpaid.to_file());
+    assert!(message.contains("ground command normal 0") && message.contains(&format!("damage {past}")), "{message}");
+    let mut aloft = tester();
+    let past = aloft.streams.len() as u16;
+    let held = Held { needs: vec![Way::Down], refuses: Vec::new() };
+    let streams = [None, Some(Place { stream: past, entry: 0 }), None];
+    aloft.command_normals.air.push(AirNormal { button: Button::Kick, strength: 2, held, streams });
+    let message = refused(&aloft.to_file());
+    assert!(message.contains("air command normal 0, jump 1") && message.contains(&format!("stream {past}")), "{message}");
 }
 
 /// What a player does on a frame: walk in, a Hadoken, a Shoryuken, a

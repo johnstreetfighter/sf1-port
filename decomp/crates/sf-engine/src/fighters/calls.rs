@@ -8,7 +8,9 @@ use crate::fighters::state::{FighterSlot, Spin};
 use crate::fighters::values::{Action, Facing, FrameFlags, Move};
 use crate::flow::numbers;
 use crate::rom::Rom;
-use crate::fighter_data::{At, JumpAttack, OwnCall, TournamentFighter};
+use crate::fighter_data::{At, CommandNormals, JumpAttack, OwnCall, Place, TournamentFighter, Way};
+use crate::fighters::commands::STICK;
+use crate::fighters::input::pad;
 use crate::routines::StreamRoutine;
 use std::cmp::Ordering;
 
@@ -298,7 +300,9 @@ impl Bus<'_> {
     }
 
     /// The top of a jump: with a button held that is strong enough, the
-    /// punch before the kick, the jump becomes its attack.
+    /// punch before the kick, the jump becomes its attack. A given fighter's
+    /// air command normal for the button, its strength and the stick loads
+    /// its own stream instead (ADR-0064).
     ///
     /// Kept deliberately: this is the one place a jump becomes an attack, so
     /// there is none early or late in it (the fix is `anytime_jump_attacks`);
@@ -323,8 +327,10 @@ impl Bus<'_> {
                         continue;
                     };
                     self.take_jump_attack(me, button, mv);
-                    let strength = usize::from(self.fighter(me).strength) - 1;
-                    return Resume::LoadAt(loaded.at(attack.streams[strength]));
+                    let strength = self.fighter(me).strength;
+                    let normal = self.air_normal(me, &loaded.data.command_normals, button, strength, jump as usize);
+                    let stream = normal.unwrap_or(attack.streams[usize::from(strength) - 1]);
+                    return Resume::LoadAt(loaded.at(stream));
                 }
                 return Resume::Load;
             }
@@ -349,6 +355,24 @@ impl Bus<'_> {
             return Resume::LoadAt(At::Rom(stream));
         }
         Resume::Load
+    }
+
+    /// The stream one of his air command normals (ADR-0064) loads at the
+    /// top of `jump` in place of his attack's: the button at this strength,
+    /// with the stick held as it is now, as he faces.
+    fn air_normal(&self, me: FighterSlot, normals: &CommandNormals, button: Button, strength: u8, jump: usize) -> Option<Place> {
+        let held = self.pad_directions(self.player_of(me));
+        let [forward, back, ..] = STICK[usize::from(self.fighter(me).faces_left())];
+        let holds = |way| {
+            let bit = match way {
+                Way::Forward => forward,
+                Way::Back => back,
+                Way::Down => pad::DOWN,
+                Way::Up => pad::UP,
+            };
+            held & bit != 0
+        };
+        normals.stream(button, strength, jump, holds)
     }
 
     /// The move a button of this strength picks at a jump's top, as

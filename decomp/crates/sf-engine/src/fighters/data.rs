@@ -137,13 +137,28 @@ impl<'a> Bus<'a> {
         })
     }
 
-    /// A fighter's typed data.
     /// The address of the header of the move `mv` in a table of the ROM's.
     fn header_address(moves: MoveTable, mv: Move) -> u32 {
         moves
             .rom()
             .unwrap_or(0)
             .wrapping_add(u32::from(mv.0) * MOVE_SIZE)
+    }
+
+    /// The header one of his ground command normals (ADR-0064) starts `mv`
+    /// from, at the strength of the fighter at `e` now, in place of his
+    /// table's: with its stream, as [`Self::header_of`] gives a move's.
+    pub(crate) fn ground_normal_of(&self, e: FighterSlot, id: PlayerId, mv: Move) -> Option<(Header, Handler<AttackRoutine>, At)> {
+        let loaded = self.loaded_moves(self.player(id).moves)?;
+        let header = loaded.data.command_normals.header(mv, self.fighter(e).strength)?;
+        let stream = header.stream.map_or(At::Rom(0), |place| loaded.at(place));
+        let header = Header {
+            damage: loaded.fight_damage(header.damage),
+            ..*header
+        };
+        // Only a given fighter has command normals, and his headers name
+        // nothing in a routine's place.
+        Some((header, handler(header.attack, 0), stream))
     }
 
     /// The header of the move `mv` of the player `id`, what it names in its

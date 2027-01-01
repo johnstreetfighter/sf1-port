@@ -4,10 +4,9 @@
 //! lifted engine's own builder. Ryu and Ken are held both drawn by the art
 //! and from the ROM's poses alone.
 
-use lifted_engine::fighter_data::{build_player, with_throw_at, Book, Entry, FighterData, Header, Poses, StreamName, ThrowMoves, TournamentFighter as Lifted};
-use sf_video::art::Art;
-use sf_engine::data_bank::{table_address, DataBank, FIGHTER_SPAN};
-use sf_engine::roster::TournamentFighter as Old;
+use lifted_engine::fighter_data::{build_player, with_throw_at, Book, Entry, FighterData, Header, StreamName, TournamentFighter as Lifted};
+use sf_engine::data_bank::DataBank;
+use sf_sameness::{drawing, translation_fighter, translation_slot};
 
 /// A throw, with no places in it: its two headers, the frames it draws
 /// turned away, and the entries of the two streams they start.
@@ -31,29 +30,14 @@ fn view(data: &FighterData) -> View {
     )
 }
 
-fn old(fighter: Lifted) -> Old {
-    Old::ALL.into_iter().find(|old| format!("{old:?}") == format!("{fighter:?}")).expect("the same twelve")
-}
-
 /// `fighter`'s throw as the translation's bank built it, read by the
 /// lifted engine's loader.
 fn translation_s(rom: &[u8], bank: &DataBank, fighter: Lifted) -> View {
-    let entry = bank.throw_entry(old(fighter)).unwrap_or_else(|| panic!("the translation gives {fighter:?} a throw"));
-    let slot = table_address(old(fighter));
-    let mut image = rom.to_vec();
-    image.resize((slot + FIGHTER_SPAN) as usize, 0xff);
-    for at in slot..slot + FIGHTER_SPAN {
-        image[at as usize] = bank.rb(at);
-    }
+    let entry = bank.throw_entry(translation_fighter(fighter)).unwrap_or_else(|| panic!("the translation gives {fighter:?} a throw"));
+    let (image, _) = translation_slot(rom, bank, fighter);
     let data = with_throw_at(&image, fighter, entry.throw_header, entry.thrown_header, entry.back_turned_poses)
         .unwrap_or_else(|| panic!("{fighter:?}'s throw, as the translation wrote it, loads"));
     view(&data)
-}
-
-/// A fighter's poses and throw moves, as the art gives the host them.
-fn drawing(art: &Art, fighter: Lifted) -> (Poses, ThrowMoves) {
-    let poses = sf_host::lifted::poses(art, fighter).unwrap_or_else(|why| panic!("{why}"));
-    (poses, sf_host::lifted::throw_moves(art, fighter).unwrap_or_else(|why| panic!("{why}")))
 }
 
 #[test]

@@ -57,14 +57,16 @@ impl Bus<'_> {
     }
 
     /// Begin the move `mv` with the middle at `middle`, or for 0 where the
-    /// move's header says.
+    /// move's header says. A given fighter's ground command normal for the
+    /// move at his strength gives the header (ADR-0064).
     ///
     /// Kept deliberately, both in the headers: Ryu's and Ken's walk back
     /// begins 16 pixels back (the fix is `interruptible_walk_cycle`), and
     /// Lee, Birdie and Adon lose part of their boxes in their guard (the fix
     /// is `standard_high_low_block`).
     pub fn start_move_at(&mut self, e: FighterSlot, id: PlayerId, mv: Move, middle: u16) {
-        let (header, hit_function, stream) = self.header_of(id, mv);
+        let normal = self.ground_normal_of(e, id, mv);
+        let (header, hit_function, stream) = normal.unwrap_or_else(|| self.header_of(id, mv));
         self.start_header_at(e, id, mv, &header, hit_function, stream, middle);
     }
 

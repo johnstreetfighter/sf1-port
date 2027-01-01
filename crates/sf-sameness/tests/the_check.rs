@@ -154,9 +154,9 @@ fn the_twelve_in_sf1plus_pass_the_check_on_their_tables() {
 /// Each of the ten, as the bank builds him, plays the export's far moves
 /// of him in the SF1+ style against the ROM's Ken, under the rules the
 /// export played that style under, and passes the check on them and on
-/// his table. The list covers, of the moves as played, Lee's and Eagle's
-/// command normals not built yet, and none of the other plays at their
-/// slots: an entry names slots, not plays.
+/// his table. The list covers none of their moves as played, Lee's and
+/// Eagle's command normals among them, nor any other play of theirs at the
+/// slots it names: an entry names slots, not plays.
 #[test]
 fn the_ten_in_sf1plus_pass_the_check_as_played() {
     let Some(rom) = sf_sameness::rom() else { return };
@@ -188,9 +188,7 @@ fn the_ten_in_sf1plus_pass_the_check_as_played() {
         assert_eq!(report.played, far, "{fighter:?}: every far move is played");
     }
     assert!(failed.is_empty(), "{failed:#?}");
-    let (lee, eagle) = (TournamentFighter::Lee, TournamentFighter::Eagle);
-    let unbuilt = [(lee, 36, "fj.421+MK"), (eagle, 29, "TWO STICK THRUST, pressed 623+HP"), (eagle, 33, "fj.421+HP")];
-    assert_eq!(listed, unbuilt.map(|(fighter, slot, name)| (fighter, slot, name.to_owned())), "the moves as played the list covers");
+    assert_eq!(listed, Vec::new(), "the ten's moves as played the list covers");
 }
 
 /// The lifted engine's own tests build the ten from a copy of their poses

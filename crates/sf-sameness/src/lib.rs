@@ -109,6 +109,34 @@ pub fn book() -> Option<Book> {
     rom().map(|rom| Book::from_rom(&rom))
 }
 
+/// The translation's fighter of the same name as `fighter`.
+pub fn translation_fighter(fighter: TournamentFighter) -> sf_engine::roster::TournamentFighter {
+    sf_engine::roster::TournamentFighter::ALL
+        .into_iter()
+        .find(|old| format!("{old:?}") == format!("{fighter:?}"))
+        .expect("the same twelve")
+}
+
+/// `rom` with `fighter`'s slot written in as the translation's `bank`
+/// built it, for the lifted engine's loader to read, and where the slot's
+/// table is.
+pub fn translation_slot(rom: &[u8], bank: &sf_engine::data_bank::DataBank, fighter: TournamentFighter) -> (Vec<u8>, u32) {
+    use sf_engine::data_bank::{table_address, FIGHTER_SPAN};
+    let slot = table_address(translation_fighter(fighter));
+    let mut image = rom.to_vec();
+    image.resize((slot + FIGHTER_SPAN) as usize, 0xff);
+    for at in slot..slot + FIGHTER_SPAN {
+        image[at as usize] = bank.rb(at);
+    }
+    (image, slot)
+}
+
+/// `fighter`'s poses and throw moves, as `art` gives the host them.
+pub fn drawing(art: &sf_video::art::Art, fighter: TournamentFighter) -> (Poses, ThrowMoves) {
+    let poses = sf_host::lifted::poses(art, fighter).unwrap_or_else(|why| panic!("{why}"));
+    (poses, sf_host::lifted::throw_moves(art, fighter).unwrap_or_else(|why| panic!("{why}")))
+}
+
 /// A difference found, and the reason of the intended one that covers it,
 /// if one does.
 #[derive(Debug)]

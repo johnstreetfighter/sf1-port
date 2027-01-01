@@ -6,9 +6,9 @@
 use super::*;
 use crate::canonical::{canonical_enum, canonical_struct, Canonical, CanonicalHasher};
 
-canonical_struct!(FighterData, "FighterData.v8", {
+canonical_struct!(FighterData, "FighterData.v9", {
     name, fighter, moves, streams, jump_attacks, landing_centre, damage, reactions, knock_outs,
-    attacks, effects, templates, animations, controls, throws, balanced,
+    attacks, effects, templates, animations, controls, throws, command_normals, balanced,
 });
 canonical_struct!(Balanced, "Balanced.v1", { starts, frames, damage, cpu_hits, second_strike });
 canonical_struct!(MoveStart, "MoveStart.v1", { mv, hold, safe, inner, outer });
@@ -19,6 +19,11 @@ canonical_struct!(EntryDamage, "EntryDamage.v1", { entry, damage });
 canonical_struct!(CpuHit, "CpuHit.v1", { routine, inner, outer });
 canonical_struct!(SecondStrike, "SecondStrike.v1", { mv, after, hit, block });
 canonical_struct!(Throws, "Throws.v1", { throw, thrown, back_turned });
+canonical_struct!(CommandNormals, "CommandNormals.v1", { ground, air });
+canonical_struct!(GroundNormal, "GroundNormal.v1", { mv, strength, header });
+canonical_struct!(AirNormal, "AirNormal.v1", { button, strength, held, streams });
+canonical_struct!(Held, "Held.v1", { needs, refuses });
+canonical_enum!(Way, "Way.v1"; Forward => 0, Back => 1, Down => 2, Up => 3);
 canonical_struct!(Controls, "Controls.v2", { commands, strengths, cancels });
 canonical_struct!(Cancel, "Cancel.v1", { mv, windows });
 canonical_struct!(Command, "Command.v1", { directions, button, fires, special });
@@ -75,7 +80,7 @@ canonical_struct!(Frame, "Frame.v1", {
 });
 canonical_struct!(Body, "Body.v1", { reach, inner, outer, attack });
 canonical_struct!(Stream, "Stream.v1", { name, entries });
-canonical_enum!(StreamName, "StreamName.v2";
+canonical_enum!(StreamName, "StreamName.v3";
     Move(mv) => 0,
     JumpAttack { jump, button, strength } => 1,
     Reaction(mv) => 2,
@@ -83,6 +88,8 @@ canonical_enum!(StreamName, "StreamName.v2";
     GoesOn(order) => 4,
     Throw => 5,
     Thrown => 6,
+    GroundNormal(normal) => 7,
+    AirNormal { normal, jump } => 8,
 );
 canonical_enum!(Entry, "Entry.v2";
     Frame(frame) => 0,

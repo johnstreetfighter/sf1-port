@@ -4,6 +4,7 @@
 //! bytes a record has in a routine's place where they name none: the
 //! state keeps the original's bytes ([`super`]).
 
+use super::bank::{CommandNormal, Starts};
 use super::*;
 use crate::display::effects::{HITS_TARGET, MEETS_ATTACKS};
 use crate::display::state::template;
@@ -284,7 +285,7 @@ enum Source {
 /// whose reaction numbers say which of this fighter's reactions a hit can
 /// start.
 fn fighter_of(rom: Rom<'_>, fighter: TournamentFighter, entries: &[u32]) -> Option<Loaded> {
-    fighter_of_table(rom, fighter, entries, Source::Rom, None)
+    fighter_of_table(rom, fighter, entries, Source::Rom, None, None)
 }
 
 /// A fighter from the ROM, with the throw the bank's builder wrote in
@@ -292,7 +293,7 @@ fn fighter_of(rom: Rom<'_>, fighter: TournamentFighter, entries: &[u32]) -> Opti
 /// keeps his throw at the scratch's addresses, as it keeps his moves at
 /// the ROM's; the ROM's bytes he was read from leave the scratch out.
 pub(crate) fn fighter_with_throw(image: Rom<'_>, fighter: TournamentFighter, entries: &[u32], throw: ThrowAt) -> Option<Loaded> {
-    let mut loaded = fighter_of_table(image, fighter, entries, Source::Rom, Some(throw))?;
+    let mut loaded = fighter_of_table(image, fighter, entries, Source::Rom, Some(throw), None)?;
     loaded.layout.sources.retain(|bytes| !super::bank::holds(bytes.start));
     Some(loaded)
 }
@@ -306,7 +307,8 @@ pub(crate) fn fighter_of_bank(
     entries: &[u32],
     throw: Option<ThrowAt>,
 ) -> Option<Loaded> {
-    fighter_of_table(image, fighter, entries, Source::Bank { at: table }, throw)
+    let normals_at = super::bank::has_command_normals(fighter).then_some(table);
+    fighter_of_table(image, fighter, entries, Source::Bank { at: table }, throw, normals_at)
 }
 
 /// `fighter` as the ROM has him, with the throw whose headers are at
@@ -316,6 +318,15 @@ pub(crate) fn fighter_of_bank(
 pub fn with_throw_at(image: &[u8], fighter: TournamentFighter, throw: u32, thrown: u32, back_turned: u64) -> Option<FighterData> {
     let entries: Vec<u32> = crate::known::damage_entries(image).into_iter().collect();
     fighter_with_throw(Rom(image), fighter, &entries, ThrowAt { throw, thrown, back_turned }).map(|loaded| loaded.data)
+}
+
+/// `fighter` as the ROM has him, with the command normals whose pointers
+/// are in the area of the slot whose table is at `table` in `image`, the
+/// ROM with a scratch beside it: for holding command normals another
+/// builder wrote against the bank's (ADR-0064).
+pub fn with_command_normals_at(image: &[u8], fighter: TournamentFighter, table: u32) -> Option<FighterData> {
+    let entries: Vec<u32> = crate::known::damage_entries(image).into_iter().collect();
+    fighter_of_table(Rom(image), fighter, &entries, Source::Rom, None, Some(table)).map(|loaded| loaded.data)
 }
 
 /// Where the bank's builder wrote a fighter's throw: the headers of his
@@ -328,7 +339,17 @@ pub(crate) struct ThrowAt {
     pub back_turned: u64,
 }
 
-fn fighter_of_table(rom: Rom<'_>, fighter: TournamentFighter, entries: &[u32], source: Source, throw: Option<ThrowAt>) -> Option<Loaded> {
+/// `fighter` from `source`, with the throw at `throw` and the command
+/// normals in the area of the slot whose table is at `normals_at`, where
+/// they are given.
+fn fighter_of_table(
+    rom: Rom<'_>,
+    fighter: TournamentFighter,
+    entries: &[u32],
+    source: Source,
+    throw: Option<ThrowAt>,
+    normals_at: Option<u32>,
+) -> Option<Loaded> {
     let table = fighter.moves();
     let person = fighter.is_players();
     let mut loader = Loader::new(rom);
@@ -389,6 +410,20 @@ fn fighter_of_table(rom: Rom<'_>, fighter: TournamentFighter, entries: &[u32], s
         .extend(jump_tables.iter().flatten().flatten().flat_map(|(_, streams)| *streams));
     loader.starts.extend(records.iter().map(|record| record.stream));
     loader.starts.extend(throw.iter().flat_map(|t| [t.throw, t.thrown]).map(|header| rom.long(header + HEADER_STREAM)));
+    // His command normals, with their pointers: 0 names nothing. A ground
+    // one's stream starts at its header's.
+    let written: Vec<(CommandNormal, Vec<u32>)> = match normals_at {
+        Some(at) => CommandNormal::ALL
+            .into_iter()
+            .filter(|normal| normal.fighter() == fighter)
+            .map(|normal| (normal, normal.pointers().into_iter().map(|offset| rom.long(at + offset)).collect()))
+            .collect(),
+        None => Vec::new(),
+    };
+    for (normal, pointers) in &written {
+        let streams = pointers.iter().filter(|&&pointer| pointer != 0);
+        loader.starts.extend(streams.map(|&pointer| if normal.airborne() { pointer } else { rom.long(pointer + HEADER_STREAM) }));
+    }
     loader.starts.remove(&0);
     loader.pending.extend(deeds);
 
@@ -458,6 +493,40 @@ fn fighter_of_table(rom: Rom<'_>, fighter: TournamentFighter, entries: &[u32], s
         let thrown = header(StreamName::Thrown, at.thrown)?;
         throws = Some(super::Throws { throw, thrown, back_turned: at.back_turned });
     }
+    // His command normals, after his throw for the same reason. A ground
+    // one's header can hit as a move's can.
+    let mut command_normals = super::CommandNormals::default();
+    let mut normal_firsts = Vec::new();
+    for (normal, pointers) in written {
+        match normal.starts() {
+            Starts::Ground { mv, strength } => {
+                let Some(&header) = pointers.first().filter(|&&pointer| pointer != 0) else {
+                    continue;
+                };
+                let normal = command_normals.ground.len();
+                let place = match rom.long(header + HEADER_STREAM) {
+                    0 => None,
+                    stream => Some(loader.stream(StreamName::GroundNormal(normal as u8), stream)?),
+                };
+                let read = read_header(rom, header, place).0;
+                if place.is_some() {
+                    if let Some(first) = loader.attack(header, read.flags, read.attack) {
+                        normal_firsts.push((normal, first));
+                    }
+                }
+                command_normals.ground.push(super::GroundNormal { mv, strength, header: read });
+            }
+            Starts::Air { button, strength, held } => {
+                let normal = command_normals.air.len() as u8;
+                let mut streams = [None; 3];
+                for (jump, &pointer) in pointers.iter().enumerate().filter(|&(_, &pointer)| pointer != 0) {
+                    let name = StreamName::AirNormal { normal, jump: jump as u8 };
+                    *streams.get_mut(jump)? = Some(loader.stream(name, pointer)?);
+                }
+                command_normals.air.push(super::AirNormal { button, strength, held, streams });
+            }
+        }
+    }
     loader.go_on()?;
 
     // His effects: what his calls start, and what those become; and the
@@ -488,6 +557,9 @@ fn fighter_of_table(rom: Rom<'_>, fighter: TournamentFighter, entries: &[u32], s
     let first = |entry: &u32| loader.layout.damage.get(entry).copied();
     for (mv, entry) in &loader.header_firsts {
         moves[*mv].damage = first(entry);
+    }
+    for (normal, entry) in &normal_firsts {
+        command_normals.ground[*normal].header.damage = first(entry);
     }
     for (place, entry) in &loader.frame_firsts {
         let damage = first(entry);
@@ -566,6 +638,7 @@ fn fighter_of_table(rom: Rom<'_>, fighter: TournamentFighter, entries: &[u32], s
             animations: loaded_effects.animations,
             controls,
             throws,
+            command_normals,
             balanced,
         },
         layout: loader.layout,

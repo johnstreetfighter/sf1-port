@@ -22,6 +22,8 @@ pub use balanced::{Balanced, CpuHit, EntryDamage, FrameChange, MoveStart, Second
 mod bank;
 pub use bank::{build_player, Pose, Poses, ThrowMoves, THROWN_MOVE, THROW_MOVE};
 pub(crate) use bank::own_name;
+mod command_normals;
+pub use command_normals::{AirNormal, CommandNormals, GroundNormal, Held, Way};
 pub(crate) mod controls;
 mod digest;
 mod effects;
@@ -36,7 +38,7 @@ pub use digest::SharedBook;
 pub(crate) use effects::EffectAt;
 pub use effects::{Animation, EffectEntry, EffectFrame, EffectName, EffectPlace, EffectTemplate, OnAttack, OnProjectile, OnTarget};
 pub use file::{FileError, FORMAT};
-pub use rom::{with_throw_at, Book};
+pub use rom::{with_command_normals_at, with_throw_at, Book};
 
 pub use crate::fighters::values::Move;
 pub use crate::read::TournamentFighter;
@@ -91,6 +93,10 @@ pub struct FighterData {
     /// nothing starts his but the rule that throws (ADR-0059).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub throws: Option<Throws>,
+    /// His command normals, where he has them (ADR-0064). The 1987 game
+    /// has none.
+    #[serde(default, skip_serializing_if = "CommandNormals::is_empty")]
+    pub command_normals: CommandNormals,
     /// What the balanced roster changes of him (the fix
     /// `balanced_roster`).
     #[serde(default, skip_serializing_if = "Balanced::changes_nothing")]
@@ -132,7 +138,9 @@ impl FighterData {
     /// frame is the first; a jump's attack counts from the frame its jump's
     /// top loaded, and a throw from his throws' headers. Calls are stepped
     /// over and goes-to followed. A move of one frame has no stream, and
-    /// shows its first while `now` is none.
+    /// shows its first while `now` is none. A command normal's frames are
+    /// its own: from its header on the ground, and from where its jump's
+    /// top loaded it in the air.
     pub(crate) fn frame_shown(&self, slot: u8, strength: u8, now: Option<Place>) -> Option<u8> {
         // A jump's attack has no header among the moves: its frames are
         // the streams its jump's top loads. His throwing and his being
@@ -140,7 +148,7 @@ impl FighterData {
         let header = match (slot, self.throws.as_ref()) {
             (THROW_MOVE, Some(throws)) => Some(&throws.throw),
             (THROWN_MOVE, Some(throws)) => Some(&throws.thrown),
-            _ => self.moves.get(usize::from(slot)),
+            _ => self.command_normals.header(Move(slot), strength).or_else(|| self.moves.get(usize::from(slot))),
         };
         let stream = header.map(|header| header.stream);
         let Some(now) = now else {
@@ -169,8 +177,10 @@ impl FighterData {
         let jumps: Vec<Place> = match (self.jump_attacks, strength.checked_sub(1)) {
             (Some(attacks), Some(index)) if Move(slot).is_jump_attack() => {
                 let index = usize::from(index).min(2);
+                let normals = self.command_normals.air.iter().filter(|normal| normal.strength == strength);
                 (0..2)
                     .flat_map(|button| (0..3).map(move |jump| attacks[jump][button].streams[index]))
+                    .chain(normals.flat_map(|normal| normal.streams.iter().flatten().copied()))
                     .collect()
             }
             _ => Vec::new(),
@@ -298,6 +308,14 @@ pub enum StreamName {
     /// His throw's, and his being thrown's, from their headers.
     Throw,
     Thrown,
+    /// His command normals' (ADR-0064): one on the ground, from its
+    /// header, by its order among his ground ones; one in the air, by its
+    /// order among his air ones and the way to jump.
+    GroundNormal(u8),
+    AirNormal {
+        normal: u8,
+        jump: u8,
+    },
 }
 
 /// Where an entry is.

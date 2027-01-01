@@ -10,6 +10,7 @@
 
 mod adon;
 mod birdie;
+mod command_normals;
 mod eagle;
 mod geki;
 mod gen;
@@ -20,6 +21,7 @@ mod retsu;
 mod sagat;
 mod throws;
 
+pub(crate) use command_normals::{has_command_normals, CommandNormal, Starts};
 pub use throws::{ThrowMoves, THROWN_MOVE, THROW_MOVE};
 
 use super::controls::{Command, Fires};
@@ -97,10 +99,14 @@ pub(crate) fn with_throw(rom: &[u8], fighter: TournamentFighter, art: Option<(&P
 
 /// A fighter's slot at his table's address, with room for his table, the
 /// apex pointer, the special slots' records, the move headers and the
-/// room the bank keeps for more headers, as it lays every slot out.
+/// room the bank keeps for more headers, as it lays every slot out; then
+/// Lee's and Eagle's command-normal area ([`command_normals`]).
 fn new_slot(fighter: TournamentFighter) -> Region {
     let mut region = Region::new(table_address(fighter));
     region.put(&[0; SLOT_RECORDS as usize]);
+    if has_command_normals(fighter) {
+        region.put(&[0; command_normals::POINTERS as usize * 4]);
+    }
     region
 }
 
@@ -950,6 +956,60 @@ impl Air<'_> {
         Ok(at.expect("a first entry"))
     }
 
+
+    /// An air command normal: one frame of the top of the jump at `apex`,
+    /// `chamber` for `lead` frames moving `step` a frame, then `strike`
+    /// (with `sound`) falling `fall` a frame: active all the way down until
+    /// his kept centre is his falling pose's at the ground (`active` `None`,
+    /// a dive), or for `active` frames and then `chamber` again, falling the
+    /// rest of the way unarmed. Then [`Self::land_for`] from there, the
+    /// half-crouch held `landing` frames. Each pose is placed by its anchor,
+    /// as [`Self::attack`] places its strike.
+    #[allow(clippy::too_many_arguments)]
+    fn dive(
+        &self,
+        region: &mut Region,
+        apex: i32,
+        (chamber, chamber_boxes): (PoseGeom, [u8; 16]),
+        lead: u8,
+        step: (i32, i32),
+        (strike, strike_boxes): (PoseGeom, [u8; 16]),
+        hit_fn: u32,
+        fall: (i32, i32),
+        sound: u8,
+        active: Option<u8>,
+        landing: u8,
+    ) -> Result<u32, String> {
+        let into_chamber = (chamber.anchor[1] - self.jump_top.anchor[1]) as i32 - self.jump_top.half().1 + chamber.half().1;
+        let into_strike = (strike.anchor[1] - chamber.anchor[1]) as i32 - chamber.half().1 + strike.half().1;
+        let back_to_chamber = (chamber.anchor[1] - strike.anchor[1]) as i32 - strike.half().1 + chamber.half().1;
+        let to_chamber = pose_origin_record(region, into_chamber, 0);
+        let to_strike = pose_origin_record(region, into_strike, sound);
+        let to_recover = pose_origin_record(region, back_to_chamber, 0);
+        let mut s = Stream::new(region, self.jump_top, apex);
+        let at = s.travel(self.jump_top, apex, 1, (0, step.1), self.top_boxes, 0x20, 0);
+        s.change_origin(to_chamber, into_chamber);
+        s.strike(chamber, lead, step, chamber_boxes, 0, 0);
+        s.change_origin(to_strike, into_strike);
+        // Active until his centre is where his falling pose's would be at
+        // the ground; the landing takes the rest.
+        let ground_centre = GROUND - self.fall.height() + self.fall.half().1;
+        let left = |s: &Stream| ((ground_centre - (s.top + s.pose.half().1)) / fall.0).clamp(1, 255) as u8;
+        match active {
+            None => {
+                let frames = left(&s);
+                s.strike(strike, frames, fall, strike_boxes, 0x80, hit_fn);
+            }
+            Some(frames) => {
+                s.strike(strike, frames, fall, strike_boxes, 0x80, hit_fn);
+                s.change_origin(to_recover, back_to_chamber);
+                let rest = left(&s);
+                s.strike(chamber, rest, fall, chamber_boxes, 0, 0);
+            }
+        }
+        self.land_for(&mut s, fall.1, fall.0, landing)?;
+        Ok(at)
+    }
 
     /// Fall at `fall_dy` a frame in his falling pose (placed on the kept
     /// centre as the ROM does) until it stands at the ground line's height,

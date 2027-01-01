@@ -98,7 +98,9 @@ impl FighterData {
         };
         let throws = self.throws.iter().flat_map(|t| [("his throw", t.throw), ("his being thrown", t.thrown)]);
         let moves = self.moves.iter().enumerate().map(|(n, &header)| (format!("move {n}"), header));
-        for (name, header) in moves.chain(throws.map(|(name, header)| (name.to_owned(), header))) {
+        let normals = self.command_normals.ground.iter().enumerate();
+        let normals = normals.map(|(n, normal)| (format!("ground command normal {n}"), normal.header));
+        for (name, header) in moves.chain(throws.map(|(name, header)| (name.to_owned(), header))).chain(normals) {
             let record = || name.clone();
             if let Some(stream) = header.stream {
                 place(stream, &record)?;
@@ -142,6 +144,13 @@ impl FighterData {
                             strength + 1
                         )
                     })?;
+                }
+            }
+        }
+        for (n, normal) in self.command_normals.air.iter().enumerate() {
+            for (jump, stream) in normal.streams.iter().enumerate() {
+                if let Some(stream) = stream {
+                    place(*stream, &|| format!("air command normal {n}, jump {jump}"))?;
                 }
             }
         }

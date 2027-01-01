@@ -14,8 +14,11 @@
 //! `0x124d8`) on the Hadoken's command (`0x1a`, quarter-circle forward and
 //! punch) and his St. Andrew's Green (re-timed from his 1987 leaping stick
 //! strike `0x129bc`) on the Tatsumaki's command (`0x1b`, quarter-circle back
-//! and kick).
+//! and kick); and his SF1+ command normals (ADR-0064), kept out of his
+//! table: the two-stick thrust on a heavy down-forward punch and the dive
+//! thrust on down and a heavy punch in any jump.
 
+use super::command_normals::CommandNormal;
 use super::*;
 
 /// The names the read model gives his specials, the Manchester Black and
@@ -37,6 +40,9 @@ const ROM_TABLE: u32 = 0x17d0c;
 const JAB: u32 = 0x1239e;
 const SPIN_STICKS: u32 = 0x12408;
 const LOW_THRUST: u32 = 0x12628;
+/// The hit function of his 1987 low thrust (`0x12628`): guarded
+/// crouching (`0x24`). His two-stick thrust strikes with it.
+const LOW_THRUST_HIT: u32 = 0x47ba8;
 /// His 1987 spinning-sticks barrage (`0x124d8`) from its sound call on
 /// (`0x124f8..0x12628`), and the offset of its recovery record (`0x125fe`)
 /// inside that slice.
@@ -53,6 +59,8 @@ const LANDING_FRAME: u32 = 0x11fa0; // 0x29e8, his jump squat and landing
 const FORWARD_LEAP_SMASH_FRAME: u32 = 0x127c4; // 0x2a44, forward leaping stick strike (hit 0x47a5e)
 const BACK_LEAP_SMASH_FRAME: u32 = 0x12926; // 0x2a44, back leaping stick strike (hit 0x47b3a)
 const NEUTRAL_LEAP_SMASH_FRAME: u32 = 0x12a88; // 0x2a44, neutral leaping stick strike (hit 0x47acc)
+/// The neutral leaping stick strike's hit: his dive thrust strikes with it.
+const NEUTRAL_LEAP_SMASH_HIT: u32 = 0x47acc;
 
 /// His jumps (ROM streams) and where each reaches its top: the apex call
 /// goes before that entry.
@@ -90,6 +98,42 @@ pub const BOXES: &[(&str, PixelBoxes)] = &[
             head: [15, 2, 30, 14],
             body: [1, 14, 54, 70],
             attack: None,
+        },
+    ),
+    (
+        "dive_chamber",
+        PixelBoxes {
+            push: [8, 16, 44, 72],
+            head: [15, 2, 28, 12],
+            body: [2, 12, 48, 72],
+            attack: None,
+        },
+    ),
+    (
+        "dive_thrust",
+        PixelBoxes {
+            push: [6, 14, 50, 66],
+            head: [19, 2, 33, 12],
+            body: [1, 12, 56, 66],
+            attack: Some([68, 46, 78, 50]),
+        },
+    ),
+    (
+        "thrust_chamber",
+        PixelBoxes {
+            push: [8, 16, 44, 74],
+            head: [15, 2, 28, 12],
+            body: [2, 12, 48, 74],
+            attack: None,
+        },
+    ),
+    (
+        "two_stick_thrust",
+        PixelBoxes {
+            push: [6, 16, 50, 66],
+            head: [22, 2, 36, 12],
+            body: [2, 10, 48, 66],
+            attack: Some([60, 13, 85, 16]),
         },
     ),
     (
@@ -321,7 +365,29 @@ pub(super) fn build(rom: &[u8], c: &Poses) -> Result<Region, String> {
     let h = header(&first.bytes(), crouch.top_on_ground(), 0xc4, 0x18, [0, 0, 0], s18);
     put_header(&mut region, base, 0x18, &h);
 
-    // His SF1+ command normals, which the bank writes here, are left out.
+    // Down-forward + HP: the two-stick thrust, a command normal from
+    // Falchion22's frames (adapted with permission, `art/recipes/eagle.json`).
+    // It replaces move `0x1d` only at heavy strength, so its header stays
+    // out of the table: `8` frames in the chamber, `4` with both sticks
+    // driven out (guarded crouching, his 1987 low thrust's hit), then `18`
+    // to recover (the chamber `10`, his crouch `8`).
+    let tc = geom("thrust_chamber")?;
+    let tc_boxes = boxes("thrust_chamber").bytes(&tc);
+    let ts = geom("two_stick_thrust")?;
+    let thrust = {
+        let mut s = Stream::new(&mut region, tc, tc.top_on_ground());
+        let at = s.call(routine::SOUND, 0xa2);
+        s.hold(ts, ts.top_on_ground(), 4, boxes("two_stick_thrust").bytes(&ts), 0xa0, LOW_THRUST_HIT);
+        s.hold(tc, tc.top_on_ground(), 10, tc_boxes, 0, 0);
+        s.hold(crouch, crouch.top_on_ground(), 8, crouch_boxes, 0, 0);
+        s.end();
+        at
+    };
+    let mut first = still(tc, 8, tc_boxes);
+    first.flags = 0x20;
+    let h = header(&first.bytes(), tc.top_on_ground(), 0xc4, 0x1d, [0, 0, 0], thrust);
+    let at = region.put(&h);
+    region.patch(base + CommandNormal::EagleTwoStickThrust.offset(), &at.to_be_bytes());
 
     // Special `0x19` is unused (`new_slot` leaves its header zeroed);
     // Manchester Black is on `0x1a` (Hadoken's command, QCF+P) and St.
@@ -478,6 +544,20 @@ pub(super) fn build(rom: &[u8], c: &Poses) -> Result<Region, String> {
         (3, -3),
         4,
     )?;
+
+    // Down + HP in a jump: the dive thrust, a command normal from
+    // Falchion22's frames, one stream a jump: the top of the jump and `5`
+    // frames of the chamber (startup `6`), then both sticks driven down,
+    // active until he lands (falling `4` a frame, with his neutral leaping
+    // stick strike's hit), then his landing.
+    let dc = geom("dive_chamber")?;
+    let dt = geom("dive_thrust")?;
+    let chamber = (dc, boxes("dive_chamber").bytes(&dc));
+    let thrust = (dt, boxes("dive_thrust").bytes(&dt));
+    for (jump, (apex, dx)) in [(neutral, 0), (forward, 4), (back, -3)].into_iter().enumerate() {
+        let stream = air.dive(&mut region, apex, chamber, 5, (1, dx), thrust, NEUTRAL_LEAP_SMASH_HIT, (4, dx), 0xa1, None, 3)?;
+        region.patch(base + CommandNormal::EagleDiveThrust.jump_offset(jump as u32), &stream.to_be_bytes());
+    }
 
     let landing_centre = air.landing.top_on_ground() + air.landing.half().1;
     apex_and_jumps(

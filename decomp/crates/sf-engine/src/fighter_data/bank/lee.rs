@@ -9,8 +9,12 @@
 //! medium kick from his catalogue; his straight-up HK jump kick (`0xfaec`) and
 //! diagonal flying kicks (`0xf788`, `0xf92a`) from their ROM frames and his
 //! other jump attacks from his catalogue; the Zesshouohken on the Hadoken's
-//! command and the Double Kick on the Tatsumaki's.
+//! command and the Double Kick on the Tatsumaki's; and his SF1+ command
+//! normals (ADR-0064), kept out of his table: the knee-up kick on forward
+//! and a heavy kick in a straight-up or back jump, and the dive kick on down
+//! and a medium kick in any jump.
 
+use super::command_normals::CommandNormal;
 use super::*;
 
 /// The names the read model gives his specials, the Zesshouohken and the
@@ -69,8 +73,18 @@ const TATSUMAKI_ENTRY: u32 = 0x46012;
 
 /// Boxes for his new poses, as rectangles in each drawing (see
 /// the translation's `tests/lee_player.rs`, which checks them against the pens).
-pub const BOXES: [(&str, PixelBoxes); 9] = [
+pub const BOXES: [(&str, PixelBoxes); 13] = [
     ("crouch", PixelBoxes { push: [6, 14, 44, 64], head: [11, 2, 25, 14], body: [2, 6, 46, 64], attack: None }),
+    ("dive_kick_chamber", PixelBoxes { push: [6, 12, 44, 66], head: [24, 2, 36, 10], body: [4, 6, 46, 67], attack: None }),
+    (
+        "dive_kick",
+        PixelBoxes { push: [8, 10, 64, 56], head: [22, 2, 36, 10], body: [4, 6, 72, 60], attack: Some([74, 54, 88, 62]) },
+    ),
+    ("knee_up", PixelBoxes { push: [4, 16, 44, 84], head: [7, 2, 19, 12], body: [0, 12, 46, 84], attack: None }),
+    (
+        "knee_up_kick",
+        PixelBoxes { push: [24, 14, 68, 80], head: [37, 2, 49, 12], body: [22, 4, 68, 80], attack: Some([82, 46, 102, 62]) },
+    ),
     ("crouching_block", PixelBoxes { push: [6, 14, 44, 64], head: [11, 2, 25, 14], body: [1, 6, 45, 66], attack: None }),
     (
         "crouching_punch",
@@ -343,8 +357,39 @@ pub(super) fn build(rom: &[u8], poses: &Poses) -> Result<Region, String> {
             [(0x25, s25), (0x25, s25), (0x25, s25)],
         ],
     );
-    // His SF1+ command normals, which the bank writes here, are left out.
     let neutral_top = (neutral_pose.top_on_ground() + neutral_origin) as u16;
+    // Forward + HK in a straight-up or back jump: the knee-up kick, a
+    // command normal from Falchion22's frames (adapted with permission,
+    // `art/recipes/lee.json`): the top of the jump and `3` frames knees up
+    // (startup `4`), the back leg shot out for `8` frames with his
+    // straight-up HK's hit, then knees up again to the ground and his
+    // landing. His forward jump has none: its HK stays his flying kick.
+    let ku = geom("knee_up")?;
+    let kk = geom("knee_up_kick")?;
+    let knees = (ku, boxes("knee_up").bytes(&ku));
+    let kick = (kk, boxes("knee_up_kick").bytes(&kk));
+    let neutral_hk_hit = rom_l(rom, NEUTRAL_KICK_FRAME + 0x1c);
+    // Down + MK in any jump: the dive kick, from Falchion22's frames: the
+    // top of the jump and `4` frames chambered (startup `5`, the jump
+    // still carrying him), then the jump's arc replaced by 5 pixels down
+    // and 4 toward the way he faces a frame, the kick active to the ground
+    // with his flying kick's hit, then `10` frames of landing (the
+    // half-crouch 9, his stance 1). From the apex the angle is exact; begun
+    // lower under the anytime jump attacks the landing correction stretches
+    // it to land on the floor.
+    let dk_chamber = geom("dive_kick_chamber")?;
+    let dk = geom("dive_kick")?;
+    let dk_chamber = (dk_chamber, boxes("dive_kick_chamber").bytes(&dk_chamber));
+    let dk = (dk, boxes("dive_kick").bytes(&dk));
+    let flying_kick_hit = rom_l(rom, FORWARD_FLYING_KICK_FRAME + 0x1c);
+    for (jump, apex, dx) in [(0u32, neutral, 0), (1, forward, 5), (2, back, -5)] {
+        let stream = air.dive(&mut region, apex, dk_chamber, 4, (0, dx), dk, flying_kick_hit, (5, 4), 0xa2, None, 8)?;
+        region.patch(base + CommandNormal::LeeDiveKick.jump_offset(jump), &stream.to_be_bytes());
+    }
+    for (jump, apex, dx) in [(0u32, neutral, 0), (2, back, -5)] {
+        let stream = air.dive(&mut region, apex, knees, 3, (0, dx), kick, neutral_hk_hit, (3, dx), 0xa2, Some(8), 3)?;
+        region.patch(base + CommandNormal::LeeKneeUpKick.jump_offset(jump), &stream.to_be_bytes());
+    }
     region.patch(base + bank_header_offset(9) + 4, &neutral_top.to_be_bytes());
     fits(region)
 }
