@@ -9,6 +9,11 @@
 
 use super::*;
 
+/// The names the read model gives his specials, the Shuriken and the
+/// Teleport Strike, by the slot each plays in: the move registry's, as the
+/// fighter export gives them.
+pub(super) const NAMES: &[(Move, &str)] = &[(Move::HADOKEN, "SHURIKEN"), (Move::TATSUMAKI, "TELEPORT STRIKE")];
+
 /// His ROM move table (`0x16bfc`, thirteen moves).
 const ROM_TABLE: u32 = 0x16bfc;
 

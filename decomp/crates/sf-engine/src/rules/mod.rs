@@ -292,7 +292,7 @@ impl Bus<'_> {
         let people = id.is_person() && matches!(moves, RYU_MOVES | KEN_MOVES);
         self.walk_back_in_place(e, people, mv);
         self.guard_keeps_boxes(e, moves, mv);
-        self.crouch_before_jump(e, people, mv);
+        self.crouch_before_jump(e, id, mv);
         self.combo_move_begins(e, mv);
         self.cancel_closes(e);
         self.balance_move_begins(e, id, mv);

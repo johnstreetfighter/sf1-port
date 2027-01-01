@@ -16,6 +16,11 @@
 
 use super::*;
 
+/// The names the read model gives his specials, the Rising Jaguar and the
+/// Jaguar Kick, by the slot each plays in: the move registry's, as the
+/// fighter export gives them.
+pub(super) const NAMES: &[(Move, &str)] = &[(Move::SHORYUKEN, "RISING JAGUAR"), (Move::TATSUMAKI, "JAGUAR KICK")];
+
 /// His ROM move table (`0x17f7c`, thirteen moves; `0x05..=0x08` are empty).
 const ROM_TABLE: u32 = 0x17f7c;
 const SHORYUKEN_ENTRY: u32 = 0x45f52;

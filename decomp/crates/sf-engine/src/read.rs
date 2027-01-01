@@ -205,10 +205,11 @@ impl TournamentFighter {
 pub struct MoveReading {
     /// The move's number in its fighter's table.
     pub slot: u8,
-    /// Its name as the move registry and the fighter export give it: `LP`,
-    /// `cr.MK`, `SHORYUKEN`. Ryu's and Ken's moves are named, and the moves
-    /// every fighter has (stance, walks, guards, crouch, jumps); the other
-    /// fighters' own moves are not yet.
+    /// Its name as the move registry and the fighter export give it, where
+    /// the read model has one: `LP`, `cr.MK`, `SHORYUKEN`. The moves every
+    /// fighter has are named (stance, walks, guards, crouch, jumps), and the
+    /// twelve's attacks: their normals by slot, alike but for Eagle's
+    /// two-stick thrust, and each one's specials his own.
     pub name: Option<&'static str>,
     /// How strong the button was, 1 light to 3 heavy; 0 for no button.
     pub strength: u8,
@@ -497,9 +498,13 @@ pub(crate) fn rom_long(rom: &[u8], at: u32) -> Option<u32> {
 }
 
 /// A move's name, where the read model has one. The moves every fighter
-/// has are named as [`Move`]'s constants name them; Ryu's and Ken's own
-/// as the move registry and the fighter export do. A slot two strengths
-/// share names each, and has no name at a strength it never plays.
+/// has are named as [`Move`]'s constants name them; the twelve's attacks
+/// as the move registry and the fighter export do: the normals alike for
+/// all twelve, but for Eagle's medium and heavy down-forward punches (slot
+/// 29), which the SF1+ style names for his two-stick thrust, and each
+/// one's specials his own (the ten's as the bank names them). A slot two
+/// strengths share names each, and has no name at a strength it never
+/// plays.
 fn move_name(fighter: Option<TournamentFighter>, slot: u8, strength: u8) -> Option<&'static str> {
     let shared = match Move(slot) {
         Move::ENTER => Some("enter"),
@@ -517,39 +522,49 @@ fn move_name(fighter: Option<TournamentFighter>, slot: u8, strength: u8) -> Opti
         Move::VICTORY => Some("victory"),
         _ => None,
     };
-    if shared.is_some() || !matches!(fighter, Some(TournamentFighter::Ryu | TournamentFighter::Ken)) {
+    let Some(fighter) = fighter.filter(|_| shared.is_none()) else {
         return shared;
-    }
+    };
     let by_strength = |names: [Option<&'static str>; 3]| *names.get(usize::from(strength).checked_sub(1)?)?;
-    // Ryu's and Ken's attacks by their slot in the table, as the fighter
-    // export numbers them; the engine names the specials.
-    match Move(slot) {
-        Move::SHORYUKEN => Some("SHORYUKEN"),
-        Move::HADOKEN => Some("HADOKEN"),
-        Move::TATSUMAKI => Some("TATSUMAKI"),
-        _ => match slot {
-            13 => Some("LP"),
-            15 => Some("MP"),
-            16 => Some("HP"),
-            17 => Some("cr.LP"),
-            19 => Some("db+LP"),
-            20 => Some("LK"),
-            21 => Some("MK"),
-            22 => Some("HK"),
-            23 => by_strength([Some("cr.LK"), Some("cr.MK"), None]),
-            24 => Some("cr.HK"),
-            28 => by_strength([None, Some("cr.MP"), Some("cr.HP")]),
-            30 => by_strength([None, Some("db+MP"), Some("db+HP")]),
-            32 => by_strength([Some("j.LP"), Some("j.MP"), Some("j.HP")]),
-            33 => by_strength([Some("fj.LP"), Some("fj.MP"), Some("fj.HP")]),
-            34 => by_strength([Some("bj.LP"), Some("bj.MP"), Some("bj.HP")]),
-            35 => by_strength([Some("j.LK"), Some("j.MK"), None]),
-            36 => by_strength([Some("fj.LK"), Some("fj.MK"), Some("fj.HK")]),
-            37 => by_strength([Some("bj.LK"), Some("bj.MK"), Some("bj.HK")]),
-            38 => Some("j.HK"),
+    let own = match fighter {
+        TournamentFighter::Ryu | TournamentFighter::Ken => match Move(slot) {
+            Move::SHORYUKEN => Some("SHORYUKEN"),
+            Move::HADOKEN => Some("HADOKEN"),
+            Move::TATSUMAKI => Some("TATSUMAKI"),
             _ => None,
         },
-    }
+        _ => crate::fighter_data::own_name(fighter, slot),
+    };
+    // The twelve's normals by their slot in the table, as the fighter
+    // export numbers them. It names the down-forward punches by the
+    // plainest press that played them, a motion ending down-forward, and
+    // the throw by its press, at whatever strength he has: nothing sets one
+    // for it.
+    own.or_else(|| match slot {
+        13 => Some("LP"),
+        15 => Some("MP"),
+        16 => Some("HP"),
+        17 => Some("cr.LP"),
+        18 => by_strength([Some("623+LP"), None, None]),
+        19 => Some("db+LP"),
+        20 => Some("LK"),
+        21 => Some("MK"),
+        22 => Some("HK"),
+        23 => by_strength([Some("cr.LK"), Some("cr.MK"), None]),
+        24 => Some("cr.HK"),
+        28 => by_strength([None, Some("cr.MP"), Some("cr.HP")]),
+        29 => by_strength([None, Some("623+MP"), Some("623+HP")]),
+        30 => by_strength([None, Some("db+MP"), Some("db+HP")]),
+        32 => by_strength([Some("j.LP"), Some("j.MP"), Some("j.HP")]),
+        33 => by_strength([Some("fj.LP"), Some("fj.MP"), Some("fj.HP")]),
+        34 => by_strength([Some("bj.LP"), Some("bj.MP"), Some("bj.HP")]),
+        35 => by_strength([Some("j.LK"), Some("j.MK"), None]),
+        36 => by_strength([Some("fj.LK"), Some("fj.MK"), Some("fj.HK")]),
+        37 => by_strength([Some("bj.LK"), Some("bj.MK"), Some("bj.HK")]),
+        38 => Some("j.HK"),
+        39 => Some("b+HK"),
+        _ => None,
+    })
 }
 
 /// Where the game is, from the machine's mode and where slot 1, the game's

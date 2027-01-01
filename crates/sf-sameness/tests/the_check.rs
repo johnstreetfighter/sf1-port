@@ -1,9 +1,10 @@
 //! The one check of data against data (CT2, ADR-0046): Ryu and Ken in the
 //! 1987 style and in the SF1+ style pass it, their tables and their moves
 //! as played; the CPU's ten, built as the bank built them, pass it on their
-//! tables in both styles; and a frame changed on purpose fails it, named by
-//! fighter, style, move, frame and field. Those need the ROM set, and skip
-//! without it. The list's own tests need nothing.
+//! tables in both styles and on their moves as played in the SF1+ style;
+//! and a frame changed on purpose fails it, named by fighter, style, move,
+//! frame and field. Those need the ROM set, and skip without it. The list's
+//! own tests need nothing.
 
 use lifted_engine::fighter_data::{build_player, FighterData, TournamentFighter};
 use sf_sameness::played;
@@ -148,6 +149,48 @@ fn the_twelve_in_sf1plus_pass_the_check_on_their_tables() {
         assert_eq!(report.table, check(fighter, STYLE, &data, None).table, "{fighter:?}: as many moves as in the 1987 style");
     }
     assert!(failed.is_empty(), "{failed:#?}");
+}
+
+/// Each of the ten, as the bank builds him, plays the export's far moves
+/// of him in the SF1+ style against the ROM's Ken, under the rules the
+/// export played that style under, and passes the check on them and on
+/// his table. The list covers, of the moves as played, Lee's and Eagle's
+/// command normals not built yet, and none of the other plays at their
+/// slots: an entry names slots, not plays.
+#[test]
+fn the_ten_in_sf1plus_pass_the_check_as_played() {
+    let Some(rom) = sf_sameness::rom() else { return };
+    let mut failed = Vec::new();
+    let mut listed = Vec::new();
+    for fighter in BUILT {
+        let data = built(&rom, fighter);
+        let base = played::seated(played::sf1plus_style_rules(), data.clone()).expect("the ROM set is here");
+        let moves = played::compare_far(&base, fighter, SF1PLUS);
+        let report = check(fighter, SF1PLUS, &data, Some(&moves));
+        show(&report);
+        failed.extend(report.failure());
+        listed.extend(
+            report
+                .found
+                .iter()
+                .filter(|f| f.reason.is_some() && Field::PLAYED.contains(&f.difference.field))
+                .map(|f| (f.difference.fighter, f.difference.slot, f.difference.name.clone().unwrap_or_default())),
+        );
+        let far = match fighter {
+            TournamentFighter::Retsu | TournamentFighter::Joe | TournamentFighter::Mike => 42,
+            TournamentFighter::Geki => 54,
+            TournamentFighter::Lee => 50,
+            TournamentFighter::Gen => 45,
+            TournamentFighter::Birdie | TournamentFighter::Sagat => 69,
+            TournamentFighter::Eagle => 47,
+            _ => 43,
+        };
+        assert_eq!(report.played, far, "{fighter:?}: every far move is played");
+    }
+    assert!(failed.is_empty(), "{failed:#?}");
+    let (lee, eagle) = (TournamentFighter::Lee, TournamentFighter::Eagle);
+    let unbuilt = [(lee, 36, "fj.421+MK"), (eagle, 29, "TWO STICK THRUST, pressed 623+HP"), (eagle, 33, "fj.421+HP")];
+    assert_eq!(listed, unbuilt.map(|(fighter, slot, name)| (fighter, slot, name.to_owned())), "the moves as played the list covers");
 }
 
 /// The lifted engine's own tests build the ten from a copy of their poses

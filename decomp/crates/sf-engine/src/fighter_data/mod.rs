@@ -21,6 +21,7 @@ mod balanced;
 pub use balanced::{Balanced, CpuHit, EntryDamage, FrameChange, MoveStart, SecondStrike};
 mod bank;
 pub use bank::{build_player, Pose, Poses, ThrowMoves, THROWN_MOVE, THROW_MOVE};
+pub(crate) use bank::own_name;
 pub(crate) mod controls;
 mod digest;
 mod effects;
@@ -58,6 +59,14 @@ pub struct FighterData {
     /// back), the punch's and then the kick's. No stream of a CPU fighter's
     /// calls a jump's top, so he has none.
     pub jump_attacks: Option<[[JumpAttack; 2]; 3]>,
+    /// How far down the screen the middle of his fighter is as he lands
+    /// from a jump, where the bank built him: the height his apex record
+    /// names, to which an attack begun anywhere in a jump is brought down
+    /// (the fix `anytime_jump_attacks`). Ryu's and Ken's tables, as the ROM
+    /// has them, land at the fix's own height; the fix does not take a
+    /// fighter given without one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub landing_centre: Option<i16>,
     /// What its attacks and its projectiles do where they land.
     pub damage: Vec<Damage>,
     /// The moves a hit starts while the fighter has health left, and those
@@ -121,12 +130,19 @@ impl FighterData {
     /// which points past the frame shown: the read model's count, as the
     /// ROM's walk makes it for a fighter the ROM loaded. The header's own
     /// frame is the first; a jump's attack counts from the frame its jump's
-    /// top loaded. Calls are stepped over and goes-to followed. A move of
-    /// one frame has no stream, and shows its first while `now` is none.
+    /// top loaded, and a throw from his throws' headers. Calls are stepped
+    /// over and goes-to followed. A move of one frame has no stream, and
+    /// shows its first while `now` is none.
     pub(crate) fn frame_shown(&self, slot: u8, strength: u8, now: Option<Place>) -> Option<u8> {
         // A jump's attack has no header among the moves: its frames are
-        // the streams its jump's top loads.
-        let stream = self.moves.get(usize::from(slot)).map(|header| header.stream);
+        // the streams its jump's top loads. His throwing and his being
+        // thrown have theirs with his throws.
+        let header = match (slot, self.throws.as_ref()) {
+            (THROW_MOVE, Some(throws)) => Some(&throws.throw),
+            (THROWN_MOVE, Some(throws)) => Some(&throws.thrown),
+            _ => self.moves.get(usize::from(slot)),
+        };
+        let stream = header.map(|header| header.stream);
         let Some(now) = now else {
             return (stream == Some(None)).then_some(1);
         };

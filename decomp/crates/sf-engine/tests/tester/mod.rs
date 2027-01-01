@@ -268,6 +268,7 @@ pub fn with_moves(count: u8) -> FighterData {
         moves,
         streams,
         jump_attacks: None,
+        landing_centre: None,
         damage: vec![Damage {
             points: 8,
             damage: PUNCH_DAMAGE,

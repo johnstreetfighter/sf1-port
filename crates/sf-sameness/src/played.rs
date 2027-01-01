@@ -1,10 +1,12 @@
-//! Ryu's and Ken's moves as played on the lifted engine, read through its
-//! read model alone, against the export's play of them (SM2).
+//! The fighters' moves as played on the lifted engine, read through its
+//! read model alone, against the export's play of them: Ryu's and Ken's
+//! (SM2), and the ten's as the bank builds them (ADR-0064).
 //!
 //! The export played each press in each of the translation's styles, the
 //! Arcade 1987 style and the SF1+ one among them, under Definitive
 //! Overhaul, against a standing Ryu, from a far place. Here the same
-//! presses are played in a versus fight, Ryu as P1 and Ken as P2, under the
+//! presses are played in a versus fight, Ryu as P1 and Ken as P2
+//! ([`versus`]), or one of the ten as P1 against Ken ([`seated`]), under the
 //! rules the style was played under ([`arcade1987_style_rules`] for the
 //! 1987 style, [`sf1plus_style_rules`] for the SF1+ one), each from the
 //! export's far place. Each move is compared game frame by game frame:
@@ -13,17 +15,21 @@
 //! frames from 1 on every frame.
 //!
 //! The close place is not compared: there every move hits a Ryu here played
-//! by Ken. Where the export's far move hit (the fireballs, the hurricane
-//! kicks and the forward jump kicks, of which the SF1+ style's hit only
-//! where a motion enters them), the hit spends the attack at a frame that
-//! hangs on where the defender stands, and [`agree`] allows that.
+//! by Ken. Where the export's far move hit (Ryu's and Ken's fireballs,
+//! hurricane kicks and forward jump kicks, of which the SF1+ style's hit
+//! only where a motion enters them, and those of the ten's that reach as
+//! far), the hit spends the attack at a frame that hangs on where the
+//! defender stands, and `agree` allows that.
 
 use crate::difference::{Difference, Field, Named};
 use crate::export::Export;
 use lifted_engine::config::MatchConfig;
+use lifted_engine::direct::{Country, DirectStart, Players, Seat};
 use lifted_engine::fighter::PlayerId;
+use lifted_engine::fighter_data::FighterData;
 use lifted_engine::power_on::PowerOnMachine;
 use lifted_engine::read::{BodyBox, Place, PlayerReading, TournamentFighter};
+use lifted_engine::tasks::Io;
 use serde_json::Value;
 use sf_engine::combo_search;
 use sf_engine::route_book::{self, Action, Pad, LEFT, RIGHT, UP};
@@ -176,25 +182,22 @@ impl Played {
             let at = if self.frames.first() != Some(&Some(1)) { 0 } else { self.frames.iter().position(Option::is_none).unwrap_or(0) };
             return Some((at + 1, format!("the read model counts its frames {:?}", self.frames)));
         }
-        // The export names a jump's attack that a motion enters by the
-        // press, `fj.214+LK`; the move is the jump's `fj.LK`.
-        let name = match name.split_once('+') {
-            Some((press, button)) if press.ends_with(|c: char| c.is_ascii_digit()) => {
-                format!("{}{button}", press.trim_end_matches(|c: char| c.is_ascii_digit()))
-            }
-            _ => name.to_owned(),
-        };
-        let at = self.names.iter().position(|&n| n != Some(name.as_str()))?;
+        let at = self.names.iter().position(|&n| n != Some(name))?;
         Some((at + 1, format!("the read model names it {:?}", self.names[at])))
     }
 }
 
 /// Play `action` from `base` and read `who` each frame, keeping the first
-/// move of `mv`'s slot and strength from its first frame to its last.
+/// move of `mv`'s slot and strength from its first frame to its last. Its
+/// strength is read on its first frame as the export reads it, through the
+/// 1987 game's levels (its `combo::level`), so a throw, for which nothing
+/// sets one, is light; the move goes on while its slot and the strength it
+/// began with do.
 fn play(base: &PowerOnMachine, who: PlayerId, action: &Action, mv: &FarMove) -> Played {
     let mut m = base.clone();
     let pads = script(action);
     let mut played = Played { rows: Vec::new(), frames: Vec::new(), names: Vec::new(), struck: Vec::new() };
+    let mut began_with = None;
     let defender = |m: &PowerOnMachine| {
         let read = m.read();
         let d = read.player(other(who)).expect("the defender is in the fight");
@@ -206,15 +209,17 @@ fn play(base: &PowerOnMachine, who: PlayerId, action: &Action, mv: &FarMove) -> 
         let read = m.read();
         let p = read.player(who).expect("the attacker is in the fight");
         let now = &p.current_move;
-        let started = !played.rows.is_empty();
-        if now.slot == mv.slot && now.strength == mv.strength && (started || now.slot >= FIRST_ACTION) {
+        let begins = || now.slot >= FIRST_ACTION && sf_engine::combo::level(now.strength) == mv.strength;
+        let goes_on = began_with.map_or_else(begins, |strength| now.strength == strength);
+        if now.slot == mv.slot && goes_on {
+            began_with.get_or_insert(now.strength);
             played.rows.push(row(p));
             played.frames.push(now.frame);
             played.names.push(now.name);
             // The defender, who is given no input, loses health or leaves
             // what it was doing only when it is struck.
             played.struck.push(defender(&m) != before);
-        } else if started {
+        } else if began_with.is_some() {
             break;
         }
     }
@@ -267,6 +272,25 @@ pub fn versus(rules: MatchConfig) -> Option<PowerOnMachine> {
     panic!("no versus fight began");
 }
 
+/// A versus fight begun directly, `data`'s fighter as P1 against the
+/// ROM's Ken as P2, under `rules`, settled as [`versus`] settles it, if the
+/// ROM set is here. Ken stands in for the export's Ryu, as he does for
+/// Ryu's moves in [`versus`]: a seat starts where its table starts, and the
+/// ROM's Ryu starts on P1's side.
+pub fn seated(rules: MatchConfig, data: FighterData) -> Option<PowerOnMachine> {
+    const VERSUS: DirectStart = DirectStart { players: Players::Versus, country: Country::Japan, random: None };
+    let fighter = data.fighter;
+    let seats = [Some(Seat::Given(Box::new(data))), None];
+    let mut m = PowerOnMachine::start_fight_with(crate::rom()?, Io::idle(), rules, &VERSUS, seats).expect("the fight begins");
+    for _ in 0..SETTLE {
+        m.step();
+    }
+    let read = m.read();
+    assert_eq!(read.player(PlayerId::P1).and_then(|p| p.fighter), fighter, "the fighter given is P1");
+    assert_eq!(read.player(PlayerId::P2).and_then(|p| p.fighter), Some(TournamentFighter::Ken));
+    Some(m)
+}
+
 /// The other of the two in the fight.
 fn other(who: PlayerId) -> PlayerId {
     if who == PlayerId::P1 {
@@ -276,7 +300,8 @@ fn other(who: PlayerId) -> PlayerId {
     }
 }
 
-/// Which side plays `fighter` in [`versus`].
+/// Which side plays `fighter`: Ken's, P2, where [`versus`] seats him, and
+/// every other fighter's P1, there and in [`seated`].
 pub fn side(fighter: TournamentFighter) -> PlayerId {
     match fighter {
         TournamentFighter::Ken => PlayerId::P2,
@@ -330,6 +355,28 @@ pub fn far(base: &PowerOnMachine, fighter: TournamentFighter) -> PowerOnMachine 
     m
 }
 
+/// The specials that leave the ground: Ryu's and Ken's Shoryuken and
+/// Tatsumaki, and the ten's that the bank describes leaving it (Geki's
+/// hop and throw, Joe's spring into a rising punch and his hop in place,
+/// Mike's Iron Upper, Gen's Gekiro, Birdie's flying headbutt, Eagle's
+/// leaping stick strike, Adon's Rising Jaguar and Jaguar Kick, Sagat's
+/// leaping knee). Neither the export nor the read model says whether a
+/// fighter is off the ground.
+const AIRBORNE_SPECIALS: [&str; 12] = [
+    "SHORYUKEN",
+    "TATSUMAKI",
+    "SHURIKEN",
+    "DYNAMITE STRAIGHT",
+    "ROLLING SOBAT",
+    "IRON UPPER",
+    "GEKIRO",
+    "BULL HEAD",
+    "ST. ANDREW'S GREEN",
+    "RISING JAGUAR",
+    "JAGUAR KICK",
+    "TIGER KNEE",
+];
+
 /// A move of a fighter's style that the export played from its far place.
 pub struct FarMove {
     /// The export's press, by name.
@@ -338,6 +385,12 @@ pub struct FarMove {
     pub name: String,
     pub slot: u8,
     pub strength: u8,
+    /// The name the read model gives the move: the plainest of the names
+    /// the style's plays of its slot and strength carry. The export names
+    /// a play the registry does not name by its plainest press, so a jump's
+    /// attack that a motion enters is `fj.214+LK` where the move is the
+    /// jump's `fj.LK`.
+    read_as: String,
     /// It hit, or was guarded by, the export's defender.
     hit: bool,
     /// The export's rows, a row for each game frame.
@@ -345,10 +398,11 @@ pub struct FarMove {
 }
 
 impl FarMove {
-    /// A move in the air: a jump's attack, or a special that leaves the
-    /// ground.
+    /// A move in the air: a jump's attack, by the name the read model gives
+    /// it (Adon's `[2]8+HK` is his jump's `j.HK`), or a special that
+    /// leaves the ground, by its name (ADR-0064).
     fn airborne(&self) -> bool {
-        ["j.", "fj.", "bj."].iter().any(|jump| self.name.starts_with(jump)) || ["SHORYUKEN", "TATSUMAKI"].contains(&self.name.as_str())
+        ["j.", "fj.", "bj."].iter().any(|jump| self.read_as.starts_with(jump)) || AIRBORNE_SPECIALS.contains(&self.read_as.as_str())
     }
 }
 
@@ -357,21 +411,35 @@ impl FarMove {
 pub fn far_moves(fighter: TournamentFighter, style: &str) -> Vec<FarMove> {
     let export = Export::of(fighter);
     let style = export.style(style).unwrap_or_else(|| panic!("{fighter:?}: the export has no style {style}"));
+    let plays: Vec<&Value> = export.plays(style).collect();
     let mut out = Vec::new();
-    for mv in export.plays(style) {
+    for mv in &plays {
         let Some(far) = mv["inputs"].as_array().expect("inputs").iter().filter_map(Value::as_str).find_map(|i| i.strip_suffix(" (far)")) else {
             continue;
         };
+        let read_as = plays
+            .iter()
+            .filter(|m| m["slot"] == mv["slot"] && m["strength"] == mv["strength"])
+            .filter_map(|m| m["name"].as_str())
+            .min_by_key(|name| plainness(name))
+            .expect("the move's own name");
         out.push(FarMove {
             press: far.to_owned(),
             name: mv["name"].as_str().expect("name").to_owned(),
             slot: mv["slot"].as_u64().expect("slot") as u8,
             strength: mv["strength"].as_u64().expect("strength") as u8,
+            read_as: read_as.to_owned(),
             hit: mv.get("on_hit").is_some() || mv.get("on_block").is_some(),
             rows: expected(export.frames(mv["frames"].as_str().expect("frames name"))),
         });
     }
     out
+}
+
+/// How plain a press is, plainest first, as the export ranks them (its
+/// `plainness`): no charge, no one-frame motion, fewest keys.
+fn plainness(press: &str) -> (bool, bool, usize, &str) {
+    (press.contains('['), press.contains(" 1f"), press.len(), press)
 }
 
 /// Whether two frames agree. Where the export's move hit, the hit spent
@@ -438,7 +506,7 @@ pub fn compare(place: &PowerOnMachine, fighter: TournamentFighter, style: &str, 
         let differences = vec![this.differs(Field::NeverCameOut, None, "no move".into(), "the move".into())];
         return Compared { differences };
     }
-    let misread = played.misread(&mv.name).map(|(at, why)| this.differs(Field::Reading, Some(at), why, "the move named, from frame 1".into()));
+    let misread = played.misread(&mv.read_as).map(|(at, why)| this.differs(Field::Reading, Some(at), why, "the move named, from frame 1".into()));
     Compared { differences: misread.into_iter().chain(compare_rows(&played, mv, &this)).collect() }
 }
 

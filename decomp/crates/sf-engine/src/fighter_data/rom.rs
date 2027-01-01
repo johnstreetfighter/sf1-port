@@ -356,9 +356,9 @@ fn fighter_of_table(rom: Rom<'_>, fighter: TournamentFighter, entries: &[u32], s
         loader.layout.unstarted = Some(Move::CROUCH);
     }
     let jumps = JumpAttacks::of_moves(table);
-    let jump_tables = match source {
-        Source::Rom => jumps.as_ref().map(|jumps| jumps.tables(rom)),
-        Source::Bank { at } => super::bank::jump_tables(rom, at),
+    let (jump_tables, landing_centre) = match source {
+        Source::Rom => (jumps.as_ref().map(|jumps| jumps.tables(rom)), None),
+        Source::Bank { at } => (super::bank::jump_tables(rom, at), super::bank::landing_centre(rom, at)),
     };
     if let Some(jumps) = &jumps {
         loader.layout.sources.extend(jumps.sources(rom));
@@ -556,6 +556,7 @@ fn fighter_of_table(rom: Rom<'_>, fighter: TournamentFighter, entries: &[u32], s
             moves,
             streams: loader.streams,
             jump_attacks,
+            landing_centre,
             damage,
             reactions,
             knock_outs,

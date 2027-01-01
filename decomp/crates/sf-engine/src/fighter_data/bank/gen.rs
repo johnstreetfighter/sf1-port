@@ -14,6 +14,11 @@
 
 use super::*;
 
+/// The names the read model gives his specials, the Gekiro and the
+/// Hyakurenko, by the slot each plays in: the move registry's, as the
+/// fighter export gives them.
+pub(super) const NAMES: &[(Move, &str)] = &[(Move::SHORYUKEN, "GEKIRO"), (Move::HADOKEN, "HYAKURENKO")];
+
 /// His ROM move table (`0x1782c`, thirteen moves; `0x05..=0x08` are empty).
 const ROM_TABLE: u32 = 0x1782c;
 const HADOKEN_ENTRY: u32 = 0x4345e;

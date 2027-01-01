@@ -13,6 +13,11 @@
 
 use super::*;
 
+/// The names the read model gives his specials, the Zesshouohken and the
+/// Double Kick, by the slot each plays in: the move registry's, as the
+/// fighter export gives them.
+pub(super) const NAMES: &[(Move, &str)] = &[(Move::HADOKEN, "ZESSHOUOHKEN"), (Move::TATSUMAKI, "DOUBLE KICK")];
+
 /// His ROM move table (`0x175bc`, thirteen moves; `0x05..=0x08` are empty).
 const ROM_TABLE: u32 = 0x175bc;
 

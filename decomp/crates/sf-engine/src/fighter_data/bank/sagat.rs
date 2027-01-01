@@ -15,6 +15,15 @@
 
 use super::*;
 
+/// The names the read model gives his specials, the Tiger Knee and the High
+/// and Low Tiger Shots, by the slot each plays in: the move registry's, as
+/// the fighter export gives them.
+pub(super) const NAMES: &[(Move, &str)] = &[
+    (Move::SHORYUKEN, "TIGER KNEE"),
+    (Move::HADOKEN, "HIGH TIGER SHOT"),
+    (Move::TATSUMAKI, "LOW TIGER SHOT"),
+];
+
 /// His ROM move table (`0x181ec`, thirteen moves; `0x05..=0x0b` are empty).
 const ROM_TABLE: u32 = 0x181ec;
 const SHORYUKEN_ENTRY: u32 = 0x45f52;

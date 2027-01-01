@@ -1,5 +1,5 @@
 ---
-status: accepted; the first of the seams ADR-0037 opens; amended by SM2 (#456) with moves and boxes; its proof moved onto the check of data against data by CT2 (#470, ADR-0046)
+status: accepted; the first of the seams ADR-0037 opens; amended by SM2 (#456) with moves and boxes; its proof moved onto the check of data against data by CT2 (#470, ADR-0046); the ten's moves named by ADR-0064 (CT10c, #518)
 ---
 
 # The read model names the fight, and nothing outside the engine reads it by address
@@ -22,7 +22,7 @@ Each player's reading also names the fighter and what they are doing, with the b
 
 - **The fighter** (`TournamentFighter`), one of the twelve, by the move table their player runs: the ROM's tables are all that tells them apart, and `fighters::layout` now names all twelve. SM2 gave Retsu's wrongly; SM3 (#457, ADR-0039) corrected it and checks every route's opponents by name.
 - **The move** (`current_move`, a `MoveReading`): its slot in the fighter's table, its strength (1 light to 3 heavy), its name where the read model has one, and which of its frames shows, from 1.
-  - The names are the move registry's and the fighter export's: `LP`, `cr.MK`, `SHORYUKEN`, `fj.HK`. Every fighter's shared moves are named as the engine's `Move` constants name them (stance, the walks, guards, crouch, jumps). Ryu's and Ken's own moves are named, and a slot two strengths share names each. The other fighters' own moves have no names yet: phase 3 brings their typed data.
+  - The names are the move registry's and the fighter export's: `LP`, `cr.MK`, `SHORYUKEN`, `fj.HK`. Every fighter's shared moves are named as the engine's `Move` constants name them (stance, the walks, guards, crouch, jumps). Ryu's and Ken's own moves are named, and a slot two strengths share names each. The other fighters' own moves had no names yet, and typing the ten, in phase 2 and CT5 (ADR-0041, ADR-0050), named none. Since ADR-0064 (CT10c, #518), the twelve's normals are named alike by slot, but for Eagle's medium and heavy down-forward punches (slot 29), which the SF1+ style names for his two-stick thrust, and each of the ten's specials as his bank module names it.
   - The frame is counted along the move's stream in the ROM, from its header to where the fighter's stream points, following jumps and stepping over the routines it calls, as the export's table walk does. A jump's attack is counted from where the jump's top loaded it. Nothing new is kept in the state: the count is read each time, so the state's schema and the proof do not change. Where a routine sends the stream elsewhere, the frame is `None`. A loop counts again each time round.
 - **The boxes** (`Boxes`): the point they are measured from (the middle of the pose, on the screen), the push box's reach each way, the tight and loose hurtboxes and the attack box, each by its middle ahead of and above that point and its half size, and whether the fighter is invulnerable. The attack box is there only while it can hit. `PlayerReading::on_screen` and `push_on_screen` give them as rectangles on the screen, whichever way the fighter faces.
 

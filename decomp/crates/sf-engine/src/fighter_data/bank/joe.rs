@@ -9,6 +9,11 @@
 
 use super::*;
 
+/// The names the read model gives his specials, the Dynamite Straight and
+/// the Rolling Sobat, by the slot each plays in: the move registry's, as
+/// the fighter export gives them.
+pub(super) const NAMES: &[(Move, &str)] = &[(Move::SHORYUKEN, "DYNAMITE STRAIGHT"), (Move::TATSUMAKI, "ROLLING SOBAT")];
+
 /// His ROM move table (`0x1734c`, thirteen moves).
 const ROM_TABLE: u32 = 0x1734c;
 

@@ -1,5 +1,5 @@
 ---
-status: accepted (CT7c, #507); the host passes the match's rules since ADR-0055
+status: accepted (CT7c, #507); the host passes the match's rules since ADR-0055; the jump rule takes the bank's given fighters since ADR-0064 (CT10c, #518)
 ---
 
 # The movement and guard toggles are rules
@@ -18,7 +18,7 @@ Decided under the maintainer's word to take the builder's recommendations on tec
 
 - **The rules are modules of the layer.**
   - `rules::walk_cancel` lets a walk be left on any frame, and starts Ryu's and Ken's walk back where he stands.
-  - `rules::jump_attacks` begins Ryu's or Ken's jump attack anywhere in the jump, and sends it the rest of the jump's way. With both options on, it shortens his crouch before a jump.
+  - `rules::jump_attacks` begins Ryu's or Ken's jump attack anywhere in the jump, and sends it the rest of the jump's way. With both options on, it shortens his crouch before a jump. Since ADR-0064 it does the same for a fighter given as the bank builds him, along the bank's arc to his own landing.
   - `rules::high_low_block` makes the guard height-true, for P1 and P2 alike. It also keeps Lee's, Birdie's and Adon's standing boxes in their guard, and lets a shuriken be guarded.
 
   Their code moved from `fighters/options.rs`, `fighters/frame_options.rs`, `fighters/input.rs`, `fighters/moves.rs` and `hits/options.rs` with its logic unchanged. One order changed and does not matter: the fast crouch is now set before the balanced roster's holds, which never touch a jump.

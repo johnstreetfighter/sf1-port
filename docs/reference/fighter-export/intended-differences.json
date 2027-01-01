@@ -96,6 +96,20 @@
       "slots": [31, 41, 42, 43, 47],
       "field": "no-such-move",
       "reason": "The old port's bank gives Sagat later eras' moves in the same table: his own builder writes his SF2 Tiger Uppercut (slot 31) and Tiger Genocide (41), and the bank's Alpha layer the rest. Neither the 1987 style nor the SF1+ style starts them. The lifted engine builds the 1987 table alone (ADR-0050)."
+    },
+    {
+      "fighters": ["Lee"],
+      "styles": ["Sf1Plus / Standard"],
+      "slots": [36],
+      "field": "played",
+      "reason": "Not built yet, and listed only until it is: Lee's SF1+ dive kick, down and medium kick in a jump. The export's SF1+ style plays it where a press in a forward jump ends down with the medium kick (fj.421+MK); the lifted engine plays his jump's medium kick there. CT10c (#518) builds Lee's and Eagle's command normals next, and this entry goes with them (ADR-0064)."
+    },
+    {
+      "fighters": ["Eagle"],
+      "styles": ["Sf1Plus / Standard"],
+      "slots": [29, 33],
+      "field": "played",
+      "reason": "Not built yet, and listed only until they are: Eagle's SF1+ two-stick thrust, down-forward and heavy punch (slot 29), and his dive thrust, down and heavy punch in a jump (slot 33, pressed fj.421+HP). The lifted engine plays his 1987 low thrust and his jump's heavy punch there. CT10c (#518) builds Lee's and Eagle's command normals next, and these entries go with them (ADR-0064)."
     }
   ]
 }

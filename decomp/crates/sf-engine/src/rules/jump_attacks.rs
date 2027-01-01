@@ -1,11 +1,15 @@
-//! Anytime jump attacks (`OptionalFixes::anytime_jump_attacks`): Ryu's or
-//! Ken's jump attack begins at any point of the jump, up to a few frames
+//! Anytime jump attacks (`OptionalFixes::anytime_jump_attacks`): a
+//! player's jump attack begins at any point of the jump, up to a few frames
 //! before the landing, and goes the rest of the jump's way down; with it,
 //! the fast crouch before a jump (`OptionalFixes::fast_prejump_crouch`).
+//! The rule takes the tables the translation's takes (`is_player_table`):
+//! Ryu's and Ken's as the ROM has them, and a fighter's given as the bank
+//! builds him, whose attacks come down along the bank's arc to his own
+//! landing.
 
 use crate::config::AirCorrection;
 use crate::fighter::Bus;
-use crate::fighter_data::{At, MoveTable, TournamentFighter};
+use crate::fighter_data::{At, MoveTable, OwnCall, TournamentFighter};
 use crate::fighters::data::Step;
 use crate::fighters::layout::*;
 use crate::fighters::player::PlayerId;
@@ -27,12 +31,25 @@ const LANDING_Y: i16 = 0xb0;
 const STILL_LOW: i16 = 0x90;
 const REST_OF_RISE: i16 = 24;
 
+/// Where a jump's attack begun anywhere in the jump is brought down to.
+#[derive(Clone, Copy)]
+enum Landing {
+    /// Ryu's or Ken's landing, [`LANDING_Y`]; an attack begun on the way
+    /// up while he is still low first goes on up.
+    Rom,
+    /// A fighter's the bank built, at the height his apex record names.
+    /// His attacks' streams reach the ground on their last frame of the
+    /// fall, so the way down is made before it; one begun on the way up
+    /// first goes on up, however high he is.
+    Bank(i16),
+}
+
 impl Bus<'_> {
-    /// A Ryu's or Ken's jump just begun crouches for less long, with both
-    /// options.
-    pub(super) fn crouch_before_jump(&mut self, e: FighterSlot, people: bool, mv: Move) {
+    /// A person's jump, just begun on a table the rule takes, crouches for
+    /// less long, with both options.
+    pub(super) fn crouch_before_jump(&mut self, e: FighterSlot, id: PlayerId, mv: Move) {
         let both = self.fixes.anytime_jump_attacks && self.fixes.fast_prejump_crouch;
-        if both && people && mv.is_jump() {
+        if both && mv.is_jump() && id.is_person() && self.landing(e, self.player(id).moves).is_some() {
             self.fighter_mut(e).hold = FAST_CROUCH_HOLD;
         }
     }
@@ -49,14 +66,19 @@ impl Bus<'_> {
     }
 
     /// The frames of a stream from `entry` to the call its landing makes,
-    /// and whether it makes one: not if it ends or jumps before.
-    fn frames_to_landing(&self, me: FighterSlot, mut entry: At) -> (Vec<At>, bool) {
+    /// how far its own calls shift the fighter down on the way, and whether
+    /// it makes one: not if it ends or jumps before.
+    fn frames_to_landing(&self, me: FighterSlot, mut entry: At) -> (Vec<At>, i16, bool) {
         const MOST_ENTRIES: usize = 64;
-        let mut frames = Vec::new();
+        let (mut frames, mut shifted) = (Vec::new(), 0i16);
         for _ in 0..MOST_ENTRIES {
             match self.step_ahead(me, entry) {
                 Step::Call { routine: Handler::Named(StreamRoutine::LandingSound), .. } => {
-                    return (frames, true)
+                    return (frames, shifted, true)
+                }
+                Step::Own(OwnCall::Shift { down, .. }) => {
+                    shifted = shifted.saturating_add(down);
+                    entry = entry.after(CALL_SIZE);
                 }
                 Step::Call { .. } | Step::Own(_) => entry = entry.after(CALL_SIZE),
                 Step::End | Step::GoTo(_) => break,
@@ -66,7 +88,7 @@ impl Bus<'_> {
                 }
             }
         }
-        (frames, false)
+        (frames, shifted, false)
     }
 
     /// How long the fighter still is in the air: 0 if its stream does not
@@ -77,7 +99,7 @@ impl Bus<'_> {
             return 0;
         }
         let fighter = self.fighter(me);
-        let (frames, lands) = self.frames_to_landing(me, fighter.stream);
+        let (frames, _, lands) = self.frames_to_landing(me, fighter.stream);
         if !lands {
             return 0;
         }
@@ -99,10 +121,10 @@ impl Bus<'_> {
     }
 
     /// How long a jump attack's stream is in the air, and how far down it
-    /// goes in that time.
+    /// goes in that time, its own shifts of the fighter with its steps.
     fn air_time_and_fall(&self, me: FighterSlot, stream: At) -> (u8, i16) {
-        let (frames, _) = self.frames_to_landing(me, stream);
-        let (mut time, mut fall) = (0u16, 0i16);
+        let (frames, shifted, _) = self.frames_to_landing(me, stream);
+        let (mut time, mut fall) = (0u16, shifted);
         for frame in frames {
             let repeats = self.repeats(me, frame);
             let step = i16::from(self.frame_ahead(me, frame).0.step[0]);
@@ -127,16 +149,26 @@ impl Bus<'_> {
         }
     }
 
+    /// Where a jump's attack on `table` is brought down to, if the rule
+    /// takes the table: Ryu's or Ken's as the ROM has them, or one given
+    /// with the bank's landing.
+    fn landing(&self, me: FighterSlot, table: MoveTable) -> Option<Landing> {
+        match table {
+            MoveTable::Rom(RYU_MOVES | KEN_MOVES) => Some(Landing::Rom),
+            MoveTable::Given(_) => self.loaded(me)?.data.landing_centre.map(Landing::Bank),
+            MoveTable::Rom(_) => None,
+        }
+    }
+
     /// Begin the attack of a button pressed anywhere in a jump, if the
-    /// fighter is Ryu or Ken in one; whether it began.
+    /// fighter is in one on a table the rule takes; whether it began.
     pub(super) fn try_anytime_jump_attack(&mut self, me: FighterSlot, other: FighterSlot) -> bool {
         let id = self.player_of(me);
         let table = self.player(id).moves;
-        if !id.is_person()
-            || !matches!(table.rom(), Some(RYU_MOVES | KEN_MOVES))
-            || self.fighter(me).action != Action::JUMP_ATTACK
-            || !self.is_jump_airborne(me)
-        {
+        let Some(landing) = self.landing(me, table) else {
+            return false;
+        };
+        if !id.is_person() || self.fighter(me).action != Action::JUMP_ATTACK || !self.is_jump_airborne(me) {
             return false;
         }
         if self.frames_until_landing(me) < LATEST_ATTACK {
@@ -147,7 +179,11 @@ impl Bus<'_> {
             return false;
         }
         let from = self.fighter(me).centre_y() as i16;
-        let early = self.fighter(me).y_step < 0 && from > STILL_LOW;
+        let rising = self.fighter(me).y_step < 0;
+        let (landing_y, early) = match landing {
+            Landing::Rom => (LANDING_Y, rising && from > STILL_LOW),
+            Landing::Bank(y) => (y, rising),
+        };
         let attack = if table == MoveTable::Rom(KEN_MOVES) {
             self.jump_top(me, TournamentFighter::Ken)
         } else {
@@ -155,10 +191,14 @@ impl Bus<'_> {
         };
         if let Resume::LoadAt(stream) = attack {
             let (time, fall) = self.air_time_and_fall(me, stream);
+            let time = match landing {
+                Landing::Rom => time,
+                Landing::Bank(_) => time.saturating_sub(1),
+            };
             if time > 0 {
                 // What is missing to the landing, over the two halves of the
                 // time: the rest of the rise comes in the first.
-                let missing = LANDING_Y - (from + fall);
+                let missing = landing_y - (from + fall);
                 let first = if early {
                     missing - REST_OF_RISE
                 } else {

@@ -6,9 +6,9 @@
 use super::*;
 use crate::canonical::{canonical_enum, canonical_struct, Canonical, CanonicalHasher};
 
-canonical_struct!(FighterData, "FighterData.v7", {
-    name, fighter, moves, streams, jump_attacks, damage, reactions, knock_outs, attacks, effects,
-    templates, animations, controls, throws, balanced,
+canonical_struct!(FighterData, "FighterData.v8", {
+    name, fighter, moves, streams, jump_attacks, landing_centre, damage, reactions, knock_outs,
+    attacks, effects, templates, animations, controls, throws, balanced,
 });
 canonical_struct!(Balanced, "Balanced.v1", { starts, frames, damage, cpu_hits, second_strike });
 canonical_struct!(MoveStart, "MoveStart.v1", { mv, hold, safe, inner, outer });

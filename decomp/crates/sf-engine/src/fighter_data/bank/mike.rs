@@ -7,6 +7,11 @@
 
 use super::*;
 
+/// The names the read model gives his specials, the Iron Upper and the
+/// Bison Rush, by the slot each plays in: the move registry's, as the
+/// fighter export gives them.
+pub(super) const NAMES: &[(Move, &str)] = &[(Move::SHORYUKEN, "IRON UPPER"), (Move::HADOKEN, "BISON RUSH")];
+
 /// His ROM move table (`0x170dc`, thirteen moves).
 const ROM_TABLE: u32 = 0x170dc;
 

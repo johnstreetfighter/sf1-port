@@ -16,6 +16,11 @@
 
 use super::*;
 
+/// The names the read model gives his specials, the Bull Head and the Bull
+/// Horn, by the slot each plays in: the move registry's, as the fighter
+/// export gives them.
+pub(super) const NAMES: &[(Move, &str)] = &[(Move::HADOKEN, "BULL HEAD"), (Move::TATSUMAKI, "BULL HORN")];
+
 /// His ROM move table (`0x17a9c`, thirteen moves; `0x05..=0x08` are empty).
 const ROM_TABLE: u32 = 0x17a9c;
 const HADOKEN_ENTRY: u32 = 0x4345e;

@@ -6,6 +6,10 @@
 
 use super::*;
 
+/// The name the read model gives his special, the Kiai Shot, by the slot
+/// it plays in: the move registry's, as the fighter export gives it.
+pub(super) const NAMES: &[(Move, &str)] = &[(Move::HADOKEN, "KIAI SHOT")];
+
 /// His ROM move table (`0x16e6c`, thirteen moves).
 const ROM_TABLE: u32 = 0x16e6c;
 

@@ -18,6 +18,17 @@
 
 use super::*;
 
+/// The names the read model gives his specials, the Manchester Black and
+/// the St. Andrew's Green, and his medium and heavy down-forward punches,
+/// by the slot each plays in: the move registry's, as the fighter export
+/// gives them. The registry names their slot for the two-stick thrust, the
+/// heavy one as SF1+ plays it.
+pub(super) const NAMES: &[(Move, &str)] = &[
+    (Move::HADOKEN, "MANCHESTER BLACK"),
+    (Move::TATSUMAKI, "ST. ANDREW'S GREEN"),
+    (Move(0x1d), "TWO STICK THRUST"),
+];
+
 /// His ROM move table (`0x17d0c`, thirteen moves).
 const ROM_TABLE: u32 = 0x17d0c;
 

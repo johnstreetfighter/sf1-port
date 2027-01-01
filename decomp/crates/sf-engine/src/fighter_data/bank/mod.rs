@@ -31,19 +31,8 @@ use crate::rom::Rom;
 /// loader that reads the ROM's, and the scratch dropped. `poses` are his
 /// own drawings, by name, and `throw` his throw's moves (ADR-0059).
 pub fn build_player(rom: &[u8], fighter: TournamentFighter, poses: &Poses, throw: &ThrowMoves) -> Result<FighterData, String> {
-    let mut region = match fighter {
-        TournamentFighter::Retsu => retsu::build(rom, poses)?,
-        TournamentFighter::Geki => geki::build(rom, poses)?,
-        TournamentFighter::Joe => joe::build(rom, poses)?,
-        TournamentFighter::Mike => mike::build(rom, poses)?,
-        TournamentFighter::Lee => lee::build(rom, poses)?,
-        TournamentFighter::Gen => gen::build(rom, poses)?,
-        TournamentFighter::Birdie => birdie::build(rom, poses)?,
-        TournamentFighter::Eagle => eagle::build(rom, poses)?,
-        TournamentFighter::Adon => adon::build(rom, poses)?,
-        TournamentFighter::Sagat => sagat::build(rom, poses)?,
-        _ => return Err(format!("no builder for {fighter:?} yet")),
-    };
+    let (build, _) = module(fighter).ok_or_else(|| format!("no builder for {fighter:?} yet"))?;
+    let mut region = build(rom, poses)?;
     let throw = throws::from_art(rom, &mut region, fighter, poses, throw).map_err(|why| format!("{fighter:?}'s throw: {why}"))?;
     let region = fits(region)?;
     let image = with_region(rom, &region);
@@ -51,6 +40,36 @@ pub fn build_player(rom: &[u8], fighter: TournamentFighter, poses: &Poses, throw
     super::rom::fighter_of_bank(Rom(&image), fighter, region.base, &entries, Some(throw))
         .map(|loaded| loaded.data)
         .ok_or_else(|| format!("{fighter:?}'s table, as the bank wrote it, does not load"))
+}
+
+/// How the bank builds one of the ten: his region of it, from the ROM and
+/// his own drawings.
+type Build = fn(&[u8], &Poses) -> Result<Region, String>;
+
+/// One of the ten's module in the bank: how it builds him, and the names
+/// the read model gives the moves it names.
+fn module(fighter: TournamentFighter) -> Option<(Build, &'static [(Move, &'static str)])> {
+    Some(match fighter {
+        TournamentFighter::Retsu => (retsu::build, retsu::NAMES),
+        TournamentFighter::Geki => (geki::build, geki::NAMES),
+        TournamentFighter::Joe => (joe::build, joe::NAMES),
+        TournamentFighter::Mike => (mike::build, mike::NAMES),
+        TournamentFighter::Lee => (lee::build, lee::NAMES),
+        TournamentFighter::Gen => (gen::build, gen::NAMES),
+        TournamentFighter::Birdie => (birdie::build, birdie::NAMES),
+        TournamentFighter::Eagle => (eagle::build, eagle::NAMES),
+        TournamentFighter::Adon => (adon::build, adon::NAMES),
+        TournamentFighter::Sagat => (sagat::build, sagat::NAMES),
+        _ => return None,
+    })
+}
+
+/// The name the read model gives one of the ten's own moves in `slot`,
+/// where the bank builds him and names the slot: his specials', and
+/// Eagle's two-stick thrust, as the move registry gives them.
+pub(crate) fn own_name(fighter: TournamentFighter, slot: u8) -> Option<&'static str> {
+    let (_, names) = module(fighter)?;
+    names.iter().find(|(mv, _)| mv.0 == slot).map(|&(_, name)| name)
 }
 
 /// The ROM with a region of the bank written beside it.
@@ -104,16 +123,26 @@ pub(crate) fn headers(rom: Rom<'_>, table: u32, instead: Move) -> Option<(Vec<u3
 /// (up, forward, back) the punch's and the kick's strength table and
 /// their streams, light to heavy. None where it names no record.
 pub(crate) fn jump_tables(rom: Rom<'_>, table: u32) -> Option<crate::fighters::calls::JumpTables> {
-    let record = rom.long(table + APEX_POINTER);
-    (record != 0).then(|| {
-        std::array::from_fn(|jump| {
-            std::array::from_fn(|button| {
-                let entry = record + 4 + 0x18 * button as u32 + 8 * jump as u32;
-                let streams = rom.long(entry + 4);
-                (rom.long(entry), [0, 1, 2].map(|strength| rom.long(streams + 4 * strength)))
-            })
+    let record = apex_record(rom, table)?;
+    Some(std::array::from_fn(|jump| {
+        std::array::from_fn(|button| {
+            let entry = record + 4 + 0x18 * button as u32 + 8 * jump as u32;
+            let streams = rom.long(entry + 4);
+            (rom.long(entry), [0, 1, 2].map(|strength| rom.long(streams + 4 * strength)))
         })
-    })
+    }))
+}
+
+/// How far down the screen the middle of a bank table's fighter is as he
+/// lands from a jump: the height its apex record names after the apex
+/// call. None where it names no record.
+pub(crate) fn landing_centre(rom: Rom<'_>, table: u32) -> Option<i16> {
+    apex_record(rom, table).map(|record| rom.word(record + 2) as i16)
+}
+
+/// The apex record a bank table names, if it names one.
+fn apex_record(rom: Rom<'_>, table: u32) -> Option<u32> {
+    Some(rom.long(table + APEX_POINTER)).filter(|&record| record != 0)
 }
 
 /// Where each tracker fires its special, in [`TRACKERS`]' order: the
