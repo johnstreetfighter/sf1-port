@@ -587,6 +587,10 @@ impl PowerOnMachine {
         book: Option<crate::fighter_data::Book>,
     ) -> Option<Self> {
         use crate::direct::{ready, FIGHT_BY, READY_BY};
+        assert!(
+            start.stage.is_none() || start.players == crate::direct::Players::Versus,
+            "one player has no stage to choose"
+        );
         let mut machine = Self::with_io(program_rom, io).with_match_config(config);
         if let Some(book) = book {
             machine.program.book = crate::fighter_data::SharedBook::new(book);
@@ -611,6 +615,7 @@ impl PowerOnMachine {
         };
         machine.scheduler.sleep_task(&mut bus, 1, crate::tasks::Task::Flow(flow), frames);
         machine.seat(seats, styles);
+        machine.program.game.chosen_stage = start.stage;
         if lineup.is_some() {
             let game = &mut machine.program.game;
             game.lineup = lineup;

@@ -51,11 +51,7 @@ fn config() -> MatchConfig {
 }
 
 fn start() -> DirectStart {
-    DirectStart {
-        players: Players::Versus,
-        country: Country::Japan,
-        random: None,
-    }
+    DirectStart::new(Players::Versus, Country::Japan)
 }
 
 /// Ryu, a person's, alone on the left; on the right the test fighter, the

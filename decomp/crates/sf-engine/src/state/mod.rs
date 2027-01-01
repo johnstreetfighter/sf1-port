@@ -53,11 +53,15 @@ pub struct GameState {
     pub(crate) service: ServiceScreens,
     /// A fight of more than two fighters: none in 1987 (ADR-0043).
     pub(crate) lineup: Option<Lineup>,
+    /// The stage a direct start chose for its versus game (sf1-port's
+    /// ADR-0066): none in 1987.
+    pub(crate) chosen_stage: Option<crate::stages::Stage>,
 }
 
-crate::canonical::canonical_struct!(GameState, "GameState.v9", {
+crate::canonical::canonical_struct!(GameState, "GameState.v10", {
     inputs, system, settings, watch, play, view, timers, tally, ranking,
     players, effects, fighters, opponent, bonus, swap, service, lineup,
+    chosen_stage,
 });
 
 impl GameState {
@@ -87,6 +91,7 @@ impl GameState {
             swap,
             service,
             lineup: None,
+            chosen_stage: None,
         }
     }
 

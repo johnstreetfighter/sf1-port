@@ -42,3 +42,14 @@ use crate::fighter::Bus;
 fn route_table(bus: &Bus, tables: u32) -> u32 {
     bus.rl(tables + 4 * bus.game.play.route as u32)
 }
+
+/// The word of `tables`, a table of words for each route with one for
+/// each fight on it (the stages' places, their tunes), for the current
+/// fight: the chosen stage's in the first route's, whose fights are the
+/// stages in their order (sf1-port's ADR-0066), or the route's own.
+pub(crate) fn fight_word(bus: &Bus, tables: u32) -> u16 {
+    match crate::stages::chosen(bus.game) {
+        Some(stage) => bus.rw(bus.rl(tables) + 2 * stage.index()),
+        None => bus.rw(route_table(bus, tables) + 2 * crate::flow::stage::fight_number(bus)),
+    }
+}

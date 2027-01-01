@@ -26,11 +26,7 @@ fn fight() -> Option<LiftedGame> {
         eprintln!("skipping: local ROM set not present");
         return None;
     }
-    let start = DirectStart {
-        players: Players::OnePlayer,
-        country: Country::Japan,
-        random: None,
-    };
+    let start = DirectStart::new(Players::OnePlayer, Country::Japan);
     Some(lifted::load_fight(Path::new(ROMS), &start, MatchConfig::faithful()).expect("the fight starts").0)
 }
 

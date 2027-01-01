@@ -2,10 +2,9 @@
 //! control, each with a copy of what was last written; the palettes, which
 //! the vblank loads; and the stage's place on the scroll layers.
 
-use super::route_table;
+use super::{fight_word, route_table};
 use crate::fighter::Bus;
 use crate::flow::layout::{BG_PALETTE, FG_PALETTE};
-use crate::flow::stage::fight_number;
 use crate::scheduler::state::PaletteRequest;
 use crate::scheduler::vblank::SYSTEM_PALETTE_DONE;
 use crate::tasks::Io;
@@ -28,7 +27,7 @@ const STAGE_COLOURS: u32 = 0x43778;
 
 /// Per route, the place of each opponent's stage on the foreground layer
 /// and on the background: a word each.
-const FG_PLACES: u32 = 0x437ee;
+pub(crate) const FG_PLACES: u32 = 0x437ee;
 const BG_PLACES: u32 = 0x437fe;
 /// The camera's place at a round's start, half way along the stage.
 const CAMERA_START: u16 = 0xc0;
@@ -151,19 +150,25 @@ pub(crate) fn request_stage_palette(bus: &mut Bus) {
     request_palette(bus, stage_entry(bus, STAGE_COLOURS), BG_PALETTE);
 }
 
+/// The entry of `tables`, a table of longs for each route with one for
+/// each country on it (the countries' palettes, the stages'), for the
+/// current fight: the chosen stage's country's in the first route's, or
+/// the route's own.
 fn stage_entry(bus: &Bus, tables: u32) -> u32 {
-    bus.rl(route_table(bus, tables) + 4 * bus.game.play.stage as u32)
+    match crate::stages::chosen(bus.game) {
+        Some(stage) => bus.rl(bus.rl(tables) + 4 * stage.country_index()),
+        None => bus.rl(route_table(bus, tables) + 4 * bus.game.play.stage as u32),
+    }
 }
 
 // ---- the stage behind the fighters -------------------------------------------------
 
-/// Bring the opponent's stage onto both scroll layers, the camera in its
-/// middle.
+/// Bring the fight's stage onto both scroll layers, the camera in its
+/// middle: the opponent's, or the one chosen for a versus game.
 ///
 /// ROM: maincpu 0x437d8..0x4384a (pass 2)
 pub(crate) fn stage_reset(bus: &mut Bus) {
-    let [fg, bg] = [FG_PLACES, BG_PLACES]
-        .map(|tables| bus.rw(route_table(bus, tables) + 2 * fight_number(bus)));
+    let [fg, bg] = [FG_PLACES, BG_PLACES].map(|tables| fight_word(bus, tables));
     set_fg_scroll(bus, fg.wrapping_add(CAMERA_START));
     bus.game.view.camera = CAMERA_START;
     set_bg_scroll(bus, bg);

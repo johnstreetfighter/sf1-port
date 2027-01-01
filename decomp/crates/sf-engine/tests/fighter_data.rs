@@ -152,11 +152,7 @@ fn play(m: &mut PowerOnMachine, f: u32) {
 #[test]
 fn a_fight_reads_ryu_and_ken_from_their_typed_data() {
     let Some(rom) = rom() else { return };
-    let start = DirectStart {
-        players: Players::Versus,
-        country: Country::Japan,
-        random: None,
-    };
+    let start = DirectStart::new(Players::Versus, Country::Japan);
     let fight = || {
         PowerOnMachine::start_fight(rom.clone(), Io::idle(), MatchConfig::faithful(), &start)
             .expect("the fight begins")

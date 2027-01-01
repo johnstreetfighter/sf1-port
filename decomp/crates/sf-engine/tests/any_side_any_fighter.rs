@@ -62,11 +62,7 @@ struct Fight {
 
 impl Fight {
     fn start(rom: &[u8], seats: [TournamentFighter; 2]) -> Fight {
-        let start = DirectStart {
-            players: Players::Versus,
-            country: Country::Japan,
-            random: None,
-        };
+        let start = DirectStart::new(Players::Versus, Country::Japan);
         let seats = seats.map(|fighter| Some(Seat::Fighter(fighter)));
         let machine = PowerOnMachine::start_fight_with(rom.to_vec(), Io::idle(), MatchConfig::faithful(), &start, seats)
             .expect("the fight begins");
@@ -258,11 +254,7 @@ fn the_cpu_s_ten_s_buttons_start_nothing_anywhere() {
 #[test]
 fn one_player_seats_p1_against_the_cpu() {
     let Some(rom) = rom() else { return };
-    let start = DirectStart {
-        players: Players::OnePlayer,
-        country: Country::Japan,
-        random: None,
-    };
+    let start = DirectStart::new(Players::OnePlayer, Country::Japan);
     let seats = [Some(Seat::Fighter(Sagat)), None];
     let mut m = PowerOnMachine::start_fight_with(rom, Io::idle(), MatchConfig::faithful(), &start, seats)
         .expect("the fight begins");

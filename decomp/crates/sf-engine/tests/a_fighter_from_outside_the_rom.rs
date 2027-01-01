@@ -98,11 +98,7 @@ fn tap(frames: u32) -> bool {
 #[test]
 fn a_fighter_from_outside_the_rom_plays_a_fight() {
     let Some(rom) = rom() else { return };
-    let start = DirectStart {
-        players: Players::Versus,
-        country: Country::Japan,
-        random: None,
-    };
+    let start = DirectStart::new(Players::Versus, Country::Japan);
     let machine = PowerOnMachine::start_fight_with(rom, Io::idle(), MatchConfig::faithful(), &start, [Some(Seat::Given(Box::new(tester()))), None])
         .expect("the fight begins");
     let mut fight = Fight { machine, frames: 0 };
@@ -162,11 +158,7 @@ fn a_fighter_from_outside_the_rom_plays_a_fight() {
 #[test]
 fn a_fighter_without_his_damage_is_noted() {
     let Some(rom) = rom() else { return };
-    let start = DirectStart {
-        players: Players::Versus,
-        country: Country::Japan,
-        random: None,
-    };
+    let start = DirectStart::new(Players::Versus, Country::Japan);
     let fighter = FighterData {
         damage: Vec::new(),
         ..tester()
@@ -191,11 +183,7 @@ fn a_fighter_without_his_damage_is_noted() {
 #[test]
 fn a_fighter_from_outside_the_rom_plays_p2() {
     let Some(rom) = rom() else { return };
-    let start = DirectStart {
-        players: Players::Versus,
-        country: Country::Japan,
-        random: None,
-    };
+    let start = DirectStart::new(Players::Versus, Country::Japan);
     let seats = [None, Some(Seat::Given(Box::new(tester())))];
     let mut m = PowerOnMachine::start_fight_with(rom, Io::idle(), MatchConfig::faithful(), &start, seats)
         .expect("the fight begins");

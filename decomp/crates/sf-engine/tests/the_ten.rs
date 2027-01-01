@@ -15,7 +15,7 @@ use lifted_engine::tasks::Io;
 
 const ROMS: &str = "../../tools/reference/local/roms/sf";
 const MANIFEST: &str = "../../tools/reference/rom-manifest.json";
-const VERSUS: DirectStart = DirectStart { players: Players::Versus, country: Country::Japan, random: None };
+const VERSUS: DirectStart = DirectStart::new(Players::Versus, Country::Japan);
 
 /// The most frames he walks in for, and how near he walks: inside the
 /// blast's reach, about 110 pixels from his centre.

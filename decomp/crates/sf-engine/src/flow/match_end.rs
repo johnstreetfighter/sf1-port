@@ -92,8 +92,11 @@ pub(super) fn beat_opponent(bus: &mut Bus, io: &Io) -> Next {
 }
 
 /// A versus match won: the winner goes on alone against the CPU, once the
-/// loser has had their place in the ranking.
+/// loser has had their place in the ranking. A stage chosen for the match
+/// is done with (sf1-port's ADR-0066): the winner goes up the route, and a
+/// challenger who joins fights on the route's stage.
 pub(super) fn part(bus: &mut Bus, io: &Io) -> Next {
+    bus.game.chosen_stage = None;
     let (mode, scene, loser) = if bus.game.play.match_winner == Some(PlayerId::P1) {
         (GameMode::P1VsCpu, Scene::P2_ALONE, PlayerId::P2)
     } else {

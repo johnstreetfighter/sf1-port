@@ -31,7 +31,7 @@ fn rom() -> Option<Vec<u8>> {
 }
 
 fn fight(rom: &[u8], config: MatchConfig) -> PowerOnMachine {
-    let start = DirectStart { players: Players::Versus, country: Country::Japan, random: None };
+    let start = DirectStart::new(Players::Versus, Country::Japan);
     let mut m = PowerOnMachine::start_fight(rom.to_vec(), Io::idle(), config, &start).expect("the fight begins");
     for _ in 0..3000 {
         if m.read().player(PlayerId::P1).is_some_and(|p| p.current_move.name == Some("stance")) {
@@ -247,7 +247,7 @@ const THREE: [PlayerId; 3] = [PlayerId::P1, PlayerId::P2, PlayerId::Cpu];
 fn three(rom: &[u8], p2_side: Side, stand_at: i16, target: PlayerId) -> Vec<[PlayerReading; 3]> {
     use TournamentFighter::{Ken, Ryu};
     let entrant = |f, side, driver| Entrant { seat: Seat::Fighter(f), side, driver };
-    let start = DirectStart { players: Players::Versus, country: Country::Japan, random: None };
+    let start = DirectStart::new(Players::Versus, Country::Japan);
     let entrants = [
         entrant(Ryu, Side::Left, Driver::Person),
         entrant(Ken, p2_side, Driver::Person),

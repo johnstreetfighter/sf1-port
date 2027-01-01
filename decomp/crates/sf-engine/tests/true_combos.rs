@@ -27,7 +27,7 @@ fn rom() -> Option<Vec<u8>> {
 }
 
 fn fight(rom: &[u8], config: MatchConfig) -> PowerOnMachine {
-    let start = DirectStart { players: Players::Versus, country: Country::Japan, random: None };
+    let start = DirectStart::new(Players::Versus, Country::Japan);
     let mut m = PowerOnMachine::start_fight(rom.to_vec(), Io::idle(), config, &start).expect("the fight begins");
     for _ in 0..3000 {
         if m.read().player(PlayerId::P1).is_some_and(|p| p.current_move.name == Some("stance")) {

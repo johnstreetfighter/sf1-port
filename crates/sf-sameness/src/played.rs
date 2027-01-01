@@ -281,7 +281,7 @@ pub fn versus(rules: MatchConfig) -> Option<PowerOnMachine> {
 /// Ryu's moves in [`versus`]: a seat starts where its table starts, and the
 /// ROM's Ryu starts on P1's side.
 pub fn seated(rules: MatchConfig, data: FighterData) -> Option<PowerOnMachine> {
-    const VERSUS: DirectStart = DirectStart { players: Players::Versus, country: Country::Japan, random: None };
+    const VERSUS: DirectStart = DirectStart::new(Players::Versus, Country::Japan);
     let fighter = data.fighter;
     let seats = [Some(Seat::Given(Box::new(data))), None];
     let mut m = PowerOnMachine::start_fight_with(crate::rom()?, Io::idle(), rules, &VERSUS, seats).expect("the fight begins");

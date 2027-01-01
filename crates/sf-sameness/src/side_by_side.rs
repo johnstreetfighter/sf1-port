@@ -317,7 +317,7 @@ struct LiftedFight(Lifted);
 impl LiftedFight {
     fn start(rom: &[u8], config: LiftedConfig) -> Result<Self, String> {
         use lifted_engine::direct::{Country, DirectStart, Players};
-        let start = DirectStart { players: Players::Versus, country: Country::Japan, random: None };
+        let start = DirectStart::new(Players::Versus, Country::Japan);
         let machine = Lifted::start_fight(rom.to_vec(), lifted_engine::tasks::Io::idle(), config, &start)
             .ok_or("the lifted engine did not reach the fight")?;
         let mut lifted = LiftedFight(machine);

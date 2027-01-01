@@ -52,11 +52,7 @@ fn entrant(fighter: TournamentFighter, side: Side, driver: Driver) -> Entrant {
 }
 
 fn lineup(rom: &[u8], entrants: [Entrant; 3]) -> PowerOnMachine {
-    let start = DirectStart {
-        players: Players::Versus,
-        country: Country::Japan,
-        random: None,
-    };
+    let start = DirectStart::new(Players::Versus, Country::Japan);
     PowerOnMachine::start_lineup(rom.to_vec(), Io::idle(), MatchConfig::faithful(), &start, entrants)
         .expect("the fight begins")
 }
@@ -256,11 +252,7 @@ fn punch_then_kick(rom: &[u8], press_at: Option<u32>) -> (u32, [Option<&'static 
     let config = MatchConfig::faithful()
         .with_recovery_input_buffer(true)
         .with_recovery_buffer_window(WINDOW);
-    let start = DirectStart {
-        players: Players::Versus,
-        country: Country::Japan,
-        random: None,
-    };
+    let start = DirectStart::new(Players::Versus, Country::Japan);
     let entrants = [
         entrant(Ryu, Side::Left, Driver::Person),
         entrant(Ken, Side::Left, Driver::Person),

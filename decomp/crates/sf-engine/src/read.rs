@@ -314,6 +314,10 @@ pub struct ReadModel {
     pub match_winner: Option<PlayerId>,
     /// The camera's place along the stage, in pixels (0 to 384).
     pub camera: u16,
+    /// The stage the fight is on, in [`Place::Fight`]: the one its direct
+    /// start chose for a versus game, or the route's for the fight
+    /// (sf1-port's ADR-0066).
+    pub stage: Option<crate::stages::Stage>,
     /// The projectiles in flight (ADR-0047), by the effect slot each is in:
     /// the effects that can hit a fighter.
     pub projectiles: [Option<ProjectileReading>; crate::display::state::SLOTS],
@@ -351,8 +355,9 @@ impl ReadModel {
     ) -> Self {
         let play = &game.play;
         let digits = game.timers.time;
+        let at = place(game.system.mode, flow_task);
         ReadModel {
-            place: place(game.system.mode, flow_task),
+            place: at,
             players: match game.lineup {
                 Some(_) => PlayerId::ALL.map(|who| reading(game, rom, book, rules, fixes, who)),
                 None => {
@@ -365,6 +370,7 @@ impl ReadModel {
             round_winner: play.round_winner,
             match_winner: play.match_winner,
             camera: game.view.camera,
+            stage: crate::stages::of_fight(game, rom).filter(|_| at == Place::Fight),
             projectiles: std::array::from_fn(|s| projectile(game, s)),
         }
     }

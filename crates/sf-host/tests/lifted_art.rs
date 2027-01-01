@@ -22,7 +22,7 @@ use sf_video::art::{Art, TRANSPARENT};
 const ROMS: &str = "../../tools/reference/local/roms/sf";
 const MANIFEST: &str = "../../tools/reference/rom-manifest.json";
 const PACK: &str = "../../assets/sf1-port-art";
-const VERSUS: DirectStart = DirectStart { players: Players::Versus, country: Country::Japan, random: None };
+const VERSUS: DirectStart = DirectStart::new(Players::Versus, Country::Japan);
 const RETSU: TournamentFighter = TournamentFighter::Retsu;
 
 /// The shipped art, as the host loads it, and the ROM's graphics.

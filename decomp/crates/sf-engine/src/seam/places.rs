@@ -249,6 +249,8 @@ fn screen_place(bus: &Bus, screen: &Screen) -> Place {
             typing_text(writer, text, ret)
         }
         Screen::ResultHeld { text } => Place::at(0x3fd46).long(A1, text),
+        // Also the end of a country's screen skipped before a chosen
+        // stage, which the 1987 game never skips: it has no place of its own.
         Screen::ResultSettle => Place::at(0x3fee0),
         Screen::Wipe {
             column,

@@ -18,8 +18,8 @@ use lifted_engine::tasks::Io;
 
 const ROMS: &str = "../../tools/reference/local/roms/sf";
 const MANIFEST: &str = "../../tools/reference/rom-manifest.json";
-const VERSUS: DirectStart = DirectStart { players: Players::Versus, country: Country::Japan, random: None };
-const ONE_PLAYER: DirectStart = DirectStart { players: Players::OnePlayer, country: Country::Usa, random: None };
+const VERSUS: DirectStart = DirectStart::new(Players::Versus, Country::Japan);
+const ONE_PLAYER: DirectStart = DirectStart::new(Players::OnePlayer, Country::Usa);
 
 fn rom() -> Option<Vec<u8>> {
     if !Path::new(ROMS).is_dir() {

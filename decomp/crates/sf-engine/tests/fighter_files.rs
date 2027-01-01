@@ -256,11 +256,7 @@ fn play(m: &mut PowerOnMachine, f: u32) {
 #[test]
 fn ryu_and_ken_from_files_fight_as_the_rom_s_do() {
     let Some(rom) = rom() else { return };
-    let start = DirectStart {
-        players: Players::Versus,
-        country: Country::Japan,
-        random: None,
-    };
+    let start = DirectStart::new(Players::Versus, Country::Japan);
     let read = |fighter| {
         let file = from_rom(&rom, fighter).to_file();
         Seat::Given(Box::new(FighterData::from_file(&file).expect("it reads")))

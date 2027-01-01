@@ -227,7 +227,7 @@ fn a_fight_started_directly_through_the_host_begins_at_the_fight_and_plays_on_it
         return;
     }
     for (players, country) in [(Players::OnePlayer, Country::Usa), (Players::Versus, Country::Japan)] {
-        let start = DirectStart { players, country, random: None };
+        let start = DirectStart::new(players, country);
         let (mut game, _) = lifted::load_fight(Path::new(ROMS), &start, MatchConfig::faithful()).expect("the fight starts");
         let read = game.read();
         assert_eq!((read.place, read.round, read.timer), (Place::Fight, 1, 100), "{start:?}: the first reading is the fight");
@@ -297,7 +297,7 @@ fn the_host_runs_the_lifted_game_under_the_match_s_chosen_rules() {
         eprintln!("skipping: local ROM set not present");
         return;
     }
-    let start = DirectStart { players: Players::Versus, country: Country::Japan, random: None };
+    let start = DirectStart::new(Players::Versus, Country::Japan);
     // A Custom match, and a named preset's with SF1+ rules away from it,
     // which keeps its preset: each game keeps the rules as they were chosen.
     for chosen in [rules, sf1plus] {
@@ -339,7 +339,7 @@ fn the_lifted_fight_seats_styles_exactly_when_the_translation_offers_them() {
         custom.set_balanced_roster(balanced);
         chosen.push((format!("Custom, the balanced roster {balanced}"), custom));
     }
-    let start = DirectStart { players: Players::Versus, country: Country::Japan, random: None };
+    let start = DirectStart::new(Players::Versus, Country::Japan);
     for (what, chosen) in chosen {
         let (game, _) = lifted::load_fight(Path::new(ROMS), &start, lifted::rules_for(&chosen)).expect("the fight starts");
         let offered = chosen.era_select_enabled();

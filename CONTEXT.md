@@ -562,7 +562,7 @@ _Avoid_: palette swap (a Derived pose's recolour is redrawn by hand), costume, a
 ## Stages and music
 
 **Stage**:
-The place a fight happens: its backdrop and associated fighters, with one primary stage owner. The ten 1987 opponent stages each belong to one fighter; several bonus challengers can share a stage.
+The place a fight happens: its backdrop and associated fighters, with one primary stage owner. The ten 1987 opponent stages each belong to one fighter; several bonus challengers can share a stage. On the lifted engine a versus game is fought on its route's first stage, or on the one its direct start chooses (ADR-0066).
 _Avoid_: background (one of the 1987 layers), arena, level, stage for a ladder step
 
 **Primary stage owner**:

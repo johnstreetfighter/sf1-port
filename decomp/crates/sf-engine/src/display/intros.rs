@@ -79,11 +79,19 @@ pub(super) fn fly_plane(bus: &mut Bus) -> Next {
     sleep(1, Screen::TravelMapLoop)
 }
 
-/// The country's picture.
+/// The country's picture; none before a stage chosen for a versus game.
 ///
 /// ROM: maincpu 0x3f8e4..0x3f93c (pass 2)
 pub(super) fn show_country(bus: &mut Bus, io: &Io) -> Next {
     clear_text_layer(bus);
+    if crate::stages::chosen(bus.game).is_some() {
+        // The route's country is not the chosen stage's: its screen is
+        // skipped, as sf1-port's is (its ADR-0066). The fight's foreground
+        // palette, the stage's, is still asked for here, and the screen
+        // ends after the frame that loads it, as a round's result does.
+        request_country_palette(bus);
+        return pause(bus, io, Screen::ResultSettle);
+    }
     let entry = route_table(bus, COUNTRIES) + 4 * bus.game.play.stage as u32;
     gfx_off(bus, BACKGROUND);
     gfx_on(bus, FOREGROUND | TEXT);

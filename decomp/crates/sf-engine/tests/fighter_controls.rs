@@ -26,7 +26,7 @@ fn rom() -> Option<Vec<u8>> {
     Some(sf_scenario::romset::load_assets(ROMS, MANIFEST).expect("the local ROM set loads").maincpu)
 }
 
-const VERSUS: DirectStart = DirectStart { players: Players::Versus, country: Country::Japan, random: None };
+const VERSUS: DirectStart = DirectStart::new(Players::Versus, Country::Japan);
 
 /// Each of the twelve has the 1987 handler's controls as his own, loaded
 /// from where the handler has them. Ryu and Ken, on the players' tables,

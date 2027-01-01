@@ -5,7 +5,9 @@
 //! The 1987 game seats Ryu on P1's side and Ken on P2's; nobody picks a
 //! fighter. So versus is Ryu against Ken, and one player is P1's Ryu
 //! against the country's first opponent, as the 1987 game's own start
-//! gives them. [`DirectStart::fighters`] names them.
+//! gives them. [`DirectStart::fighters`] names them. A versus game is
+//! fought on the route's first stage, or on the one its start chooses
+//! (sf1-port's ADR-0066).
 //!
 //! A direct start powers the machine on and lets it boot to the attract
 //! mode, where a credit would be taken. There it does what the credit, the
@@ -129,9 +131,23 @@ pub struct DirectStart {
     /// The random state the game begins with, as the select leaves it for
     /// the country's screens, or `None` for the one the boot left.
     pub random: Option<RandomState>,
+    /// The stage a versus game is fought on, or `None` for the route's
+    /// first. A one-player game has none: it goes up the route's stages.
+    pub stage: Option<crate::stages::Stage>,
 }
 
 impl DirectStart {
+    /// `players`' game from `country`, with the random state the boot
+    /// left, on the route's first stage.
+    pub const fn new(players: Players, country: Country) -> Self {
+        DirectStart { players, country, random: None, stage: None }
+    }
+
+    /// The same game, fought on `stage`: for a versus game alone.
+    pub const fn on(self, stage: crate::stages::Stage) -> Self {
+        DirectStart { stage: Some(stage), ..self }
+    }
+
     /// The fighters on P1's side and P2's: Ryu and Ken in versus; Ryu and
     /// the country's first opponent for one player.
     pub fn fighters(&self) -> [TournamentFighter; 2] {

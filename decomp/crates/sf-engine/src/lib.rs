@@ -29,6 +29,8 @@
 //!   fight, by name (sf1-port's ADR-0038).
 //! - [`style`]: the style each player is seated in, and when a match
 //!   seats one (sf1-port's ADR-0065).
+//! - [`stages`]: the ten stages, and the one a versus game is fought on
+//!   (sf1-port's ADR-0066).
 //!
 //! Move tables, animation frames, text and the CPU's tables are read from the
 //! program ROM, which is data here: no original code runs. A recording gives
@@ -69,6 +71,7 @@ mod scheduler;
 pub mod seam;
 mod service;
 pub mod sf1plus;
+pub mod stages;
 pub mod state;
 pub mod style;
 pub mod tasks;

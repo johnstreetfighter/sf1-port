@@ -18,7 +18,7 @@ use lifted_engine::tasks::Io;
 
 const ROMS: &str = "../../tools/reference/local/roms/sf";
 const MANIFEST: &str = "../../tools/reference/rom-manifest.json";
-const VERSUS: DirectStart = DirectStart { players: Players::Versus, country: Country::Japan, random: None };
+const VERSUS: DirectStart = DirectStart::new(Players::Versus, Country::Japan);
 
 /// The stick as he faces: forward, back, down, up.
 type Stick = [bool; 4];

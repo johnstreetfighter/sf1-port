@@ -258,10 +258,11 @@ pub(crate) fn fight_number(bus: &Bus) -> u32 {
     (FIGHTS_PER_STAGE * bus.game.play.stage + bus.game.play.fight) as u32
 }
 
+/// The stage's tune: the route's for the fight, or the chosen stage's own.
+///
 /// ROM: maincpu 0x42332..0x42358 (pass 2)
 fn queue_music(bus: &mut Bus) {
-    let route = bus.rl(STAGE_MUSIC + 4 * bus.game.play.route as u32);
-    let tune = bus.rw(route + 2 * fight_number(bus));
+    let tune = crate::display::fight_word(bus, STAGE_MUSIC);
     bus.queue_sound(tune);
 }
 

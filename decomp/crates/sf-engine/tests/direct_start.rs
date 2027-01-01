@@ -149,7 +149,7 @@ fn a_one_player_game_started_directly_is_the_one_coins_and_start_begin_in_each_c
         (Country::England, four_countries(), DOWN),
     ] {
         let coin = coin_path(rom.clone(), io, Players::OnePlayer, stick);
-        same_fight(coin, DirectStart { players: Players::OnePlayer, country, random: None }, io);
+        same_fight(coin, DirectStart::new(Players::OnePlayer, country), io);
     }
 }
 
@@ -158,7 +158,7 @@ fn a_versus_game_started_directly_is_the_one_coins_and_start_begin() {
     let Some(rom) = rom() else { return };
     for (country, stick) in [(Country::Japan, NONE), (Country::Usa, RIGHT)] {
         let coin = coin_path(rom.clone(), Io::idle(), Players::Versus, stick);
-        same_fight(coin, DirectStart { players: Players::Versus, country, random: None }, Io::idle());
+        same_fight(coin, DirectStart::new(Players::Versus, country), Io::idle());
     }
 }
 
@@ -170,7 +170,7 @@ fn under_definitive_overhaul_a_game_started_directly_is_the_one_coins_and_start_
         let coin = coin_path_with(rom.clone(), Io::idle(), players, NONE, definitive);
         let seated = coin.0.read().players.iter().flatten().all(|p| p.style.is_some() && p.sub_hp == Some(960));
         assert!(seated, "{players:?}: the coin path seats each in a style, with all his sub-HP");
-        same_fight(coin, DirectStart { players, country: Country::Japan, random: None }, Io::idle());
+        same_fight(coin, DirectStart::new(players, Country::Japan), Io::idle());
     }
 }
 
@@ -180,7 +180,7 @@ fn under_definitive_overhaul_a_game_started_directly_is_the_one_coins_and_start_
 fn no_fight_starts_directly_in_the_service_mode() {
     let Some(rom) = rom() else { return };
     let io = Io { dsw1: Io::idle().dsw1 & !0x8000, ..Io::idle() };
-    let start = DirectStart { players: Players::Versus, country: Country::Japan, random: None };
+    let start = DirectStart::new(Players::Versus, Country::Japan);
     assert!(PowerOnMachine::start_fight(rom, io, MatchConfig::faithful(), &start).is_none());
 }
 
@@ -200,9 +200,9 @@ fn each_route_s_opponents_are_named_in_the_route_s_order() {
     ] {
         let want: Vec<_> = order.concat().into_iter().map(Some).collect();
         assert_eq!(route_opponents(&rom, country), want, "{country:?}'s route");
-        let start = DirectStart { players: Players::OnePlayer, country, random: None };
+        let start = DirectStart::new(Players::OnePlayer, country);
         assert_eq!(start.fighters(), [Ryu, order[0][0]], "{country:?}'s first opponent");
     }
-    let start = DirectStart { players: Players::Versus, country: Country::Japan, random: None };
+    let start = DirectStart::new(Players::Versus, Country::Japan);
     assert_eq!(start.fighters(), [Ryu, Ken]);
 }

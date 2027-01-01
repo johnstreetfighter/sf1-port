@@ -42,11 +42,7 @@ const LIGHT_KICK: usize = 3;
 const CLOSE: i16 = 36;
 
 fn fight(rom: &[u8], buffer: bool) -> PowerOnMachine {
-    let start = DirectStart {
-        players: Players::Versus,
-        country: Country::Japan,
-        random: None,
-    };
+    let start = DirectStart::new(Players::Versus, Country::Japan);
     let config = MatchConfig::faithful()
         .with_recovery_input_buffer(buffer)
         .with_recovery_buffer_window(WINDOW);

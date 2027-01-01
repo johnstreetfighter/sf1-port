@@ -28,7 +28,7 @@ fn rom() -> Option<Vec<u8>> {
     Some(sf_scenario::romset::load_assets(ROMS, MANIFEST).expect("the local ROM set loads").maincpu)
 }
 
-const VERSUS: DirectStart = DirectStart { players: Players::Versus, country: Country::Japan, random: None };
+const VERSUS: DirectStart = DirectStart::new(Players::Versus, Country::Japan);
 
 fn fight(rom: &[u8], p1: FighterData, p2: Option<FighterData>) -> PowerOnMachine {
     let seats = [Some(Seat::Given(Box::new(p1))), p2.map(|p2| Seat::Given(Box::new(p2)))];
