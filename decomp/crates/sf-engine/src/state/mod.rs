@@ -56,12 +56,15 @@ pub struct GameState {
     /// The stage a direct start chose for its versus game (sf1-port's
     /// ADR-0066): none in 1987.
     pub(crate) chosen_stage: Option<crate::stages::Stage>,
+    /// The mirror palette a direct start gave its versus match (sf1-port's
+    /// ADR-0067): none in 1987.
+    pub(crate) mirror: Option<crate::mirror::Mirror>,
 }
 
-crate::canonical::canonical_struct!(GameState, "GameState.v10", {
+crate::canonical::canonical_struct!(GameState, "GameState.v11", {
     inputs, system, settings, watch, play, view, timers, tally, ranking,
     players, effects, fighters, opponent, bonus, swap, service, lineup,
-    chosen_stage,
+    chosen_stage, mirror,
 });
 
 impl GameState {
@@ -92,6 +95,7 @@ impl GameState {
             service,
             lineup: None,
             chosen_stage: None,
+            mirror: None,
         }
     }
 

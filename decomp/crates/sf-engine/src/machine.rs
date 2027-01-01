@@ -81,7 +81,7 @@ impl MachineState {
     /// The renderer-facing view of the current state, with the sprites of
     /// the program's.
     pub(crate) fn scene(&self, game: &GameState) -> SceneState {
-        SceneState {
+        let mut scene = SceneState {
             videoram: self.videoram.clone(),
             sprites: game.sprites(),
             paletteram: self.paletteram.clone(),
@@ -89,6 +89,8 @@ impl MachineState {
             fg_scroll: self.fg_scroll,
             active: self.gfxctrl,
             flip_screen: self.flip_screen,
-        }
+        };
+        crate::mirror::apply(game, &mut scene);
+        scene
     }
 }

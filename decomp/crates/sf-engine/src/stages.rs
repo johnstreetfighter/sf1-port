@@ -88,8 +88,13 @@ impl Stage {
 /// game is played. The attract demo, and a winner who carries on against
 /// the CPU, go up the route's stages as the 1987 game does.
 pub(crate) fn chosen(game: &GameState) -> Option<Stage> {
-    let versus = game.system.mode == Mode::Game && game.play.mode == GameMode::Versus;
-    game.chosen_stage.filter(|_| versus)
+    game.chosen_stage.filter(|_| versus_played(game))
+}
+
+/// A versus game is played: not the attract demo, nor a winner's carry-on
+/// against the CPU.
+pub(crate) fn versus_played(game: &GameState) -> bool {
+    game.system.mode == Mode::Game && game.play.mode == GameMode::Versus
 }
 
 /// The stage of the game's current fight: the chosen one, or the route's

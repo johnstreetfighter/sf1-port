@@ -31,6 +31,8 @@
 //!   seats one (sf1-port's ADR-0065).
 //! - [`stages`]: the ten stages, and the one a versus game is fought on
 //!   (sf1-port's ADR-0066).
+//! - [`mirror`]: the mirror palette the second player of a match of one
+//!   fighter against himself is drawn in (sf1-port's ADR-0067).
 //!
 //! Move tables, animation frames, text and the CPU's tables are read from the
 //! program ROM, which is data here: no original code runs. A recording gives
@@ -58,6 +60,7 @@ mod inputs;
 pub mod known;
 mod lineup;
 pub mod machine;
+pub mod mirror;
 mod opponent;
 pub mod power_on;
 #[cfg(feature = "projection")]

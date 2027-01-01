@@ -5,11 +5,13 @@
 //! the read model names it. The fights need the ROM set, and skip without
 //! it.
 
+#[path = "support/versus.rs"]
+mod versus;
+
 use std::path::Path;
 
 use lifted_engine::config::MatchConfig;
 use lifted_engine::direct::{Country, DirectStart, Players};
-use lifted_engine::fighter::PlayerId::{P1, P2};
 use lifted_engine::power_on::PowerOnMachine;
 use lifted_engine::read::Place;
 use lifted_engine::stages::Stage;
@@ -133,52 +135,13 @@ fn the_route_s_own_stage_chosen_draws_as_none_chosen() {
     }
 }
 
-/// The frames a match or a game takes to its end, with room to spare:
-/// three rounds of about 2600 each.
-const GAME_BY: u32 = 12_000;
-
-/// Run on, idle, until `done`; panic as `what` if it takes past `by`.
-fn idle_until(m: &mut PowerOnMachine, by: u32, what: &str, done: impl Fn(&PowerOnMachine) -> bool) {
-    let begun = m.state.frame;
-    while !done(m) {
-        assert!(m.state.frame < begun + by, "{what}");
-        m.step();
-    }
-}
-
-/// P1's Hadoken thrown at P2, who stands idle, and the frames it takes to
-/// land.
-fn p1_hadoken(m: &mut PowerOnMachine) {
-    for frame in 0..200 {
-        let (down, toward) = match frame {
-            0..3 => (true, false),
-            3..5 => (true, true),
-            5..8 => (false, true),
-            _ => (false, false),
-        };
-        m.set_p1_direction(toward, false, down, false);
-        m.set_p1_buttons([(6..8).contains(&frame), false, false, false, false, false]);
-        m.step();
-    }
-}
-
-/// A versus match on Sagat's stage, won by P1, who lands a Hadoken in
-/// each round and wins it on time (under Definitive Overhaul, whose
-/// command is read as the test makes it), up to the carry-on's fight.
+/// A versus match on Sagat's stage, won by P1 (`versus::won_by_p1`), up
+/// to the carry-on's fight.
 fn won_by_p1(rom: &[u8]) -> PowerOnMachine {
     let config = MatchConfig::from_preset(lifted_engine::config::Preset::DefinitiveOverhaul);
     let start = DirectStart::new(Players::Versus, Country::Japan).on(Stage::Sagat);
     let mut m = PowerOnMachine::start_fight(rom.to_vec(), Io::idle(), config, &start).expect("the fight begins");
-    for round in 1..=2 {
-        let stand = |m: &PowerOnMachine, who| m.read().player(who).is_some_and(|p| p.current_move.name == Some("stance"));
-        let begun = |m: &PowerOnMachine| m.read().round == round && m.read().place == Place::Fight && stand(m, P1) && stand(m, P2);
-        idle_until(&mut m, GAME_BY, "the round begins", begun);
-        p1_hadoken(&mut m);
-        assert!(m.read().player(P2).is_some_and(|p| p.health < 48), "round {round}: the Hadoken lands");
-        let won = |m: &PowerOnMachine| if round == 1 { m.read().round_winner == Some(P1) } else { m.read().match_winner == Some(P1) };
-        idle_until(&mut m, GAME_BY, "P1 wins", won);
-    }
-    idle_until(&mut m, GAME_BY, "the carry-on's fight", |m| m.read().place == Place::Fight);
+    versus::won_by_p1(&mut m);
     m
 }
 
@@ -202,18 +165,8 @@ fn a_challenger_who_joins_the_carry_on_fights_on_the_route_s_stage() {
     let Some(rom) = rom() else { return };
     let mut m = won_by_p1(&rom);
     let carried = m.read().stage.expect("the carry-on names its stage");
-    let mut left = false;
-    for f in 0..GAME_BY {
-        m.set_cabinet_inputs((10..16).contains(&f), false, false, (40..46).contains(&f), false);
-        m.step();
-        left |= m.read().place != Place::Fight;
-        if left && m.read().place == Place::Fight {
-            break;
-        }
-    }
+    versus::challenger_joins(&mut m);
     let read = m.read();
-    let humans = read.players.iter().flatten().filter(|p| p.who == P2).count();
-    assert_eq!((read.place, humans), (Place::Fight, 1), "the challenger's fight");
     assert_eq!(read.stage, Some(carried), "the challenger fights on the carry-on's stage");
     on_stage(&m, &rom, carried, "for the challenger");
 }
@@ -226,7 +179,7 @@ fn a_challenger_who_joins_the_carry_on_fights_on_the_route_s_stage() {
 fn a_later_game_begun_with_coins_has_no_stage_chosen() {
     let Some(rom) = rom() else { return };
     let mut m = versus_on(&rom, Stage::Sagat);
-    idle_until(&mut m, GAME_BY, "the game ends in the attract", |m| m.read().place == Place::Attract);
+    versus::idle_until(&mut m, versus::GAME_BY, "the game ends in the attract", |m| m.read().place == Place::Attract);
     let attract = m.state.frame;
     let mut fought = false;
     for f in 0..3000 {

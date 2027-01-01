@@ -202,12 +202,13 @@ pub(super) fn drain_effects(bus: &mut Bus) -> Next {
 }
 
 /// The game is over for whoever played: each has a place in the ranking to
-/// look for, P1 first. A stage chosen for the game is done with, so a game
-/// begun later has none (sf1-port's ADR-0066).
+/// look for, P1 first. A stage chosen for the game is done with, and so is a
+/// mirror: a game begun later has neither (sf1-port's ADR-0066 and ADR-0067).
 ///
 /// ROM: maincpu 0x3f2d0..0x3f2e0 (pass 2)
 pub(super) fn game_over(bus: &mut Bus) -> Next {
     bus.game.chosen_stage = None;
+    bus.game.mirror = None;
     bus.game.play.scene = Scene::P1_ALONE;
     ranking::check(bus, PlayerId::P1, RankingReturn::GameOverP1)
         .unwrap_or_else(|| game_over_second(bus))

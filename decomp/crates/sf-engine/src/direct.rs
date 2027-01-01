@@ -134,18 +134,27 @@ pub struct DirectStart {
     /// The stage a versus game is fought on, or `None` for the route's
     /// first. A one-player game has none: it goes up the route's stages.
     pub stage: Option<crate::stages::Stage>,
+    /// The mirror palette the second player of a versus match is drawn in,
+    /// or `None` for his own (sf1-port's ADR-0067).
+    pub mirror: Option<crate::mirror::Mirror>,
 }
 
 impl DirectStart {
     /// `players`' game from `country`, with the random state the boot
     /// left, on the route's first stage.
     pub const fn new(players: Players, country: Country) -> Self {
-        DirectStart { players, country, random: None, stage: None }
+        DirectStart { players, country, random: None, stage: None, mirror: None }
     }
 
     /// The same game, fought on `stage`: for a versus game alone.
     pub const fn on(self, stage: crate::stages::Stage) -> Self {
         DirectStart { stage: Some(stage), ..self }
+    }
+
+    /// The same game, its second player drawn in `mirror`: for a versus
+    /// game alone.
+    pub const fn mirrored(self, mirror: crate::mirror::Mirror) -> Self {
+        DirectStart { mirror: Some(mirror), ..self }
     }
 
     /// The fighters on P1's side and P2's: Ryu and Ken in versus; Ryu and

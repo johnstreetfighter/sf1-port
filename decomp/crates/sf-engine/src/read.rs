@@ -108,6 +108,10 @@ pub struct PlayerReading {
     pub knocked_out: bool,
     /// Which fighter it is, by the move table its player runs.
     pub fighter: Option<TournamentFighter>,
+    /// The sprite palette, 0 to 15, his body is drawn in on this frame:
+    /// the one his pose's first cell names, or the mirror's slot in its
+    /// stead (sf1-port's ADR-0067).
+    pub palette: u8,
     /// The style he is seated in (sf1-port's ADR-0065), or `None` while
     /// the match seats none: without the balanced roster, or in the
     /// attract demo.
@@ -441,6 +445,7 @@ fn reading(
         facing: if left { Facing::Left } else { Facing::Right },
         knocked_out: fighter.is_knocked_out(),
         fighter: named,
+        palette: crate::mirror::body_palette(game, who, (fighter.cells[0].attribute & 0xf) as u8),
         style: crate::style::seated(game, fixes, who),
         current_move: MoveReading {
             slot,

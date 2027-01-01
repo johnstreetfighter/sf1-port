@@ -556,7 +556,7 @@ The stretch of the bus above the extended data bank that holds Arcade's ROM-form
 _Avoid_: text bank, ending bank
 
 **Mirror palette**:
-A fighter's second palette, worn by the second side of a fight of a fighter against himself (Local, and both Training kinds; never Faithful 1987) so the two can be told apart. Hand-picked from his own colours, committed under `art/palettes/`, and approved by the maintainer on the palettes review page (`sf-art palettes`). It recolours the body only: projectiles, bursts and hit sparks keep their colours (the maintainer, 2026-11-08). The engine draws it through an overhaul-only gate that points the second side's sprites at a free sprite palette.
+A fighter's second palette, worn by the second side of a fight of a fighter against himself (Local, and both Training kinds; never Faithful 1987) so the two can be told apart. On the lifted engine a direct start gives it, for the versus match alone, and the host's gate is the translation's (ADR-0067). Hand-picked from his own colours, committed under `art/palettes/`, and approved by the maintainer on the palettes review page (`sf-art palettes`). It recolours the body only: projectiles, bursts and hit sparks keep their colours (the maintainer, 2026-11-08). The engine draws it through an overhaul-only gate that points the second side's sprites at a free sprite palette.
 _Avoid_: palette swap (a Derived pose's recolour is redrawn by hand), costume, alt colours (a what-if style's outfit is another picture)
 
 ## Stages and music

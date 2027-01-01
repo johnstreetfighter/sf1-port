@@ -120,6 +120,28 @@ pub fn rules_for(config: &sf_engine::config::MatchConfig) -> MatchConfig {
     rules
 }
 
+/// The mirror palette the second player of `start`'s versus game is drawn
+/// in (ADR-0067), as the translation's gate gives one in versus: under any
+/// preset but Faithful 1987, with the full cast on and the versus mode
+/// chosen, when both sides are the same fighter. `seats` names the fighter on a side, or `None` for the start's
+/// own. Its pens are the fighter's committed mirror palette.
+pub fn mirror_for(
+    config: &sf_engine::config::MatchConfig,
+    start: &direct::DirectStart,
+    seats: [Option<TournamentFighter>; 2],
+) -> Option<lifted_engine::mirror::Mirror> {
+    let versus = start.players == direct::Players::Versus;
+    let open = config.preset != sf_engine::config::RulesetPreset::Faithful1987
+        && config.roster.full_cast
+        && config.roster.mode == sf_engine::roster::PlayMode::Versus;
+    let [p1, p2] = [0, 1].map(|side| seats[side].unwrap_or(start.fighters()[side]));
+    if !(versus && open && p1 == p2) {
+        return None;
+    }
+    let file = sf_video::mirror_palette::for_fighter(&format!("{p2:?}"))?;
+    Some(lifted_engine::mirror::Mirror { from: file.from, slot: file.slot, pens: file.pens })
+}
+
 /// Load and check the player's ROM set (a folder, `.zip` or `.7z`), and
 /// power the game on under `rules`. The error is a message for the player.
 pub fn load(path: &Path, rules: MatchConfig) -> Result<(LiftedGame, SoundRoms), String> {
