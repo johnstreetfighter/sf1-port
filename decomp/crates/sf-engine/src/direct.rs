@@ -180,14 +180,15 @@ pub mod proof {
 
     /// `s` with `like`'s values where the fight does not play from them:
     /// the frame counts, which nothing reads; where the sound queue's ring
-    /// stands, both empty; the start screen's blink; in versus slot 3's
-    /// count, which only a one-player game reads; and the countdowns of the
-    /// select, the continue, the name entry and the ranking, each started
-    /// anew before it is read. A countdown is left out only while neither
-    /// game has started it since its `first` snapshot, the first fight
-    /// frame's: its time and whether it has run out are as they were
-    /// there. A run-out countdown still counts its passes, which nothing
-    /// reads.
+    /// stands, as the two paths left it at the first fight frame, the words
+    /// waiting in it kept in their order; the start screen's blink; in
+    /// versus slot 3's count, which only a one-player game reads; and the
+    /// countdowns of the select, the continue, the name entry and the
+    /// ranking, each started anew before it is read. A countdown is left
+    /// out only while neither game has started it since its `first`
+    /// snapshot, the first fight frame's: its time and whether it has run
+    /// out are as they were there. A run-out countdown still counts its
+    /// passes, which nothing reads.
     pub fn without_leftovers(
         mut s: PowerOnSnapshot,
         like: &PowerOnSnapshot,
@@ -196,8 +197,16 @@ pub mod proof {
         s.state.frame = like.state.frame;
         let (system, from) = (&mut s.game.system, &like.game.system);
         (system.frame_byte, system.frame_word) = (from.frame_byte, from.frame_word);
-        assert_eq!(system.sounds.read, system.sounds.write, "the sound queue is empty");
-        (system.sounds.read, system.sounds.write) = (from.sounds.read, from.sounds.write);
+        // The ring turned by the places the two paths left it at the first
+        // fight frame, so a sound one game sends and the other does not
+        // still shows. A sent word is freed, so the words waiting are all it
+        // holds.
+        let (queue, ring) = (&mut system.sounds, crate::scheduler::state::SOUND_RING);
+        let (own, theirs) = (first[0].game.system.sounds.read, first[1].game.system.sounds.read);
+        let turn = (usize::from(theirs) + ring - usize::from(own)) % ring;
+        queue.ring.rotate_right(turn);
+        queue.read = ((usize::from(queue.read) + turn) % ring) as u8;
+        queue.write = ((usize::from(queue.write) + turn) % ring) as u8;
         let (play, from) = (&mut s.game.play, &like.game.play);
         (play.blink_erase, play.blink_draw) = (from.blink_erase, from.blink_draw);
         let countdowns = |t: &crate::flow::timers::Timers| [t.continuation, t.name, t.ranking, t.select];

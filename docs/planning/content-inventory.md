@@ -676,7 +676,7 @@ Default is Definitive Overhaul's value.
 - [ ] ANYTIME JUMP ATTACKS: jump attacks can be pressed any time in the jump, up to 4 frames before landing (`anytime_jump_attacks`, on) — `crates/sf-engine/src/config.rs:183`, `crates/sf-engine/src/fighter.rs:9660`
 - [ ] FAST PRE-JUMP: pre-jump crouch 4 frames instead of 9 (`fast_prejump_crouch`, on) — `crates/sf-engine/src/config.rs:186`, `crates/sf-engine/src/fighter.rs:1020`
 - [ ] HIGH LOW BLOCK: back / down-back guard, lows and jump attacks must be guarded correctly, same for P1 and P2 (`standard_high_low_block`, on) — `crates/sf-engine/src/config.rs:188`, `crates/sf-engine/src/fighter.rs:3430`
-- [x] BALANCED ROSTER: roster tuning (damage, chip, frame data, blockable single-hit Shoryuken, symmetric shotos) (`balanced_roster`, on) — `crates/sf-engine/src/config.rs:196` *(lifted: each fighter's data and a rule, ADR-0061 and ADR-0062; the SF1+ style the translation seats with it, under Definitive Overhaul or Custom, and that style's 1987 special damage and corner push-out, wait on CT11; the switches are configuration since CT10d, ADR-0063)*
+- [x] BALANCED ROSTER: roster tuning (damage, chip, frame data, blockable single-hit Shoryuken, symmetric shotos) (`balanced_roster`, on) — `crates/sf-engine/src/config.rs:196` *(lifted: each fighter's data and a rule, ADR-0061 and ADR-0062; the SF1+ style is seated with it, under Definitive Overhaul or Custom, since CT11, ADR-0065, and that style's 1987 special damage and corner push-out wait on what a seat changes in play; the switches are configuration since CT10d, ADR-0063)*
 - [x] TRUE COMBOS: modern hitstun/blockstun combo rule (`true_combos`, on) — `crates/sf-engine/src/config.rs:201`
 - [x] CANCELS: normals cancel into specials (`cancels`, on) — `crates/sf-engine/src/config.rs:206`
 - [x] THROWS: modern throws and throw tech (`throws`, on) — `crates/sf-engine/src/config.rs:211`
@@ -721,8 +721,8 @@ Default is Definitive Overhaul's value.
 - [ ] ROUND TIME 100 / 150 / 200 / 250 (`round_time`, default 100) — `crates/sf-engine/src/front/settings.rs:1404`, `crates/sf-engine/src/config.rs:804`
 - [ ] Match is won at 2 round wins — `crates/sf-engine/src/tasks.rs:4142` (`wins_needed`)
 - [ ] After three rounds the fighter with more wins takes the match; equal wins give no winner / CPU win unless sudden death applies — `crates/sf-engine/src/tasks.rs:6464` (`three_rounds`)
-- [ ] Time over: the higher health wins the round — `crates/sf-engine/src/tasks.rs:6324` (`time_over_judge`)
-- [ ] Health is 48 points, split into 960 sub-points for finer damage in the overhaul — `crates/sf-engine/src/era_fight.rs:16` (`FULL_SUB_HP`)
+- [x] Time over: the higher health wins the round — `crates/sf-engine/src/tasks.rs:6324` (`time_over_judge`) *(lifted: weighed in sub-HP while both are seated, ADR-0065)*
+- [x] Health is 48 points, split into 960 sub-points for finer damage in the overhaul — `crates/sf-engine/src/era_fight.rs:16` (`FULL_SUB_HP`) *(lifted: a seated fighter's, twenty to a point but for the sub-point a guarded special kept from a knock-out leaves, ADR-0065; damage finer than a point, the later styles' and, on the first game's styles, the Modern scheme's penalty, Training's floor and Evil Ryu's tenth in the 1987 style, comes with sub-HP kept as state)*
 - [ ] Evil Ryu in SF1 style takes 1.10x damage — `crates/sf-engine/src/era_fight.rs:2478` (`glass_cannon`)
 - [ ] Super freeze: 28 frames (18 for the Super Turbo supers) — `crates/sf-engine/src/era_fight.rs:18`, `crates/sf-engine/src/era_fight.rs:19`
 - [ ] Arcade "Satsui awakening": Ryu vs Sagat at one win each going into the deciding round turns Ryu into an Evil Ryu form — `crates/sf-engine/src/tasks.rs:6421` (`start_satsui_awakening`)

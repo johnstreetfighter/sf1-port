@@ -12,6 +12,8 @@ The translation keeps four SF1+ rules beside its core toggles (`Sf1PlusRules`):
 
 Each acts only on a fighter seated in a style. The lifted engine seats none until CT11. CT10d brings the four rules into the lifted configuration, so that a match carries them to the styles that come later.
 
+Since CT11 (ADR-0065), the lifted engine seats each fighter in a style where the translation does. The four rules still change nothing of its game: what a seat changes in play beyond sub-HP waits on the maintainer's word, and the two differences below stand until then.
+
 The translation does seat a style already. Under Definitive Overhaul, and under Custom with the balanced roster, it seats each fighter in the SF1+ style: in its game by default, and in side-by-side play, which never sets the styles (ADR-0062). Two of the rules act on that seat, so the two engines differ there until CT11:
 - **With the 1987 damage on,** the SF1+ seat keeps it under the balanced roster (ADR-0062). Definitive Overhaul has it off, so side-by-side play compares the balanced roster under that preset.
 - **With corner throw loops off,** as every preset has them, and throws on, as under Definitive Overhaul, the thrower is pushed 28 pixels away when the thrown fighter gets up in the corner within 48 pixels of the thrower (`separate_corner_throw`). The lifted engine has no corner push-out (ADR-0060). Side-by-side play does not show it, because no situation throws in the corner.

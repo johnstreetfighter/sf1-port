@@ -222,7 +222,9 @@ pub(super) fn show_time_over(scheduler: &mut Scheduler, bus: &mut Bus, io: &Io, 
     pause(bus, io, Flow::TimeOverHold { left })
 }
 
-/// The one with more health wins; the same health is a draw.
+/// The one with more health wins; the same health is a draw. Outside a
+/// fight of three, while both are seated in a style, their health is
+/// weighed in sub-HP (sf1-port's ADR-0065).
 ///
 /// ROM: maincpu 0x3ed98..0x3ee04 (pass 2)
 fn judge(scheduler: &mut Scheduler, bus: &mut Bus, io: &Io) -> Next {
@@ -235,10 +237,8 @@ fn judge(scheduler: &mut Scheduler, bus: &mut Bus, io: &Io) -> Next {
             bus.side_health(lineup, Side::Left),
             bus.side_health(lineup, Side::Right),
         ),
-        None => (
-            u32::from(bus.player(one).health.points()),
-            u32::from(bus.player(other).health.points()),
-        ),
+        // Their health, or while both are seated in a style, their sub-HP.
+        None => bus.rules_time_over_health(one, other),
     };
     if health != other_health {
         let winner = if health > other_health { one } else { other };

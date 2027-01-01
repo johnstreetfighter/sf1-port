@@ -3,12 +3,13 @@
 //! left, its first fight frame has the coin path's read model and the same
 //! gameplay state but for what the skipped screens leave behind
 //! (`direct::proof::without_leftovers`), and the two play 2,400 frames of
-//! the same inputs alike. The read model also names every route's
-//! opponents. They need the ROM set, and skip without it.
+//! the same inputs alike, in the 1987 game and under Definitive Overhaul,
+//! which seats each in SF1+ (ADR-0065). The read model also names every
+//! route's opponents. They need the ROM set, and skip without it.
 
 use std::path::Path;
 
-use lifted_engine::config::MatchConfig;
+use lifted_engine::config::{MatchConfig, Preset};
 use lifted_engine::direct::proof::{differences, gameplay, route_opponents, without_leftovers};
 use lifted_engine::direct::{Country, DirectStart, Players, RandomState};
 use lifted_engine::power_on::PowerOnMachine;
@@ -46,11 +47,17 @@ const DOWN: Stick = &[(false, false, true, false)];
 /// and China below.
 const DOWN_RIGHT: Stick = &[(false, false, true, false), (false, false, false, false), (true, false, false, false)];
 
-/// The game reached by coins and a start button, P1's stick moving the
-/// select to the country and its five seconds taking it, at its first
-/// fight frame; and the random state as the select left it.
-fn coin_path(rom: Vec<u8>, io: Io, players: Players, stick: Stick) -> (PowerOnMachine, RandomState) {
-    let mut m = PowerOnMachine::with_io(rom, io).with_match_config(MatchConfig::faithful());
+/// The game reached by coins and a start button under `config`, P1's
+/// stick moving the select to the country and its five seconds taking it,
+/// at its first fight frame; and the random state as the select left it.
+fn coin_path_with(
+    rom: Vec<u8>,
+    io: Io,
+    players: Players,
+    stick: Stick,
+    config: MatchConfig,
+) -> (PowerOnMachine, RandomState) {
+    let mut m = PowerOnMachine::with_io(rom, io).with_match_config(config);
     let select = TITLE + 140;
     let mut random = None;
     for f in 1..TITLE + 3000 {
@@ -79,6 +86,11 @@ fn coin_path(rom: Vec<u8>, io: Io, players: Players, stick: Stick) -> (PowerOnMa
     panic!("no fight began");
 }
 
+/// The same in the 1987 game.
+fn coin_path(rom: Vec<u8>, io: Io, players: Players, stick: Stick) -> (PowerOnMachine, RandomState) {
+    coin_path_with(rom, io, players, stick, MatchConfig::faithful())
+}
+
 /// The same frame's inputs for both: P1, and P2 in versus, walk, jump and
 /// press buttons.
 fn play(m: &mut PowerOnMachine, f: u32, versus: bool) {
@@ -93,12 +105,14 @@ fn play(m: &mut PowerOnMachine, f: u32, versus: bool) {
     }
 }
 
-/// The direct start of `start`, given the coin path's random state, is the
-/// coin path's game at the first fight frame and for [`PLAY_ON`] frames.
+/// The direct start of `start`, given the coin path's random state and
+/// its configuration, is the coin path's game at the first fight frame and
+/// for [`PLAY_ON`] frames.
 fn same_fight((coin, random): (PowerOnMachine, RandomState), start: DirectStart, io: Io) {
     let rom = coin.program_rom().to_vec();
     let start = DirectStart { random: Some(random), ..start };
-    let direct = PowerOnMachine::start_fight(rom, io, MatchConfig::faithful(), &start).expect("the fight begins");
+    let config = *coin.match_config();
+    let direct = PowerOnMachine::start_fight(rom, io, config, &start).expect("the fight begins");
     let read = direct.read();
     assert_eq!(read.place, Place::Fight);
     let fighters = read.players.map(|p| p.and_then(|p| p.fighter));
@@ -145,6 +159,18 @@ fn a_versus_game_started_directly_is_the_one_coins_and_start_begin() {
     for (country, stick) in [(Country::Japan, NONE), (Country::Usa, RIGHT)] {
         let coin = coin_path(rom.clone(), Io::idle(), Players::Versus, stick);
         same_fight(coin, DirectStart { players: Players::Versus, country, random: None }, Io::idle());
+    }
+}
+
+#[test]
+fn under_definitive_overhaul_a_game_started_directly_is_the_one_coins_and_start_begin() {
+    let Some(rom) = rom() else { return };
+    let definitive = MatchConfig::from_preset(Preset::DefinitiveOverhaul);
+    for players in [Players::OnePlayer, Players::Versus] {
+        let coin = coin_path_with(rom.clone(), Io::idle(), players, NONE, definitive);
+        let seated = coin.0.read().players.iter().flatten().all(|p| p.style.is_some() && p.sub_hp == Some(960));
+        assert!(seated, "{players:?}: the coin path seats each in a style, with all his sub-HP");
+        same_fight(coin, DirectStart { players, country: Country::Japan, random: None }, Io::idle());
     }
 }
 

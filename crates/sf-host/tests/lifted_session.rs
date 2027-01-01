@@ -4,15 +4,16 @@
 //! begin a game, and the lifted sound library plays its sound. A
 //! one-player game plays into a fight and through a round, seen through
 //! the read model alone (SM1, #455). A fight started directly begins at
-//! the fight and plays on the host's inputs (SM3, #457). They need the ROM
-//! set, and skip without it.
+//! the fight and plays on the host's inputs (SM3, #457). Its fighters are
+//! seated in styles exactly when the translation's configuration offers
+//! them (CT11, #479). They need the ROM set, and skip without it.
 
 use std::path::Path;
 
 use lifted_engine::config::MatchConfig;
 use lifted_engine::fighter::PlayerId;
 use lifted_engine::power_on::PowerOnMachine;
-use lifted_engine::read::{Facing, Place, ReadModel, FULL_HEALTH};
+use lifted_engine::read::{Facing, Place, ReadModel, FULL_HEALTH, FULL_SUB_HP};
 use sf_engine::front::FrameInputs;
 use sf_host::lifted::direct::{Country, DirectStart, Players};
 use sf_host::lifted::{self, LiftedGame, SoundRoms};
@@ -310,5 +311,40 @@ fn the_host_runs_the_lifted_game_under_the_match_s_chosen_rules() {
             let fixes = config.fixes;
             assert!(!fixes.knockout_before_time_over && !fixes.aimed_shurikens && !fixes.bonus_blocks_pay_in_full);
         }
+    }
+}
+
+/// Under each preset the translation's configuration names, and Custom with
+/// the balanced roster on and off, the host's lifted fight seats each
+/// fighter in a style, with all his sub-HP, exactly when the translation
+/// offers the style select (ADR-0065).
+#[test]
+fn the_lifted_fight_seats_styles_exactly_when_the_translation_offers_them() {
+    use sf_engine::config::{MatchConfig as Chosen, RulesetPreset};
+    if !Path::new(ROMS).is_dir() {
+        eprintln!("skipping: local ROM set not present");
+        return;
+    }
+    let mut chosen: Vec<(String, Chosen)> = [
+        RulesetPreset::DefinitiveOverhaul,
+        RulesetPreset::Faithful1987,
+        RulesetPreset::ClassicCompetitive,
+        RulesetPreset::PureFootsies1987Plus,
+    ]
+    .into_iter()
+    .map(|preset| (format!("{preset:?}"), Chosen::from_preset(preset)))
+    .collect();
+    for balanced in [true, false] {
+        let mut custom = Chosen::from_preset(RulesetPreset::Custom);
+        custom.set_balanced_roster(balanced);
+        chosen.push((format!("Custom, the balanced roster {balanced}"), custom));
+    }
+    let start = DirectStart { players: Players::Versus, country: Country::Japan, random: None };
+    for (what, chosen) in chosen {
+        let (game, _) = lifted::load_fight(Path::new(ROMS), &start, lifted::rules_for(&chosen)).expect("the fight starts");
+        let offered = chosen.era_select_enabled();
+        let each = if offered { (true, Some(FULL_SUB_HP)) } else { (false, None) };
+        let seated: Vec<_> = game.read().players.iter().flatten().map(|p| (p.style.is_some(), p.sub_hp)).collect();
+        assert_eq!(seated, vec![each; 2], "{what}: the translation offers styles: {offered}");
     }
 }

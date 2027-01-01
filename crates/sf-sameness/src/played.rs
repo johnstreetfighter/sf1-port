@@ -231,7 +231,10 @@ fn play(base: &PowerOnMachine, who: PlayerId, action: &Action, mv: &FarMove) -> 
 /// off: true combos, cancels, throws and positive edge's attacks on the
 /// press. That seat leaves positive edge's other half, the strengths
 /// forgotten in recovery or stun, to the configuration; the lifted engine
-/// has one switch for both, off here (either way passes, ADR-0064).
+/// has one switch for both, off here (either way passes, ADR-0064). Under
+/// both rules the lifted engine seats each fighter in the SF1+ style, the
+/// balanced roster being on, and a seat changes nothing the check compares
+/// (ADR-0065).
 pub fn arcade1987_style_rules() -> MatchConfig {
     let mut rules = sf1plus_style_rules();
     rules.set_positive_edge_attacks(false);

@@ -154,6 +154,10 @@ pub(crate) struct Player {
     /// Which fighter's moves the player runs: where the ROM has them, for
     /// the twelve.
     pub(crate) moves: crate::fighter_data::MoveTable,
+    /// The style his fighter is seated in while the match seats styles
+    /// (sf1-port's ADR-0065): SF1+, unless a direct start names another.
+    /// The original's structure has no place for it.
+    pub(crate) style: crate::style::Style,
     /// The trackers of his fighter's commands, in their order: in 1987 the
     /// Tatsumaki's, the Shoryuken's and the Hadoken's (ADR-0048).
     pub(crate) commands: [Tracker; crate::fighter_data::MOST_COMMANDS],
@@ -162,9 +166,9 @@ pub(crate) struct Player {
     pub(crate) score: Score,
 }
 
-canonical_struct!(Player, "Player.v3", {
+canonical_struct!(Player, "Player.v4", {
     punch, kick, stick, health, wins, health_bar, markers, score_cell,
-    fighter, other_fighter, moves, commands, score,
+    fighter, other_fighter, moves, style, commands, score,
 });
 
 impl Player {

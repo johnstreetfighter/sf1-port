@@ -23,14 +23,20 @@ use crate::fighters::calls::JumpAttacks;
 use crate::fighters::values::{FrameFlags, Move};
 use crate::flow::layout::{players as sides_of, FULL_CELLS, FULL_QUARTERS};
 use crate::flow::Flow;
+use crate::config::OptionalFixes;
 use crate::rules::RulesState;
 use crate::scheduler::state::Mode;
 use crate::state::GameState;
+use crate::style::Style;
 use crate::tasks::Task;
 use sf_video::render::{VISAREA_X, VISAREA_Y};
 
 /// A full health bar, in quarters of a cell: the 1987 game's 48.
 pub const FULL_HEALTH: u16 = FULL_CELLS as u16 * FULL_QUARTERS as u16 + FULL_QUARTERS as u16;
+
+/// A seated fighter's full health in sub-HP (sf1-port's ADR-0065): 960,
+/// twenty to each quarter of a cell of [`FULL_HEALTH`].
+pub const FULL_SUB_HP: u16 = FULL_HEALTH * crate::rules::sub_hp::PER_QUARTER;
 
 /// Where the object layer's pixel that is the screen's top left is, as
 /// the board shows it.
@@ -80,6 +86,10 @@ pub struct PlayerReading {
     pub who: PlayerId,
     /// The health left, in quarters of a cell, from 0 to [`FULL_HEALTH`].
     pub health: u16,
+    /// The health left in sub-HP, from 0 to [`FULL_SUB_HP`], while he is
+    /// seated in a style (sf1-port's ADR-0065); `None` while the match
+    /// seats none.
+    pub sub_hp: Option<u16>,
     /// The rounds won in this match.
     pub wins: u8,
     /// The points scored in this game.
@@ -98,6 +108,10 @@ pub struct PlayerReading {
     pub knocked_out: bool,
     /// Which fighter it is, by the move table its player runs.
     pub fighter: Option<TournamentFighter>,
+    /// The style he is seated in (sf1-port's ADR-0065), or `None` while
+    /// the match seats none: without the balanced roster, or in the
+    /// attract demo.
+    pub style: Option<Style>,
     /// The move the fighter is in, and how far into it.
     pub current_move: MoveReading,
     /// The boxes of the frame it shows.
@@ -327,15 +341,22 @@ impl ReadModel {
         self.players.iter().flatten().find(|p| p.who == who)
     }
 
-    pub(crate) fn of(game: &GameState, flow_task: Option<Task>, rom: &[u8], book: &Book, rules: &RulesState) -> Self {
+    pub(crate) fn of(
+        game: &GameState,
+        flow_task: Option<Task>,
+        rom: &[u8],
+        book: &Book,
+        rules: &RulesState,
+        fixes: &OptionalFixes,
+    ) -> Self {
         let play = &game.play;
         let digits = game.timers.time;
         ReadModel {
             place: place(game.system.mode, flow_task),
             players: match game.lineup {
-                Some(_) => PlayerId::ALL.map(|who| reading(game, rom, book, rules, who)),
+                Some(_) => PlayerId::ALL.map(|who| reading(game, rom, book, rules, fixes, who)),
                 None => {
-                    let [one, other] = sides_of(play.mode).map(|who| reading(game, rom, book, rules, who));
+                    let [one, other] = sides_of(play.mode).map(|who| reading(game, rom, book, rules, fixes, who));
                     [one, other, None]
                 }
             },
@@ -367,7 +388,14 @@ fn projectile(game: &GameState, s: usize) -> Option<ProjectileReading> {
     })
 }
 
-fn reading(game: &GameState, rom: &[u8], book: &Book, rules: &RulesState, who: PlayerId) -> Option<PlayerReading> {
+fn reading(
+    game: &GameState,
+    rom: &[u8],
+    book: &Book,
+    rules: &RulesState,
+    fixes: &OptionalFixes,
+    who: PlayerId,
+) -> Option<PlayerReading> {
     let player = match who {
         PlayerId::P1 => &game.players.p1,
         PlayerId::P2 => &game.players.p2,
@@ -399,6 +427,7 @@ fn reading(game: &GameState, rom: &[u8], book: &Book, rules: &RulesState, who: P
     Some(PlayerReading {
         who,
         health: player.health.points(),
+        sub_hp: crate::rules::sub_hp::of(game, fixes, rules, who),
         wins: player.wins,
         score: player.score.iter().fold(0, |sum, &digit| sum * 10 + u32::from(digit)),
         x: on_screen(fighter.middle(), SCREEN_ORIGIN.0),
@@ -406,6 +435,7 @@ fn reading(game: &GameState, rom: &[u8], book: &Book, rules: &RulesState, who: P
         facing: if left { Facing::Left } else { Facing::Right },
         knocked_out: fighter.is_knocked_out(),
         fighter: named,
+        style: crate::style::seated(game, fixes, who),
         current_move: MoveReading {
             slot,
             name: move_name(named, slot, fighter.strength),

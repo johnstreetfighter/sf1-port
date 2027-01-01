@@ -8265,5 +8265,518 @@
         "event": "the round ends, won by P1"
       }
     ]
+  },
+  {
+    "name": "Under Definitive Overhaul with the 1987 timer, the time runs out with Ryu at one point and Ken kept at one sub-point",
+    "fighters": [
+      "Ryu",
+      "Ken"
+    ],
+    "style": "Arcade1987 / Standard",
+    "preset": "definitive_overhaul",
+    "fixes": {
+      "real_second_timer_and_draws": "off"
+    },
+    "frames": 2400,
+    "presses": [
+      {
+        "side": "P1",
+        "from": 10,
+        "to": 14,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 12,
+        "to": 26,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 14,
+        "to": 16,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 90,
+        "to": 94,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 92,
+        "to": 106,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 94,
+        "to": 96,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 170,
+        "to": 174,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 172,
+        "to": 186,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 174,
+        "to": 176,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 250,
+        "to": 254,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 252,
+        "to": 266,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 254,
+        "to": 256,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 330,
+        "to": 334,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 332,
+        "to": 346,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 334,
+        "to": 336,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 395,
+        "to": 640,
+        "stick": [
+          "back"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 410,
+        "to": 414,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 412,
+        "to": 426,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 414,
+        "to": 416,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 490,
+        "to": 494,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 492,
+        "to": 506,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 494,
+        "to": 496,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 570,
+        "to": 574,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 572,
+        "to": 586,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 574,
+        "to": 576,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 696,
+        "to": 700,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 698,
+        "to": 712,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 700,
+        "to": 702,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 816,
+        "to": 820,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 818,
+        "to": 832,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 820,
+        "to": 822,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 936,
+        "to": 940,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 938,
+        "to": 952,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 940,
+        "to": 942,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 1056,
+        "to": 1060,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 1058,
+        "to": 1072,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 1060,
+        "to": 1062,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 1176,
+        "to": 1180,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 1178,
+        "to": 1192,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 1180,
+        "to": 1182,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P1",
+        "from": 1245,
+        "to": 1500,
+        "stick": [
+          "back"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 1296,
+        "to": 1300,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 1298,
+        "to": 1312,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 1300,
+        "to": 1302,
+        "buttons": [
+          "LP"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 1416,
+        "to": 1420,
+        "stick": [
+          "down"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 1418,
+        "to": 1432,
+        "stick": [
+          "forward"
+        ]
+      },
+      {
+        "side": "P2",
+        "from": 1420,
+        "to": 1422,
+        "buttons": [
+          "LP"
+        ]
+      }
+    ],
+    "expect": [
+      {
+        "frame": 39,
+        "event": "P2 takes 9 damage"
+      },
+      {
+        "frame": 39,
+        "event": "P2 is hit (reaction 0x35)"
+      },
+      {
+        "frame": 153,
+        "event": "P2 takes 9 damage"
+      },
+      {
+        "frame": 153,
+        "event": "P2 is hit (reaction 0x35)"
+      },
+      {
+        "frame": 237,
+        "event": "P2 takes 9 damage"
+      },
+      {
+        "frame": 237,
+        "event": "P2 is hit (reaction 0x35)"
+      },
+      {
+        "frame": 313,
+        "event": "P2 takes 9 damage"
+      },
+      {
+        "frame": 313,
+        "event": "P2 is hit (reaction 0x35)"
+      },
+      {
+        "frame": 389,
+        "event": "P2 takes 9 damage"
+      },
+      {
+        "frame": 389,
+        "event": "P2 is hit (reaction 0x35)"
+      },
+      {
+        "frame": 463,
+        "event": "P2 takes 1 damage"
+      },
+      {
+        "frame": 463,
+        "event": "P2 is hit (reaction 0x30)"
+      },
+      {
+        "frame": 539,
+        "event": "P2 takes 1 damage"
+      },
+      {
+        "frame": 539,
+        "event": "P2 is hit (reaction 0x30)"
+      },
+      {
+        "frame": 615,
+        "event": "P2 is hit (reaction 0x30)"
+      },
+      {
+        "frame": 737,
+        "event": "P1 takes 9 damage"
+      },
+      {
+        "frame": 737,
+        "event": "P1 is hit (reaction 0x35)"
+      },
+      {
+        "frame": 879,
+        "event": "P1 takes 9 damage"
+      },
+      {
+        "frame": 879,
+        "event": "P1 is hit (reaction 0x35)"
+      },
+      {
+        "frame": 999,
+        "event": "P1 takes 9 damage"
+      },
+      {
+        "frame": 999,
+        "event": "P1 is hit (reaction 0x35)"
+      },
+      {
+        "frame": 1119,
+        "event": "P1 takes 9 damage"
+      },
+      {
+        "frame": 1119,
+        "event": "P1 is hit (reaction 0x35)"
+      },
+      {
+        "frame": 1239,
+        "event": "P1 takes 9 damage"
+      },
+      {
+        "frame": 1239,
+        "event": "P1 is hit (reaction 0x35)"
+      },
+      {
+        "frame": 1357,
+        "event": "P1 takes 1 damage"
+      },
+      {
+        "frame": 1357,
+        "event": "P1 is hit (reaction 0x30)"
+      },
+      {
+        "frame": 1477,
+        "event": "P1 takes 1 damage"
+      },
+      {
+        "frame": 1477,
+        "event": "P1 is hit (reaction 0x30)"
+      },
+      {
+        "frame": 1899,
+        "event": "the round ends, won by P1"
+      }
+    ]
   }
 ]

@@ -1,7 +1,8 @@
 //! The SF1+ rules: the switches sf1-port's configuration keeps beside its
-//! toggles, for the styles a fighter can be seated in. Each acts only on a
-//! fighter seated in a style, and no fighter here is seated in one yet, so
-//! none of them changes the game. The presets set them as sf1-port's do.
+//! toggles, for the styles a fighter can be seated in ([`crate::style`]).
+//! Each acts only on a fighter seated in a style, and none of them acts
+//! here yet, so none changes the game. The presets set them as sf1-port's
+//! do.
 
 use crate::config::Preset;
 

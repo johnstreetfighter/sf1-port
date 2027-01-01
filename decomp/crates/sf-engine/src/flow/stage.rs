@@ -214,6 +214,7 @@ fn set_up_round(bus: &mut Bus) {
         bus.player_mut(p).health.cells = FULL_CELLS;
         place_fighter(bus, p, mode);
     }
+    bus.rules_round_set_up();
     health_bars(bus);
     for p in sides {
         round_markers(bus, p);

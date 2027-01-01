@@ -1,6 +1,7 @@
 //! Side by side (CT6, ADR-0051): the old engine (the translation) and the
 //! lifted engine play the same scripted situation, and what happens is
-//! compared by event, not frame by frame.
+//! compared by event, not frame by frame. Each side's sub-HP is the one
+//! thing compared on every frame (below).
 //!
 //! A situation names its fighters, style, preset and fixes, and the presses each
 //! side makes, by frame. Neither engine sets a fighter's place, so a
@@ -9,15 +10,24 @@
 //! P1 in his stance.
 //!
 //! Both engines are read the same way, from what each shows on every frame:
-//! the fighters' health, the move each is in, whether he is knocked out, the
-//! sound commands written, and whether the fight goes on. The events come
-//! from those alone, so neither engine is read through anything the other
-//! lacks:
+//! the fighters' health, and the sub-HP of each seated in a style, the move
+//! each is in, whether he is knocked out, the sound commands written, and
+//! whether the fight goes on. The events come from those alone, so neither
+//! engine is read through anything the other lacks:
 //! - damage: a fighter's health falls, by how much;
 //! - a guard: the guard sound is written, given to the side in a guard move;
 //! - a hit: a fighter goes into a hit reaction, and which one;
 //! - a knockout: a fighter is knocked out (in 1987 every knockdown is one);
-//! - the round's end: the fight stops, won by the side with more health.
+//! - the round's end: the fight stops, won by the side with more health,
+//!   weighed in sub-HP while both are seated in a style, as both engines'
+//!   judges weigh a time over. It is read as the fight stops, before either
+//!   judge names the winner.
+//!
+//! Each side's sub-HP, where a style seated keeps his health in it
+//! (ADR-0065), is compared on every frame besides: the two engines seat the
+//! same and keep the same sub-HP, or the situation fails at the first frame
+//! they do not. A sub-HP difference is not an event, and no line of the
+//! list covers one.
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -37,10 +47,10 @@ use sf_engine::front::PlayerInputs;
 use sf_engine::roster::PlayMode;
 use sf_video::romset::Assets;
 
-/// The one style a situation can name: the 1987 game's. The lifted engine
-/// seats no style. The old engine seats each fighter in the SF1+ style under
-/// Definitive Overhaul, and under Custom with the balanced roster, and none
-/// under the other presets (ADR-0063).
+/// The one style a situation can name: the 1987 game's. Neither engine is
+/// given a style to seat, and so both seat each fighter in the SF1+ style
+/// under Definitive Overhaul, and under Custom with the balanced roster, and
+/// none under the other presets (ADR-0063, ADR-0065).
 pub const STYLE: &str = "Arcade1987 / Standard";
 /// The guard sound's command (the 1987 hit code's, on a guarded contact).
 const GUARD_SOUND: u8 = 0x08;
@@ -212,6 +222,8 @@ impl fmt::Display for Event {
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Look {
     health: [u16; 2],
+    /// Each side's sub-HP, if he is seated in a style.
+    sub_hp: [Option<u16>; 2],
     slot: [u8; 2],
     knocked_out: [bool; 2],
     sounds: Vec<u8>,
@@ -238,7 +250,10 @@ fn events(before: &Look, now: &Look) -> Vec<Event> {
         out.push(Event::Guard { on: (guarding.len() == 1).then(|| guarding[0]) });
     }
     if before.fighting && !now.fighting {
-        let [a, b] = now.health;
+        let [a, b] = match now.sub_hp {
+            [Some(a), Some(b)] => [a, b],
+            _ => now.health,
+        };
         out.push(Event::RoundOver { winner: (a != b).then_some(if a > b { Side::P1 } else { Side::P2 }) });
     }
     out
@@ -279,8 +294,11 @@ impl Plays for OldFight<'_> {
     fn look(&self) -> Look {
         let read = self.fight.fight_read();
         let [a, b] = &read.fighters;
+        // A side is seated where his full sub-HP is set.
+        let sub_hp = self.fight.machine().era_fighters().each_ref().map(|f| (f.max_sub_hp != 0).then_some(f.sub_hp));
         Look {
             health: [a.health, b.health],
+            sub_hp,
             slot: [a.move_id, b.move_id],
             knocked_out: [a.knocked_out(), b.knocked_out()],
             sounds: self.fight.machine().latch_writes().iter().map(|w| w.value).collect(),
@@ -320,6 +338,7 @@ impl Plays for LiftedFight {
         let (a, b) = (player(PlayerId::P1), player(PlayerId::P2));
         Look {
             health: [a.health, b.health],
+            sub_hp: [a.sub_hp, b.sub_hp],
             slot: [a.current_move.slot, b.current_move.slot],
             knocked_out: [a.knocked_out, b.knocked_out],
             sounds: self.0.latch_writes().iter().map(|w| w.value).collect(),
@@ -366,6 +385,16 @@ impl fmt::Display for Parting {
     }
 }
 
+/// The first frame of a situation on which the two engines' sub-HP differ,
+/// and each one's, P1's and P2's, `None` for a side seated in no style. It
+/// is not an event, and no line of the list covers it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SubHpDifference {
+    pub frame: u32,
+    pub old: [Option<u16>; 2],
+    pub lifted: [Option<u16>; 2],
+}
+
 /// A situation as played on both engines.
 #[derive(Debug)]
 pub struct Played {
@@ -373,6 +402,8 @@ pub struct Played {
     pub shared: Vec<(u32, Event)>,
     /// The events only one engine showed.
     pub partings: Vec<Parting>,
+    /// Where the two engines' sub-HP first differ, if they do.
+    pub sub_hp: Option<SubHpDifference>,
 }
 
 /// A change made to one engine's presses, for a negative control.
@@ -387,7 +418,7 @@ pub fn play(situation: &Situation, assets: &Assets, tamper: Option<Tamper>) -> R
     let mut old = OldFight::start(assets, old_config)?;
     let mut lifted = LiftedFight::start(&assets.maincpu, lifted_config)?;
     let (mut old_look, mut lifted_look) = (old.look(), lifted.look());
-    let mut played = Played { shared: Vec::new(), partings: Vec::new() };
+    let mut played = Played { shared: Vec::new(), partings: Vec::new(), sub_hp: None };
     for frame in 0..situation.frames {
         let inputs = situation.inputs(frame);
         let (mut old_in, mut lifted_in) = (inputs, inputs);
@@ -398,6 +429,9 @@ pub fn play(situation: &Situation, assets: &Assets, tamper: Option<Tamper>) -> R
         old.step(old_in);
         lifted.step(lifted_in);
         let (old_now, lifted_now) = (old.look(), lifted.look());
+        if played.sub_hp.is_none() && old_now.sub_hp != lifted_now.sub_hp {
+            played.sub_hp = Some(SubHpDifference { frame, old: old_now.sub_hp, lifted: lifted_now.sub_hp });
+        }
         let (mut on_old, mut on_lifted) = (events(&old_look, &old_now), events(&lifted_look, &lifted_now));
         on_old.sort();
         on_lifted.sort();
@@ -461,10 +495,14 @@ pub fn intended() -> Vec<Listed> {
 }
 
 /// What a situation's partings fail on against `list`: each parting the
-/// list does not cover, and each of the situation's listed ones not found
-/// (a stale line), named.
+/// list does not cover, each of the situation's listed ones not found (a
+/// stale line), and the first frame the two engines' sub-HP differ, which
+/// no line covers, named.
 pub fn failures(situation: &str, played: &Played, list: &[Listed]) -> Vec<String> {
     let mut out: Vec<String> = played.partings.iter().filter(|p| !list.iter().any(|l| l.covers(p))).map(ToString::to_string).collect();
+    if let Some(SubHpDifference { frame, old, lifted }) = &played.sub_hp {
+        out.push(format!("{situation}, frame {frame}: the sub-HP of P1 and P2 are {old:?} on the old engine and {lifted:?} on the lifted engine"));
+    }
     for listed in list.iter().filter(|l| l.situation == situation) {
         if !played.partings.iter().any(|p| listed.covers(p)) {
             out.push(format!("{situation}, frame {}: the listed parting is not found ({}): {}", listed.frame, listed.event, listed.reason));

@@ -110,11 +110,13 @@ mod canonical_gameplay_tests {
         let mut machine = PowerOnMachine::new(Vec::new());
         let original = machine.save_snapshot();
         let expected = checksum(&machine);
-        let changes: [(&str, fn(&mut PowerOnSnapshot)); 18] = [
+        let changes: [(&str, fn(&mut PowerOnSnapshot)); 20] = [
             ("state in types", |s| s.game.inputs.credits.digits[3] ^= 1),
             ("numeric rules", |s| s.match_config.fixes.recovery_buffer_window += 1),
             ("an SF1+ rule", |s| s.match_config.sf1plus.untechable_sf2_throws = true),
             ("a connected rising special", |s| s.rules.rising_special_connected[0] = true),
+            ("a player's style", |s| s.game.players.p1.style = crate::style::Style::ARCADE_1987),
+            ("a fighter kept at one sub-HP", |s| s.rules.kept_at_one_sub_hp[1] = true),
             ("rules state", |s| s.rules.recovery_buffer[0] = Some(crate::rules::KeptButton { punch: 0x20, kick: 0, held: 0, commands_done: [false; crate::fighter_data::MOST_COMMANDS], age: 1, special_press: None })),
             ("a cancel window", |s| s.rules.cancels.left[0] = 4),
             ("a throw's tech window", |s| s.rules.throws.tech_window[0] = 4),
@@ -441,6 +443,7 @@ impl PowerOnMachine {
             &self.program.rom,
             &self.program.book,
             &self.program.rules,
+            &self.program.match_config.fixes,
         )
     }
 
@@ -484,7 +487,7 @@ impl PowerOnMachine {
         config: crate::config::MatchConfig,
         start: &crate::direct::DirectStart,
     ) -> Option<Self> {
-        Self::start(program_rom, io, config, start, [None, None, None], None, None)
+        Self::start(program_rom, io, config, start, [None, None, None], [None; 3], None, None)
     }
 
     /// The same, with the people's sides seated as `seats` says, P1's and
@@ -500,12 +503,27 @@ impl PowerOnMachine {
         start: &crate::direct::DirectStart,
         seats: [Option<crate::direct::Seat>; 2],
     ) -> Option<Self> {
-        assert!(
-            start.players == crate::direct::Players::Versus || seats[1].is_none(),
-            "one player has no P2 to seat"
-        );
+        Self::start_fight_styled(program_rom, io, config, start, seats, [None, None])
+    }
+
+    /// The same, with the people's styles named as `styles` says, P1's and
+    /// then P2's (sf1-port's ADR-0065); `None` keeps SF1+. A style is seated
+    /// while the balanced roster is on. One player has no P2 style to name
+    /// either: the CPU is seated in the style of the person he fights.
+    pub fn start_fight_styled(
+        program_rom: Vec<u8>,
+        io: crate::tasks::Io,
+        config: crate::config::MatchConfig,
+        start: &crate::direct::DirectStart,
+        seats: [Option<crate::direct::Seat>; 2],
+        styles: [Option<crate::style::Style>; 2],
+    ) -> Option<Self> {
+        let versus = start.players == crate::direct::Players::Versus;
+        assert!(versus || seats[1].is_none(), "one player has no P2 to seat");
+        assert!(versus || styles[1].is_none(), "one player has no P2 style to name");
         let [p1, p2] = seats;
-        Self::start(program_rom, io, config, start, [p1, p2, None], None, None)
+        let [style1, style2] = styles;
+        Self::start(program_rom, io, config, start, [p1, p2, None], [style1, style2, None], None, None)
     }
 
     /// The same, with Ryu's and Ken's throws drawn as `drawn` gives them,
@@ -525,7 +543,7 @@ impl PowerOnMachine {
         );
         let book = crate::fighter_data::Book::from_rom_with_art(&program_rom, drawn);
         let [p1, p2] = seats;
-        Self::start(program_rom, io, config, start, [p1, p2, None], None, Some(book))
+        Self::start(program_rom, io, config, start, [p1, p2, None], [None; 3], None, Some(book))
     }
 
     /// A fight of three (ADR-0043), started directly as [`Self::start_fight`]
@@ -554,15 +572,17 @@ impl PowerOnMachine {
             ranges: Default::default(),
         };
         let seats = entrants.map(|e| Some(e.seat));
-        Self::start(program_rom, io, config, start, seats, Some(lineup), None)
+        Self::start(program_rom, io, config, start, seats, [None; 3], Some(lineup), None)
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn start(
         program_rom: Vec<u8>,
         io: crate::tasks::Io,
         config: crate::config::MatchConfig,
         start: &crate::direct::DirectStart,
         seats: [Option<crate::direct::Seat>; 3],
+        styles: [Option<crate::style::Style>; 3],
         lineup: Option<crate::lineup::Lineup>,
         book: Option<crate::fighter_data::Book>,
     ) -> Option<Self> {
@@ -590,7 +610,7 @@ impl PowerOnMachine {
             unreachable!("the select's leave sleeps");
         };
         machine.scheduler.sleep_task(&mut bus, 1, crate::tasks::Task::Flow(flow), frames);
-        machine.seat(seats);
+        machine.seat(seats, styles);
         if lineup.is_some() {
             let game = &mut machine.program.game;
             game.lineup = lineup;
@@ -609,10 +629,15 @@ impl PowerOnMachine {
     }
 
     /// Seat the players: each a table of the ROM's, or a fighter the book
-    /// is given.
-    fn seat(&mut self, seats: [Option<crate::direct::Seat>; 3]) {
+    /// is given, and in the style named.
+    fn seat(&mut self, seats: [Option<crate::direct::Seat>; 3], styles: [Option<crate::style::Style>; 3]) {
         use crate::direct::Seat;
         use crate::fighter_data::MoveTable;
+        for (id, style) in PlayerId::ALL.into_iter().zip(styles) {
+            if let Some(style) = style {
+                self.program.game.players[id].style = style;
+            }
+        }
         let mut book = None;
         for (id, seat) in PlayerId::ALL.into_iter().zip(seats) {
             let moves = match seat {

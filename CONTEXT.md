@@ -85,7 +85,7 @@ A way a fighter on the lifted engine is meant to differ from the translation's e
 _Avoid_: allowlist, exception, known failure
 
 **Situation**:
-A scripted bout the old engine and the lifted engine both play: its fighters, style and rules, and each side's presses by frame, from the round's own start. What happens is compared by event: damage, a guard, a hit, a knockout and the round's end (ADR-0051).
+A scripted bout the old engine and the lifted engine both play: its fighters, style and rules, and each side's presses by frame, from the round's own start. What happens is compared by event: damage, a guard, a hit, a knockout and the round's end (ADR-0051). Each side's sub-HP is compared on every frame besides, and a difference in it fails the situation (ADR-0065).
 _Avoid_: scenario (a MAME recording's), test case
 
 **Parting**:
@@ -134,6 +134,10 @@ _Avoid_: groove, ISM, edition, variation
 **Style card**:
 The three-row spinner (`ERA`, `REV`, `LOAD`) inside a fighter's portrait on Character Select under Definitive Overhaul or Custom with Balanced roster on. It starts on the era's flagship revision and first loadout. Confirm or Start locks all three choices.
 _Avoid_: groove menu, edition popup, style drawer
+
+**Seated style**:
+The era style a fighter plays a fight in. A fighter is seated only while the style select is on (Definitive Overhaul, or Custom with Balanced roster), and never in the attract demo; with none seated, the rules act as configured. In the lifted engine each player keeps a style, SF1+ unless a direct start names another, and it is seated while the balanced roster is on, in a game. Outside a line-up the CPU takes the style of the person he fights (ADR-0065). A seated style is not a direct start's seat (`direct::Seat`), which names the fighter on a side.
+_Avoid_: active style, current era
 
 **Sub-HP**:
 The overhaul's 960-point internal health scale, with twenty sub-points for each of the 1987 game's 48 health points. Era vitality scales this value. The original life bar rounds remaining health up to the next whole point so a living fighter always has visible life.

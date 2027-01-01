@@ -37,6 +37,6 @@ The intended differences are one written list, `docs/reference/fighter-export/in
 
 ## Not done
 
-- The 1987 and SF1+ styles are checked, the SF1+ one against the lifted engine with no style seated (ADR-0064); the lifted engine plays none of the export's other styles yet. Each content ticket checks its fighter in its style.
+- The 1987 and SF1+ styles are checked, the SF1+ one against the lifted engine with no style seated (ADR-0064), and since CT11 seated in SF1+, which changes nothing the check compares (ADR-0065); the lifted engine plays none of the export's other styles yet. Each content ticket checks its fighter in its style.
 - The CPU's ten are checked on their tables in both styles, and since ADR-0064's second part on their SF1+ moves as played, seated directly against Ken. Their 1987 moves as played are not checked. The export played them, but the read model gives Eagle's slot 29 its SF1+ name, and the 1987 seat, which leaves Lee's and Eagle's command normals out, comes with CT11 (#479) (ADR-0050, ADR-0064).
 - The export's projectiles and cancels in its played frames are not compared (SM2 left them out too); projectiles are CT3's.

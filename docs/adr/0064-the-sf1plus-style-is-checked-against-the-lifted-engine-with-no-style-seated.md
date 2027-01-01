@@ -8,7 +8,7 @@ CT10c asks that every fighter's SF1+ records, his tables and the moves he plays,
 
 The export recorded its SF1+ style (`Sf1Plus / Standard`) as it recorded its 1987 style. Each fighter played in a Training fight from the translation's Definitive Overhaul, with the balanced roster on, against a Ryu dummy, seated in the style (`combo_search::opening`).
 
-The lifted engine seats no style until CT11 (ADR-0063). With no seat, the translation plays positive edge, true combos, cancels and throws as configured, and so does its SF1+ seat (`era_offense_flag`). Its 1987 seat turns off true combos, cancels, throws and positive edge's attacks on the press. It leaves positive edge's other half, the strengths forgotten in recovery or stun (`input_tail`), to the configuration. The SF1+ seat also changes other things:
+The lifted engine seats no style until CT11 (ADR-0063). Since CT11 (ADR-0065) it seats each fighter in SF1+ under the rules the check plays, the balanced roster being on. A seat changes nothing the check compares, only the health's sub-HP, so what follows stands. With no seat, the translation plays positive edge, true combos, cancels and throws as configured, and so does its SF1+ seat (`era_offense_flag`). Its 1987 seat turns off true combos, cancels, throws and positive edge's attacks on the press. It leaves positive edge's other half, the strengths forgotten in recovery or stun (`input_tail`), to the configuration. The SF1+ seat also changes other things:
 - health is kept in sub-HP;
 - a throw can be teched with a light punch and kick together, as well as with a heavy button and a direction (`try_throw_tech`, every seat but the 1987 one);
 - after a throw, the thrower is pushed away when the thrown fighter gets up in the corner (ADR-0063);

@@ -4,7 +4,9 @@
 //! and the fight is the 1987 fight.
 //!
 //! The points, each a method here:
-//! - a round's fight begins ([`Bus::rules_round_begins`]);
+//! - a round is set up, each fighter's health full, before the walk-in
+//!   ([`Bus::rules_round_set_up`]), and a round's fight begins
+//!   ([`Bus::rules_round_begins`]);
 //! - a button's level is read, before the original's latch acts on it
 //!   ([`Bus::rules_button_read`]);
 //! - a player's strengths are forgotten ([`Bus::rules_strengths_forgotten`]);
@@ -41,8 +43,9 @@
 //! - a guarded special takes health ([`Bus::rules_guarded_damage`]), and
 //!   whether the fight slows after a projectile's hit
 //!   ([`Bus::rules_fight_slows`]);
-//! - the round's timer steps ([`Bus::rules_time_step`]), and the match is
-//!   tied after its rounds ([`Bus::rules_match_tied`]);
+//! - the round's timer steps ([`Bus::rules_time_step`]), what a time over
+//!   weighs each fighter by ([`Bus::rules_time_over_health`]), and the
+//!   match is tied after its rounds ([`Bus::rules_match_tied`]);
 //! - a frame of the fight's inputs begins ([`Bus::rules_inputs_begin`]),
 //!   and whether a player's fighter is held in his guard
 //!   ([`Bus::rules_holds_guard`]);
@@ -90,6 +93,7 @@ mod jump_attacks;
 mod lenient_commands;
 mod real_second_timer;
 mod recovery_buffer;
+pub(crate) mod sub_hp;
 mod throws;
 pub mod true_combos;
 mod walk_cancel;
@@ -146,10 +150,16 @@ pub struct RulesState {
     /// connected, guarded or not, so that it hits no more
     /// ([`OptionalFixes::balanced_roster`]).
     pub rising_special_connected: [bool; 3],
+    /// Whether the player, seated in a style, is kept at one sub-HP: a
+    /// guarded special the balanced roster kept from knocking him out left
+    /// him one, where his health keeps a quarter (`sub_hp`). Each place is
+    /// the player's own.
+    pub kept_at_one_sub_hp: [bool; 3],
 }
 
-crate::canonical::canonical_struct!(RulesState, "RulesState.v8", {
-    recovery_buffer, release_marks, tracker_release_age, air_corrections, attack_frames, combo, cancels, throws, rising_special_connected,
+crate::canonical::canonical_struct!(RulesState, "RulesState.v9", {
+    recovery_buffer, release_marks, tracker_release_age, air_corrections, attack_frames, combo, cancels, throws,
+    rising_special_connected, kept_at_one_sub_hp,
 });
 
 impl RulesState {
@@ -179,6 +189,7 @@ impl RulesState {
         }
         if !fixes.balanced_roster {
             self.rising_special_connected = new.rising_special_connected;
+            self.kept_at_one_sub_hp = new.kept_at_one_sub_hp;
         }
         if !fixes.cancels {
             self.cancels = new.cancels;
@@ -190,6 +201,12 @@ impl RulesState {
 }
 
 impl Bus<'_> {
+    /// A round is set up, each fighter's health full again: no one is kept
+    /// at one sub-HP.
+    pub(crate) fn rules_round_set_up(&mut self) {
+        self.rules.kept_at_one_sub_hp = Default::default();
+    }
+
     /// A round's fight begins, as the original forgets the buttons pressed
     /// before it: a kept press is forgotten too.
     pub(crate) fn rules_round_begins(&mut self) {
@@ -396,8 +413,10 @@ impl Bus<'_> {
     }
 
     /// What a guarded special takes of the player's health.
-    pub(crate) fn rules_guarded_damage(&self, target: PlayerId, quarters: u8) -> u8 {
-        self.chip(target, quarters)
+    pub(crate) fn rules_guarded_damage(&mut self, target: PlayerId, quarters: u8) -> u8 {
+        let taken = self.chip(target, quarters);
+        self.sub_hp_taken(target, taken, taken < quarters);
+        taken
     }
 
     /// Whether the fight slows down after the fighter's projectile hits.
@@ -469,9 +488,17 @@ impl Bus<'_> {
         self.throw_teched(id, me, other, held) || self.cancel_taken(id, me, other, held)
     }
 
+    /// What a time over weighs each player by: their sub-HP while both are
+    /// seated in a style, else their health.
+    pub(crate) fn rules_time_over_health(&self, one: PlayerId, other: PlayerId) -> (u32, u32) {
+        self.time_over_health(one, other)
+    }
+
     /// What a hit that is not guarded takes of the player's health.
     pub(crate) fn rules_hit_damage(&mut self, target: PlayerId, quarters: u8) -> u8 {
-        self.combo_damage(target, quarters)
+        let taken = self.combo_damage(target, quarters);
+        self.sub_hp_taken(target, taken, false);
+        taken
     }
 
     /// The CPU's fighter begins a deed.

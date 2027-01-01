@@ -2,12 +2,14 @@
 //! the same scripted situations, Ryu against Ken in the 1987 style, and
 //! what happens is compared by event. Each situation shows on both what it
 //! is written to show, every event one engine shows and the other does not
-//! is on the written list with its reason, and the set shows every kind of
-//! event. A press taken from one engine, or made harder on it, fails the
-//! run by event and frame. They need the ROM set, and skip without it.
+//! is on the written list with its reason, each side's sub-HP is the same
+//! on every frame (ADR-0065), and the set shows every kind of event. A
+//! press taken from one engine, or made harder on it, fails the run by
+//! event and frame, and Hadokens taken from one fail it on sub-HP too. They
+//! need the ROM set, and skip without it.
 
 use sf_engine::front::PlayerInputs;
-use sf_sameness::side_by_side::{failures, intended, off_script, play, situations, Engine, Event, Listed, Parting, Played, Side};
+use sf_sameness::side_by_side::{failures, intended, off_script, play, situations, Engine, Event, Listed, Parting, Played, Side, SubHpDifference};
 
 #[test]
 fn ryu_and_ken_play_the_same_on_both_engines() {
@@ -77,6 +79,60 @@ fn damage_changed_on_one_engine_fails_by_event_and_frame() {
     assert!(failed.iter().any(|f| f.contains("on the lifted engine, P2 takes") && !f.contains("takes 2 damage")), "{failed:#?}");
 }
 
+/// The negative control for sub-HP: Ryu's Hadokens taken from the lifted
+/// engine alone, under Definitive Overhaul, the sub-HP parts on the frame
+/// the first of them takes Ken's health on the old engine.
+#[test]
+fn sub_hp_changed_on_one_engine_fails_by_frame() {
+    let Some(assets) = sf_sameness::assets() else { return };
+    fn no_hadokens(engine: Engine, _: u32, inputs: &mut [PlayerInputs; 2]) {
+        if engine == Engine::Lifted {
+            inputs[0] = PlayerInputs::default();
+        }
+    }
+    let name = "Under Definitive Overhaul, Ken guarding Ryu's Hadokens at 1 health takes no more";
+    let chip = situations().into_iter().find(|s| s.name == name).expect("the kept chip's situation");
+    let played = play(&chip, &assets, Some(no_hadokens)).expect("it plays");
+    let difference = played.sub_hp.clone().expect("the sub-HP parts");
+    let first_damage = played
+        .partings
+        .iter()
+        .find(|p| p.only_on == Engine::Old && matches!(p.event, Event::Damage { on: Side::P2, .. }))
+        .expect("Ken's health falls on the old engine alone")
+        .frame;
+    assert_eq!(difference.frame, first_damage, "{difference:?}");
+    assert_eq!(difference.lifted, [Some(960), Some(960)], "Ken is whole on the lifted engine");
+    assert_eq!(difference.old, [Some(960), Some(780)], "Ken's first Hadoken takes 180 on the old engine");
+    let named = format!("frame {}: the sub-HP of P1 and P2", difference.frame);
+    assert!(failures(&chip.name, &played, &intended()).iter().any(|f| f.contains(&named)), "named");
+}
+
+/// A sub-HP difference fails its situation, named with its frame and each
+/// engine's sub-HP, whatever the list holds: a line on its situation and
+/// frame does not cover it, and is named stale.
+#[test]
+fn a_sub_hp_difference_fails_by_frame_and_no_line_covers_it() {
+    let sub_hp = Some(SubHpDifference { frame: 615, old: [Some(960), Some(1)], lifted: [Some(960), Some(20)] });
+    let played = Played { shared: Vec::new(), partings: Vec::new(), sub_hp };
+    let failed = failures("a chip", &played, &[]);
+    assert_eq!(failed.len(), 1, "{failed:?}");
+    let [failure] = &failed[..] else { unreachable!() };
+    assert!(failure.contains("a chip, frame 615"), "{failure}");
+    assert!(failure.contains("[Some(960), Some(1)] on the old engine"), "{failure}");
+    assert!(failure.contains("[Some(960), Some(20)] on the lifted engine"), "{failure}");
+    let line = Listed {
+        situation: "a chip".into(),
+        frame: 615,
+        event: "the sub-HP of P1 and P2".into(),
+        only_on: Engine::Old,
+        reason: "a reason".into(),
+    };
+    let with_line = failures("a chip", &played, &[line]);
+    assert_eq!(with_line.len(), 2, "{with_line:?}");
+    assert!(with_line.contains(failure), "the difference still fails: {with_line:?}");
+    assert!(with_line.iter().any(|f| f.contains("the listed parting is not found")), "the line is stale: {with_line:?}");
+}
+
 fn parting(frame: u32, only_on: Engine) -> Parting {
     Parting { situation: "a jab".into(), frame, event: Event::Hit { on: Side::P2, reaction: 0x30 }, only_on }
 }
@@ -89,13 +145,13 @@ fn listed(frame: u32) -> Listed {
 /// engine; one the run does not find is named as stale, with its reason.
 #[test]
 fn the_list_covers_its_own_partings_and_names_a_stale_one() {
-    let played = Played { shared: Vec::new(), partings: vec![parting(105, Engine::Old)] };
+    let played = Played { shared: Vec::new(), partings: vec![parting(105, Engine::Old)], sub_hp: None };
     assert!(failures("a jab", &played, &[listed(105)]).is_empty(), "listed");
     let other_frame = failures("a jab", &played, &[listed(106)]);
     assert_eq!(other_frame.len(), 2, "{other_frame:?}");
     assert!(other_frame[0].contains("frame 105: on the old engine, P2 is hit"), "{other_frame:?}");
     assert!(other_frame[1].contains("frame 106: the listed parting is not found") && other_frame[1].contains("a reason"), "{other_frame:?}");
-    let other_engine = Played { shared: Vec::new(), partings: vec![parting(105, Engine::Lifted)] };
+    let other_engine = Played { shared: Vec::new(), partings: vec![parting(105, Engine::Lifted)], sub_hp: None };
     assert_eq!(failures("a jab", &other_engine, &[listed(105)]).len(), 2, "another engine");
 }
 

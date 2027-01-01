@@ -487,4 +487,106 @@ mod tests {
         assert_eq!(got, want);
         assert_eq!(got[2], 0xfa, "byte 2 matches the reference write at 2452");
     }
+
+    /// P1's fighter against P2 in a versus game under `fixes`, in `mode`,
+    /// P2 with `health` quarters of a cell (1 to 4).
+    fn p2_at(fixes: crate::config::OptionalFixes, mode: crate::scheduler::state::Mode, health: u8) -> Ram {
+        let mut ram = Ram::new();
+        ram.fixes = fixes;
+        ram.game.system.mode = mode;
+        ram.game.play.mode = crate::flow::state::GameMode::Versus;
+        let mut bus = ram.bus();
+        bus.fighter_mut(FighterSlot::First).opponent = Some(PlayerId::P2);
+        bus.player_mut(PlayerId::P2).health = crate::fighters::player::Health { cells: 0, quarters: health };
+        ram
+    }
+
+    /// P2's health and sub-HP.
+    fn p2_left(ram: &Ram) -> (u16, Option<u16>) {
+        let health = ram.game.players.p2.health.points();
+        (health, crate::rules::sub_hp::of(&ram.game, &ram.fixes, &ram.rules, PlayerId::P2))
+    }
+
+    /// The 1987 game's fixes with the balanced roster on.
+    fn balanced_fixes() -> crate::config::OptionalFixes {
+        crate::config::OptionalFixes { balanced_roster: true, ..crate::config::OptionalFixes::faithful() }
+    }
+
+    /// sf1-port keeps a seated fighter's health in sub-HP, and a guarded
+    /// special that the balanced roster keeps from knocking him out, with
+    /// chip death off, leaves him one (`preserve_one`), where his health
+    /// keeps a quarter. A blow that takes health takes the rest.
+    #[test]
+    fn a_guarded_special_kept_from_a_knock_out_leaves_a_seated_fighter_one_sub_hp() {
+        use crate::config::OptionalFixes;
+        use crate::scheduler::state::Mode;
+        let balanced = balanced_fixes();
+        let chip_death = OptionalFixes { chip_death: true, ..balanced };
+        let faithful = OptionalFixes::faithful();
+        // Each blow's quarters, and whether it is guarded.
+        let chip = |quarters| (quarters, true);
+        let hit = |quarters| (quarters, false);
+        for (what, fixes, mode, health, blows, left) in [
+            ("a chip at one quarter", balanced, Mode::Game, 1, vec![chip(1)], (1, Some(1))),
+            ("a chip of five at three quarters, cut to two", balanced, Mode::Game, 3, vec![chip(5)], (1, Some(1))),
+            ("a chip at two quarters", balanced, Mode::Game, 2, vec![chip(1)], (1, Some(20))),
+            ("with chip death", chip_death, Mode::Game, 1, vec![chip(1)], (0, Some(0))),
+            ("kept, then a hit", balanced, Mode::Game, 1, vec![chip(1), hit(1)], (0, Some(0))),
+            ("kept, then a hit that takes nothing", balanced, Mode::Game, 1, vec![chip(1), hit(0)], (1, Some(1))),
+            ("kept, then another chip", balanced, Mode::Game, 1, vec![chip(1), chip(1)], (1, Some(1))),
+            ("in the attract demo, which seats nobody", balanced, Mode::Attract, 1, vec![chip(1)], (1, None)),
+            ("in the 1987 game", faithful, Mode::Game, 1, vec![chip(1)], (0, None)),
+        ] {
+            let mut ram = p2_at(fixes, mode, health);
+            for &(quarters, guarded) in &blows {
+                ram.bus().damage(FighterSlot::First, quarters, guarded);
+            }
+            assert_eq!(p2_left(&ram), left, "{what}");
+        }
+        // The demo kept nothing that a game would read.
+        let mut ram = p2_at(balanced, Mode::Attract, 1);
+        ram.bus().damage(FighterSlot::First, 1, true);
+        ram.game.system.mode = Mode::Game;
+        assert_eq!(p2_left(&ram), (1, Some(20)), "the demo's chip, read in a game");
+    }
+
+    /// The sub-HP kept is forgotten when a round is set up, the health
+    /// full again, and when the balanced roster is turned off.
+    #[test]
+    fn the_kept_sub_hp_is_forgotten_at_a_round_s_set_up_and_without_the_balanced_roster() {
+        use crate::config::OptionalFixes;
+        use crate::scheduler::state::Mode;
+        let balanced = balanced_fixes();
+        let mut ram = p2_at(balanced, Mode::Game, 1);
+        ram.bus().damage(FighterSlot::First, 1, true);
+        assert_eq!(p2_left(&ram), (1, Some(1)), "kept");
+        ram.bus().rules_round_set_up();
+        assert_eq!(p2_left(&ram), (1, Some(20)), "forgotten at the round's set-up");
+        ram.bus().damage(FighterSlot::First, 1, true);
+        assert_eq!(p2_left(&ram), (1, Some(1)), "kept again");
+        ram.rules.drop_unused(&OptionalFixes::faithful());
+        assert_eq!(p2_left(&ram), (1, Some(20)), "forgotten with the balanced roster off");
+    }
+
+    /// sf1-port's judge weighs a time over by sub-HP while both are seated,
+    /// each one's times the other's full: a fighter kept at one sub-HP loses
+    /// to one at a whole quarter, though their health is the same. With no
+    /// style seated, the health is weighed.
+    #[test]
+    fn a_time_over_weighs_sub_hp_while_both_are_seated_and_else_health() {
+        use crate::config::OptionalFixes;
+        use crate::fighters::player::Health;
+        use crate::scheduler::state::Mode;
+        let balanced = balanced_fixes();
+        let one_quarter = Health { cells: 0, quarters: 1 };
+        let mut ram = p2_at(balanced, Mode::Game, 1);
+        ram.bus().player_mut(PlayerId::P1).health = one_quarter;
+        assert_eq!(ram.bus().rules_time_over_health(PlayerId::P1, PlayerId::P2), (20, 20), "both at a quarter");
+        ram.bus().damage(FighterSlot::First, 1, true);
+        assert_eq!(p2_left(&ram), (1, Some(1)), "P2 is kept at one sub-HP");
+        assert_eq!(ram.bus().rules_time_over_health(PlayerId::P1, PlayerId::P2), (20, 1), "P1 has more");
+        let mut ram = p2_at(OptionalFixes::faithful(), Mode::Game, 1);
+        ram.bus().player_mut(PlayerId::P1).health = one_quarter;
+        assert_eq!(ram.bus().rules_time_over_health(PlayerId::P1, PlayerId::P2), (1, 1), "the 1987 game weighs health");
+    }
 }

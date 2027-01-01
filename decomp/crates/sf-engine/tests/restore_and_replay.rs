@@ -5,16 +5,18 @@
 //! replayed with the same inputs, it is the unbroken run, frame for frame,
 //! through the read model, the hash and the sound latch. Two machines that
 //! differ in anything the fight reads hash apart, and equal ones hash the
-//! same. They need the ROM set, and skip without it.
+//! same. A fight whose seats are in styles (ADR-0065) keeps them through a
+//! restore. They need the ROM set, and skip without it.
 
 use std::path::Path;
 
-use lifted_engine::config::MatchConfig;
+use lifted_engine::config::{MatchConfig, Preset};
 use lifted_engine::direct::{Country, DirectStart, Driver, Entrant, Players, Seat, Side};
 use lifted_engine::fighter::PlayerId;
 use lifted_engine::fighter_data::{FighterData, TournamentFighter};
 use lifted_engine::power_on::PowerOnMachine;
 use lifted_engine::read::{Place, ReadModel};
+use lifted_engine::style::Style;
 use lifted_engine::tasks::Io;
 
 mod tester;
@@ -70,6 +72,14 @@ fn three_with(rom: &[u8], given: FighterData, third: TournamentFighter) -> Power
 
 fn three(rom: &[u8], given: FighterData) -> PowerOnMachine {
     three_with(rom, given, TournamentFighter::Retsu)
+}
+
+/// Ryu against Ken under Definitive Overhaul, which seats styles, the
+/// people's named as `styles` says.
+fn styled(rom: &[u8], styles: [Option<Style>; 2]) -> PowerOnMachine {
+    let config = MatchConfig::from_preset(Preset::DefinitiveOverhaul);
+    PowerOnMachine::start_fight_styled(rom.to_vec(), Io::idle(), config, &start(), [None, None], styles)
+        .expect("the fight begins")
 }
 
 /// The people's inputs at a frame, the same however often it is played:
@@ -196,4 +206,45 @@ fn the_hash_tells_apart_what_the_fight_reads() {
     let mut off = plain.clone();
     off.set_match_config(MatchConfig::faithful());
     assert_ne!(plain.gameplay_hash(), off.gameplay_hash(), "the rule off hashes apart");
+}
+
+#[test]
+fn a_restored_fight_keeps_each_seat_s_style() {
+    let Some(rom) = rom() else { return };
+    let mut m = styled(&rom, [Some(Style::ARCADE_1987), None]);
+    for frame in 0..SAVED_AT {
+        press(&mut m, frame);
+    }
+    let saved = m.save_snapshot();
+    let at_save = m.gameplay_hash();
+    let unbroken = replay(&mut m);
+
+    // Restored into a 1987 fight, which seats nobody and names no style.
+    let mut other = PowerOnMachine::start_fight(rom.clone(), Io::idle(), MatchConfig::faithful(), &start())
+        .expect("the other fight begins");
+    other.restore_snapshot(&saved);
+    assert_eq!(other.gameplay_hash(), at_save, "the restored machine hashes as the saved one");
+    let style = |m: &PowerOnMachine, who| m.read().player(who).expect("in the fight").style;
+    assert_eq!(
+        [style(&other, PlayerId::P1), style(&other, PlayerId::P2)],
+        [Some(Style::ARCADE_1987), Some(Style::SF1_PLUS)],
+        "each seat keeps its style"
+    );
+    compare("a fight in styles restored into a 1987 one", &unbroken, &replay(&mut other));
+}
+
+#[test]
+fn the_hash_tells_apart_a_seat_s_style() {
+    let Some(rom) = rom() else { return };
+    let named_none = styled(&rom, [None, None]);
+    assert_eq!(
+        named_none.gameplay_hash(),
+        styled(&rom, [Some(Style::SF1_PLUS), Some(Style::SF1_PLUS)]).gameplay_hash(),
+        "naming SF1+ is naming nothing"
+    );
+    assert_ne!(
+        named_none.gameplay_hash(),
+        styled(&rom, [None, Some(Style::ARCADE_1987)]).gameplay_hash(),
+        "a start that differs only in one seat's style hashes apart"
+    );
 }
